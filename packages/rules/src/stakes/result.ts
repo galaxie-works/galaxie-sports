@@ -110,6 +110,8 @@ export function tablesAroundMatch(input: TablesAroundInput): TablesAround {
   }
   if (!rows.has(input.match.homeId) || !rows.has(input.match.awayId))
     throw new LeagueInputError('Os times do jogo não estão na tabela atual.');
+  // decidido na prorrogação, no shootout ou no tie-break: vitória e derrota valem `points.overtime` (#1988)
+  const extraTimePoints = (m: MatchResult) => (m.overtime && pr.overtime ? pr.overtime : null);
   // desfaz o jogo como `applyMatch` o somou (gols/vitórias fora e cartões só quando a tabela os traz)
   const undo = (m: MatchResult) => {
     const sides: { id: TeamId; gf: number; ga: number; away: boolean; yellow: number; red: number }[] = [
@@ -136,15 +138,16 @@ export function tablesAroundMatch(input: TablesAroundInput): TablesAround {
       r.played -= 1;
       r.goalsFor -= gf;
       r.goalsAgainst -= ga;
+      const ot = extraTimePoints(m);
       if (gf > ga) {
         r.won -= 1;
-        r.points -= pr.win;
+        r.points -= ot ? ot.win : pr.win;
       } else if (gf === ga) {
         r.drawn -= 1;
         r.points -= pr.draw;
       } else {
         r.lost -= 1;
-        r.points -= pr.loss;
+        r.points -= ot ? ot.loss : pr.loss;
       }
       if (hasAway && away) {
         r.awayGoalsFor -= gf;
@@ -168,9 +171,22 @@ export function tablesAroundMatch(input: TablesAroundInput): TablesAround {
   const baseline = [...rows.values()];
   const earlier = (input.earlier ?? []).filter((m) => rows.has(m.homeId) && rows.has(m.awayId));
   const base = { rules: input.rules, baseline, priorMatches: earlier };
+  // `applyMatch` soma a vitória e a derrota com os pontos do tempo normal: o ajuste leva aos de `points.overtime`
+  const ot = extraTimePoints(input.match);
+  const m = input.match;
+  const adjustments =
+    ot && m.homeGoals !== m.awayGoals
+      ? (() => {
+          const [winner, loser] = m.homeGoals > m.awayGoals ? [m.homeId, m.awayId] : [m.awayId, m.homeId];
+          return [
+            { teamId: winner, points: ot.win - pr.win },
+            { teamId: loser, points: ot.loss - pr.loss },
+          ].filter((a) => a.points !== 0);
+        })()
+      : [];
   return {
     before: computeTable({ ...base, matches: [] }),
-    after: computeTable({ ...base, matches: [input.match] }),
+    after: computeTable({ ...base, matches: [input.match], ...(adjustments.length ? { adjustments } : {}) }),
   };
 }
 
@@ -461,6 +477,36 @@ export function prepareFinishedLeagueMatch(input: PrepareFinishedInput): Finishe
       throw new LeagueInputError(
         `A tabela atual não bate com os resultados encerrados (time ${r.teamId}, ${diff}: ${r[diff]} × ${t[diff]}).`,
       );
+  }
+  // com `points.overtime` os pontos dependem da marca de prorrogação/tie-break dos resultados: sem ela (parciais
+  // faltando) a tabela de antes sairia errada. Uma marca faltando deixa o perdedor com mais pontos na tabela do que
+  // nos resultados (1 × 0); a punição deixa menos e é preservada como ajuste, então só a sobra é recusada
+  const ot = input.rules.standings.points.overtime;
+  if (ot) {
+    // jogo decidido sem parciais: não se sabe se foi na prorrogação ou no tie-break, e totais que se compensam
+    // (dois 3 a 2 entre os mesmos times) passariam na conta dos pontos
+    const unknown = results.find((m) => m.homeGoals !== m.awayGoals && m.overtime === undefined);
+    if (unknown)
+      throw new LeagueInputError(
+        `Jogo ${unknown.id ?? `${unknown.homeId} x ${unknown.awayId}`} sem parciais: não se sabe se foi decidido na prorrogação.`,
+      );
+    const pr = input.rules.standings.points;
+    const pts = new Map<TeamId, number>();
+    const add = (id: TeamId, n: number) => pts.set(id, (pts.get(id) ?? 0) + n);
+    for (const m of results) {
+      const extra = m.overtime === true;
+      const sides: [TeamId, number, number][] = [
+        [m.homeId, m.homeGoals, m.awayGoals],
+        [m.awayId, m.awayGoals, m.homeGoals],
+      ];
+      for (const [id, gf, ga] of sides)
+        add(id, gf > ga ? (extra ? ot.win : pr.win) : gf < ga ? (extra ? ot.loss : pr.loss) : pr.draw);
+    }
+    for (const r of input.current)
+      if (r.points > (pts.get(r.teamId) ?? 0))
+        throw new LeagueInputError(
+          `Os pontos da tabela atual não batem com os resultados encerrados (time ${r.teamId}: ${r.points} × ${pts.get(r.teamId) ?? 0}).`,
+        );
   }
   const hasAway = input.current.every((r) => r.awayGoalsFor !== undefined && r.awayWon !== undefined);
   const current = hasAway

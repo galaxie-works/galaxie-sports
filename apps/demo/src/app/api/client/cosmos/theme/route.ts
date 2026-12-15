@@ -24,6 +24,7 @@ import {
 
 import { builderDb } from '@/lib/builder/store';
 import { can } from '@/lib/client/permissions';
+import { isSameOrigin } from '@/lib/security/same-origin';
 import { readClientContext } from '@/lib/client/session';
 import { stateBlocksWrite } from '@/lib/client/staff';
 import { getRequestLocale } from '@/lib/i18n/server';
@@ -96,6 +97,12 @@ const fail = (code: ErrorCode, extra: object = {}) =>
   Response.json({ ok: false, error: code, ...extra }, { status: STATUS[code] ?? 402 });
 
 export async function POST(request: Request) {
+  // CSRF: a leitura gasta créditos e o corpo é multipart (requisição simples), então só a própria demo (#2113)
+  if (!isSameOrigin(request))
+    return Response.json(
+      { ok: false, error: 'cross_site_request' },
+      { status: 403, headers: { 'cache-control': 'no-store' } },
+    );
   const ctx = await readClientContext();
   if (!ctx?.tenant) return fail('unauthorized');
   // o estado da conta fecha a Cosmos antes de qualquer leitura paga, como nas ações do painel (#1835)

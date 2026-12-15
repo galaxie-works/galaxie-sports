@@ -534,3 +534,16 @@ derbies:
       - "https://eldiario.com/2021/12/10/caracas-tachira-clasico-futbol-venezolano-final/"
       - "https://lapatilla.com/2023/11/12/caracas-fc-y-deportivo-tachira-se-mediran-en-otra-edicion-del-clasico-en-la-gran-final-de-la-liga-futve/"
     review_status: approved
+  - slug: clasico-mendocino
+    name: Clásico mendocino
+    aliases: [Gimnasia-Independiente Rivadavia, Clásico de Mendoza]
+    labels: { es: Clásico mendocino, pt-BR: Clássico de Mendoza, en: Mendoza derby }
+    teams: [gimnasia-mendoza, independiente-rivadavia]
+    scope: city
+    intensity: 4
+    first_match: null
+    text_locale: es-AR
+    origin: "Clásico entre los dos clubes más tradicionales de la ciudad de Mendoza."
+    sources:
+      - "https://es.wikipedia.org/wiki/Cl%C3%A1sico_mendocino"
+    review_status: draft

@@ -163,3 +163,277 @@ teams:
       - "https://es.wikipedia.org/wiki/Club_Sportivo_Cienciano"
       - "https://futboltotal.futbol/league/conmebol-sudamericana/clasificacion"
     review_status: approved
+
+  - slug: adt-tarma
+    names:
+      official: Asociación Deportiva Tarma
+      short: ADT
+      abbreviation: ADT
+    api_sports:
+      team_id: 10492
+      match: { name: "ADT", country: "Peru" }
+    founded: null
+    city: Tarma
+    region: Junín
+    colors: [celeste, blanco]
+    nicknames: [El Vendaval Celeste]
+    sources:
+      - "https://es.wikipedia.org/wiki/Asociaci%C3%B3n_Deportiva_Tarma"
+    review_status: draft
+
+  - slug: alianza-atletico
+    names:
+      official: Club Alianza Atlético de Sullana
+      short: Alianza Atlético
+      abbreviation: AAS
+    api_sports:
+      team_id: 2560
+      match: { name: "Alianza Atletico", country: "Peru" }
+    founded: null
+    city: Sullana
+    region: Piura
+    colors: [blanco, azul]
+    nicknames: [Los Churres]
+    stadium:
+      name: Estadio Campeones del 36
+      city: Sullana
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Alianza_Atl%C3%A9tico_Sullana"
+      - "https://en.wikipedia.org/wiki/Alianza_Atl%C3%A9tico"
+      - "https://pt.wikipedia.org/wiki/Club_Alianza_Atl%C3%A9tico_de_Sullana"
+      - "https://www.wikidata.org/wiki/Q509510"
+    review_status: draft
+
+  - slug: atletico-grau
+    names:
+      official: Club Atlético Grau
+      short: Atlético Grau
+      abbreviation: GRA
+    api_sports:
+      team_id: 2564
+      match: { name: "Atletico Grau", country: "Peru" }
+    founded: null
+    city: Piura
+    region: Piura
+    colors: [amarillo, blanco]
+    nicknames: [El Albo]
+    stadium:
+      name: Estadio Miguel Grau
+      city: Piura
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Grau"
+      - "https://en.wikipedia.org/wiki/Atl%C3%A9tico_Grau"
+      - "https://pt.wikipedia.org/wiki/Club_Atl%C3%A9tico_Grau"
+      - "https://www.wikidata.org/wiki/Q3288724"
+    review_status: draft
+
+  - slug: los-chankas
+    names:
+      official: Club Deportivo Los Chankas
+      short: Los Chankas
+      abbreviation: CHA
+    api_sports:
+      team_id: 2572
+      match: { name: "Club Deportivo Los Chankas", country: "Peru" }
+    founded: null
+    city: Andahuaylas
+    region: Apurímac
+    nicknames: [Los Chankas]
+    stadium:
+      name: Estadio Los Chankas
+      city: Andahuaylas
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Deportivo_Los_Chankas"
+      - "https://en.wikipedia.org/wiki/Club_Deportivo_Los_Chankas"
+      - "https://pt.wikipedia.org/wiki/Club_Deportivo_Los_Chankas"
+      - "https://www.wikidata.org/wiki/Q23409530"
+    review_status: draft
+
+  - slug: comerciantes-unidos
+    names:
+      official: Asociación Social Deportiva Cultural Comerciantes Unidos
+      short: Comerciantes Unidos
+      abbreviation: COM
+    api_sports:
+      team_id: 2558
+      match: { name: "Comerciantes Unidos", country: "Peru" }
+    founded: 2002-09-19
+    city: Cutervo
+    region: Cajamarca
+    colors: [celeste, blanco]
+    nicknames: [Los Comerciantes]
+    stadium:
+      name: Estadio Juan Maldonado Gamarra
+      city: Cutervo
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Deportivo_Comerciantes_Unidos"
+      - "https://en.wikipedia.org/wiki/Comerciantes_Unidos"
+      - "https://www.wikidata.org/wiki/Q5151530"
+    review_status: draft
+
+  - slug: cusco-fc
+    names:
+      official: Cusco Fútbol Club
+      short: Cusco FC
+      abbreviation: CUS
+    api_sports:
+      team_id: 10013
+      match: { name: "Cusco", country: "Peru" }
+    founded: null
+    city: Cusco
+    region: Cusco
+    colors: [dorado, negro]
+    nicknames: [Los Dorados]
+    stadium:
+      name: Estadio Inca Garcilaso de la Vega
+      city: Cusco
+    sources:
+      - "https://es.wikipedia.org/wiki/Cusco_F%C3%BAtbol_Club"
+      - "https://en.wikipedia.org/wiki/Cusco_FC"
+      - "https://pt.wikipedia.org/wiki/Cusco_F%C3%BAtbol_Club"
+      - "https://www.wikidata.org/wiki/Q602397"
+    review_status: draft
+
+  - slug: deportivo-garcilaso
+    names:
+      official: Club Deportivo Garcilaso
+      short: Deportivo Garcilaso
+      abbreviation: GAR
+    api_sports:
+      team_id: 20960
+      match: { name: "Deportivo Garcilaso", country: "Peru" }
+    founded: null
+    city: Cusco
+    region: Cusco
+    colors: [celeste, blanco]
+    nicknames: [Garcilaso]
+    stadium:
+      name: Estadio Inca Garcilaso de la Vega
+      city: Cusco
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Deportivo_Garcilaso"
+      - "https://en.wikipedia.org/wiki/Deportivo_Garcilaso"
+      - "https://pt.wikipedia.org/wiki/Club_Deportivo_Garcilaso"
+      - "https://www.wikidata.org/wiki/Q5136204"
+    review_status: draft
+
+  - slug: fc-cajamarca
+    names:
+      official: FC Cajamarca
+      short: FC Cajamarca
+      abbreviation: FCC
+    api_sports:
+      team_id: 22543
+      match: { name: "FC Cajamarca", country: "Peru" }
+    founded: null
+    city: Cajamarca
+    region: Cajamarca
+    nicknames: [FC Cajamarca]
+    sources:
+      - "https://es.wikipedia.org/wiki/F%C3%BAtbol_Club_Cajamarca"
+      - "https://en.wikipedia.org/wiki/FC_Cajamarca"
+      - "https://www.wikidata.org/wiki/Q131583124"
+    review_status: draft
+
+  - slug: juan-pablo-ii
+    names:
+      official: Asociación Club Deportivo Juan Pablo II College
+      short: Juan Pablo II
+      abbreviation: JP2
+    api_sports:
+      team_id: 22479
+      match: { name: "Juan Pablo II College", country: "Peru" }
+    founded: null
+    city: Chongoyape
+    region: Lambayeque
+    nicknames: [Juan Pablo]
+    sources:
+      - "https://es.wikipedia.org/wiki/Asociaci%C3%B3n_Club_Deportivo_Juan_Pablo_II_College"
+      - "https://en.wikipedia.org/wiki/ADC_Juan_Pablo_II_College"
+      - "https://www.wikidata.org/wiki/Q123575473"
+    review_status: draft
+
+  - slug: sport-boys
+    names:
+      official: Sport Boys Association
+      short: Sport Boys
+      abbreviation: SBA
+    api_sports:
+      team_id: 2544
+      match: { name: "Sport Boys", country: "Peru" }
+    founded: null
+    city: Callao
+    region: Callao
+    colors: [rosado, negro]
+    nicknames: [La Misilera, Los Rosados]
+    stadium:
+      name: Estadio Miguel Grau
+      city: Callao
+    sources:
+      - "https://es.wikipedia.org/wiki/Sport_Boys_Association"
+      - "https://en.wikipedia.org/wiki/Sport_Boys"
+      - "https://pt.wikipedia.org/wiki/Sport_Boys_Association"
+      - "https://www.wikidata.org/wiki/Q603060"
+    review_status: draft
+
+  - slug: sport-huancayo
+    names:
+      official: Club Sport Huancayo
+      short: Sport Huancayo
+      abbreviation: SHU
+    api_sports:
+      team_id: 2555
+      match: { name: "Sport Huancayo", country: "Peru" }
+    founded: null
+    city: Huancayo
+    region: Junín
+    colors: [rojo, blanco]
+    nicknames: [El Rojo Matador]
+    stadium:
+      name: Estadio Huancayo
+      city: Huancayo
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Sport_Huancayo"
+      - "https://en.wikipedia.org/wiki/Sport_Huancayo"
+      - "https://pt.wikipedia.org/wiki/Club_Sport_Huancayo"
+      - "https://www.wikidata.org/wiki/Q602987"
+    review_status: draft
+
+  - slug: cd-moquegua
+    names:
+      official: Club Deportivo Moquegua
+      short: CD Moquegua
+      abbreviation: MOQ
+    api_sports:
+      team_id: 22489
+      match: { name: "UCV Moquegua", country: "Peru" }
+    founded: null
+    city: Moquegua
+    region: Moquegua
+    nicknames: [Moquegua]
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Deportivo_Moquegua"
+    review_status: draft
+
+  - slug: utc-cajamarca
+    names:
+      official: Club Deportivo Universidad Técnica de Cajamarca
+      short: UTC
+      abbreviation: UTC
+    api_sports:
+      team_id: 2539
+      match: { name: "UTC Cajamarca", country: "Peru" }
+    founded: 1964-07-14
+    city: Cajamarca
+    region: Cajamarca
+    colors: [rojo, blanco]
+    nicknames: [Los Gavilanes]
+    stadium:
+      name: Estadio Héroes de San Ramón
+      city: Cajamarca
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Universidad_T%C3%A9cnica_de_Cajamarca"
+      - "https://en.wikipedia.org/wiki/Universidad_T%C3%A9cnica_de_Cajamarca"
+      - "https://pt.wikipedia.org/wiki/Universidad_T%C3%A9cnica_de_Cajamarca"
+      - "https://www.wikidata.org/wiki/Q971843"
+    review_status: draft

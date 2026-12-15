@@ -30,6 +30,7 @@ import {
 } from '@/lib/cosmos/assistant-server';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { isStaffRole } from '@/lib/auth/roles';
+import { rejectCrossSite } from '@/lib/security/same-origin';
 
 /** Duração máxima da rota (s): menor que o prazo da reserva (300 s), para a limpeza nunca devolver uma pergunta viva. */
 export const maxDuration = 90;
@@ -60,6 +61,10 @@ const fail = (code: AssistantErrorCode, status = STATUS[code] ?? 402) =>
   });
 
 export async function POST(request: Request) {
+  // CSRF: a rota reserva e gasta créditos; só a própria demo, com corpo JSON (#2113). Um subdomínio do mesmo site
+  // manda o cookie SameSite=Lax, e um `text/plain` de lá passaria como requisição simples.
+  const crossSite = rejectCrossSite(request);
+  if (crossSite) return crossSite;
   const ctx = await readClientContext();
   if (!ctx) return fail('unauthorized');
   // o estado da conta fecha a Cosmos antes de qualquer reserva, como nas ações do painel (#1835)

@@ -28,9 +28,11 @@ async function Webhooks() {
       {async (ctx) => {
         const { tenant } = ctx;
         // O tenant vem da sessão (ClientArea): o cliente só vê e muda os webhooks dele.
-        const rows = await listTenantWebhooks(builderDb(), tenant.id);
-        // teto de endpoints dos direitos do tenant (faixa core_data.webhooks, #1449)
-        const max = await tenantLimitOf(tenant.id, 'webhooks');
+        // teto de endpoints dos direitos do tenant (faixa core_data.webhooks, #1449); as duas leituras correm juntas (#2135)
+        const [rows, max] = await Promise.all([
+          listTenantWebhooks(builderDb(), tenant.id),
+          tenantLimitOf(tenant.id, 'webhooks'),
+        ]);
         // só os tópicos emitidos dos módulos ligados no tenant (registro de tópicos, #1023)
         const { options, labels } = webhookTopicChoices(tenant.modules, locale);
         return (

@@ -239,9 +239,12 @@ describe('phaseResults: os jogos que o recálculo soma na fase', () => {
 });
 
 describe('finishedTableBlocker: quando a tabela de antes de um jogo encerrado não sai do placar', () => {
-  it('futebol remonta; hóquei (prorrogação), rugby (bônus) e NBA (aproveitamento) não', async () => {
+  it('futebol, hóquei e vôlei (prorrogação e tie-break) remontam; pênaltis, rugby (bônus) e NBA não', async () => {
     expect(finishedTableBlocker(await loadCompetitionRules('premier-league'))).toBeNull();
-    expect(finishedTableBlocker(await loadCompetitionRules('shl'))).toMatch(/prorrogação/);
+    // a prorrogação e o tie-break saem das parciais (#1988)
+    expect(finishedTableBlocker(await loadCompetitionRules('shl'))).toBeNull();
+    expect(finishedTableBlocker(await loadCompetitionRules('superliga-masculina'))).toBeNull();
+    expect(finishedTableBlocker(await loadCompetitionRules('leagues-cup'))).toMatch(/pênaltis/);
     expect(finishedTableBlocker(await loadCompetitionRules('top-14'))).toMatch(/bônus/);
     for (const slug of ['nba'])
       expect(finishedTableBlocker(await loadCompetitionRules(slug))).toMatch(/aproveitamento/);

@@ -96,6 +96,7 @@ teams:
     city: Barcelona
   rivals:
   - {team: real-madrid, derby: el-clasico, intensity: 5}
+  - {team: espanyol, derby: derbi-barcelones, intensity: 4}
   identity:
   - Fundado em 29 de novembro de 1899 como Foot-Ball Club Barcelona.
   - '"Més que un club" (Mais que um clube) é o lema oficial.'
@@ -429,6 +430,8 @@ teams:
       - Murciélagos
       cheer:
       - ¡Amunt Valencia!
+  rivals:
+  - {team: levante, derby: derbi-valenciano, intensity: 4}
   sources:
   - https://en.wikipedia.org/wiki/Valencia_CF
   - https://pt.wikipedia.org/wiki/Valencia_Club_de_F%C3%BAtbol
@@ -477,3 +480,288 @@ teams:
   - https://pt.wikipedia.org/wiki/Villarreal_Club_de_F%C3%BAtbol
   - https://es.wikipedia.org/wiki/Villarreal_Club_de_F%C3%BAtbol
   review_status: approved
+- slug: alaves
+  names:
+    official: "Deportivo Alavés"
+    short: "Alavés"
+    abbreviation: ALA
+  labels: {pt-BR: "Alavés", es: "Alavés", en: "Alavés"}
+  api_sports:
+    team_id: 542
+    match: {name: "Alaves", country: Spain}
+  founded: 1921-01-23
+  city: "Vitoria-Gasteiz"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "Babazorros"
+  - "El Glorioso"
+  stadium:
+    name: "Mendizorroza"
+    city: "Vitoria-Gasteiz"
+  sources:
+  - https://en.wikipedia.org/wiki/Deportivo_Alav%C3%A9s
+  - https://es.wikipedia.org/wiki/Deportivo_Alav%C3%A9s
+  - https://pt.wikipedia.org/wiki/Deportivo_Alav%C3%A9s
+  - https://www.wikidata.org/wiki/Q223620
+  review_status: draft
+- slug: celta-vigo
+  names:
+    official: "Real Club Celta de Vigo"
+    short: "Celta"
+    abbreviation: CEL
+  labels: {pt-BR: "Celta", es: "Celta", en: "Celta"}
+  api_sports:
+    team_id: 538
+    match: {name: "Celta Vigo", country: Spain}
+  founded: 1923-08-23
+  city: "Vigo"
+  colors:
+  - azul-celeste
+  - branco
+  nicknames:
+  - "Celestes"
+  stadium:
+    name: "Balaídos"
+    city: "Vigo"
+  rivals:
+  - {team: deportivo-la-coruna, derby: derbi-gallego, intensity: 5}
+  sources:
+  - https://en.wikipedia.org/wiki/RC_Celta_de_Vigo
+  - https://es.wikipedia.org/wiki/Real_Club_Celta_de_Vigo
+  - https://pt.wikipedia.org/wiki/Real_Club_Celta_de_Vigo
+  - https://www.wikidata.org/wiki/Q8749
+  review_status: draft
+- slug: deportivo-la-coruna
+  names:
+    official: "Real Club Deportivo de La Coruña"
+    short: "Deportivo"
+    abbreviation: DEP
+  labels: {pt-BR: "Deportivo", es: "Deportivo", en: "Deportivo"}
+  api_sports:
+    team_id: 544
+    match: {name: "Deportivo La Coruna", country: Spain}
+  founded: null
+  city: "Corunha"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "Dépor"
+  - "Branquiazules"
+  stadium:
+    name: "Riazor"
+    city: "Corunha"
+  rivals:
+  - {team: celta-vigo, derby: derbi-gallego, intensity: 5}
+  sources:
+  - https://en.wikipedia.org/wiki/Deportivo_de_La_Coru%C3%B1a
+  - https://es.wikipedia.org/wiki/Real_Club_Deportivo_de_La_Coru%C3%B1a
+  review_status: draft
+- slug: elche
+  names:
+    official: "Elche Club de Fútbol"
+    short: "Elche"
+    abbreviation: ELC
+  labels: {pt-BR: "Elche", es: "Elche", en: "Elche"}
+  api_sports:
+    team_id: 797
+    match: {name: "Elche", country: Spain}
+  founded: null
+  city: "Elche"
+  colors:
+  - branco
+  - verde
+  nicknames:
+  - "Franjiverdes"
+  - "Ilicitanos"
+  stadium:
+    name: "Martínez Valero"
+    city: "Elche"
+  sources:
+  - https://en.wikipedia.org/wiki/Elche_CF
+  - https://es.wikipedia.org/wiki/Elche_Club_de_F%C3%BAtbol
+  - https://pt.wikipedia.org/wiki/Elche_Club_de_F%C3%BAtbol
+  - https://www.wikidata.org/wiki/Q10512
+  review_status: draft
+- slug: espanyol
+  names:
+    official: "Reial Club Deportiu Espanyol de Barcelona"
+    short: "Espanyol"
+    abbreviation: ESP
+  labels: {pt-BR: "Espanyol", es: "Espanyol", en: "Espanyol"}
+  api_sports:
+    team_id: 540
+    match: {name: "Espanyol", country: Spain}
+  founded: null
+  city: "Barcelona"
+  colors:
+  - azul
+  - branco
+  nicknames:
+  - "Periquitos"
+  - "Pericos"
+  stadium:
+    name: "RCDE Stadium"
+    city: "Cornellà de Llobregat"
+  rivals:
+  - {team: barcelona, derby: derbi-barcelones, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/RCD_Espanyol
+  - https://es.wikipedia.org/wiki/Real_Club_Deportivo_Espanyol
+  - https://pt.wikipedia.org/wiki/Reial_Club_Deportiu_Espanyol_de_Barcelona
+  - https://www.wikidata.org/wiki/Q8780
+  review_status: draft
+- slug: getafe
+  names:
+    official: "Getafe Club de Fútbol"
+    short: "Getafe"
+    abbreviation: GET
+  labels: {pt-BR: "Getafe", es: "Getafe", en: "Getafe"}
+  api_sports:
+    team_id: 546
+    match: {name: "Getafe", country: Spain}
+  founded: null
+  city: "Getafe"
+  colors:
+  - azul
+  nicknames:
+  - "Azulones"
+  stadium:
+    name: "Coliseum"
+    city: "Getafe"
+  sources:
+  - https://en.wikipedia.org/wiki/Getafe_CF
+  - https://es.wikipedia.org/wiki/Getafe_Club_de_F%C3%BAtbol
+  - https://pt.wikipedia.org/wiki/Getafe_Club_de_F%C3%BAtbol
+  - https://www.wikidata.org/wiki/Q8806
+  review_status: draft
+- slug: levante
+  names:
+    official: "Levante Unión Deportiva"
+    short: "Levante"
+    abbreviation: LEV
+  labels: {pt-BR: "Levante", es: "Levante", en: "Levante"}
+  api_sports:
+    team_id: 539
+    match: {name: "Levante", country: Spain}
+  founded: null
+  city: "Valência"
+  colors:
+  - azul
+  - grená
+  nicknames:
+  - "Granotas"
+  stadium:
+    name: "Ciutat de València"
+    city: "Valência"
+  rivals:
+  - {team: valencia, derby: derbi-valenciano, intensity: 4}
+  sources:
+  - https://en.wikipedia.org/wiki/Levante_UD
+  - https://es.wikipedia.org/wiki/Levante_Uni%C3%B3n_Deportiva
+  - https://pt.wikipedia.org/wiki/Levante_Uni%C3%B3n_Deportiva
+  - https://www.wikidata.org/wiki/Q8823
+  review_status: draft
+- slug: malaga
+  names:
+    official: "Málaga Club de Fútbol"
+    short: "Málaga"
+    abbreviation: MAL
+  labels: {pt-BR: "Málaga", es: "Málaga", en: "Málaga"}
+  api_sports:
+    team_id: 535
+    match: {name: "Malaga", country: Spain}
+  founded: null
+  city: "Málaga"
+  colors:
+  - azul-celeste
+  - branco
+  nicknames:
+  - "Boquerones"
+  stadium:
+    name: "La Rosaleda"
+    city: "Málaga"
+  sources:
+  - https://en.wikipedia.org/wiki/M%C3%A1laga_CF
+  - https://es.wikipedia.org/wiki/M%C3%A1laga_Club_de_F%C3%BAtbol
+  - https://pt.wikipedia.org/wiki/M%C3%A1laga_Club_de_F%C3%BAtbol
+  - https://www.wikidata.org/wiki/Q8857
+  review_status: draft
+- slug: osasuna
+  names:
+    official: "Club Atlético Osasuna"
+    short: "Osasuna"
+    abbreviation: OSA
+  labels: {pt-BR: "Osasuna", es: "Osasuna", en: "Osasuna"}
+  api_sports:
+    team_id: 727
+    match: {name: "Osasuna", country: Spain}
+  founded: 1920-10-24
+  city: "Pamplona"
+  colors:
+  - vermelho
+  - azul
+  nicknames:
+  - "Rojillos"
+  stadium:
+    name: "El Sadar"
+    city: "Pamplona"
+  sources:
+  - https://en.wikipedia.org/wiki/CA_Osasuna
+  - https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Osasuna
+  - https://pt.wikipedia.org/wiki/Club_Atl%C3%A9tico_Osasuna
+  - https://www.wikidata.org/wiki/Q10286
+  review_status: draft
+- slug: racing-santander
+  names:
+    official: "Real Racing Club de Santander"
+    short: "Racing de Santander"
+    abbreviation: RAC
+  labels: {pt-BR: "Racing de Santander", es: "Racing de Santander", en: "Racing de Santander"}
+  api_sports:
+    team_id: 4665
+    match: {name: "Racing Santander", country: Spain}
+  founded: null
+  city: "Santander"
+  colors:
+  - verde
+  - branco
+  nicknames:
+  - "Verdiblancos"
+  stadium:
+    name: "El Sardinero"
+    city: "Santander"
+  sources:
+  - https://en.wikipedia.org/wiki/Racing_de_Santander
+  - https://es.wikipedia.org/wiki/Real_Racing_Club_de_Santander
+  - https://pt.wikipedia.org/wiki/Real_Racing_Club_de_Santander
+  - https://www.wikidata.org/wiki/Q12236
+  review_status: draft
+- slug: rayo-vallecano
+  names:
+    official: "Rayo Vallecano de Madrid"
+    short: "Rayo Vallecano"
+    abbreviation: RAY
+  labels: {pt-BR: "Rayo Vallecano", es: "Rayo Vallecano", en: "Rayo Vallecano"}
+  api_sports:
+    team_id: 728
+    match: {name: "Rayo Vallecano", country: Spain}
+  founded: 1924-05-29
+  city: "Madri"
+  colors:
+  - branco
+  - vermelho
+  nicknames:
+  - "Franjirrojos"
+  - "Rayo"
+  stadium:
+    name: "Estadio de Vallecas"
+    city: "Madri"
+  sources:
+  - https://en.wikipedia.org/wiki/Rayo_Vallecano
+  - https://es.wikipedia.org/wiki/Rayo_Vallecano_de_Madrid
+  - https://pt.wikipedia.org/wiki/Rayo_Vallecano_de_Madrid
+  - https://www.wikidata.org/wiki/Q10300
+  review_status: draft

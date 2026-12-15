@@ -265,3 +265,238 @@ teams:
       - "https://es.wikipedia.org/wiki/Club_Deportivo_Unión_Española"
       - "https://futboltotal.futbol/teams/colo-colo"
     review_status: approved
+
+  - slug: audax-italiano
+    names:
+      official: Audax Club Sportivo Italiano
+      short: Audax Italiano
+      abbreviation: AUD
+    api_sports:
+      team_id: 2329
+      match: { name: "A. Italiano", country: "Chile" }
+    founded: null
+    city: Santiago
+    region: Región Metropolitana
+    colors: [verde, blanco, rojo]
+    nicknames: [Los Tanos]
+    sources:
+      - "https://es.wikipedia.org/wiki/Audax_Club_Sportivo_Italiano"
+    review_status: draft
+
+  - slug: cobresal
+    names:
+      official: Club de Deportes Cobresal
+      short: Cobresal
+      abbreviation: COB
+    api_sports:
+      team_id: 2331
+      match: { name: "Cobresal", country: "Chile" }
+    founded: null
+    city: El Salvador
+    region: Atacama
+    colors: [naranja, blanco]
+    nicknames: [Los Mineros]
+    stadium:
+      name: Estadio El Cobre
+      city: El Salvador
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_de_Deportes_Cobresal"
+      - "https://en.wikipedia.org/wiki/Cobresal"
+      - "https://pt.wikipedia.org/wiki/Club_de_Deportes_Cobresal"
+      - "https://www.wikidata.org/wiki/Q642669"
+    review_status: draft
+
+  - slug: deportes-concepcion
+    names:
+      official: Club Social y de Deportes Concepción
+      short: Deportes Concepción
+      abbreviation: DCO
+    api_sports:
+      team_id: 5635
+      match: { name: "Concepción", country: "Chile" }
+    founded: null
+    city: Concepción
+    region: Biobío
+    colors: [morado, blanco]
+    nicknames: [El León de Collao, Los Lilas]
+    sources:
+      - "https://es.wikipedia.org/wiki/Deportes_Concepci%C3%B3n"
+    review_status: draft
+
+  - slug: coquimbo-unido
+    names:
+      official: Club de Deportes Coquimbo Unido
+      short: Coquimbo Unido
+      abbreviation: COQ
+    api_sports:
+      team_id: 2330
+      match: { name: "Coquimbo Unido", country: "Chile" }
+    founded: null
+    city: Coquimbo
+    region: Coquimbo
+    colors: [amarillo, negro]
+    nicknames: [Los Piratas]
+    stadium:
+      name: Estadio Francisco Sánchez Rumoroso
+      city: Coquimbo
+    sources:
+      - "https://es.wikipedia.org/wiki/Coquimbo_Unido"
+      - "https://en.wikipedia.org/wiki/Coquimbo_Unido"
+      - "https://pt.wikipedia.org/wiki/Coquimbo_Unido"
+      - "https://www.wikidata.org/wiki/Q2407595"
+    review_status: draft
+
+  - slug: deportes-la-serena
+    names:
+      official: Club de Deportes La Serena
+      short: Deportes La Serena
+      abbreviation: DLS
+    api_sports:
+      team_id: 2341
+      match: { name: "D. La Serena", country: "Chile" }
+    founded: null
+    city: La Serena
+    region: Coquimbo
+    colors: [granate, blanco]
+    nicknames: [Los Papayeros]
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_de_Deportes_La_Serena"
+    review_status: draft
+
+  - slug: deportes-limache
+    names:
+      official: Club de Deportes Limache
+      short: Deportes Limache
+      abbreviation: LIM
+    api_sports:
+      team_id: 16730
+      match: { name: "Deportes Limache", country: "Chile" }
+    founded: 2012-11-08
+    city: Limache
+    region: Valparaíso
+    colors: [rojo, blanco]
+    nicknames: [Los Tomateros]
+    stadium:
+      name: Estadio Gustavo Ocaranza
+      city: Limache
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_de_Deportes_Limache"
+      - "https://en.wikipedia.org/wiki/Deportes_Limache"
+      - "https://pt.wikipedia.org/wiki/Club_de_Deportes_Limache"
+      - "https://www.wikidata.org/wiki/Q105144613"
+    review_status: draft
+
+  - slug: huachipato
+    names:
+      official: Club Deportivo Huachipato
+      short: Huachipato
+      abbreviation: HUA
+    api_sports:
+      team_id: 2328
+      match: { name: "Huachipato", country: "Chile" }
+    founded: 1947-06-07
+    city: Talcahuano
+    region: Biobío
+    colors: [azul, negro]
+    nicknames: [Los Acereros]
+    stadium:
+      name: Estadio Huachipato-CAP Acero
+      city: Talcahuano
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Deportivo_Huachipato"
+      - "https://en.wikipedia.org/wiki/Huachipato_FC"
+      - "https://pt.wikipedia.org/wiki/Club_Deportivo_Huachipato"
+      - "https://www.wikidata.org/wiki/Q1023191"
+    review_status: draft
+
+  - slug: nublense
+    names:
+      official: Club Deportivo Ñublense
+      short: Ñublense
+      abbreviation: NUB
+    api_sports:
+      team_id: 2337
+      match: { name: "Nublense", country: "Chile" }
+    founded: 1916-08-20
+    city: Chillán
+    region: Ñuble
+    colors: [rojo, blanco]
+    nicknames: [Los Diablos Rojos]
+    stadium:
+      name: Estadio Nelson Oyarzún
+      city: Chillán
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Deportivo_%C3%91ublense"
+      - "https://en.wikipedia.org/wiki/%C3%91ublense"
+      - "https://pt.wikipedia.org/wiki/Club_Deportivo_%C3%91ublense"
+      - "https://www.wikidata.org/wiki/Q2317539"
+    review_status: draft
+
+  - slug: ohiggins
+    names:
+      official: O'Higgins Fútbol Club
+      short: O'Higgins
+      abbreviation: OHI
+    api_sports:
+      team_id: 2320
+      match: { name: "O'Higgins", country: "Chile" }
+    founded: 1955-04-07
+    city: Rancagua
+    region: O'Higgins
+    colors: [celeste]
+    nicknames: [El Capo de Provincia, Los Celestes]
+    stadium:
+      name: Estadio El Teniente
+      city: Rancagua
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Deportivo_O%27Higgins"
+      - "https://en.wikipedia.org/wiki/O%27Higgins_F.C."
+      - "https://pt.wikipedia.org/wiki/Club_Deportivo_O%27Higgins"
+      - "https://www.wikidata.org/wiki/Q719722"
+    review_status: draft
+
+  - slug: union-la-calera
+    names:
+      official: Club de Deportes Unión La Calera
+      short: Unión La Calera
+      abbreviation: ULC
+    api_sports:
+      team_id: 2326
+      match: { name: "Union La Calera", country: "Chile" }
+    founded: null
+    city: La Calera
+    region: Valparaíso
+    colors: [rojo, blanco]
+    nicknames: [Los Cementeros]
+    stadium:
+      name: Estadio Municipal Nicolás Chahuán Nazar
+      city: La Calera
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_de_Deportes_Uni%C3%B3n_La_Calera"
+      - "https://en.wikipedia.org/wiki/Uni%C3%B3n_La_Calera"
+      - "https://pt.wikipedia.org/wiki/Club_de_Deportes_Uni%C3%B3n_La_Calera"
+      - "https://www.wikidata.org/wiki/Q719383"
+    review_status: draft
+
+  - slug: universidad-de-concepcion
+    names:
+      official: Club Deportivo Universidad de Concepción
+      short: Universidad de Concepción
+      abbreviation: UDC
+    api_sports:
+      team_id: 2324
+      match: { name: "Universidad de Concepcion", country: "Chile" }
+    founded: null
+    city: Concepción
+    region: Biobío
+    colors: [amarillo, azul]
+    nicknames: [El Campanil]
+    stadium:
+      name: Estadio Ester Roa Rebolledo
+      city: Concepción
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Deportivo_Universidad_de_Concepci%C3%B3n_%28f%C3%BAtbol%29"
+      - "https://en.wikipedia.org/wiki/C.D._Universidad_de_Concepci%C3%B3n"
+      - "https://pt.wikipedia.org/wiki/Club_Deportivo_Universidad_de_Concepci%C3%B3n"
+      - "https://www.wikidata.org/wiki/Q721560"
+    review_status: draft

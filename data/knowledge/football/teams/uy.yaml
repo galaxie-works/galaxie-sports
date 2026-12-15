@@ -195,3 +195,215 @@ teams:
       - "https://es.wikipedia.org/wiki/Montevideo_Wanderers_Fútbol_Club"
       - "https://futboltotal.futbol/teams/wanderers"
     review_status: approved
+
+  - slug: albion-uy
+    names:
+      official: Albion Football Club
+      short: Albion
+      abbreviation: ALB
+    api_sports:
+      team_id: 2378
+      match: { name: "Albion FC", country: "Uruguay" }
+    founded: 1891-06-01
+    city: Montevideo
+    region: Montevideo
+    colors: [rojo, blanco, azul]
+    nicknames: [El Decano]
+    sources:
+      - "https://es.wikipedia.org/wiki/Albion_Football_Club"
+      - "https://en.wikipedia.org/wiki/Albion_F.C."
+      - "https://pt.wikipedia.org/wiki/Albion_Football_Club"
+      - "https://www.wikidata.org/wiki/Q568435"
+    review_status: draft
+
+  - slug: montevideo-city-torque
+    names:
+      official: Montevideo City Torque
+      short: Montevideo City Torque
+      abbreviation: MCT
+    api_sports:
+      team_id: 2365
+      match: { name: "Atletico Torque", country: "Uruguay" }
+    founded: null
+    city: Montevideo
+    region: Montevideo
+    colors: [celeste, blanco]
+    nicknames: [Los Ciudadanos]
+    sources:
+      - "https://es.wikipedia.org/wiki/Montevideo_City_Torque"
+    review_status: draft
+
+  - slug: boston-river
+    names:
+      official: Club Atlético Boston River
+      short: Boston River
+      abbreviation: BOS
+    api_sports:
+      team_id: 2361
+      match: { name: "Boston River", country: "Uruguay" }
+    founded: 1939-02-20
+    city: Montevideo
+    region: Montevideo
+    colors: [rojo, blanco, verde]
+    nicknames: [El Sastre]
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Boston_River"
+      - "https://en.wikipedia.org/wiki/Boston_River"
+      - "https://pt.wikipedia.org/wiki/Boston_River"
+      - "https://www.wikidata.org/wiki/Q1022910"
+    review_status: draft
+
+  - slug: central-espanol
+    names:
+      official: Central Español Fútbol Club
+      short: Central Español
+      abbreviation: CEN
+    api_sports:
+      team_id: 2368
+      match: { name: "Central Espanol", country: "Uruguay" }
+    founded: null
+    city: Montevideo
+    region: Montevideo
+    colors: [rojo, azul, blanco]
+    nicknames: [El Palermitano]
+    stadium:
+      name: Estadio Parque Palermo
+      city: Montevideo
+    sources:
+      - "https://es.wikipedia.org/wiki/Central_Espa%C3%B1ol_F%C3%BAtbol_Club"
+      - "https://en.wikipedia.org/wiki/Central_Espa%C3%B1ol"
+      - "https://pt.wikipedia.org/wiki/Central_Espa%C3%B1ol_F%C3%BAtbol_Club"
+      - "https://www.wikidata.org/wiki/Q1053786"
+    review_status: draft
+
+  - slug: cerro-uy
+    names:
+      official: Club Atlético Cerro
+      short: Cerro
+      abbreviation: CER
+    api_sports:
+      team_id: 2362
+      match: { name: "Cerro", country: "Uruguay" }
+    founded: 1922-12-01
+    city: Montevideo
+    region: Montevideo
+    colors: [celeste, blanco]
+    nicknames: [El Villero]
+    stadium:
+      name: Estadio Luis Tróccoli
+      city: Montevideo
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Cerro"
+      - "https://en.wikipedia.org/wiki/C.A._Cerro"
+      - "https://pt.wikipedia.org/wiki/Club_Atl%C3%A9tico_Cerro"
+      - "https://www.wikidata.org/wiki/Q719344"
+    review_status: draft
+
+  - slug: cerro-largo
+    names:
+      official: Cerro Largo Fútbol Club
+      short: Cerro Largo
+      abbreviation: CLA
+    api_sports:
+      team_id: 2369
+      match: { name: "Cerro Largo", country: "Uruguay" }
+    founded: null
+    city: Melo
+    region: Cerro Largo
+    colors: [azul, blanco]
+    nicknames: [Los Arachanes]
+    stadium:
+      name: Estadio Arquitecto Antonio Eleuterio Ubilla
+      city: Melo
+    sources:
+      - "https://es.wikipedia.org/wiki/Cerro_Largo_F%C3%BAtbol_Club"
+      - "https://en.wikipedia.org/wiki/Cerro_Largo_F.C."
+      - "https://pt.wikipedia.org/wiki/Cerro_Largo_F%C3%BAtbol_Club"
+      - "https://www.wikidata.org/wiki/Q1055895"
+    review_status: draft
+
+  - slug: deportivo-maldonado
+    names:
+      official: Club Deportivo Maldonado
+      short: Deportivo Maldonado
+      abbreviation: DMA
+    api_sports:
+      team_id: 2370
+      match: { name: "Deportivo Maldonado", country: "Uruguay" }
+    founded: 1928-08-25
+    city: Maldonado
+    region: Maldonado
+    colors: [rojo, verde]
+    nicknames: [Maldonado]
+    stadium:
+      name: Estadio Domingo Burgueño Miguel
+      city: Maldonado
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Deportivo_Maldonado"
+      - "https://en.wikipedia.org/wiki/Deportivo_Maldonado"
+      - "https://pt.wikipedia.org/wiki/Club_Deportivo_Maldonado"
+      - "https://www.wikidata.org/wiki/Q1023199"
+    review_status: draft
+
+  - slug: juventud-las-piedras
+    names:
+      official: Club Atlético Juventud de Las Piedras
+      short: Juventud de Las Piedras
+      abbreviation: JUV
+    api_sports:
+      team_id: 2353
+      match: { name: "Juventud", country: "Uruguay" }
+    founded: 1935-12-24
+    city: Las Piedras
+    region: Canelones
+    colors: [azul, blanco]
+    nicknames: [La Juve]
+    stadium:
+      name: Estadio Parque Artigas
+      city: Las Piedras
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Juventud_%28Las_Piedras%29"
+      - "https://en.wikipedia.org/wiki/Juventud_de_Las_Piedras"
+      - "https://pt.wikipedia.org/wiki/Club_Atl%C3%A9tico_Juventud_%28Uruguai%29"
+      - "https://www.wikidata.org/wiki/Q217644"
+    review_status: draft
+
+  - slug: progreso
+    names:
+      official: Club Atlético Progreso
+      short: Progreso
+      abbreviation: PRO
+    api_sports:
+      team_id: 2363
+      match: { name: "Progreso", country: "Uruguay" }
+    founded: null
+    city: Montevideo
+    region: Montevideo
+    colors: [rojo, amarillo]
+    nicknames: [El Gaucho del Pantanoso]
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Progreso"
+    review_status: draft
+
+  - slug: racing-montevideo
+    names:
+      official: Racing Club de Montevideo
+      short: Racing
+      abbreviation: RAC
+    api_sports:
+      team_id: 2359
+      match: { name: "Racing Montevideo", country: "Uruguay" }
+    founded: null
+    city: Montevideo
+    region: Montevideo
+    colors: [verde, blanco]
+    nicknames: [La Escuelita]
+    stadium:
+      name: Estadio Parque Osvaldo Roberto
+      city: Montevideo
+    sources:
+      - "https://es.wikipedia.org/wiki/Racing_Club_de_Montevideo"
+      - "https://en.wikipedia.org/wiki/Racing_Club_de_Montevideo"
+      - "https://pt.wikipedia.org/wiki/Racing_Club_de_Montevideo"
+      - "https://www.wikidata.org/wiki/Q1417183"
+    review_status: draft
