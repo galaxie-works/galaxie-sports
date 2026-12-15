@@ -77,14 +77,24 @@ print(json.dumps({"ok": True, "alerts": [x["labels"] for x in a if x.get("state"
   exit 0
 fi
 
+# A cópia completa fica aqui na VPS, em diagnosticos/ (só quem tem ssh root lê); o workflow manda à issue pública
+# só as duas primeiras seções e não guarda artefato, porque artefato de repositório público qualquer conta baixa (#2227).
+# Guarda as 30 últimas.
+mkdir -p diagnosticos
+COPIA="diagnosticos/$(date -u +%Y%m%dT%H%M%SZ)-${ALERT}.txt"
+ls -1t diagnosticos/*.txt 2>/dev/null | tail -n +30 | xargs -r rm -f
+exec > >(tee "$COPIA") 2>&1
+
 echo "Diagnóstico de \"$ALERT\"${REST:+ ($REST)} em $(date -u +%FT%TZ) · versão $(sed -n 's/^\(DEPLOY_SHA\|IMAGE_TAG\)=//p' .env | head -n 1 | cut -c1-8)"
+echo "cópia completa na VPS: $(pwd)/$COPIA"
 
 section "Alertas disparando agora (Prometheus)"
 obs exec -T prometheus wget -qO- http://localhost:9090/api/v1/alerts 2>/dev/null |
   python3 -c 'import json,sys
 a=[x for x in json.load(sys.stdin)["data"]["alerts"] if x["state"]=="firing"]
 for x in a[:20]:
-  l=x["labels"]; extra={k:v for k,v in l.items() if k not in ("alertname","severity")}
+  # instance e job ficam de fora, como no prom(): são host:porta e nome interno, e o resumo vai para a issue pública
+  l=x["labels"]; extra={k:v for k,v in l.items() if k not in ("alertname","severity","instance","job","service")}
   print("  ", l.get("alertname"), l.get("severity",""), extra or "", "desde", x.get("activeAt","")[:16])
 if not a: print("   nenhum")'
 
