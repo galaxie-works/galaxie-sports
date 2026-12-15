@@ -319,8 +319,11 @@ export class ApiSportsClient {
     }
   }
 
-  /** Percorre todas as páginas (cada página é uma requisição na cota). */
-  async getAllPages<T = unknown>(req: CallRequest): Promise<CallResult<T[]>[]> {
+  /**
+   * Percorre as páginas (cada página é uma requisição na cota), até `maxPages` (padrão 50): um `paging.total`
+   * errado ou enorme não pode gastar a cota do dia num pedido só.
+   */
+  async getAllPages<T = unknown>(req: CallRequest, maxPages = 50): Promise<CallResult<T[]>[]> {
     const pages: CallResult<T[]>[] = [];
     let page = 1;
     for (;;) {
@@ -328,6 +331,10 @@ export class ApiSportsClient {
       pages.push(result);
       const total = result.envelope.paging?.total ?? 1;
       if (page >= total) return pages;
+      if (page >= maxPages)
+        throw new Error(
+          `${req.endpoint}: paginação passou de ${maxPages} páginas (total informado ${total})`,
+        );
       page += 1;
     }
   }
