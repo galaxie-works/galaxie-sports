@@ -371,9 +371,10 @@ describe('normalização raw → core (futebol)', () => {
   });
 
   it('incremental só olha os hashes que ganharam linha depois do cursor (#2024)', async () => {
-    const [{ max }] = await db.execute<{ max: number }>(
+    const [row] = await db.execute<{ max: number }>(
       sql`select max(id)::int as max from raw.api_response`,
     );
+    const max = row!.max;
     const scope = { provider: 'api-sports', sport: 'football', endpoints: ['/fixtures'] };
     expect(await latestSuccessfulResponses(db, { ...scope, afterId: max })).toHaveLength(0);
     // a mesma requisição coletada de novo volta; uma resposta com erro depois do cursor não volta
