@@ -1422,6 +1422,13 @@
       "when": 1797005926839,
       "tag": "0288_canal_ids_externos",
       "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1797363236315,
+      "tag": "0290_change_feed_dedupe",
+      "breakpoints": true
     }
   ]
 }
