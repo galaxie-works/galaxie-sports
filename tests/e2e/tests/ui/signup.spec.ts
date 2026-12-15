@@ -12,6 +12,7 @@
 import { createDb, closeDb } from '@galaxie/db';
 import { writeRuntimeSetting } from '@galaxie/db/runtime-settings';
 import { expect, test, type Page } from '@playwright/test';
+import postgres from 'postgres';
 
 import { API_URL, MAILPIT_URL, seeded } from '../../src/env.ts';
 import { mailboxIds, otpFrom, waitForMail } from '../../src/mailpit.ts';
@@ -187,6 +188,46 @@ test.describe('autoatendimento ligado', () => {
       headers: { 'x-galaxie-key': testKey },
     });
     expect(competitions.status()).toBe(200);
+  });
+
+  test('#2115: outro e-mail do domínio que já está em trial recebe resposta genérica, sem o nome da organização', async ({
+    page,
+  }) => {
+    test.skip(!testKey, 'depende do cadastro do teste anterior');
+    await page.goto('/signup');
+    await page.getByLabel('Seu nome').fill('Colega Cadastro E2E');
+    await page.getByLabel('E-mail de trabalho').fill(`colega-${run}@${domain}`);
+    await page.getByRole('button', { name: 'Criar conta' }).click();
+    await expect(
+      page.getByText('Sua empresa já tem uma conta na Galaxie Sports.', { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByText(`Organização ${run}`)).toHaveCount(0);
+  });
+
+  test('#2115: o sexto cadastro novo do mesmo IP na hora é recusado antes de criar o usuário', async ({
+    page,
+  }) => {
+    // usuários da demo ficam no schema demo_auth. Um domínio de empresa por tentativa: só o teto por IP (5 na hora) conta. O Better Auth também limita o envio
+    // do código (3 por minuto por IP) e responde com o mesmo texto, mas depois do createUser: o banco separa os dois
+    const emails = Array.from({ length: 6 }, (_, i) => `limite-${i}@limite-${hex()}.test`);
+    for (const [i, email] of emails.entries()) {
+      await page.goto('/signup');
+      await page.getByLabel('Seu nome').fill(`Teto ${i + 1}`);
+      await page.getByLabel('E-mail de trabalho').fill(email);
+      await page.getByRole('button', { name: 'Criar conta' }).click();
+      const limited = page.getByText('Muitas tentativas em pouco tempo.', { exact: false });
+      if (i < 5) await expect(page.getByLabel('Código de acesso').or(limited).first()).toBeVisible();
+      else await expect(limited).toBeVisible();
+    }
+    const sql = postgres(seeded('E2E_DATABASE_URL'), { max: 1, onnotice: () => {} });
+    try {
+      const rows = await sql<
+        { email: string }[]
+      >`select lower(email) as email from demo_auth."user" where lower(email) in ${sql(emails)}`;
+      expect(rows.map((r) => r.email).sort()).toEqual(emails.slice(0, 5).sort());
+    } finally {
+      await sql.end();
+    }
   });
 
   // O comando que a tela "Tudo pronto" manda copiar usa `Authorization: Bearer` e a API responde 401 (#1661).
