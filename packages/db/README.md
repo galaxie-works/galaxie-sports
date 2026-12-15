@@ -32,7 +32,7 @@ papel. Detalhes e passo a passo: [runbook](../../docs/runbooks/papeis-do-banco.m
 | `galaxie_agents` | `DB_URL_AGENTS` | todos | `enrich`, `semantic`, `ops`, `core.asset`, `api.tenant_channel_list` | 25 |
 | `galaxie_live` | `DB_URL_LIVE` | `core`, `ops`, `raw`, `semantic` | `core`, `raw.api_response`, `ops.change_feed`, `ops.job_run`, `ops.sync_cursor`, `ops.quota_*` | 36 |
 | `galaxie_backup` | `DB_URL_BACKUP` | tudo | `ops.job_run` (`CREATEDB` para o ensaio de restauração) | 6 |
-| `galaxie_diag` | `DB_URL_DIAG` (sem URL: sem login; o `diagnostico.sh` entra como dono e faz `set role`) | `ops`, `core` e `pg_monitor` | nada | 3 |
+| `galaxie_diag` | nenhuma (não defina `DB_URL_DIAG`: o papel fica sem login; o `diagnostico.sh` entra como dono e faz `set role`) | `ops`, `core` e `pg_monitor` | nada | (sem login) |
 
 Tempos por perfil de conexão (`createDb({ profile })`): `api` 10 s de consulta, `live` 30 s, `job` 10 min, `migrate` sem
 teto de consulta.

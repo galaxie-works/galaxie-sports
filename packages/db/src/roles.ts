@@ -385,7 +385,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
   // cria/apaga o banco do ensaio de restauração (CREATEDB)
   backup: { read: [], write: ['ops.job_run'] },
   // diagnóstico de alerta (infra/vps-telemetry/diagnostico.sh, #2271): só leitura em `ops` e `core` (execuções de
-  // jobs, cursores, ajustes, jogos) e pg_monitor para pg_stat_activity e pg_locks; sem URL, então sem login: o script
+  // jobs, cursores, ajustes, jogos) e pg_monitor (query e state das sessões alheias em pg_stat_activity); sem URL,
+  // então sem login (o limite de conexões abaixo só valeria com login; fica pelo padrão da matriz): o script
   // entra como dono e faz `set role` para cá, e assim nenhuma consulta do diagnóstico roda como superusuário
   diag: { read: ['ops', 'core'], write: [] },
 };

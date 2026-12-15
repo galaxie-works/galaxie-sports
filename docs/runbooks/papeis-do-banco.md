@@ -14,7 +14,7 @@ Leitura larga, escrita estreita. `schema.tabela` limita a escrita àquela tabela
 | `galaxie_agents` | todos | `enrich`, `semantic`, `ops`, `core.asset`, `api.tenant_channel_list` | 25 |
 | `galaxie_live` | `core`, `ops`, `raw`, `semantic` | `core`, `raw.api_response`, `ops.change_feed`, `ops.job_run`, `ops.sync_cursor`, `ops.quota_ledger`, `ops.quota_snapshot`, `ops.quota_budget` | 45 |
 | `galaxie_backup` | tudo (`pg_read_all_data`) | `ops.job_run`; tem `CREATEDB` para o ensaio de restauração | 6 |
-| `galaxie_diag` | `ops` e `core`, mais `pg_monitor` (`pg_stat_activity`, `pg_locks`) | nada; sem login (o `diagnostico.sh` entra como dono e faz `set role galaxie_diag`, #2271) | 3 |
+| `galaxie_diag` | `ops` e `core`, mais `pg_monitor` (`query` e `state` das outras sessões em `pg_stat_activity`) | nada; sem login (o `diagnostico.sh` entra como dono e faz `set role galaxie_diag`, #2271) | (sem login, não se aplica) |
 
 ### Cosmos AI: escrita tabela por tabela (#1064)
 
