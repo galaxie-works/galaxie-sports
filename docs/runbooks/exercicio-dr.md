@@ -16,7 +16,7 @@ rollback) está em [infra/backup/README.md](../../infra/backup/README.md).
 |---|---|---|
 | RPO (perda máxima de dados) | 24 h | Dump diário (no NAS, a partir da réplica; até 11/2026, `BACKUP_TIME` 03:30 UTC na VPS). Perdida só a VPS, a réplica no NAS fica segundos atrás; o RPO de 24 h vale para erro que a réplica copia (um `DELETE` errado). O `raw` perdido pode ser rebuscado no fornecedor, mas custa cota |
 | RTO (tempo até a API voltar) | 2 h | Do incidente declarado à API respondendo `/health/db` com o banco restaurado (inclui baixar o dump do NAS ou subir uma VPS nova) |
-| Ensaio de restauração | Mensal, automático | `restore-drill.sh` no dia 1 (abaixo); o CI roda o ciclo completo em banco descartável (`infra/backup/e2e-test.sh`) |
+| Ensaio de restauração | Mensal, automático | No NAS: `drill.sh` da stack `nas-replica`, dia 2 (abaixo, "Ensaio no NAS"); o `restore-drill.sh` da VPS deve ficar desligado (`RESTORE_DRILL_DAY=off` no `.env` da VPS; o padrão do compose ainda é o dia 1) porque o disco dela não cabe 2x o banco (#2297); o CI roda o ciclo completo em banco descartável (`infra/backup/e2e-test.sh`) |
 | Exercício completo | Trimestral, manual | Roteiro abaixo, com a API subindo sobre o banco restaurado |
 
 ## Política de retenção (3-2-1, avô-pai-filho)

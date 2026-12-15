@@ -56,6 +56,7 @@ import {
   type ChatRoomState,
 } from '@galaxie/engage';
 import type { TenantContext } from '../auth/authenticator.js';
+import { assertLiveKey } from '../auth/live-key.js';
 import { ProblemError, problems } from '../errors.js';
 import { parseInput } from '../util.js';
 import { EDGE_TTL_HEADER } from '../cache/edge.js';
@@ -521,6 +522,8 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
 
   app.patch('/v1/chat/rooms/:fixtureId', { config: MODULE }, async (request, reply) => {
     const tenant = secretTenant(request);
+    // a sala é a do jogo no ar: chave de teste não congela nem ajusta (#2015)
+    assertLiveKey(tenant);
     const { fixtureId } = parseInput(ChatRoomParams, request.params);
     const body = parseInput(ChatRoomPatchBody, request.body);
     const before = await loadRoom(tenant.tenantId, fixtureId);
@@ -1197,6 +1200,7 @@ export async function chatRoutes(app: FastifyInstance, deps: ChatRoutesDeps): Pr
     if (!tenant.modules.includes('live_chat')) throw problems.moduleNotInPlan('live_chat');
     reply.header('cache-control', 'no-store');
     if (request.method === 'PUT') {
+      assertLiveKey(tenant); // o padrão vale para as salas no ar (#2015)
       const body = parseInput(ChatConfigBody, request.body);
       await writeTenantConfig(db(), tenant.tenantId, body, `tenant:${tenant.keyPrefix}`);
     }

@@ -20,6 +20,7 @@ import { generateAdminKey, hashAdminKey } from '../src/admin/guard.js';
 import { loadPlans } from '../src/admin/plans.js';
 import { FanTokenSigner } from '../src/engage/fan-token.js';
 import { ChatSettings } from '../src/chat/settings.js';
+import { createApiKey } from '../src/auth/admin.js';
 import { buildServer } from '../src/server.js';
 
 const adminUrl = process.env.DATABASE_URL;
@@ -431,6 +432,32 @@ describe('Chat ao vivo: salas (#959)', () => {
     expect((await room(t.key, fixture)).json().data.state).toBe('open');
     expect((await send(f.token, fixture, 'agora')).statusCode).toBe(201);
     expect((await send(f.token, fixture, 'sem modo lento')).statusCode).toBe(201);
+  });
+
+  it('chave de teste lê a sala e o padrão, mas não muda nenhum dos dois (#2015)', async () => {
+    clock = Date.now();
+    const t = await tenantKey('chat-chave-teste', ['core_data', 'live_chat']);
+    const testKey = (await createApiKey(db, t.id, { env: 'test' })).key;
+    const fixture = await game(5);
+    const headers = { 'x-galaxie-key': testKey };
+    expect((await room(testKey, fixture)).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/v1/chat/config', headers })).statusCode).toBe(200);
+    const cfg = await app.inject({
+      method: 'PUT',
+      url: '/v1/chat/config',
+      headers,
+      payload: { slowModeSeconds: 0 },
+    });
+    expect(cfg.statusCode).toBe(403);
+    expect(cfg.json().code).toBe('LIVE_KEY_REQUIRED');
+    const frozen = await app.inject({
+      method: 'PATCH',
+      url: `/v1/chat/rooms/${fixture}`,
+      headers,
+      payload: { state: 'frozen' },
+    });
+    expect(frozen.statusCode).toBe(403);
+    expect(frozen.json().code).toBe('LIVE_KEY_REQUIRED');
   });
 
   it('apagamento automático: mensagem com o relógio vencido sai e desafixa a sala', async () => {

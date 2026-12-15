@@ -258,7 +258,7 @@ rollback_help() {
   local o="${OLD:0:7}" live_flag=""
   [ "${SCALE:-1}" != 0 ] || live_flag=" --scale live=0"
   if [[ "$MIG_BEFORE" =~ ^[0-9]+$ && "$MIG_AFTER" =~ ^[0-9]+$ && "$MIG_AFTER" = "$MIG_BEFORE" ]]; then
-    echo "FAIL  voltar para ${o}: ssh $VPS '$CD && cp $CF.bak-$o $CF && cp .env.bak-$BAK_SUFFIX$o .env && $DC up -d --remove-orphans --scale ingestor=${SCALE:-1}$live_flag'"
+    echo "FAIL  voltar para ${o}: ssh \"\$VPS\" '$CD && cp $CF.bak-$o $CF && cp .env.bak-$BAK_SUFFIX$o .env && $DC up -d --remove-orphans --scale ingestor=${SCALE:-1}$live_flag'"
     echo "FAIL  ou rode o workflow Deploy com sha=${OLD} (as imagens dele seguem no GHCR)"
   else
     if [[ "$MIG_BEFORE" =~ ^[0-9]+$ && "$MIG_AFTER" =~ ^[0-9]+$ ]]; then
@@ -267,10 +267,10 @@ rollback_help() {
       echo "FAIL  não deu para contar as migrations aplicadas (antes: '${MIG_BEFORE}', depois: '${MIG_AFTER}'): confira drizzle.__drizzle_migrations antes de voltar a imagem para ${o}"
     fi
     echo "FAIL  prefira corrigir para frente (deploy de um fix); voltar exige restaurar também o banco (infra/backup/restore.sh), perdendo o que foi gravado depois do dump"
-    [ -z "$PRE_DUMP" ] || echo "FAIL  dump de antes do migrate: ssh $VPS 'cd $DIR && $DADOS_DC exec backup restore.sh --yes $PRE_DUMP' (com API e ingestor parados)"
+    [ -z "$PRE_DUMP" ] || echo "FAIL  dump de antes do migrate: ssh \"\$VPS\" 'cd $DIR && $DADOS_DC exec backup restore.sh --yes $PRE_DUMP' (com API e ingestor parados)"
     [ -z "$NAS_DUMP" ] || echo "FAIL  prova de backup aceita antes do migrate: $NAS_DUMP. Dump no NAS: copie-o com o .sha256 para o volume backups da VPS e rode restore.sh --yes <arquivo> (docs/runbooks/replica-no-nas.md › Restaurar)"
   fi
-  echo "FAIL  conferir: ssh $VPS 'cd $DIR && $DC ps -a && $DC logs --tail 50'"
+  echo "FAIL  conferir: ssh \"\$VPS\" 'cd $DIR && $DC ps -a && $DC logs --tail 50'"
 }
 
 on_exit() {
@@ -282,14 +282,14 @@ on_exit() {
   # candidato que ficou no ar (job cancelado no meio do smoke)
   if [ -n "$CAND_UP" ]; then
     ssh -o ConnectTimeout=20 "$VPS" "cd $DIR && bash -s -- down ${CAND_LIST:-}" < "$HERE/candidate.sh" ||
-      echo "WARN  candidato não foi removido; confira: ssh $VPS 'cd $DIR && docker compose --profile candidate ps -a'"
+      echo "WARN  candidato não foi removido; confira: ssh \"\$VPS\" 'cd $DIR && docker compose --profile candidate ps -a'"
   fi
   # sem nunca ter falado com a VPS (SSH fora do ar), não há o que limpar lá
   [ -n "$VPS_REACHED" ] || return 0
   # credencial, trava, .env da versão nova (tem os segredos) e o smoke copiado: saem mesmo com o job cancelado (o
   # runner manda INT/TERM antes de matar)
   ssh -o ConnectTimeout=20 "$VPS" "rm -rf $CFG $DIR/.env.next $DIR/.smoke-$RUN_ID.mjs; if [ \"\$(cut -d' ' -f1 $LOCK/owner 2>/dev/null)\" = '$LOCK_ID' ]; then rm -rf $LOCK; fi" ||
-    echo "WARN  limpeza na VPS não rodou; confira: ssh $VPS 'ls -d $CFG $LOCK'"
+    echo "WARN  limpeza na VPS não rodou; confira: ssh \"\$VPS\" 'ls -d $CFG $LOCK'"
 }
 trap on_exit EXIT
 trap 'exit 143' TERM
@@ -335,7 +335,7 @@ case "$lock" in
   tomada*) echo "WARN  trava da VPS com mais de $LOCK_STALE_MIN min tomada (era: ${lock#tomada })" ;;
   *)
     echo "FAIL  outro deploy em andamento na VPS: ${lock:-(trava disputada agora)}"
-    echo "FAIL  espere ele terminar e rode o workflow de novo. Se ele morreu: confira ssh $VPS 'cd $DIR && docker compose ps -a' e libere com ssh $VPS 'rm -rf $LOCK'"
+    echo "FAIL  espere ele terminar e rode o workflow de novo. Se ele morreu: confira ssh \"\$VPS\" 'cd $DIR && docker compose ps -a' e libere com ssh \"\$VPS\" 'rm -rf $LOCK'"
     exit 1
     ;;
 esac
@@ -672,7 +672,7 @@ swap_group() {
       RETIRED["$*"]+="$gone "
       unset "GONE[$gone]"
     else
-      echo "WARN  $gone saiu do compose e não foi tirado do ar; confira: ssh $VPS 'cd $DIR && docker ps -a | grep $gone'"
+      echo "WARN  $gone saiu do compose e não foi tirado do ar; confira: ssh \"\$VPS\" 'cd $DIR && docker ps -a | grep $gone'"
     fi
   done
 }
@@ -688,7 +688,7 @@ drop_orphan_live() {
     && ids=\$(docker ps -aq --filter label=com.docker.compose.project=\$p --filter label=com.docker.compose.service=live) \
     && if [ -n \"\$ids\" ]; then docker stop -t 40 \$ids >/dev/null && docker rm \$ids >/dev/null \
       && echo 'live: removido (a versão publicada roda o ao vivo no ingestor)'; fi; fi" ||
-    echo "WARN  não deu para remover o live que sobrou; confira: ssh $VPS 'cd $DIR && docker ps --filter label=com.docker.compose.service=live'"
+    echo "WARN  não deu para remover o live que sobrou; confira: ssh \"\$VPS\" 'cd $DIR && docker ps --filter label=com.docker.compose.service=live'"
 }
 
 # Volta só os serviços em TOUCHED para o compose.yml e o .env de antes, e a tag do grupo no .env (quem não tem imagem

@@ -108,7 +108,7 @@ rollback_help() {
   local o="${OLD:0:7}" live_flag=""
   [ "${SCALE:-1}" != 0 ] || live_flag=" --scale live=0"
   if [[ "$MIG_BEFORE" =~ ^[0-9]+$ && "$MIG_AFTER" =~ ^[0-9]+$ && "$MIG_AFTER" = "$MIG_BEFORE" ]]; then
-    echo "FAIL  voltar para ${o}: ssh $VPS '$CD && cp compose.yml.bak-$o compose.yml && cp .env.bak-$o .env && docker compose up -d --remove-orphans --scale ingestor=${SCALE:-1}$live_flag'"
+    echo "FAIL  voltar para ${o}: ssh \"\$VPS\" '$CD && cp compose.yml.bak-$o compose.yml && cp .env.bak-$o .env && docker compose up -d --remove-orphans --scale ingestor=${SCALE:-1}$live_flag'"
   else
     if [[ "$MIG_BEFORE" =~ ^[0-9]+$ && "$MIG_AFTER" =~ ^[0-9]+$ ]]; then
       echo "FAIL  $((MIG_AFTER - MIG_BEFORE)) migration(s) nova(s) já aplicada(s): não volte só a imagem para ${o} (o código antigo pode quebrar com o schema novo)"
@@ -116,9 +116,9 @@ rollback_help() {
       echo "FAIL  não deu para contar as migrations aplicadas (antes: '${MIG_BEFORE}', depois: '${MIG_AFTER}'): confira drizzle.__drizzle_migrations antes de voltar a imagem para ${o}"
     fi
     echo "FAIL  prefira corrigir para frente (deploy de um fix); voltar exige restaurar também o banco (infra/backup/restore.sh), perdendo o que foi gravado depois do dump"
-    [ -z "$PRE_DUMP" ] || echo "FAIL  dump de antes do migrate: ssh $VPS 'cd $DIR && docker compose -f compose.dados.yml exec backup restore.sh --yes $PRE_DUMP' (com API e ingestor parados)"
+    [ -z "$PRE_DUMP" ] || echo "FAIL  dump de antes do migrate: ssh \"\$VPS\" 'cd $DIR && docker compose -f compose.dados.yml exec backup restore.sh --yes $PRE_DUMP' (com API e ingestor parados)"
   fi
-  echo "FAIL  conferir: ssh $VPS 'cd $DIR && docker compose ps -a && docker compose logs --tail 50 migrate api'"
+  echo "FAIL  conferir: ssh \"\$VPS\" 'cd $DIR && docker compose ps -a && docker compose logs --tail 50 migrate api'"
 }
 
 on_exit() {
@@ -130,7 +130,7 @@ on_exit() {
   if [ -n "$LOCKED" ]; then
     ssh -o ConnectTimeout=20 "$VPS" \
       "rm -f $DIR/.env.next; if [ \"\$(cut -d' ' -f1 $LOCK/owner 2>/dev/null)\" = '$LOCK_ID' ]; then rm -rf $LOCK; fi" ||
-      echo "WARN  trava da VPS não liberada; libere com: ssh $VPS 'rm -rf $LOCK'"
+      echo "WARN  trava da VPS não liberada; libere com: ssh \"\$VPS\" 'rm -rf $LOCK'"
   fi
   if [ -n "$WT" ]; then git -C "$ROOT" worktree remove --force "$WT" >/dev/null 2>&1 || true; fi
 }
@@ -279,7 +279,7 @@ case "$lock" in
   tomada*) echo "WARN  trava da VPS com mais de $LOCK_STALE_MIN min tomada (era: ${lock#tomada })" ;;
   *)
     echo "FAIL  outro deploy em andamento na VPS: ${lock:-(trava disputada agora)}"
-    echo "FAIL  espere ele terminar. Se ele morreu: confira ssh $VPS 'cd $DIR && docker compose ps -a' e libere com ssh $VPS 'rm -rf $LOCK'"
+    echo "FAIL  espere ele terminar. Se ele morreu: confira ssh \"\$VPS\" 'cd $DIR && docker compose ps -a' e libere com ssh \"\$VPS\" 'rm -rf $LOCK'"
     exit 1
     ;;
 esac
@@ -458,7 +458,7 @@ lr_not_built() {
     echo "WARN  lineup-render: $why e não há $image na VPS: o perfil render NÃO sobe (sem imagem anterior e sem" \
       "credencial do GHCR na VPS). Fallback: imagem oficial com npx (infra/vps-telemetry/README.md, lineup-render)"
   fi
-  echo "WARN  para construir à mão: tar -C infra/lineup-render -c . | ssh $VPS 'docker build --label $TREE_LABEL=$3 -t $image -'"
+  echo "WARN  para construir à mão: tar -C infra/lineup-render -c . | ssh \"\$VPS\" 'docker build --label $TREE_LABEL=$3 -t $image -'"
 }
 lr_build() {
   local tree version image

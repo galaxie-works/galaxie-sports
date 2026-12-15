@@ -58,7 +58,11 @@ O CI cobra isso (`pnpm lint:deps`): o PR que viola é reprovado com o nome da re
 3. **Testes**: unitários ao lado do código (`*.test.ts`); integração em `test/` criando um banco descartável a partir de `DATABASE_URL` (ver `packages/db/test`). Sem `.env` (ex.: worktrees), exporte `DATABASE_URL=postgres://galaxie:galaxie@localhost:5433/galaxie_sports`.
 4. **Idioma**: código e identificadores em inglês; comentários, docs, mensagens de CLI e de erro voltadas a pessoas em **português**.
 5. **Neutralidade**: nenhuma marca de cliente, operadora ou fornecedor interno em código, dados, docs, issues ou commits.
-6. **Privacidade**: nunca envie e-mail ou dado pessoal em requisições externas (User-Agent genérico, ex.: `galaxie-sports/0.1`).
+6. **Privacidade**: nunca envie e-mail ou dado pessoal em requisições externas (User-Agent genérico, ex.: `galaxie-sports/0.1`). Exceções registradas, só com o mínimo que o serviço precisa e só para o serviço que a própria pessoa pediu:
+   - **Processador de pagamento** (Stripe): o e-mail de cobrança da organização, ou o de quem compra, vai no cliente (`ensureStripeCustomer`, `packages/billing`) e no Checkout de créditos da Cosmos (`customer_email`, `packages/cosmos/src/stripe.ts`), para o recibo e para achar o pagamento. Nada além de nome, e-mail e os ids internos em `metadata`.
+   - **Envio de e-mail transacional** (SMTP): o endereço de quem recebe o convite, o aviso ou o boas-vindas.
+
+   Fonte de dados, raspagem, busca, telemetria e provedor de IA não entram nessa lista. Nova exceção só com registro aqui, no mesmo PR.
 7. **Segredos**: só em `.env` (ignorado pelo Git). Nunca commite chaves.
 8. **Commits**: mensagem em português, convencional (`feat(escopo): ...`), com `Closes #N` quando fechar issue.
 9. **Contrato da API**: mudou `packages/contracts`? O check "contrato OpenAPI" falha com quebra do `/v1` (docs/05 §8); quebra de propósito leva o rótulo `quebra-de-contrato`.

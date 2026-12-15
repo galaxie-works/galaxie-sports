@@ -8,6 +8,7 @@ import { withStaffAudit } from '@/lib/client/staff';
 import type { BrandVoice } from '@galaxie/cosmos';
 
 import { readClientContext } from '@/lib/client/session';
+import { revalidateCosmos } from '@/lib/cosmos/revalidate';
 import { isUuid } from '@/lib/client/tenants';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
@@ -52,6 +53,7 @@ export const saveBrandVoiceAction = withStaffAudit(
     const [ctx, T] = await Promise.all([readClientContext(), texts()]);
     if (!ctx?.tenant) return { ok: false, error: T.unauthorized };
     const r = await saveTenantBrandVoice(ctx, input);
+    if (r.ok) revalidateCosmos();
     return r.ok ? r : { ok: false, error: message(T, r.error) };
   },
 );

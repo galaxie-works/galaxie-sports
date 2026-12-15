@@ -154,7 +154,13 @@ export class ConfirmedChannels {
   }
 }
 
-/** Lista confirmada de cada tenant, memoizada (60 s; invalidada quando o próprio tenant muda a lista). */
+/**
+ * Lista confirmada de cada tenant, memoizada por processo por até 60 s. O teto é o TTL: a confirmação pelo portal
+ * (apps/demo) não alcança esta memória, e com mais de uma réplica da API a outra cópia também só vê a mudança no
+ * vencimento. `invalidate` só adianta a troca no processo que recebeu a escrita pela API. Hoje a API roda num
+ * processo só (docs/politica-de-chaves.md §4); se passar a ter réplicas e 60 s ficar longo, a troca vira pub/sub
+ * no Valkey (#2015). O cache de resposta não guarda a versão velha além disso: o `vary` usa o `confirmedAt` lido aqui.
+ */
 export class ClientChannelLists {
   private readonly memo = new Map<string, { value: ConfirmedChannels | null; expiresAt: number }>();
 

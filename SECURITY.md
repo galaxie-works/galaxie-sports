@@ -106,8 +106,9 @@ Notas para a implementação dos webhooks (docs/05 §5, issue #35):
   demo também recebe a KEK, mas só para **cifrar** no cadastro e na rotação pelo painel do cliente
   (`/client/webhooks`, `@galaxie/db/webhooks`): nenhuma tela nem ação lê um segredo gravado.
   - **Sem KEK**: `webhook create` é recusado (nunca grava texto puro); o worker registra um aviso ao subir e as
-    entregas de segredos cifrados falham como tentativa com erro `WebhookSecretError` (retentativas → DLQ;
-    `webhook replay` depois de corrigir). KEK errada ou ausente da lista tem o mesmo efeito.
+    entregas de segredos cifrados falham como tentativa com erro `WebhookSecretError: secret_unavailable` (retentativas →
+    DLQ; `webhook replay` depois de corrigir). O `last_error` não leva a causa (o cliente o lê): ela fica no log do
+    worker, `webhooks: segredo do endpoint não abre`. KEK errada ou ausente da lista tem o mesmo efeito.
   - **Legado** (endpoints cadastrados antes da cifra, `whsec_...` em texto puro): o worker continua lendo e
     assinando como antes, com ou sem KEK. Migração no deploy: defina a KEK no ambiente do worker e da CLI,
     publique a versão nova e rode `pnpm --filter @galaxie/api webhook seal-secrets` (idempotente; troca cada
