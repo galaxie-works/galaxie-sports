@@ -5,7 +5,7 @@
  * navegador: cada consulta filtra pelo tenant, então um id de outro cliente não acha nada.
  */
 import type { SponsorInput, SponsorIssue } from '@galaxie/engage';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { isStaffRole } from '@/lib/auth/roles';
 import { can } from '@/lib/client/permissions';
@@ -84,7 +84,7 @@ export const saveSponsorAction = withStaffAudit(
     } catch (err) {
       return failure(err, c.t);
     }
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );
@@ -107,7 +107,7 @@ export const archiveSponsorAction = withStaffAudit(
     } catch (err) {
       return failure(err, c.t);
     }
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );

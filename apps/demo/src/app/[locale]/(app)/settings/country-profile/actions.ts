@@ -5,7 +5,7 @@
  * países de um cliente. A sessão de admin é conferida de novo no servidor; as regras ficam em `@galaxie/engage`.
  */
 import type { CountryPolicy, PolicyIssue, TenantCountry } from '@galaxie/engage';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { isUuid } from '@/lib/client/tenants';
@@ -48,7 +48,7 @@ export async function savePolicyAction(input: {
       allowLowerWriteAge: input.allowLowerWriteAge === true,
       actor: `galaxie:${me.id}`,
     });
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true, version };
   } catch (err) {
     return fail(err);
@@ -72,7 +72,7 @@ export async function setTenantCountriesAction(
       })),
       `galaxie:${me.id}`,
     );
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   } catch (err) {
     return fail(err);

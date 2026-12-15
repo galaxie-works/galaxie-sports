@@ -21,7 +21,7 @@ import {
   type PrizeInput,
 } from '@galaxie/db/game';
 import { countryTimeZone, PREDICTION_SPORTS } from '@galaxie/game-rules';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { pool } from '@/lib/auth/db';
 import { isStaffRole } from '@/lib/auth/roles';
@@ -183,7 +183,7 @@ export const createCampaignAction = withStaffAudit(
         actor: c.actor,
       });
       if (!r.ok) return failure(c, r.error);
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true, id: r.id };
     } catch (err) {
       console.error('[campanhas] criar falhou', err);
@@ -249,7 +249,7 @@ export const savePrizeAction = withStaffAudit(
         policy,
       });
       if (!r.ok) return failure(c, r.error);
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true };
     } catch (err) {
       console.error('[campanhas] salvar Prêmio falhou', err);
@@ -272,7 +272,7 @@ export const removePrizeAction = withStaffAudit(
         prizeId: input.prizeId,
       });
       if (!r.ok) return failure(c, r.error);
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true };
     } catch (err) {
       console.error('[campanhas] tirar Prêmio falhou', err);
@@ -300,7 +300,7 @@ export const addPrizeCodesAction = withStaffAudit(
     try {
       const r = await addPrizeCodes(gameDb(), box, { tenantId: c.tenantId, prizeId: input.prizeId, codes });
       if (!r.ok) return failure(c, r.error);
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true, added: r.added };
     } catch (err) {
       console.error('[campanhas] carregar códigos falhou', err);
@@ -329,7 +329,7 @@ export const classifyCampaignAction = withStaffAudit(
         actor: c.actor,
       });
       if (!r.ok) return failure(c, r.error);
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true };
     } catch (err) {
       console.error('[campanhas] classificar falhou', err);
@@ -383,7 +383,7 @@ export const publishCampaignAction = withStaffAudit(
         },
       });
       if (!r.ok) return failure(c, r.error);
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true };
     } catch (err) {
       console.error('[campanhas] publicar falhou', err);
@@ -401,7 +401,7 @@ export const cancelCampaignAction = withStaffAudit(
     try {
       const r = await cancelCampaign(gameDb(), { tenantId: c.tenantId, campaignId: input.campaignId });
       if (!r.ok) return failure(c, r.error);
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true };
     } catch (err) {
       console.error('[campanhas] cancelar falhou', err);
@@ -423,7 +423,7 @@ export const markPrizeDeliveredAction = withStaffAudit(
         actor: c.actor,
       });
       if (!r.ok) return failure(c, r.error);
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true };
     } catch (err) {
       console.error('[campanhas] marcar entregue falhou', err);

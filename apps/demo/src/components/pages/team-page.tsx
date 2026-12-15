@@ -74,6 +74,7 @@ function seasonParam(raw: string | string[] | undefined): number | undefined {
  */
 import type { DataSource } from '@/lib/galaxie/source';
 import type { PageContentProps } from './types';
+import { safeExternalUrl } from '@/lib/safe-external-url';
 
 const seasonLabel = (s: TeamSeason) =>
   s.labels.reduce((a, b) => (b.length > a.length ? b : a), s.labels[0] ?? String(s.year));
@@ -550,7 +551,7 @@ export async function TeamContent({
                 {/* logo da Commons (ex.: construtores históricos da F1): o crédito que a licença pede */}
                 {team.logo_credit ? (
                   <a
-                    href={team.logo_credit.page_url}
+                    href={safeExternalUrl(team.logo_credit.page_url)}
                     target="_blank"
                     rel="noreferrer"
                     className="text-muted-foreground w-fit text-xs hover:underline"
