@@ -43,7 +43,7 @@ import {
   teamTraitsRequest,
 } from '@/lib/galaxie/api';
 import type { ApiRequest } from '@/lib/galaxie/request';
-import { contentLocale, defaultMarket, type Locale } from '@/lib/i18n/config';
+import { contentLocale, contentLocaleNeedsCountry, defaultMarket, type Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import { calendarDate } from '@/lib/i18n/format';
 import { getI18n } from '@/lib/i18n/server';
@@ -392,7 +392,11 @@ export async function TeamContent({
   const [{ id }, query, { locale, t }] = await Promise.all([params, searchParams, getI18n()]);
   // grito, torcida, apelidos e tags na voz do país do time (Boca em es-AR, Universidad Católica em
   // es-CL), com a interface no idioma escolhido
-  const content = contentLocale(locale, await source.getTeamCountry(id));
+  // (só o espanhol depende do país: em pt-BR e en a busca do país não entra na frente das outras, #2145)
+  const content = contentLocale(
+    locale,
+    contentLocaleNeedsCountry(locale) ? await source.getTeamCountry(id) : null,
+  );
   const [latest, semantic] = await Promise.all([
     source.getTeamOverview(id, content),
     source.getTeamSemantic(id, content),
@@ -404,27 +408,27 @@ export async function TeamContent({
   const year = past?.year;
   // o elenco sempre de um ano (o escolhido ou o corrente), para vir com jogos e gols
   const squadYear = year ?? seasons.find((s) => s.current)?.year;
-  const [overview, squad] = await Promise.all([
-    year === undefined ? latest : source.getTeamOverview(id, content, year),
-    source.getSquad(id, content, squadYear),
-  ]);
-  const { team } = overview;
-  if (redirectIndividuals && isIndividualKind(team.kind)) {
+  if (redirectIndividuals && isIndividualKind(latest.team.kind)) {
     const qs = new URLSearchParams(
       Object.entries(query).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v]] : [])),
     ).toString();
-    permanentRedirect(`${participantHref(team, team.kind)}${qs ? `?${qs}` : ''}`);
+    permanentRedirect(`${participantHref(latest.team, latest.team.kind)}${qs ? `?${qs}` : ''}`);
   }
-  // F1: carreira (piloto ou construtor) e fotos de licença livre, com crédito
-  const racing = team.sport === 'formula-1' && (team.kind === 'driver' || team.kind === 'constructor');
-  const [career, photos] = racing
-    ? await Promise.all([source.getTeamCareer(id, content), source.getTeamPhotos(id)])
-    : [null, null];
-  // piloto: traços calculados (todo piloto) e o perfil editorial aprovado (lendas e regulares)
-  const driver = racing && team.kind === 'driver';
-  const [traits, editorial] = driver
-    ? await Promise.all([source.getTeamTraits(id, content), source.getTeamEditorial(id, content)])
-    : [null, null];
+  // F1: carreira (piloto ou construtor) e fotos de licença livre, com crédito; piloto: traços calculados (todo
+  // piloto) e o perfil editorial aprovado (lendas e regulares). O tipo já vem na visão atual: tudo num estágio só.
+  const racing =
+    latest.team.sport === 'formula-1' &&
+    (latest.team.kind === 'driver' || latest.team.kind === 'constructor');
+  const driver = racing && latest.team.kind === 'driver';
+  const [overview, squad, career, photos, traits, editorial] = await Promise.all([
+    year === undefined ? latest : source.getTeamOverview(id, content, year),
+    source.getSquad(id, content, squadYear),
+    racing ? source.getTeamCareer(id, content) : null,
+    racing ? source.getTeamPhotos(id) : null,
+    driver ? source.getTeamTraits(id, content) : null,
+    driver ? source.getTeamEditorial(id, content) : null,
+  ]);
+  const { team } = overview;
   const tsx = t.team.season;
   const label = past ? seasonLabel(past) : undefined;
   const nicknames = semantic?.nicknames.length ? semantic.nicknames : team.nicknames;
