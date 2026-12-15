@@ -158,8 +158,8 @@ export const ExploreAgendaQuery = LocaleQuery.extend({
     .meta({ description: 'Competition slug or UUID.', example: 'brasileirao-serie-a' }),
   day: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD')
-    .refine(isCalendarDate, 'data inexistente')
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD')
+    .refine(isCalendarDate, 'date does not exist')
     .optional()
     .meta({
       description:

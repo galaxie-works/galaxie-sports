@@ -6,6 +6,8 @@ O `POSTGRES_USER` é o dono do banco: só o `migrate` e a manutenção à mão e
 
 Leitura larga, escrita estreita. `schema.tabela` limita a escrita àquela tabela (e às sequências dela). Poda (`prune` em `ROLE_GRANTS`) é só `SELECT` e `DELETE` numa tabela de outro serviço, sem `INSERT`, `UPDATE` nem sequência. Só acréscimo (`append`) é `SELECT` e `INSERT`, sem `UPDATE` nem `DELETE` (extrato e registros de auditoria). Acréscimo e atualização (`modify`) é `SELECT`, `INSERT` e `UPDATE`, sem `DELETE`. Tabela privada (`PRIVATE_TABLES`) fica fora do GRANT do schema inteiro: só o papel que cita a tabela pelo nome tem acesso, e só o que a lista dele diz. Hoje é o registro de acesso do chat (`chat.access_log`, #975, IP e navegador do torcedor): a API acrescenta e poda pelo relógio de acesso, a demo lê e põe a guarda só para a exportação judicial (o `UPDATE` dela alcança só a coluna `legal_hold_until`, por `PRIVATE_UPDATE_COLUMNS`: IP, navegador, hora e prazo de expurgo ficam como gravados), e os agentes não leem.
 
+Histórico (`HISTORY_TABLES`, #2098) é a auditoria que mora em schema escrito inteiro: `engage.moderation_audit`, `engage.moderation_list_log`, `engage.country_policy_log`, `ops.runtime_setting_log` e `api.tenant_member_event`. Leitura e `INSERT` continuam vindo do schema, mas `UPDATE` e `DELETE` saem de todo papel. Só volta o que o papel cita pelo nome: hoje a API poda a auditoria da moderação vencida (`prune`) e apaga só a coluna `content` dela (`update`, limitado por `HISTORY_UPDATE_COLUMNS`), no expurgo e na exclusão do torcedor. Tabela nova de histórico em `engage`, `ops` ou `api` entra nessa lista.
+
 | Papel | Lê | Escreve | Conexões (teto) |
 | --- | --- | --- | --- |
 | `galaxie_api` | todos os schemas da aplicação e `demo_auth.cache_feed_cursor` | `api`, `enrich`, `ops`, `fan`, `engage`, `chat`; na Gamificação, o schema `game` tabela por tabela, com `game.audit_log` só de acréscimo (INSERT, sem UPDATE nem DELETE); na Cosmos, só o que o webhook do Stripe grava (ver abaixo); em `core`, só `core.explore_summary` (o resumo do Explorar calculado na requisição quando não há um gravado, #1889) | 45 |
@@ -14,6 +16,7 @@ Leitura larga, escrita estreita. `schema.tabela` limita a escrita àquela tabela
 | `galaxie_agents` | todos | `enrich`, `semantic`, `ops`, `core.asset`, `api.tenant_channel_list` | 25 |
 | `galaxie_live` | `core`, `ops`, `raw`, `semantic` | `core`, `raw.api_response`, `ops.change_feed`, `ops.job_run`, `ops.sync_cursor`, `ops.quota_ledger`, `ops.quota_snapshot`, `ops.quota_budget` | 45 |
 | `galaxie_backup` | tudo (`pg_read_all_data`) | `ops.job_run`; tem `CREATEDB` para o ensaio de restauração | 6 |
+| `galaxie_diag` | `ops` e `core`, mais `pg_monitor` (`query` e `state` das outras sessões em `pg_stat_activity`) | nada; sem login (o `diagnostico.sh` entra como dono e faz `set role galaxie_diag`, #2271) | (sem login, não se aplica) |
 
 ### Cosmos AI: escrita tabela por tabela (#1064)
 

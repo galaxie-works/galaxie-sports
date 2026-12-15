@@ -2,7 +2,7 @@
 # Imagem do ingestor: scheduler que executa os CLIs (quota, bootstrap do catálogo...) em horários fixos.
 # Build a partir da raiz do monorepo:
 #   docker build -f services/ingestor/Dockerfile -t galaxie-sports-ingestor .
-ARG NODE_IMAGE=node:24.22.1-alpine
+ARG NODE_IMAGE=node:24.24.0-alpine
 
 FROM ${NODE_IMAGE} AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true

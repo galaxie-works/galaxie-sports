@@ -467,7 +467,7 @@ export const FanEquipCosmeticsBody = z
   })
   .refine(
     (b) => b.frame !== undefined || b.background !== undefined || b.title !== undefined,
-    'nada para mudar',
+    'nothing to change',
   )
   .meta({
     id: 'FanEquipCosmeticsBody',

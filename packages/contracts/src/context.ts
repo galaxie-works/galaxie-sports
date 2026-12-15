@@ -19,7 +19,7 @@ export const ZONE_KINDS = [
 export const ContextQuery = LocaleQuery.extend({
   season: z
     .string()
-    .regex(/^(\d{4}|current)$/, 'use o ano (ex.: 2026) ou "current"')
+    .regex(/^(\d{4}|current)$/, 'use the year (e.g. 2026) or "current"')
     .default('current')
     .meta({ description: 'Season year or `current` (default).' }),
 });

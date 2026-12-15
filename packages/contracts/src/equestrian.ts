@@ -32,7 +32,7 @@ const codeList = z
   )
   .pipe(
     z
-      .array(z.string().regex(/^[A-Z]{3}$/, 'código FEI/COI de 3 letras'))
+      .array(z.string().regex(/^[A-Z]{3}$/, '3-letter FEI/IOC code'))
       .min(1)
       .max(20),
   )
@@ -476,7 +476,7 @@ export const EqIdParams = z.object({ id: z.uuid() });
 export const EqChampionshipParams = z.object({
   key: z
     .string()
-    .regex(/^[a-z0-9_]+$/, 'chave inválida')
+    .regex(/^[a-z0-9_]+$/, 'invalid key')
     .max(60)
     .meta({ example: 'athens_2004_jumping' }),
 });

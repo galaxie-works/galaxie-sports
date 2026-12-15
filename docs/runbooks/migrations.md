@@ -158,6 +158,7 @@ Por isso o `contrair` espera o deploy anterior estar estável: depois dele, o c�
 - [ ] A migration só expande? Então segue sem rótulo.
 - [ ] Contrai? PR próprio, rótulo `contrair`, e o deploy que parou de usar já está no ar.
 - [ ] Coluna nova obrigatória tem `DEFAULT`; índice em tabela que já existe é `-- galaxie:concurrently`.
+- [ ] `CHECK` ou `FOREIGN KEY` em tabela que já existe vai com `NOT VALID`, e o `VALIDATE CONSTRAINT` numa migration seguinte, separada (padrão da 0277). Sem isso a validação varre a tabela segurando a trava: `ACCESS EXCLUSIVE` no `CHECK`; no `FOREIGN KEY`, `SHARE ROW EXCLUSIVE` nas duas tabelas (a escrita para). Coluna nova com `REFERENCES`/`CHECK` na definição valida igual: separe em `ADD COLUMN` e `ADD CONSTRAINT … NOT VALID`. `PRIMARY KEY`/`UNIQUE` em tabela existente: `CREATE UNIQUE INDEX` concurrently antes e `ADD CONSTRAINT … USING INDEX`. O CI avisa (#2099).
 - [ ] Alargou um CHECK? Nome novo com `NOT VALID`; `VALIDATE` e `DROP` do antigo num `contrair` depois do deploy.
 - [ ] Sem dado da produção nem nome de pessoa na migration (correção pela tela ou seed).
 - [ ] `pnpm db:generate` rodado e `drizzle/` commitada (o CI confere drift e a ordem do journal).
