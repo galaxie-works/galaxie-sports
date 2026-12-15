@@ -19,14 +19,14 @@ const migrationsSchema = `mp_${tag}_drizzle`;
 let sql: postgres.Sql;
 const dirs: string[] = [];
 
-function folder(files: [string, string][]): string {
+function folder(files: [string, string][], whens?: number[]): string {
   const dir = mkdtempSync(join(tmpdir(), 'galaxie-mp-test-'));
   dirs.push(dir);
   mkdirSync(join(dir, 'meta'));
   const entries = files.map(([t], idx) => ({
     idx,
     version: '7',
-    when: 1_000 + idx,
+    when: whens?.[idx] ?? 1_000 + idx,
     tag: t,
     breakpoints: true,
   }));
@@ -91,5 +91,13 @@ describe('runMigrations: uma transação por migration pendente (#2086)', () => 
     ).rejects.toThrow();
     const [t] = await sql<{ oid: string | null }[]>`select to_regclass(${`"${schema}"."t"`})::text as oid`;
     expect(t?.oid ?? null).toBeNull();
+  });
+
+  it('journal fora de ordem: recusa antes de aplicar qualquer pendente', async () => {
+    await runMigrations(url, { folder: folder([M0]), migrationsSchema });
+    await expect(
+      runMigrations(url, { folder: folder([M0, M1, M2_OK], [1_000, 1_003, 1_002]), migrationsSchema }),
+    ).rejects.toThrow(/journal fora de ordem/);
+    expect(await applied()).toBe(1);
   });
 });

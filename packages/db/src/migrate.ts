@@ -58,11 +58,16 @@ async function lastAppliedWhen(url: string, schema: string): Promise<number | nu
 /** Cópia da pasta só com as `count` primeiras migrations do journal (para aplicar até antes de uma delas). */
 function folderUpTo(folder: string, journal: Journal, count: number): string {
   const dir = mkdtempSync(join(tmpdir(), 'galaxie-migrations-'));
-  mkdirSync(join(dir, 'meta'));
-  const entries = journal.entries.slice(0, count);
-  writeFileSync(join(dir, 'meta', '_journal.json'), JSON.stringify({ ...journal, entries }));
-  for (const e of entries) copyFileSync(join(folder, `${e.tag}.sql`), join(dir, `${e.tag}.sql`));
-  return dir;
+  try {
+    mkdirSync(join(dir, 'meta'));
+    const entries = journal.entries.slice(0, count);
+    writeFileSync(join(dir, 'meta', '_journal.json'), JSON.stringify({ ...journal, entries }));
+    for (const e of entries) copyFileSync(join(folder, `${e.tag}.sql`), join(dir, `${e.tag}.sql`));
+    return dir;
+  } catch (err) {
+    rmSync(dir, { recursive: true, force: true });
+    throw err;
+  }
 }
 
 /**
@@ -77,6 +82,11 @@ function folderUpTo(folder: string, journal: Journal, count: number): string {
  * Uma pendente marcada com `-- galaxie:concurrently` tem os índices criados com CONCURRENTLY
  * (concurrent-indexes.ts) logo antes dela, com as anteriores já aplicadas. Banco vazio (CI, desenvolvimento): um lote
  * só, porque as tabelas nascem na mesma transação e não há quem esperar.
+ *
+ * O drizzle decide o que falta pelo `when` da última aplicada, então o journal precisa estar em ordem crescente: com um
+ * `when` menor depois de um maior, aplicar uma por vez pularia a menor em silêncio. Por isso o laço recusa um journal
+ * fora de ordem antes de aplicar qualquer coisa (o CI já barra isso no journal.test.ts). `attempts` e `retryDelayMs`
+ * valem para cada migration.
  */
 export async function runMigrations(url: string, options: RunMigrationsOptions = {}): Promise<void> {
   const folder = options.folder ?? migrationsFolder;
@@ -87,6 +97,14 @@ export async function runMigrations(url: string, options: RunMigrationsOptions =
     await migrateWithRetry(url, folder, migrationsSchema, options);
     return;
   }
+  journal.entries.forEach((entry, i) => {
+    const previous = journal.entries[i - 1];
+    if (previous && entry.when <= previous.when) {
+      throw new Error(
+        `journal fora de ordem: ${entry.tag} tem when ${entry.when}, não maior que ${previous.tag}`,
+      );
+    }
+  });
   for (const [position, entry] of journal.entries.entries()) {
     if (entry.when <= last) continue;
     const indexes = readConcurrentIndexes(join(folder, `${entry.tag}.sql`));
