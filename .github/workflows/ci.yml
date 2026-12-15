@@ -84,6 +84,17 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Cache local do turbo entre execuções (#2234): o build e o typecheck/unitários de pacote que não mudou saem do
+      # cache (mesmas entradas = mesmo resultado; o hash do turbo inclui o código, o lockfile e o globalDependencies).
+      # Integração e E2E não entram: test:integration é cache: false. A chave por SHA grava o cache novo a cada execução;
+      # o restore-keys pega o mais recente (no PR, também o da main).
+      - name: Cache do turbo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-checks-pg${{ matrix.postgres }}-${{ github.sha }}
+          restore-keys: turbo-checks-pg${{ matrix.postgres }}-
+
       # No PR, build, typecheck e testes (unitários e de integração) rodam só nos pacotes que a mudança alcança: os que
       # mudaram e quem depende deles (`turbo --affected`, base = o 1º pai do commit de merge, a main em que o PR entra).
       # Formatação, lint e a regra de dependência olham o repositório todo (são rápidos e cobrem arquivos fora dos pacotes).
@@ -348,6 +359,17 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      # Cache local do turbo entre execuções (#2234): o build e o typecheck/unitários de pacote que não mudou saem do
+      # cache (mesmas entradas = mesmo resultado; o hash do turbo inclui o código, o lockfile e o globalDependencies).
+      # Integração e E2E não entram: test:integration é cache: false. A chave por SHA grava o cache novo a cada execução;
+      # o restore-keys pega o mais recente (no PR, também o da main).
+      - name: Cache do turbo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-e2e-${{ github.sha }}
+          restore-keys: turbo-e2e-
 
       # Roda quando o recorte do turbo (pacotes que mudaram e quem depende deles) tem a API, a demo ou o E2E. Sem base ou
       # sem recorte, roda (melhor gastar o job do que deixar passar).
