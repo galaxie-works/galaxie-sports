@@ -1,4 +1,5 @@
-import { index, integer, jsonb, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, index, integer, jsonb, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, pkUuidV7, updatedAt } from './_shared.js';
 import { tenant } from './api.js';
 import { ops } from './ops.js';
@@ -229,5 +230,10 @@ export const publishableKey = ops.table(
   (t) => [
     uniqueIndex('publishable_key_hash_uq').on(t.keyHash),
     index('publishable_key_tenant_idx').on(t.tenantId),
+    // #2108
+    check(
+      'publishable_key_default_locale',
+      sql`${t.defaultLocale} is null or ${t.defaultLocale} ~ '^[a-z]{2}(-[A-Z]{2})?$'`,
+    ),
   ],
 );

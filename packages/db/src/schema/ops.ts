@@ -2,6 +2,7 @@ import {
   bigint,
   bigserial,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -138,6 +139,11 @@ export const jobRun = ops.table(
     index('job_run_request_idx')
       .on(t.requestId, t.startedAt)
       .where(sql`${t.requestId} is not null`),
+    // estados que o código grava e as podas leem (#2102); CHECK nasce NOT VALID na 0291 e é validado na 0293
+    check(
+      'job_run_status',
+      sql`${t.status} in ('running', 'ok', 'error', 'partial', 'budget_skipped', 'interrupted')`,
+    ),
   ],
 );
 
@@ -378,6 +384,10 @@ export const jobRequest = ops.table(
     uniqueIndex('job_request_dedupe_idx')
       .on(t.type, t.dedupeKey)
       .where(sql`${t.dedupeKey} is not null and ${t.status} in ('pending', 'running')`),
+    check(
+      'job_request_status',
+      sql`${t.status} in ('pending', 'running', 'done', 'error', 'skipped', 'expired', 'canceled')`,
+    ),
   ],
 );
 
