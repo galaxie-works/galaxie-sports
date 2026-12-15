@@ -619,12 +619,12 @@ describe('/mirror', () => {
     expect(again.headers['x-galaxie-source']).toBe('raw-hit');
   });
 
-  it('miss: envelope vazio, x-galaxie-source: miss e backfill ADHOC (sem chamar o fornecedor)', async () => {
+  it('miss: envelope vazio, x-galaxie-source: miss, cache curto e nada agendado (#2003)', async () => {
     const url = '/mirror/football/fixtures/headtohead?h2h=121-131&last=5';
     const res = await get(url);
     expect(res.statusCode).toBe(200);
     expect(res.headers['x-galaxie-source']).toBe('miss');
-    expect(res.headers['cache-control']).toBe('no-cache');
+    expect(res.headers['x-galaxie-cache']).toBe('MISS');
     expect(res.json()).toEqual({
       get: 'fixtures/headtohead',
       parameters: { h2h: '121-131', last: '5' },
@@ -633,17 +633,12 @@ describe('/mirror', () => {
       paging: { current: 1, total: 1 },
       response: [],
     });
-    await get('/mirror/football/fixtures/headtohead?last=5&h2h=121-131');
+    // a mesma combinação (outra ordem) sai do cache, sem voltar ao banco e sem gravar fila nenhuma
+    const again = await get('/mirror/football/fixtures/headtohead?last=5&h2h=121-131');
+    expect(again.headers['x-galaxie-cache']).toBe('HIT');
+    expect(again.headers['x-galaxie-source']).toBe('miss');
     const hash = requestHash('api-sports', 'football', '/fixtures/headtohead', { h2h: '121-131', last: '5' });
-    const [row] = await db.select().from(backfillRequest).where(eq(backfillRequest.requestHash, hash));
-    expect(row).toMatchObject({
-      sport: 'football',
-      endpoint: '/fixtures/headtohead',
-      params: { h2h: '121-131', last: '5' },
-      priority: 'ADHOC',
-      status: 'pending',
-      hits: 2,
-    });
+    expect(await db.select().from(backfillRequest).where(eq(backfillRequest.requestHash, hash))).toEqual([]);
   });
 
   it('o hash usado é o mesmo do cliente da api-sports', () => {
