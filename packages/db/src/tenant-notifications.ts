@@ -101,6 +101,8 @@ export interface TenantNotificationAudience {
   organizationName: string | null;
   /** `billing.organization.locale` como gravado (`pt-BR`, `en`, `es-AR`…); null sem organização ou sem idioma. */
   locale: string | null;
+  /** `billing.organization.country` (ISO 3166-1 alfa-2): o fuso de referência das datas nos e-mails; null sem organização. */
+  country: string | null;
   recipients: NotificationRecipient[];
 }
 
@@ -125,6 +127,7 @@ export async function tenantNotificationAudience(
       organizationId: tenant.organizationId,
       organizationName: organization.name,
       locale: organization.locale,
+      country: organization.country,
     })
     .from(tenant)
     .leftJoin(organization, eq(organization.id, tenant.organizationId))
@@ -138,6 +141,7 @@ export async function tenantNotificationAudience(
     organizationId: t.organizationId,
     organizationName: t.organizationName,
     locale: t.locale,
+    country: t.country,
     recipients: [],
   };
   if (!t.organizationId) return audience;

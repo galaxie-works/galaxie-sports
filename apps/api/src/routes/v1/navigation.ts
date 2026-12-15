@@ -1,4 +1,5 @@
 import { competitionScope, hasCoverageLimit } from '../../data-coverage/scope.js';
+import { sportScope } from '../../events/queries.js';
 import { and, count, desc, eq, inArray, lte, notInArray, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -96,6 +97,8 @@ export async function navigationRoutes(
     const covered = hasCoverageLimit(request)
       ? ((await request.server.competitionCoverage?.coveredMap(request.tenant!.coverage)) ?? null)
       : null;
+    // esportes do plano (#2000): o menu mostra só os contratados
+    const planned = sportScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.catalog,
@@ -137,6 +140,7 @@ export async function navigationRoutes(
         ];
         const sports: Navigation['sports'] = navSports
           .filter((s) => !covered || covered.sports.has(s.slug))
+          .filter((s) => !planned || planned.includes(s.slug))
           .map((s) => {
             const competitions = comps.get(s.slug) ?? 0;
             const eventsN = events.get(s.slug) ?? 0;
@@ -218,6 +222,8 @@ export async function navigationRoutes(
     // cobertura por pacotes (#1763): só as competições cobertas
     const scope = await competitionScope(request);
     const covered = scope ? new Set(scope) : null;
+    // esportes do plano (#2000): `?sport=` fora do plano já respondeu 403; sem ele, só as competições dos contratados
+    const planned = sportScope(request, query.sport);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.catalog,
@@ -228,7 +234,7 @@ export async function navigationRoutes(
         const detail = await countryDetail(db, g, params.code, locale);
         const items = (
           await countryCompetitions(db, g, params.code, query.sport, query.max_tier, locale)
-        ).filter((c) => !covered || covered.has(c.id));
+        ).filter((c) => (!covered || covered.has(c.id)) && (!planned || planned.includes(c.sport)));
         const sportRows = await db
           .select({ slug: sport.slug, name: sport.name })
           .from(sport)

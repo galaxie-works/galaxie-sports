@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import * as z from 'zod';
 import { normalizeParams, requestHash, rewriteMediaUrls, ttlFor } from '@galaxie/apisports-client';
 import { MIRROR_SPORTS, type MirrorEnvelope, type MirrorSport } from '@galaxie/contracts';
-import { apiResponse, backfillRequest, type Database } from '@galaxie/db';
+import { apiResponse, type Database } from '@galaxie/db';
 import { assertSport } from '../auth/authenticator.js';
 import { sendCached } from '../cache/http.js';
 import { requireDb, type AppContext } from '../context.js';
@@ -17,6 +17,12 @@ const ENDPOINT_RE = /^[a-z0-9][a-z0-9/_-]{0,99}$/;
 const KEY_ORDER = ['get', 'parameters', 'errors', 'results', 'paging', 'response'];
 /** Resposta last-known-good (`stale`) fica no cache por pouco tempo: a próxima pode vir remontada/fresca. */
 const STALE_TTL_SEC = 60;
+/**
+ * Miss também fica no cache, por pouco tempo (#2003): sem isso, cada repetição da mesma combinação voltava ao banco.
+ * Um raw novo da combinação aparece no máximo depois desse prazo; um evento novo no core (tag `event`, a mesma do
+ * caminho remontado) purga na hora.
+ */
+const MISS_TTL_SEC = 60;
 
 /** Rota `/mirror/:sport/*`: o endpoint (curinga) é validado com ENDPOINT_RE no handler. */
 const MirrorRouteParams = z.object({ sport: z.string().max(40), '*': z.string().max(200).default('') });
@@ -24,7 +30,7 @@ const MirrorRouteParams = z.object({ sport: z.string().max(40), '*': z.string().
 /**
  * Query do espelho: nomes e valores livres (são os parâmetros do fornecedor), mas limitados — no
  * máximo 20 parâmetros, nome `[A-Za-z0-9_-]{1,40}`, valor até 200 caracteres. Evita que combinações
- * arbitrárias encham `api.backfill_request`.
+ * arbitrárias ocupem o cache.
  */
 const MirrorQuery = z
   .record(
@@ -98,43 +104,13 @@ async function latestRaw(db: Database, sport: string, endpoint: string, hash: st
   return row;
 }
 
-/** Agenda a combinação para o backfill ADHOC (idempotente: repetições só somam `hits`). */
-export async function enqueueBackfill(
-  db: Database,
-  input: {
-    sport: string;
-    endpoint: string;
-    params: Record<string, string>;
-    hash: string;
-    tenantId: string | null;
-  },
-): Promise<void> {
-  await db
-    .insert(backfillRequest)
-    .values({
-      provider: PROVIDER,
-      sport: input.sport,
-      endpoint: input.endpoint,
-      params: input.params,
-      requestHash: input.hash,
-      tenantId: input.tenantId,
-    })
-    .onConflictDoUpdate({
-      target: backfillRequest.requestHash,
-      set: {
-        hits: sql`${backfillRequest.hits} + 1`,
-        lastRequestedAt: sql`now()`,
-        status: sql`case when ${backfillRequest.status} = 'done' then 'pending' else ${backfillRequest.status} end`,
-      },
-    });
-}
-
 /**
  * Espelho compatível `/mirror/{sport}/{endpoint}` (docs/05 §2). Nunca chama o fornecedor:
  * 1. `raw-hit` — raw mais recente com sucesso, dentro do frescor do endpoint (`ttlFor`);
  * 2. `rebuilt` — remontado do `core` quando o raw falta ou o core tem dado mais novo que ele;
  * 3. `stale` — raw fora do frescor e nada mais novo no core (last-known-good);
- * 4. `miss` — `results: 0` e backfill ADHOC.
+ * 4. `miss` — `results: 0`, em cache por `MISS_TTL_SEC`. Nada é agendado: nenhum serviço consumia
+ *    `api.backfill_request` (#2003), e a rota só existe para uso interno.
  * Com `ASSETS_PUBLIC_BASE_URL`, as URLs de mídia do corpo são reescritas para o nosso CDN.
  */
 export async function mirrorRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
@@ -194,19 +170,11 @@ export async function mirrorRoutes(app: FastifyInstance, ctx: AppContext): Promi
         }
         if (raw) return served(raw.body, 'stale', raw.fetchedAt);
 
-        await enqueueBackfill(db, {
-          sport,
-          endpoint,
-          params,
-          hash,
-          tenantId: request.tenant?.tenantId ?? null,
-        }).catch((err) => request.log.warn({ err }, 'espelho: falha ao agendar backfill'));
         return {
           body: emptyEnvelope(endpoint, params),
-          tags: [`api_response:${hash}`],
+          tags: [`api_response:${hash}`, 'event'],
           headers: { 'x-galaxie-source': 'miss', ...assetBase },
-          ttl: 0,
-          store: false,
+          ttl: Math.min(ttl, MISS_TTL_SEC),
         };
       },
     });

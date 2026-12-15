@@ -288,3 +288,230 @@ teams:
       - "https://es.wikipedia.org/wiki/Club_Deportes_Tolima"
       - "https://futboltotal.futbol/league/primera-a/clasificacion"
     review_status: approved
+
+  - slug: alianza-valledupar
+    names:
+      official: Alianza Fútbol Club
+      short: Alianza
+      abbreviation: ALI
+    api_sports:
+      team_id: 1141
+      match: { name: "Alianza Valledupar", country: "Colombia" }
+    founded: null
+    city: Valledupar
+    region: Cesar
+    nicknames: [Alianza]
+    stadium:
+      name: Estadio Armando Maestre Pavajeau
+      city: Valledupar
+    sources:
+      - "https://es.wikipedia.org/wiki/Alianza_Valledupar"
+      - "https://en.wikipedia.org/wiki/Alianza_Valledupar_F.C."
+      - "https://pt.wikipedia.org/wiki/Alianza_F%C3%BAtbol_Club_%28Col%C3%B4mbia%29"
+      - "https://www.wikidata.org/wiki/Q124310966"
+    review_status: draft
+
+  - slug: atletico-bucaramanga
+    names:
+      official: Club Atlético Bucaramanga
+      short: Atlético Bucaramanga
+      abbreviation: BUC
+    api_sports:
+      team_id: 1131
+      match: { name: "Bucaramanga", country: "Colombia" }
+    founded: null
+    city: Bucaramanga
+    region: Santander
+    colors: [amarillo, verde]
+    nicknames: [El Leopardo]
+    sources:
+      - "https://es.wikipedia.org/wiki/Atl%C3%A9tico_Bucaramanga"
+    review_status: draft
+
+  - slug: boyaca-chico
+    names:
+      official: Boyacá Chicó Fútbol Club
+      short: Boyacá Chicó
+      abbreviation: CHI
+    api_sports:
+      team_id: 1132
+      match: { name: "Chico", country: "Colombia" }
+    founded: null
+    city: Tunja
+    region: Boyacá
+    colors: [azul, blanco]
+    nicknames: [Los Ajedrezados]
+    sources:
+      - "https://es.wikipedia.org/wiki/Boyac%C3%A1_Chic%C3%B3_F%C3%BAtbol_Club"
+    review_status: draft
+
+  - slug: cucuta-deportivo
+    names:
+      official: Cúcuta Deportivo
+      short: Cúcuta Deportivo
+      abbreviation: CUC
+    api_sports:
+      team_id: 1470
+      match: { name: "Cucuta", country: "Colombia" }
+    founded: null
+    city: Cúcuta
+    region: Norte de Santander
+    colors: [rojo, negro]
+    nicknames: [El Motilón, Los Rojinegros]
+    stadium:
+      name: Estadio General Santander
+      city: Cúcuta
+    sources:
+      - "https://es.wikipedia.org/wiki/C%C3%BAcuta_Deportivo"
+      - "https://en.wikipedia.org/wiki/C%C3%BAcuta_Deportivo"
+      - "https://pt.wikipedia.org/wiki/C%C3%BAcuta_Deportivo"
+      - "https://www.wikidata.org/wiki/Q616380"
+    review_status: draft
+
+  - slug: deportivo-pasto
+    names:
+      official: Deportivo Pasto
+      short: Deportivo Pasto
+      abbreviation: PAS
+    api_sports:
+      team_id: 1126
+      match: { name: "Deportivo Pasto", country: "Colombia" }
+    founded: null
+    city: Pasto
+    region: Nariño
+    colors: [rojo, amarillo, azul]
+    nicknames: [El Volcánico]
+    stadium:
+      name: Estadio Departamental Libertad
+      city: Pasto
+    sources:
+      - "https://es.wikipedia.org/wiki/Deportivo_Pasto"
+      - "https://en.wikipedia.org/wiki/Deportivo_Pasto"
+      - "https://pt.wikipedia.org/wiki/Asociaci%C3%B3n_Deportivo_Pasto"
+      - "https://www.wikidata.org/wiki/Q332858"
+    review_status: draft
+
+  - slug: deportivo-pereira
+    names:
+      official: Corporación Deportivo Pereira
+      short: Deportivo Pereira
+      abbreviation: PER
+    api_sports:
+      team_id: 1462
+      match: { name: "Deportivo Pereira", country: "Colombia" }
+    founded: 1944-02-12
+    city: Pereira
+    region: Risaralda
+    colors: [rojo, amarillo]
+    nicknames: [El Grande Matecaña]
+    stadium:
+      name: Estadio Hernán Ramírez Villegas
+      city: Pereira
+    sources:
+      - "https://es.wikipedia.org/wiki/Deportivo_Pereira"
+      - "https://en.wikipedia.org/wiki/Deportivo_Pereira"
+      - "https://pt.wikipedia.org/wiki/Deportivo_Pereira"
+      - "https://www.wikidata.org/wiki/Q515178"
+    review_status: draft
+
+  - slug: fortaleza-co
+    names:
+      official: Fortaleza Fútbol Club
+      short: Fortaleza
+      abbreviation: FOR
+    api_sports:
+      team_id: 1147
+      match: { name: "Fortaleza FC", country: "Colombia" }
+    founded: null
+    city: Bogotá
+    region: Bogotá
+    nicknames: [Fortaleza]
+    stadium:
+      name: Estadio Metropolitano de Techo
+      city: Bogotá
+    sources:
+      - "https://es.wikipedia.org/wiki/Fortaleza_F%C3%BAtbol_Club"
+      - "https://en.wikipedia.org/wiki/Fortaleza_F.C."
+      - "https://pt.wikipedia.org/wiki/Fortaleza_C._E._I._F."
+      - "https://www.wikidata.org/wiki/Q5472511"
+    review_status: draft
+
+  - slug: internacional-de-bogota
+    names:
+      official: Internacional de Bogotá
+      short: Internacional de Bogotá
+      abbreviation: INT
+    api_sports:
+      team_id: 1134
+      match: { name: "Internacional de Bogota", country: "Colombia" }
+    founded: null
+    city: Bogotá
+    region: Bogotá
+    nicknames: [El Inter]
+    sources:
+      - "https://es.wikipedia.org/wiki/Internacional_de_Bogot%C3%A1"
+      - "https://en.wikipedia.org/wiki/Internacional_de_Bogot%C3%A1"
+      - "https://www.wikidata.org/wiki/Q137324985"
+    review_status: draft
+
+  - slug: jaguares-de-cordoba
+    names:
+      official: Jaguares de Córdoba
+      short: Jaguares de Córdoba
+      abbreviation: JAG
+    api_sports:
+      team_id: 1133
+      match: { name: "Jaguares", country: "Colombia" }
+    founded: 2012-12-05
+    city: Montería
+    region: Córdoba
+    colors: [azul, amarillo]
+    nicknames: [Jaguares]
+    stadium:
+      name: Estadio Jaraguay
+      city: Montería
+    sources:
+      - "https://es.wikipedia.org/wiki/Jaguares_de_C%C3%B3rdoba"
+      - "https://en.wikipedia.org/wiki/Jaguares_de_C%C3%B3rdoba"
+      - "https://pt.wikipedia.org/wiki/Jaguares_de_C%C3%B3rdoba"
+      - "https://www.wikidata.org/wiki/Q5924752"
+    review_status: draft
+
+  - slug: llaneros
+    names:
+      official: Club Deportivo Llaneros
+      short: Llaneros
+      abbreviation: LLA
+    api_sports:
+      team_id: 1464
+      match: { name: "Llaneros", country: "Colombia" }
+    founded: null
+    city: Villavicencio
+    region: Meta
+    nicknames: [Los Llaneros]
+    stadium:
+      name: Estadio Bello Horizonte - Rey Pelé
+      city: Villavicencio
+    sources:
+      - "https://es.wikipedia.org/wiki/Club_Llaneros"
+      - "https://en.wikipedia.org/wiki/Llaneros_F.C."
+      - "https://pt.wikipedia.org/wiki/Llaneros_F%C3%BAtbol_Club"
+      - "https://www.wikidata.org/wiki/Q6661327"
+    review_status: draft
+
+  - slug: aguilas-doradas
+    names:
+      official: Águilas Doradas Rionegro
+      short: Águilas Doradas
+      abbreviation: AGU
+    api_sports:
+      team_id: 1144
+      match: { name: "Águilas Doradas", country: "Colombia" }
+    founded: null
+    city: Rionegro
+    region: Antioquia
+    colors: [amarillo, negro]
+    nicknames: [Los Dorados]
+    sources:
+      - "https://es.wikipedia.org/wiki/%C3%81guilas_Doradas_Rionegro"
+    review_status: draft

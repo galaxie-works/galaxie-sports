@@ -33,12 +33,24 @@ const mac = (secret: string, payload: string) =>
     .update(payload)
     .digest('base64url');
 
-/** Valor do cookie para `reason` no tenant, vencendo em `STAFF_REASON_TTL_S` a partir de `nowS`. */
+/**
+ * Segredo de base do cookie, ou null sem `BETTER_AUTH_SECRET` (vazio ou só espaços). Sem ele o cookie não é assinado
+ * nem aceito (#2123): um HMAC com chave vazia seria forjável por qualquer um.
+ */
+export function staffReasonSecret(env: Record<string, string | undefined> = process.env): string | null {
+  return env.BETTER_AUTH_SECRET?.trim() || null;
+}
+
+/**
+ * Valor do cookie para `reason` no tenant, vencendo em `STAFF_REASON_TTL_S` a partir de `nowS`; null sem segredo
+ * (falha fechado: a troca de tenant não acontece).
+ */
 export function encodeStaffReason(
-  secret: string,
+  secret: string | null | undefined,
   input: { tenantId: string; reason: string },
   nowS = Math.floor(Date.now() / 1000),
-): string {
+): string | null {
+  if (!secret) return null;
   const payload = Buffer.from(
     JSON.stringify({ tenantId: input.tenantId, reason: input.reason, exp: nowS + STAFF_REASON_TTL_S }),
   ).toString('base64url');
@@ -47,12 +59,13 @@ export function encodeStaffReason(
 
 /** O motivo do cookie, se a assinatura confere, é do tenant em foco e ainda não venceu; senão null. */
 export function decodeStaffReason(
-  secret: string,
+  secret: string | null | undefined,
   value: string | undefined | null,
   tenantId: string,
   nowS = Math.floor(Date.now() / 1000),
 ): StaffReason | null {
-  if (!value) return null;
+  // sem segredo, nenhum cookie vale: sem motivo, nenhuma escrita da equipe passa
+  if (!value || !secret) return null;
   const dot = value.lastIndexOf('.');
   if (dot <= 0) return null;
   const payload = value.slice(0, dot);

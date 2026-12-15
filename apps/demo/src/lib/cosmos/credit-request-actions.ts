@@ -19,6 +19,7 @@ import {
 import { pool } from '@/lib/auth/db';
 import { sendAccessEmail } from '@/lib/auth/email';
 import { builderDb } from '@/lib/builder/store';
+import { revalidateCosmos } from '@/lib/cosmos/revalidate';
 import { can } from '@/lib/client/permissions';
 import { readClientContext } from '@/lib/client/session';
 import { isUuid } from '@/lib/client/tenants';
@@ -117,6 +118,7 @@ export const requestCosmosCredits = withStaffAudit(
           reason: r.reason,
           locale: g.locale,
         }).catch((err) => console.error('[cosmos] aviso do pedido de créditos não saiu', err));
+      revalidateCosmos();
       return { ok: true };
     } catch (err) {
       return failure(err, g.t);
@@ -169,6 +171,7 @@ export const decideCosmosCreditRequest = withStaffAudit(
           userId: g.ctx.userId,
           note: typeof note === 'string' ? note : null,
         });
+      revalidateCosmos();
       return { ok: true };
     } catch (err) {
       return failure(err, g.t);
@@ -184,6 +187,7 @@ export const cancelCosmosCreditRequest = withStaffAudit(
     if (!isUuid(requestId)) return { ok: false, error: g.t.errors.closed };
     try {
       await cancelCreditRequest(builderDb(), { tenantId: g.ctx.tenant.id, requestId, userId: g.ctx.userId });
+      revalidateCosmos();
       return { ok: true };
     } catch (err) {
       return failure(err, g.t);

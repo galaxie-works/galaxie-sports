@@ -7,7 +7,7 @@
  * a API pública mostra publicam `where_to_watch.changed` no change feed (purge de cache, SSE, webhook).
  */
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { broadcastOption, publishChange, type Database, type Evidence } from '@galaxie/db';
+import { broadcastOption, event, publishChange, type Database, type Evidence } from '@galaxie/db';
 import { normalizeName } from './normalize.js';
 import { optionKey, type ValidatedOption } from './validator.js';
 
@@ -93,6 +93,32 @@ export async function insertVersion(
 /** Algo visível na API pública mudou? (status confirmado antes ou depois). */
 export function publicDiff(before: BroadcastOptionRow | null, after: BroadcastOptionRow | null): boolean {
   return before?.status === 'confirmed' || after?.status === 'confirmed';
+}
+
+/**
+ * Payload no formato do trigger de `enrich.broadcast_option` (`ops.capture_broadcast_change`): esporte e competição
+ * do jogo, país em `data.countries` e a tag do evento. Para quem publica sem esse trigger na mesma transação (o canal
+ * do jogo grava em `enrich.match_channel`): sem o esporte, o SSE e os webhooks não entregam a tenant com recorte de
+ * esportes (#2011); sem o país, a tenant com recorte de mercados.
+ */
+export async function eventChangePayload(
+  db: Executor,
+  eventId: string,
+  country: string,
+): Promise<Record<string, unknown>> {
+  const [e] = await db
+    .select({ sport: event.sport, competitionId: event.competitionId })
+    .from(event)
+    .where(eq(event.id, eventId))
+    .limit(1);
+  return {
+    event_id: eventId,
+    sport: e?.sport ?? null,
+    competition_id: e?.competitionId ?? null,
+    changed: ['where_to_watch'],
+    data: { countries: [country] },
+    tags: [`event:${eventId}`],
+  };
 }
 
 export async function notifyChange(

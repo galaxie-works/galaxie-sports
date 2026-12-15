@@ -8,6 +8,7 @@ import { withStaffAudit } from '@/lib/client/staff';
 import { isCosmosError, setQuotas } from '@galaxie/cosmos';
 
 import { builderDb } from '@/lib/builder/store';
+import { revalidateCosmos } from '@/lib/cosmos/revalidate';
 import { can } from '@/lib/client/permissions';
 import { readClientContext } from '@/lib/client/session';
 import { getDictionary } from '@/lib/i18n/dictionary';
@@ -26,6 +27,7 @@ export const saveCosmosQuotas = withStaffAudit(
     if (!ctx?.tenant || !ctx.actor || !can(ctx, 'cosmos.manage')) return { ok: false, error: t.forbidden };
     try {
       await setQuotas(builderDb(), { tenantId: ctx.tenant.id, quotas, userId: ctx.userId });
+      revalidateCosmos();
       return { ok: true };
     } catch (err) {
       if (isCosmosError(err) && err.code === 'invalid_quota') return { ok: false, error: t.invalid };

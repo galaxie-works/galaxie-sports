@@ -1,3 +1,5 @@
+import { BlockList, isIP } from 'node:net';
+
 /**
  * Proteções da rota interna de revalidação, que o proxy deixa passar sem sessão (o chamador é o próprio
  * servidor): origem local e corpo com teto, lido em stream (um corpo grande nunca é carregado inteiro).
@@ -11,13 +13,56 @@ export function isLoopback(address: string | null | undefined): boolean {
 }
 
 /**
- * Quem conectou no servidor: o Next grava o endereço do socket em `x-forwarded-for` quando o header não
- * veio (base-server); atrás do Traefik, ele traz o cliente de verdade (o Traefik descarta o
- * `X-Forwarded-For` que chega de fora). O primeiro da lista é a origem.
+ * Proxies confiáveis na frente da demo, além do próprio host: `DEMO_TRUSTED_PROXIES`, CIDRs separados por vírgula
+ * (ex.: as faixas da Cloudflare quando o domínio passa pelo proxy dela). Lido uma vez por processo.
  */
-export function clientAddress(headers: Headers): string | null {
-  return headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null;
+function trustedProxies(raw = process.env.DEMO_TRUSTED_PROXIES): BlockList {
+  const list = new BlockList();
+  list.addSubnet('127.0.0.0', 8, 'ipv4');
+  list.addAddress('::1', 'ipv6');
+  for (const item of (raw ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)) {
+    const [address, bits] = item.split('/');
+    const family = isIP(address ?? '');
+    if (!family) continue;
+    const type = family === 6 ? 'ipv6' : 'ipv4';
+    if (bits === undefined) list.addAddress(address!, type);
+    else if (/^\d+$/.test(bits)) list.addSubnet(address!, Number(bits), type);
+  }
+  return list;
 }
+
+let cachedTrusted: BlockList | null = null;
+
+const isTrusted = (list: BlockList, address: string) => {
+  const plain = address.replace(/^::ffff:(?=\d+\.)/i, '');
+  const family = isIP(plain);
+  return family !== 0 && list.check(plain, family === 6 ? 'ipv6' : 'ipv4');
+};
+
+/**
+ * Quem conectou no servidor (#2114). Cada proxy ACRESCENTA à direita do `x-forwarded-for` o endereço que viu; o que
+ * está à esquerda veio do próprio cliente e pode ser inventado. Por isso a origem é o endereço mais à direita que
+ * não é de um proxy confiável (o próprio host e `DEMO_TRUSTED_PROXIES`). Na produção o Traefik descarta o
+ * `X-Forwarded-For` que chega de fora e grava só o par que conectou nele; o Next grava o endereço do socket quando
+ * o header não veio. Cadeia de proxies: infra/traefik/README.md › IP do cliente.
+ */
+export function clientAddress(headers: Headers, trusted?: BlockList): string | null {
+  const chain = (headers.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!chain.length) return null;
+  const list = trusted ?? (cachedTrusted ??= trustedProxies());
+  for (let i = chain.length - 1; i >= 0; i--) if (!isTrusted(list, chain[i]!)) return chain[i]!;
+  // todos confiáveis (chamada local): o primeiro da cadeia
+  return chain[0]!;
+}
+
+/** Só para testes: a lista de proxies a partir de um valor de `DEMO_TRUSTED_PROXIES`. */
+export const trustedProxiesFrom = (raw: string) => trustedProxies(raw);
 
 export class BodyTooLargeError extends Error {
   constructor(readonly limit: number) {

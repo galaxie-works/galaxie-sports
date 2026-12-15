@@ -471,6 +471,9 @@ teams:
 
 derbies:
   # ── América do Sul (football/derbies/south-america.yaml) ─────────────────────────────────────────
+  - slug: clasico-mendocino
+    origin: "Clássico entre os dois clubes mais tradicionais da cidade de Mendoza."
+    review_status: draft
   - slug: superclasico-argentino
     origin: "Os dois nasceram no bairro portenho de La Boca, no início do século XX."
     trivia:

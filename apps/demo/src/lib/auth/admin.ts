@@ -150,11 +150,18 @@ function toDemoUser(
   };
 }
 
-export async function listDemoUsers(): Promise<{ users: DemoUser[]; tenants: TenantOption[] }> {
+/** Teto da lista de usuários em Ajustes: os mais recentes primeiro; acima disso a tela avisa (#2133). */
+export const USERS_LIST_LIMIT = 1000;
+
+export async function listDemoUsers(): Promise<{
+  users: DemoUser[];
+  tenants: TenantOption[];
+  total: number;
+}> {
   await requireAdmin();
   const res = await auth.api.listUsers({
     headers: await headers(),
-    query: { limit: 1000, sortBy: 'createdAt', sortDirection: 'desc' },
+    query: { limit: USERS_LIST_LIMIT, sortBy: 'createdAt', sortDirection: 'desc' },
   });
   const users = res.users as RawUser[];
   const ids = users.map((u) => u.id);
@@ -166,6 +173,7 @@ export async function listDemoUsers(): Promise<{ users: DemoUser[]; tenants: Ten
   return {
     users: users.map((u) => toDemoUser(u, acts.get(u.id), invites.get(u.id), tenants)),
     tenants,
+    total: typeof res.total === 'number' ? res.total : users.length,
   };
 }
 

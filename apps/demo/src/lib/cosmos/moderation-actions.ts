@@ -20,6 +20,7 @@ import {
 } from '@galaxie/cosmos';
 
 import { builderDb } from '@/lib/builder/store';
+import { revalidateCosmos } from '@/lib/cosmos/revalidate';
 import { can } from '@/lib/client/permissions';
 import { allowPreview } from '@/lib/cosmos/assistant-limits';
 import { cosmosLimitsNow } from '@/lib/cosmos/limits-server';
@@ -76,6 +77,7 @@ export const saveCosmosModeration = withStaffAudit(
         userId: g.ctx.userId,
         ceiling: await readModerationCeiling(db),
       });
+      revalidateCosmos();
       return { ok: true, version };
     } catch (err) {
       return failure(err, g.t);
@@ -99,6 +101,7 @@ export const removeCosmosModerationOverride = withStaffAudit(
         expectedVersion,
         userId: g.ctx.userId,
       });
+      revalidateCosmos();
       return { ok: true };
     } catch (err) {
       return failure(err, g.t);

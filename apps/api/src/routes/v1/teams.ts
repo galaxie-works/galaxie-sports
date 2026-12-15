@@ -65,6 +65,7 @@ import { loadTeamCompetitions } from '../../teams/load-campaigns.js';
 import { loadPhotos } from '../../teams/photos.js';
 import { pickStandingGroup, standingGroupLabel } from '../../teams/standing-group.js';
 import { ageAt, loadPerson, selectPeople } from '../../people/person.js';
+import { anySportCheck, sportsMeta } from '../../auth/sport-guard.js';
 import { loadPersonOverview } from '../../people/overview.js';
 import {
   coreIds,
@@ -889,6 +890,8 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.catalog,
       vary: [locale],
+      // esportes do plano (#2000): a pessoa vale pelos esportes dos seus times
+      check: anySportCheck(request),
       load: async () => {
         const body = await loadPerson(
           requireDb(ctx),
@@ -901,6 +904,10 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
         return {
           body,
           tags: [`person:${body.id}`, 'roster', ...body.teams.map((t) => `participant:${t.team.id}`)],
+          meta: await sportsMeta(
+            requireDb(ctx),
+            body.teams.map((t) => t.team.id),
+          ),
         };
       },
     });
@@ -916,6 +923,7 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.standings,
       vary: [locale, tz],
+      check: anySportCheck(request),
       load: async () => {
         const bctx = buildCtx(ctx, locale, tz);
         const { body, teamIds, eventIds } = await loadPersonOverview(bctx, params.id, query.season);
@@ -933,6 +941,7 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
             bctx.now,
             CACHE_TTL.standings,
           ),
+          meta: await sportsMeta(bctx.db, teamIds),
         };
       },
     });

@@ -1,5 +1,5 @@
 import { competitionScope } from '../../data-coverage/scope.js';
-import { competitionsCond } from '../../events/queries.js';
+import { competitionsCond, sportScope } from '../../events/queries.js';
 import { and, asc, desc, eq, gte, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -53,8 +53,10 @@ import {
   type LocatedGlossaryTerm,
   type ReviewDecisionRef,
   type ReviewOverrideRef,
+  sportOfKnowledgeFile,
 } from '@galaxie/knowledge';
 import { sendCached } from '../../cache/http.js';
+import { sportCheck } from './events.js';
 import { actuallyLiveCond, IN_PLAY } from '../../events/queries.js';
 import { CACHE_TTL } from '../../cache/policy.js';
 import { requireDb, type AppContext, type ReviewStatus } from '../../context.js';
@@ -274,6 +276,8 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     const query = parseInput(DerbiesQuery, request.query);
     const locale = localeOf(request, query);
     const min = effectiveMinReview(ctx, query.min_review_status);
+    // esportes do plano (#2000): clássico de esporte fora do plano some da lista
+    const planned = sportScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.semantic,
@@ -289,6 +293,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
         const all = await loadDerbies(db, min);
         const data = all
           .filter((d) => !teamSlug || d.teams.some((t) => t.slug === teamSlug))
+          .filter((d) => inPlan(planned, d.row.sourceFile))
           .filter((d) => !query.country || d.teams.some((t) => t.countryCode === query.country))
           .sort((a, b) => b.row.intensity - a.row.intensity || a.row.slug.localeCompare(b.row.slug))
           .map((d) => derbySummary(d, locale));
@@ -304,6 +309,8 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     const tz = query.tz ?? 'UTC';
     const min = effectiveMinReview(ctx, query.min_review_status);
     const covered = await competitionScope(request);
+    // esportes do plano (#2000)
+    const planned = sportScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.schedule,
@@ -330,6 +337,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
               sql`${event.derbyId} is not null`,
               // cobertura por pacotes (#1763)
               covered ? competitionsCond(covered) : undefined,
+              planned ? inArray(event.sport, planned) : undefined,
               // o clássico em andamento continua na lista até o apito final (o widget mostra o selo ao vivo)
               or(
                 gte(event.startsAt, now),
@@ -382,6 +390,8 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
       // o retrospecto muda a cada clássico encerrado: TTL de tabela (1 h) + purge por evento
       ttl: CACHE_TTL.standings,
       vary: [locale, tz, min],
+      // esportes do plano (#2000): confere o esporte do clássico também no HIT
+      check: sportCheck(request),
       load: async () => {
         const db = requireDb(ctx);
         const [row] = await db.select().from(derby).where(eq(derby.slug, params.slug)).limit(1);
@@ -408,7 +418,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
           all_time: allTimeOf(row.allTime, min),
           retrospect: retrospect(matches, resolved, a!.slug, b!.slug, tz),
         };
-        return { body, tags: [`derby:${row.id}`, 'event', 'team_profile'] };
+        return { body, tags: [`derby:${row.id}`, 'event', 'team_profile'], meta: sportMeta(row.sourceFile) };
       },
     });
   });
@@ -423,6 +433,8 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.semantic,
       vary: [locale, min],
+      // esportes do plano (#2000): o perfil aceita slug, que a guarda geral não resolve
+      check: sportCheck(request),
       load: async () => {
         const db = requireDb(ctx);
         const p = await findProfile(db, params.id);
@@ -481,7 +493,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
           sources: p.sources,
           review_status: p.reviewStatus,
         };
-        return { body, tags: [`team_profile:${p.slug}`, 'derby'] };
+        return { body, tags: [`team_profile:${p.slug}`, 'derby'], meta: sportMeta(p.sourceFile) };
       },
     });
   });
@@ -496,13 +508,19 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.semantic,
       vary: [locale, min],
+      // esportes do plano (#2000): o perfil aceita slug, que a guarda geral não resolve
+      check: sportCheck(request),
       load: async () => {
         const db = requireDb(ctx);
         const p = await findProfile(db, params.id);
         if (!p) throw problems.notFound('Team semantic profile');
         if (!meetsReview(p.reviewStatus, min)) throw notPublished('Team semantic profile', min);
         const body: TeamRivals = { team: teamRef(p, locale), data: await rivalsOf(db, p, locale, min) };
-        return { body, tags: [`team_profile:${p.slug}`, 'team_profile', 'derby'] };
+        return {
+          body,
+          tags: [`team_profile:${p.slug}`, 'team_profile', 'derby'],
+          meta: sportMeta(p.sourceFile),
+        };
       },
     });
   });
@@ -528,6 +546,7 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.semantic,
       vary: [locale, min],
+      check: sportCheck(request),
       load: async () => {
         const db = requireDb(ctx);
         const driver = await driverF1dbId(db, params.id);
@@ -542,7 +561,11 @@ export async function semanticRoutes(app: FastifyInstance, ctx: AppContext): Pro
         if (!found)
           throw below ? notPublished('Editorial profile', min) : problems.notFound('Editorial profile');
         const body: DriverEditorial = await editorialBody(db, found, driver.participantId, locale);
-        return { body, tags: ['f1_editorial', `team:${driver.participantId}`] };
+        return {
+          body,
+          tags: ['f1_editorial', `team:${driver.participantId}`],
+          meta: { sport: 'formula-1' },
+        };
       },
     });
   });
@@ -633,6 +656,24 @@ function reviewOverrides(db: Database, kind: 'glossary' | 'editorial'): Promise<
 interface LoadedDerby {
   row: typeof derby.$inferSelect;
   teams: (SemanticTeamRef & { countryCode: string; participantId: string | null; profile: ProfileRow })[];
+}
+
+/** Esporte pelo arquivo de onde o clássico ou o perfil veio (`data/knowledge/<esporte>/…`); null se o caminho não diz. */
+function sportOfSourceFile(sourceFile: string): string | null {
+  return sportOfKnowledgeFile(sourceFile.replace(/^data\/knowledge\//, ''));
+}
+
+/** Metadado do cache para o `sportCheck` (#2000): sem esporte no caminho, nada a conferir. */
+function sportMeta(sourceFile: string): Record<string, string> {
+  const sport = sportOfSourceFile(sourceFile);
+  return sport ? { sport } : {};
+}
+
+/** O clássico é de um esporte do plano? Sem recorte (null) ou sem esporte no caminho: sim. */
+function inPlan(planned: string[] | null, sourceFile: string): boolean {
+  if (!planned) return true;
+  const sport = sportOfSourceFile(sourceFile);
+  return !sport || planned.includes(sport);
 }
 
 /** Clássicos (com os dois perfis) acima do status mínimo, clássico e perfis; `id` restringe a um clássico. */

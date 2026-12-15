@@ -12,13 +12,15 @@ import {
   type AiProvider,
   isSecret,
   scheduledJob,
+  type SettingDef,
   settingDef,
   validateSetting,
 } from '@galaxie/runtime-config';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { pool } from '@/lib/auth/db';
-import { writeAll } from '@/lib/ops/settings-write';
+import { type SettingWrite, writeAll } from '@/lib/ops/settings-write';
+import { settingText } from '@/components/ops/format';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { AI_POLICY_KEYS } from '@/components/ops/ai-policy';
@@ -69,15 +71,8 @@ export async function saveSetting(key: string, raw: string): Promise<OpsActionRe
   const checked = validateSetting(def, raw);
   if (!checked.ok) return { ok: false, error: validationMessage(t, checked.error) };
 
-  // trocar de provedor sem a chave dele deixaria os agentes só no texto determinístico
-  if (key === 'AI_PROVIDER') {
-    const keyName = AI_PROVIDER_KEY_ENV[checked.value as AiProvider] ?? 'OPENAI_API_KEY';
-    const { rows } = await pool.query<{ configured: boolean }>(
-      `select configured from ops.runtime_env where service = 'agents' and key = $1`,
-      [keyName],
-    );
-    if (!rows[0]?.configured) return { ok: false, error: t.errors.providerKeyMissing };
-  }
+  if (key === 'AI_PROVIDER' && !(await providerKeyConfigured(checked.value)))
+    return { ok: false, error: t.errors.providerKeyMissing };
 
   try {
     await write(key, checked.value, def.type, me.email);
@@ -85,13 +80,69 @@ export async function saveSetting(key: string, raw: string): Promise<OpsActionRe
     return { ok: false, error: err instanceof Error ? err.message : t.errors.unknown };
   }
   revalidateSystem();
-  // a flag do ao vivo vale com o serviço `live` no ar ou, com SCHEDULER_LIVE=internal, com o ingestor
-  const alive = (await Promise.all(def.services.map((s) => serviceAlive(s).catch(() => false)))).some(
-    Boolean,
+  return (await appliesNow(def)) ? { ok: true } : { ok: true, warning: t.feedback.serviceOffline };
+}
+
+/** Trocar de provedor sem a chave dele deixaria os agentes só no texto determinístico. */
+async function providerKeyConfigured(provider: string): Promise<boolean> {
+  const keyName = AI_PROVIDER_KEY_ENV[provider as AiProvider] ?? 'OPENAI_API_KEY';
+  const { rows } = await pool.query<{ configured: boolean }>(
+    `select configured from ops.runtime_env where service = 'agents' and key = $1`,
+    [keyName],
   );
-  return def.services[0] === 'demo' || def.apply === 'restart' || alive
-    ? { ok: true }
-    : { ok: true, warning: t.feedback.serviceOffline };
+  return Boolean(rows[0]?.configured);
+}
+
+/**
+ * A mudança já vale? Sim na própria demo, no que pede reinício (o aviso é outro) e com o serviço no ar. A flag do ao
+ * vivo vale com o serviço `live` no ar ou, com SCHEDULER_LIVE=internal, com o ingestor.
+ */
+async function appliesNow(def: SettingDef): Promise<boolean> {
+  if (def.services[0] === 'demo' || def.apply === 'restart') return true;
+  return (await Promise.all(def.services.map((s) => serviceAlive(s).catch(() => false)))).some(Boolean);
+}
+
+/**
+ * Grava várias chaves de uma vez (#2125): apaga as de `reset` e grava as de `save`. Confere todas antes de gravar
+ * qualquer uma e grava numa transação só, como a Política de IA: uma recusa não deixa a configuração pela metade.
+ * O erro leva o rótulo do ajuste, não a chave técnica.
+ */
+export async function saveSettings(ops: {
+  save?: Readonly<Record<string, string>>;
+  reset?: readonly string[];
+}): Promise<OpsActionResult> {
+  const me = await requireAdmin();
+  const t = await texts();
+  const reset = Array.isArray(ops?.reset) ? ops.reset : [];
+  const save = ops?.save && typeof ops.save === 'object' ? Object.entries(ops.save) : [];
+  const entries: SettingWrite[] = [];
+  const saved: SettingDef[] = [];
+  for (const key of reset) {
+    const def = typeof key === 'string' ? settingDef(key) : undefined;
+    if (!def || isSecret(def)) return { ok: false, error: t.errors.unknown };
+    entries.push({ key: def.key, value: null, valueType: def.type });
+  }
+  for (const [key, raw] of save) {
+    const def = settingDef(key);
+    if (!def || typeof raw !== 'string') return { ok: false, error: t.errors.unknown };
+    const label = settingText(t, def).label;
+    if (isSecret(def)) return { ok: false, error: `${label}: ${t.errors.readonly}` };
+    const checked = validateSetting(def, raw);
+    if (!checked.ok) return { ok: false, error: `${label}: ${validationMessage(t, checked.error)}` };
+    if (key === 'AI_PROVIDER' && !(await providerKeyConfigured(checked.value)))
+      return { ok: false, error: `${label}: ${t.errors.providerKeyMissing}` };
+    entries.push({ key: def.key, value: checked.value, valueType: def.type });
+    saved.push(def);
+  }
+  if (!entries.length) return { ok: true };
+  try {
+    await writeAll(entries, me.email);
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : t.errors.unknown };
+  }
+  revalidateSystem();
+  const now = await Promise.all(saved.map(appliesNow));
+  return now.every(Boolean) ? { ok: true } : { ok: true, warning: t.feedback.serviceOffline };
 }
 
 /** Chaves da Política de IA (#357): o cartão grava as três juntas, conferidas pelas regras do registro. */

@@ -1344,6 +1344,27 @@ derbies:
   - slug: derby-da-madeira
     origin: "Clásico entre los dos clubes de Funchal, la capital de la isla de Madeira."
     review_status: draft
+  - slug: derbi-gallego
+    origin: "Clásico entre los dos clubes más grandes de Galicia, el Celta, de Vigo, y el Deportivo, de La Coruña."
+    review_status: draft
+  - slug: derbi-barcelones
+    origin: "Clásico entre los dos clubes de Barcelona con más tiempo en la élite, el Barcelona y el Espanyol."
+    review_status: draft
+  - slug: derbi-valenciano
+    origin: "Clásico entre los dos clubes de la ciudad de Valencia, el Valencia y el Levante."
+    review_status: draft
+  - slug: nordderby
+    origin: "Clásico entre el Hamburgo y el Werder Bremen, los dos clubes más tradicionales del norte de Alemania."
+    review_status: draft
+  - slug: derby-du-nord
+    origin: "Clásico entre el Lens y el Lille, los dos grandes clubes de la región de Nord-Pas-de-Calais."
+    review_status: draft
+  - slug: m23-derby
+    origin: "Rivalidad entre el Brighton y el Crystal Palace, nacida en los años setenta y que lleva el nombre de la autopista que une ambas ciudades."
+    review_status: draft
+  - slug: roses-rivalry
+    origin: "Rivalidad entre el Leeds United y el Manchester United, que evoca la antigua disputa entre los condados de Yorkshire y Lancashire."
+    review_status: draft
   - slug: brugse-derby
     origin: "Clásico entre los dos clubes de Brujas, que comparten el mismo estadio, el Jan Breydel."
     review_status: draft

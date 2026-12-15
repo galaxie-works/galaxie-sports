@@ -72,6 +72,7 @@ import { loadPlans, type PlanCatalog } from './admin/plans.js';
 import { entitlementsResolver } from './auth/entitlements.js';
 import { configureFanTenantAccess, fanTenantAccess } from './engage/fan-tenant.js';
 import { competitionCoverageIndex, guardCoverageItem } from './data-coverage/scope.js';
+import { sportGuard } from './auth/sport-guard.js';
 import type { Entitlements } from '@galaxie/billing';
 import { adminRoutes } from './admin/routes.js';
 import {
@@ -151,7 +152,7 @@ import {
   utcDay,
   type UsageBackend,
 } from './usage/counter.js';
-import { QuotaGuard } from './usage/quota.js';
+import { QuotaGuard, type QuotaStatus } from './usage/quota.js';
 import { UsagePersister } from './usage/store.js';
 import { AccessErrorRecorder, type AccessError } from './usage/access-errors.js';
 import {
@@ -434,6 +435,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     app.decorate('competitionCoverage', competitionCoverageIndex(options.db));
     app.addHook('preHandler', guardCoverageItem);
   }
+  // esportes do plano (#2000): `?sport=`, item de competição, time ou evento e rota de esporte fixo fora do plano → 403
+  if (options.db) app.addHook('preHandler', sportGuard(options.db));
   const authenticator = store
     ? new Authenticator(store, {
         ...(throttle ? { throttle } : {}),
@@ -714,13 +717,16 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       accessError({ tenantId: tenant.tenantId, reason: 'module_not_in_plan', keyPrefix, detail: module });
     if (module) assertModule(tenant, module);
 
+    // sinal de visualização do widget (meterBeacon): balde próprio, fora da cota e do uso
+    const beacon = request.routeOptions.config?.meterBeacon === true;
     // cota diária de produção (a chave de teste fica fora): aviso a partir de 80%, 429 a partir de 110%. A chave
     // publicável (widgets) só recebe o aviso: acima da cota vira excedente, nunca bloqueio (#1137)
-    const beacon = request.routeOptions.config?.meterBeacon === true;
+    let quotaCounted: QuotaStatus | null = null;
     if (quota && !beacon && tenant.env === 'live' && tenant.dailyRequestQuota) {
       const enforce = tenant.keyKind === 'secret';
       try {
         const q = await quota.check(tenant.tenantId, tenant.dailyRequestQuota, { enforce });
+        if (q.level !== 'blocked') quotaCounted = q;
         reply
           .header('x-galaxie-quota-limit', String(q.limit))
           .header('x-galaxie-quota-remaining', String(Math.max(0, q.limit - q.used)));
@@ -738,8 +744,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
         request.log.warn({ err }, 'cota diária indisponível');
       }
     }
-    // chave de teste: uso contado à parte (`test:<rota>`), fora da cota e de qualquer cobrança
-    if (!beacon) usage?.record(tenant.tenantId, usageRoute(tenant.env, route));
+    // rate limit depois da cota (o bloqueado pela cota não gasta o limite por minuto) e antes do uso (#2002): a
+    // requisição recusada com 429 não soma no uso (cobrança, relatório) e devolve a vaga que tomou na cota
     // publicável: limite próprio por chave × IP (o tráfego vem de muitos torcedores, não do backend);
     // secreta de teste: balde próprio por rota, com limite fixo (não consome o da produção)
     // sinal de visualização do widget: balde próprio e apertado por chave × IP (uma página manda um ou dois por carga)
@@ -764,6 +770,13 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
         .header('x-ratelimit-remaining', String(r.remaining))
         .header('x-ratelimit-reset', String(resetSec));
       if (!r.allowed) {
+        if (quotaCounted && quota) {
+          quota.release(tenant.tenantId);
+          reply.header(
+            'x-galaxie-quota-remaining',
+            String(Math.max(0, quotaCounted.limit - quotaCounted.used + 1)),
+          );
+        }
         accessError({ tenantId: tenant.tenantId, reason: 'rate_limited', keyPrefix, detail: route });
         throw problems.rateLimited(resetSec);
       }
@@ -772,6 +785,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       // rate limit indisponível não derruba a API (fail-open), mas fica registrado
       request.log.warn({ err }, 'rate limit indisponível');
     }
+    // chave de teste: uso contado à parte (`test:<rota>`), fora da cota e de qualquer cobrança
+    if (!beacon) usage?.record(tenant.tenantId, usageRoute(tenant.env, route));
   });
 
   // Vivacidade: o processo responde. É o healthcheck do Docker, que decide se o Traefik manda tráfego e se o

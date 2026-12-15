@@ -85,7 +85,7 @@ function webviewPage(id: string, key: string, base: string) {
 }
 
 /**
- * Origem do app (WebView) digitada pelo cliente: só https, reduzida à origem (`https://app.exemplo.com`). Vazia =
+ * Origem do app (WebView) digitada pelo cliente: só https, reduzida à origem (`https://app.example.com`). Vazia =
  * o exemplo do código; inválida = recusa (a base errada faz a API negar a chave sem explicação).
  */
 export function checkAppOrigin(raw: string): { ok: true; origin: string | null } | { ok: false } {
@@ -101,7 +101,7 @@ export function checkAppOrigin(raw: string): { ok: true; origin: string | null }
 
 /**
  * O código de cada alvo. `origin` (WebView): a origem que a página finge ter, que precisa estar nas origens
- * permitidas da chave (`https://app.exemplo.com`).
+ * permitidas da chave (`https://app.example.com`).
  */
 export function installFiles(
   target: InstallTarget,
@@ -154,7 +154,7 @@ export function installFiles(
           : [
               usageSnippet(widget).split('\n')[0]!,
               '',
-              '// o componente já vem com "use client"; pode ficar numa página do App Router',
+              '// the component already ships with "use client"; it can live in an App Router page',
               'export default function Page() {',
               `  return <${component} />;`,
               '}',
@@ -166,7 +166,7 @@ export function installFiles(
       ];
     }
     case 'webview': {
-      const origin = (opts.origin ?? 'https://app.exemplo.com').replace(/\/+$/, '');
+      const origin = (opts.origin ?? 'https://app.example.com').replace(/\/+$/, '');
       const page = webviewPage(widget.id, key, base);
       const js = JSON.stringify(page);
       return [

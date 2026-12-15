@@ -20,6 +20,7 @@ import { getDictionary, type Dictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { getTenantOperator, lineupDb } from '@/lib/lineup/store';
 import { emailMatchesDomains } from '@/lib/lineup/types';
+import { adminAuthErrorKey } from '@/lib/admin/auth-error';
 
 export interface ActionResult {
   ok: boolean;
@@ -72,12 +73,13 @@ async function texts() {
   return { errors: dict.admin.errors, unknown: dict.common.unknownError };
 }
 
+/** Erro conhecido sai traduzido; o resto vira `common.unknownError`, com o original só no log (#2120). */
 async function message(err: unknown) {
   const { errors, unknown } = await texts();
-  const e = err as { body?: { message?: string; code?: string }; message?: string };
-  if (e?.body?.code === 'USER_ALREADY_EXISTS' || /already exists/i.test(e?.body?.message ?? ''))
-    return errors.userExists;
-  return e?.body?.message ?? e?.message ?? unknown;
+  const key = adminAuthErrorKey(err);
+  if (key) return errors[key];
+  console.error('[settings/users] ação falhou', err);
+  return unknown;
 }
 
 const fail = async (key: keyof Dictionary['admin']['errors']): Promise<ActionResult> => ({
@@ -189,13 +191,15 @@ export async function updateAccess(
     const previous = before[0]?.tenant_id ?? null;
     if (previous && previous !== tenant.tenantId)
       await removeMembershipsOf(userId, `galaxie:${me.id}`, previous);
-    const h = await headers();
-    await auth.api.setRole({ headers: h, body: { userId, role: input.role } });
+    // papel, prazo e tenant numa escrita só (#2124): com `setRole` e depois `adminUpdateUser`, uma falha no meio
+    // deixava o papel novo com o tenant e o prazo antigos. O `adminUpdateUser` confere a permissão `set-role` e o
+    // papel no registro como o `setRole`.
     await auth.api.adminUpdateUser({
-      headers: h,
+      headers: await headers(),
       body: {
         userId,
         data: {
+          role: input.role,
           accessExpiresAt: isStaffRole(input.role) ? null : input.accessExpiresAt,
           tenantId: tenant.tenantId,
         },
@@ -228,7 +232,7 @@ export async function setDisabled(userId: string, disabled: boolean): Promise<Ac
   if (userId === me.id) return fail('selfDisable');
   try {
     const h = await headers();
-    if (disabled) await auth.api.banUser({ headers: h, body: { userId, banReason: 'Desativado no painel' } });
+    if (disabled) await auth.api.banUser({ headers: h, body: { userId, banReason: 'panel_disabled' } });
     else await auth.api.unbanUser({ headers: h, body: { userId } });
     revalidatePath(`/settings/users/${userId}`);
     revalidatePath('/settings/users');

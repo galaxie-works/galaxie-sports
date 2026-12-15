@@ -389,13 +389,13 @@ Conteúdo relacionado (migration 0014, [12 §6](12-conteudo-relacionado.md#6-mod
 | `ops.normalize_failure` | Respostas do raw que a normalização não levou ao core: tentativas, último erro, `poisoned_at` (o cursor seguiu sem ela) e `resolved_at` (§3.4) |
 | `ops.change_feed` | Mudanças publicadas (para SSE/webhooks e purge de cache/CDN) — gravadas por triggers (`core.event`, `core.event_incident`, `enrich.broadcast_option`, `enrich.event_context`) ou por `publishChange()`; ambos usam `ops.publish_change()`, que deduplica por transação e faz `pg_notify('ops_change_feed', id)` (docs/05 §5) |
 
-## 6.1 `api` — tenants, chaves e backfill do espelho
+## 6.1 `api` — tenants, chaves e a antiga fila do espelho
 
 | Tabela | Uso |
 |---|---|
 | `api.tenant` | Cliente da API: `slug`, `plan`, `modules[]`, `markets[]` (vazio = todos), `sports[]` (vazio = todos), `rate_limit_per_minute`, `state` e `state_since` (máquina de estados da F3: `draft`, `pending_review`, `rejected`, `trial`, `trial_expired`, `active`, `past_due`, `suspended`, `cancelled`; só `transitionTenantState` de `@galaxie/billing` escreve), `status` (espelho: `suspended` só quando `state = 'suspended'`, até o PR `contrair`), `trial_ends_at` (prazo do estado `trial`) |
 | `api.api_key` | Chaves do tenant: `prefix` (único, em claro), `secret_hash` (scrypt com sal), `scopes[]` (restringe módulos), `expires_at`, `revoked_at`, `last_used_at` |
-| `api.backfill_request` | Combinações pedidas ao `/mirror` sem raw: `sport`, `endpoint`, `params`, `request_hash` (único), `priority` ADHOC, `status`, `hits` — consumidas pelo ingestor |
+| `api.backfill_request` | Combinações pedidas ao `/mirror` sem raw: `sport`, `endpoint`, `params`, `request_hash` (único), `priority` ADHOC, `status`, `hits`. Sem consumidor e sem gravação desde #2003 (a tabela fica para um `contrair`) |
 | `api.webhook_endpoint` | Webhook de um tenant: `url`, `secret` (HMAC-SHA256), `topics[]` (vazio = todos do plano), `filters` (`events`/`competitions`/`sports`), `active` (docs/05 §5.2) |
 | `api.webhook_delivery` | Uma entrega por (endpoint, mudança do change feed), única: `payload` congelado, `status` (`pending`/`delivered`/`dead` = DLQ), `attempts`, `next_retry_at`, `response_code`, `last_error` |
 | `api.webhook_cursor` | Marca d'água do enfileirador de webhooks sobre `ops.change_feed` |

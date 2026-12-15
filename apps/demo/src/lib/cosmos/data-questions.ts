@@ -276,6 +276,7 @@ export function dataPrompt(input: {
     )
     .join('\n');
   const message = [
+    // i18n-ignore-next-line: moldura do prompt do modelo, não é texto de interface
     `<tela>\nRota: ${escapeMarks(input.context.route)}\nTítulo: ${escapeMarks(maskPersonalData(input.context.title))}\n</tela>`,
     `<pergunta>\n${escapeMarks(input.question)}\n</pergunta>`,
     results,

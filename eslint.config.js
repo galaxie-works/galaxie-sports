@@ -14,7 +14,7 @@ export default tseslint.config(
       '**/.next/**',
       '**/.turbo/**',
       // Componentes gerados pelos registries (shadcn, ReUI, Animate UI, SmoothUI): mantidos como vêm
-      'apps/demo/src/components/{ui,reui,examples,animate-ui,smoothui}/**',
+      'apps/demo/src/components/{ui,reui,animate-ui,smoothui}/**',
       'apps/demo/src/hooks/**',
       // Fontes dos widgets embutidos como texto (packages/widgets/scripts/embed-sources.mjs)
       'packages/widgets/src/registry/sources.generated.ts',
