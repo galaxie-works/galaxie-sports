@@ -2,8 +2,9 @@
  * Agente Curador Semântico: `pnpm --filter @galaxie/ai-agents curator:run --dry-run`.
  * Padrão (e --dry-run): grava proposals.json, report.md, changes.diff e os YAML propostos em
  * --saida (padrão: diretório temporário). --open-pr aplica num branch novo e abre o PR com `gh`.
+ * --pr-api abre o PR pela API do GitHub (job agendado `curator-run`, semanal, sem checkout nem `gh`): precisa de
+ * CURATOR_GITHUB_TOKEN; sem token, ou sem mudança aceita, só imprime o relatório e sai com 0.
  * Outras flags: --tier <n> (padrão 1) · --limite <n> (lacunas pesquisadas, padrão 10) · --sem-llm.
- * Agendamento sugerido: semanal (segunda 06:00 UTC) e sob demanda.
  */
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -11,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { closeDb } from '@galaxie/db';
 import { DEFAULT_KNOWLEDGE_DIR, loadKnowledge } from '@galaxie/knowledge';
+import { curatorGithubFromEnv, openCuratorPrViaApi } from '../curator/github.js';
 import { openCuratorPr, runCurator, writeDryRun } from '../curator/run.js';
 import { dbFromEnv, intFlag, llmOrNull } from './common.js';
 
@@ -18,6 +20,7 @@ const { values } = parseArgs({
   options: {
     'dry-run': { type: 'boolean', default: false },
     'open-pr': { type: 'boolean', default: false },
+    'pr-api': { type: 'boolean', default: false },
     saida: { type: 'string' },
     tier: { type: 'string' },
     limite: { type: 'string' },
@@ -25,7 +28,16 @@ const { values } = parseArgs({
   },
   strict: true,
 });
-if (values['dry-run'] && values['open-pr']) throw new Error('Use --dry-run ou --open-pr, não os dois.');
+const modes = [values['dry-run'], values['open-pr'], values['pr-api']].filter(Boolean).length;
+if (modes > 1) throw new Error('Use só um de --dry-run, --open-pr e --pr-api.');
+// sem token não há PR: falha antes de gastar o LLM (o job agendado sai com 0 e o painel mostra o aviso)
+const github = values['pr-api'] ? curatorGithubFromEnv() : null;
+if (values['pr-api'] && !github) {
+  console.warn(
+    'CURATOR_GITHUB_TOKEN vazio: o curador agendado não roda sem o token do PR (nada foi pesquisado).',
+  );
+  process.exit(0);
+}
 
 const db = dbFromEnv();
 try {
@@ -39,7 +51,13 @@ try {
     ...(limit !== undefined ? { limit } : {}),
   });
   console.log(result.report);
-  if (values['open-pr']) {
+  if (github) {
+    if (!result.changes.files.size) console.log('Nenhuma mudança aceita: nenhum PR aberto.');
+    else {
+      const pr = await openCuratorPrViaApi(github, { files: result.changes.files, report: result.report });
+      console.log(`PR aberto (rascunho): ${pr.url}`);
+    }
+  } else if (values['open-pr']) {
     const url = await openCuratorPr(result, {
       repoRoot: resolve(DEFAULT_KNOWLEDGE_DIR, '..', '..'),
       knowledgeDir: DEFAULT_KNOWLEDGE_DIR,
