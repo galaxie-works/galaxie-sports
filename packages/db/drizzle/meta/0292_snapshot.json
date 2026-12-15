@@ -35525,7 +35525,7 @@
         },
         "app_site_logo_url": {
           "name": "app_site_logo_url",
-          "value": "\"community\".\"app_site\".\"logo_url\" is null or (\"community\".\"app_site\".\"logo_url\" like 'https://%' and length(\"community\".\"app_site\".\"logo_url\") <= 2048)"
+          "value": "\"community\".\"app_site\".\"logo_url\" is null or (lower(\"community\".\"app_site\".\"logo_url\") like 'https://%' and length(\"community\".\"app_site\".\"logo_url\") <= 2048)"
         }
       },
       "isRLSEnabled": false

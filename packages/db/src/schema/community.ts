@@ -699,7 +699,7 @@ export const communityAppSite = community.table(
     check('app_site_brand_name', sql`length(${t.brandName}) between 1 and 120`),
     check(
       'app_site_logo_url',
-      sql`${t.logoUrl} is null or (${t.logoUrl} like 'https://%' and length(${t.logoUrl}) <= 2048)`,
+      sql`${t.logoUrl} is null or (lower(${t.logoUrl}) like 'https://%' and length(${t.logoUrl}) <= 2048)`,
     ),
   ],
 );
