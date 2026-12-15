@@ -693,7 +693,7 @@ teams:
     founded: null
     city: Santiago del Estero
     region: Santiago del Estero
-    colors: [rojo, negro]
+    colors: [negro, blanco]
     nicknames: [El Ferroviario]
     sources:
       - "https://es.wikipedia.org/wiki/Club_Atl%C3%A9tico_Central_C%C3%B3rdoba_(Santiago_del_Estero)"
