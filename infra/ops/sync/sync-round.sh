@@ -9,7 +9,7 @@ scp -q "$S/sync-upsert.sql" "$S/sync-apply.sql" "$S/sync-remap.sql" "$S/sync-orp
 echo "== exporta do NAS"; bash "$S/nas-export.sh"
 
 # shellcheck disable=SC2087,SC2086
-ssh $SSHO "$VPS" bash -s -- "$VPS_DIR" <<'REMOTE'
+ssh $SSHO "$VPS" bash -s -- "$(printf %q "$VPS_DIR")" <<'REMOTE'
 set -euo pipefail
 # O script chega pela stdin do bash -s: tudo dentro de main, que o bash lê inteira antes de rodar, e com stdin em
 # /dev/null, senão o primeiro docker compose exec engoliria o resto do script.
@@ -75,7 +75,7 @@ REMOTE
 echo "== S3"; bash "$S/s3copy.sh" 2>&1 | grep -v "command not found" | tail -2
 
 # shellcheck disable=SC2087,SC2086
-ssh $SSHO "$VPS" bash -s -- "$VPS_DIR" <<'REMOTE'
+ssh $SSHO "$VPS" bash -s -- "$(printf %q "$VPS_DIR")" <<'REMOTE'
 set -euo pipefail
 main() {
 cd "$1"
