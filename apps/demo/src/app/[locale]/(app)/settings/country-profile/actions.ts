@@ -9,7 +9,13 @@ import { revalidatePath } from 'next/cache';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { isUuid } from '@/lib/client/tenants';
-import { PolicyError, savePolicy, setTenantCountries } from '@/lib/engage/country-policies';
+import {
+  PolicyError,
+  savePolicy,
+  setTenantCountries,
+  TENANT_COUNTRY_ISSUES,
+  type TenantCountryIssue,
+} from '@/lib/engage/country-policies';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
 
@@ -22,11 +28,20 @@ export interface PolicyActionResult {
 
 const PATH = '/settings/country-profile';
 
+const isTenantIssue = (m: string): m is TenantCountryIssue =>
+  (TENANT_COUNTRY_ISSUES as readonly string[]).includes(m);
+
 async function fail(err: unknown): Promise<PolicyActionResult> {
-  const t = getDictionary(await getRequestLocale()).countryPolicies.errors;
-  if (err instanceof PolicyError) return { ok: false, error: t[err.code], issues: err.issues };
+  const T = getDictionary(await getRequestLocale()).countryPolicies;
+  if (err instanceof PolicyError) {
+    // os problemas dos países do cliente vêm em código (#2513): a tela recebe o texto no idioma de quem usa
+    const issues = err.issues.map((i) =>
+      isTenantIssue(i.message) ? { ...i, message: T.tenantIssues[i.message] } : i,
+    );
+    return { ok: false, error: T.errors[err.code], issues };
+  }
   console.error('ajustes/ficha-por-pais: ação falhou', err);
-  return { ok: false, error: t.generic };
+  return { ok: false, error: T.errors.generic };
 }
 
 export async function savePolicyAction(input: {
