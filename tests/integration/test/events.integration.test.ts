@@ -931,6 +931,8 @@ describe('/v1/events/{id}', () => {
 
   it('última rodada do Brasileirão: título em jogo, líder e stakes de liga', async () => {
     const e = (await get(`/v1/events/${ids.final38}`)).json() as EventBody;
+    // temporada do jogo (#2531): a tela de um jogo abre a tabela desta temporada, não a atual
+    expect(e).toMatchObject({ season: { year: 2026, label: '2026', current: true } });
     expect(e.competition_context).toEqual(expect.arrayContaining(['regular', 'lead', 'title']));
     const codes = e.stakes.map((s) => `${s.team}:${s.code}`);
     expect(codes).toEqual(

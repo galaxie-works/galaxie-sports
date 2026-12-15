@@ -379,6 +379,8 @@ Exige `core_data`; os esportes do plano limitam os jogos, como no resumo. Cache 
 | `GET /v1/events/{id}/predictions` | Palpite do jogo (futebol): chances de cada resultado, linhas de gols e comparação dos times (§3.2.2) |
 | `GET /v1/events/{id}/odds?market=` | Odds pré-jogo em consenso entre as casas, por mercado (módulo add-on `odds`; §3.2.2) |
 
+**Temporada do jogo.** O evento traz `season` (`year`, `label`, `current`), ou `null` quando o catálogo não tem a temporada. `year` é o valor de `{season}` nas rotas `/v1/competitions/{id}/seasons/{season}/…`: a tela de um jogo passado abre a tabela daquela temporada, e não a atual (#2531).
+
 **Datas da agenda.** `date`, `from` e `to` (também em `/v1/teams/{id}/events`) e `day` de `/v1/explore/agenda` aceitam só dias que existem no calendário: `2026-02-31`, `2026-04-31` ou `2026-02-29` (ano não bissexto) respondem 400 `INVALID_PARAMS` (`message: "data inexistente"` em `date`/`day`). Antes, a API normalizava a data e devolvia os jogos de outro dia (31/02 virava 03/03); o cliente que montava a data por conta própria precisa validá-la ou tratar o 400.
 
 Exemplo de evento canônico:
