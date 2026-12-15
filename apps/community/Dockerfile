@@ -3,7 +3,7 @@
 #   docker build -f apps/community/Dockerfile -t galaxie-sports-community .
 # Em runtime: GALAXIE_API_URL (interna, ex.: http://api:8080), GALAXIE_PUBLIC_API_URL (a do navegador) e
 # GALAXIE_APP_KEY (gs_app_…). Passos em docs/runbooks/app-da-comunidade.md.
-ARG NODE_IMAGE=node:24.22.1-alpine
+ARG NODE_IMAGE=node:24.24.0-alpine
 
 # ── build: instala o workspace e compila o app e as dependências internas (topológico) ──
 FROM ${NODE_IMAGE} AS build
