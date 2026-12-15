@@ -315,6 +315,11 @@ quem já baixou o script. Hoje a zona tem *Browser Cache TTL* de 4 h, que se sob
 
 - Nenhum segredo nos workflows nem nos logs. A chave SSH e o `known_hosts` ficam no ambiente `producao` (o GitHub
   mascara os valores no log). O token do GHCR é o do job e chega à VPS pelo stdin.
+- O alvo SSH (`vars.VPS_SSH_TARGET`, `root@<ip>`) é variável, não secret, e o Actions não mascara variável. Os jobs
+  que falam com a VPS (`deploy.yml`, `dados-backup.yml`, `diagnostico.yml`) começam com `::add-mask::` do alvo e do
+  host, e as mensagens FAIL/WARN do `deploy-gh.sh` escrevem `ssh "$VPS"` literal, nunca o valor (#2226). Os logs de
+  execuções anteriores a essa mudança que falharam ainda trazem o endereço; apagar o log de um run é
+  `gh api -X DELETE repos/<owner>/<repo>/actions/runs/<id>/logs`.
 - O smoke test imprime só nome, nível e detalhe de cada checagem. A checagem do painel de Operação confere que nenhum
   segredo aparece na resposta, e não imprime o valor.
 - As imagens não levam `.env`: o `.dockerignore` exclui `**/.env*` (só fica o `.env.example`), e os segredos entram

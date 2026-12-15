@@ -41,6 +41,12 @@ jobs:
       DIR: ${{ vars.VPS_DIR }}
       IMAGE: ghcr.io/galaxie-works/galaxie-sports-backup
     steps:
+      # o alvo (vars.VPS_SSH_TARGET, root@<ip>) não é secret, então o Actions não o mascara sozinho: sem isto, cada
+      # FAIL do roteiro e cada queda do ssh imprimiriam o endereço no log, que é público (#2226)
+      - name: Mascarar o alvo da VPS no log
+        run: |
+          [ -z "$VPS" ] || { echo "::add-mask::$VPS"; echo "::add-mask::${VPS#*@}"; }
+
       - name: Vars da VPS definidas
         run: |
           [ -n "$VPS" ] && [ -n "$DIR" ] || { echo "::error::vars VPS_SSH_TARGET e VPS_DIR do ambiente producao não configuradas"; exit 1; }
