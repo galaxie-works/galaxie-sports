@@ -199,7 +199,7 @@ export async function adminRoutes(app: FastifyInstance, opts: AdminRoutesOptions
   const knownPlan = (plan: string | undefined): void => {
     if (plan !== undefined && !isPlan(plans, plan))
       throw problems.invalidParams([
-        { path: 'plan', message: `plano desconhecido; use ${Object.keys(plans).join(', ')}` },
+        { path: 'plan', message: `unknown plan; use ${Object.keys(plans).join(', ')}` },
       ]);
   };
 
