@@ -11,6 +11,9 @@ echo "== exporta do NAS"; bash "$S/nas-export.sh"
 # shellcheck disable=SC2087,SC2086
 ssh $SSHO "$VPS" bash -s -- "$VPS_DIR" <<'REMOTE'
 set -euo pipefail
+# O script chega pela stdin do bash -s: tudo dentro de main, que o bash lê inteira antes de rodar, e com stdin em
+# /dev/null, senão o primeiro docker compose exec engoliria o resto do script.
+main() {
 cd "$1"
 # usuário do banco vem do .env da produção (o mesmo do compose), não fixo no script
 U=$(grep -E '^POSTGRES_USER=' .env | tail -1 | cut -d= -f2- | tr -d "\"'" || true)
@@ -65,6 +68,8 @@ step '' psqlq -d galaxie_sports -Atc "delete from core.event_participant c where
 step '' psqlq -d galaxie_sports -Atc "drop schema sync_core cascade" -c "drop schema sync_multisport cascade"
 step '' psqlq -d postgres -Atc "drop database galaxie_sync"
 echo "== jogos por esporte"; psqlq -d galaxie_sports -Atc "select sport, count(*) from core.event group by 1 order by 2 desc" | tr "\n" " "; echo
+}
+main "$@" </dev/null
 REMOTE
 
 echo "== S3"; bash "$S/s3copy.sh" 2>&1 | grep -v "command not found" | tail -2
@@ -72,6 +77,7 @@ echo "== S3"; bash "$S/s3copy.sh" 2>&1 | grep -v "command not found" | tail -2
 # shellcheck disable=SC2087,SC2086
 ssh $SSHO "$VPS" bash -s -- "$VPS_DIR" <<'REMOTE'
 set -euo pipefail
+main() {
 cd "$1"
 for p in "gs:cache:*" "gs:tag:*"; do
   docker compose -f compose.dados.yml exec -T valkey sh -c "valkey-cli --scan --pattern \"$p\" | xargs -r -n 500 valkey-cli del" >/dev/null
@@ -79,4 +85,6 @@ done
 # a demo virou site + console (stack em três projetos); só eles leem o cache limpo
 docker compose restart site console >/dev/null
 echo "== cache limpo, site e console reiniciados"
+}
+main "$@" </dev/null
 REMOTE
