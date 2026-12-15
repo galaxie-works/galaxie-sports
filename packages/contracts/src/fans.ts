@@ -48,7 +48,7 @@ const Nickname = z
   .max(32)
   .refine(
     (s) => ![...s].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127),
-    'sem caracteres de controle',
+    'no control characters',
   )
   .meta({ description: 'Nickname shown to other fans.', example: 'Tricolor_77' });
 
@@ -70,7 +70,7 @@ const FanTimeZone = z
     } catch {
       return false;
     }
-  }, 'fuso IANA desconhecido')
+  }, 'unknown IANA time zone')
   .meta({ example: 'America/Sao_Paulo' });
 
 /** Corpo de `POST /v1/fans/tokens`. Estrito: campo desconhecido é 400. */
@@ -110,7 +110,7 @@ export const FanTokenBody = z
           .max(64)
           .regex(/^[\w .:-]+$/, 'use only letters, digits, spaces and . _ : -')
           // `galaxie:` é o prefixo da verificação feita pela Galaxie (#1109): o cliente não se passa por ela
-          .refine((v) => !v.toLowerCase().startsWith('galaxie:'), 'prefixo reservado: galaxie:')
+          .refine((v) => !v.toLowerCase().startsWith('galaxie:'), 'reserved prefix: galaxie:')
           .optional()
           .meta({ description: 'Who estimated or verified it. Never the ID document or the photo.' }),
       })
@@ -303,7 +303,7 @@ export const FanMePatchBody = z
       b.favoritePersonId !== undefined ||
       b.timeZone !== undefined ||
       b.visibility !== undefined,
-    'nada para mudar',
+    'nothing to change',
   )
   .meta({ id: 'FanMePatchBody' });
 export type FanMePatchBody = z.infer<typeof FanMePatchBody>;
