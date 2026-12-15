@@ -30,10 +30,7 @@ const ALLOWED = new Set([
 ]);
 
 /** Pendências conhecidas, cada uma com a issue que a resolve: `arquivo:texto`. Não crescer esta lista. */
-const PENDING = new Set([
-  'lib/engage/country-policies.ts:país repetido', // #2513
-  'lib/engage/country-policies.ts:só pode endurecer', // #2513
-]);
+const PENDING = new Set<string>([]);
 
 /** Marca, no comentário da linha de cima, texto que não é interface (prompt do modelo, por exemplo). */
 const IGNORE_NEXT_LINE = 'i18n-ignore-next-line';
