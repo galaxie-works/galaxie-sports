@@ -236,7 +236,6 @@ export function excerpt(text: string): string {
 /** Texto cortado: o modelo não viu o meio, então "liberado" não vale para ele. */
 export const isTruncated = (text: string) => text.trim().length > ENGINE_LIMITS.itemChars;
 
-
 /** Lê a resposta do lote: um veredito por item, ou null para o item que veio fora do formato (ou faltou). */
 export function parseModerationResult(text: string, count: number): (Verdict | null)[] {
   const out: (Verdict | null)[] = Array.from({ length: count }, () => null);
