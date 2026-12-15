@@ -84,7 +84,7 @@ export const HISTORY_TABLES: readonly string[] = [
 
 /**
  * Colunas que o UPDATE alcança num histórico: na auditoria da moderação, só apagar o conteúdo (expurgo por relógio e
- * exclusão do torcedor; o gatilho da 0127 confere o resto). Quem fez, o quê e quando nunca mudam.
+ * exclusão do torcedor; o gatilho da 0095, refeito na 0197, confere o resto). Quem fez, o quê e quando nunca mudam.
  */
 export const HISTORY_UPDATE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   'engage.moderation_audit': ['content'],

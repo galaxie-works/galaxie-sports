@@ -195,7 +195,7 @@ describe('papéis por serviço', () => {
       return row!.ok;
     };
     for (const table of HISTORY_TABLES) {
-      for (const service of ['api', 'demo', 'ingestor', 'agents'] as const) {
+      for (const service of ['api', 'demo', 'ingestor', 'agents', 'live'] as const) {
         expect({ service, table, update: await priv(service, table, 'update') }).toEqual({
           service,
           table,
@@ -209,6 +209,14 @@ describe('papéis por serviço', () => {
           });
       }
     }
+    // UPDATE de coluna: só a API, só na auditoria da moderação
+    for (const table of HISTORY_TABLES)
+      for (const service of ['api', 'demo', 'ingestor', 'agents', 'live'] as const) {
+        const [row] = await owner<{ ok: boolean }[]>`
+          select has_any_column_privilege(${roleName(service, prefix)}, ${table}, 'update') as ok`;
+        const expected = service === 'api' && table === 'engage.moderation_audit';
+        expect({ service, table, column: row!.ok }).toEqual({ service, table, column: expected });
+      }
     // quem grava continua gravando (o schema dá o INSERT)
     expect(await priv('demo', 'engage.moderation_list_log', 'insert')).toBe(true);
     expect(await priv('demo', 'engage.country_policy_log', 'insert')).toBe(true);
