@@ -171,6 +171,21 @@ imitar.
 dentro do widget, e jogos e canais sem link viram botões que dá para escolher. O padrão, `widget`, abre o link como hoje e
 avisa também.
 
+## Controle remoto (#698)
+
+Com `display="tv"` o widget anda pelo controle remoto sem código do app:
+
+- **Setas** levam o foco ao item mais próximo naquela direção (linha de baixo, botão ao lado). Dentro de campo de texto,
+  esquerda e direita continuam mexendo no cursor.
+- **OK/Enter** abre o item com foco, como um clique; com `navigation="app"`, só manda a ação (`game_selected` etc.).
+- **Voltar** (Escape, `GoBack`, Tizen 10009, webOS 461) manda a ação `back`, com `data` vazio, para o app fechar o
+  widget ou voltar de tela. O widget não fecha sozinho.
+- O primeiro item recebe o foco quando aparece, e o item com foco ganha contorno de 4 px na cor principal e cresce 4%.
+
+Com vários widgets na mesma tela, as teclas valem para o que tem o foco. No site e no celular nada muda: o widget não
+pega foco nem trata as teclas. As funções `nextFocusIndex` e `isBackKey` são exportadas para o app reaproveitar a mesma
+regra fora do widget.
+
 ## Tema
 
 `WidgetTheme = { primary, background, surface, foreground, mutedForeground, border, radius, fontFamily, density, mode }`.

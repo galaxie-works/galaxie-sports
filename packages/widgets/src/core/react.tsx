@@ -67,6 +67,10 @@ import {
   type WidgetActionDataMap,
   type WidgetActionType,
   type WidgetNavigation,
+  FOCUS_KEYS,
+  FOCUSABLE_SELECTOR,
+  isBackKey,
+  nextFocusIndex,
 } from './model.js';
 
 // ─── provider ────────────────────────────────────────────────────────────────────────────────────
@@ -263,6 +267,8 @@ export function GalaxieWidgetProvider({
     ],
   );
   const scale = displayScale(display);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useRemoteControl(rootRef, display.screen === 'tv', emitAction);
   const rootStyle = useMemo(
     () =>
       ({
@@ -280,6 +286,7 @@ export function GalaxieWidgetProvider({
         data-gs-zoom={scale !== 1 ? '' : undefined}
         data-gs-transparent={display.transparent ? '' : undefined}
         style={rootStyle}
+        ref={rootRef}
       >
         {/* uma cópia por documento (ou shadow root): o React 19 junta os <style> com o mesmo href (#2199) */}
         <style href="galaxie-widgets" precedence="default">
@@ -289,6 +296,105 @@ export function GalaxieWidgetProvider({
       </div>
     </GalaxieWidgetContext.Provider>
   );
+}
+
+// ─── controle remoto (#698) ────────────────────────────────────────────────────────────────────────
+
+/** Raízes com o controle remoto ligado, na ordem em que montaram: a primeira recebe o foco inicial. */
+const remoteRoots: HTMLElement[] = [];
+
+function focusablesIn(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
+    (el) => el.getClientRects().length > 0,
+  );
+}
+
+/** Elemento com foco, atravessando shadow roots (o embed desenha num Shadow DOM). */
+function deepActiveElement(doc: Document): Element | null {
+  let el: Element | null = doc.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
+/**
+ * Direcional e voltar no modo TV (#698): as setas levam o foco ao item mais perto naquele sentido, Enter escolhe
+ * (link ou botão), e voltar manda a ação `back` para o app retomar o controle. Sem foco nenhum na página, a primeira
+ * raiz de TV recebe o foco no primeiro item assim que ele aparece. Funciona com o teclado no computador.
+ */
+function useRemoteControl(
+  rootRef: { current: HTMLDivElement | null },
+  enabled: boolean,
+  emitAction: GalaxieWidgetContextValue['emitAction'],
+) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!enabled || !root) return;
+    const doc = root.ownerDocument;
+    remoteRoots.push(root);
+    const isFirst = () => remoteRoots[0] === root;
+    const nothingFocused = () => {
+      const active = deepActiveElement(doc);
+      return !active || active === doc.body || active === doc.documentElement;
+    };
+    const inside = (e: Event) => e.composedPath().includes(root);
+
+    const onKey = (e: KeyboardEvent) => {
+      const mine = inside(e);
+      if (!mine && !(nothingFocused() && isFirst())) return;
+      if (isBackKey(e)) {
+        e.preventDefault();
+        emitAction('back', {});
+        return;
+      }
+      const dir = FOCUS_KEYS[e.key];
+      if (!dir) return;
+      const target = e.composedPath()[0] as Element | undefined;
+      // campo de texto usa as setas para o cursor
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && (dir === 'left' || dir === 'right'))
+        return;
+      const items = focusablesIn(root);
+      if (!items.length) return;
+      const current = mine ? deepActiveElement(doc) : null;
+      e.preventDefault();
+      if (!current || !root.contains(current)) {
+        items[0]!.focus();
+        return;
+      }
+      const others = items.filter((el) => el !== current);
+      const i = nextFocusIndex(
+        current.getBoundingClientRect(),
+        others.map((el) => el.getBoundingClientRect()),
+        dir,
+      );
+      const next = i >= 0 ? others[i]! : null;
+      if (next) {
+        next.focus();
+        next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      }
+    };
+    doc.addEventListener('keydown', onKey);
+
+    // foco inicial: o primeiro item da primeira raiz, quando a página ainda não tem foco
+    let focusedOnce = false;
+    const tryInitialFocus = () => {
+      if (focusedOnce || !isFirst() || !nothingFocused()) return;
+      const first = focusablesIn(root)[0];
+      if (first) {
+        focusedOnce = true;
+        first.focus();
+      }
+    };
+    const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(tryInitialFocus);
+    observer?.observe(root, { childList: true, subtree: true });
+    tryInitialFocus();
+
+    return () => {
+      doc.removeEventListener('keydown', onKey);
+      observer?.disconnect();
+      const at = remoteRoots.indexOf(root);
+      if (at >= 0) remoteRoots.splice(at, 1);
+    };
+  }, [rootRef, enabled, emitAction]);
 }
 
 // ─── torcedor ────────────────────────────────────────────────────────────────────────────────────

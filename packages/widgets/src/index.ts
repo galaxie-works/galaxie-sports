@@ -123,6 +123,12 @@ export {
   type WidgetActionDataMap,
   type WidgetActionType,
   type WidgetNavigation,
+  FOCUS_KEYS,
+  FOCUSABLE_SELECTOR,
+  isBackKey,
+  nextFocusIndex,
+  type FocusDirection,
+  type FocusRect,
 } from './core/model.js';
 
 // componentes (client components)

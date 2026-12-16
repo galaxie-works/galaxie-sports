@@ -1875,6 +1875,8 @@ export const WIDGET_CSS = `
 /* exibição fora do site (#697, #699): a escala inteira pelo zoom (vale também para as medidas em px) e o cartão transparente */
 .gs-root[data-gs-zoom]{zoom:var(--gs-screen-zoom,1)}
 .gs-root[data-gs-transparent] .gs-card{background:transparent;border-color:transparent}
+/* foco do controle remoto (#698): borda grossa na cor principal e leve aumento, visível a 3 metros */
+.gs-root[data-gs-screen=tv] :is(a,button,input,select,textarea,[tabindex]):focus-visible{outline:4px solid var(--gs-primary);outline-offset:3px;transform:scale(1.04);transition:transform .12s;position:relative;z-index:1}
 .gs-root *,.gs-root *::before,.gs-root *::after{box-sizing:border-box}
 .gs-card{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-pad);background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-radius);min-width:0}
 .gs-header{display:flex;align-items:center;gap:8px;min-width:0;color:var(--gs-muted-foreground);font-size:.85em}
@@ -10417,6 +10419,7 @@ export const WIDGET_ACTIONS = [
   'video_selected',
   'loaded',
   'error',
+  'back',
 ] as const;
 export type WidgetActionType = (typeof WIDGET_ACTIONS)[number];
 
@@ -10484,6 +10487,8 @@ export interface WidgetActionDataMap {
   video_selected: VideoSelectedData;
   loaded: Record<string, never>;
   error: ErrorActionData;
+  /** Tecla voltar do controle (#698): o app retoma o controle (fecha a tela, volta ao player). */
+  back: Record<string, never>;
 }
 
 export interface WidgetAction<T extends WidgetActionType = WidgetActionType> {
@@ -10561,3 +10566,88 @@ export function deliverWidgetAction(
   if (rn && typeof rn.postMessage === 'function') attempt('react-native', () => rn.postMessage!(json));
   return sent;
 }
+
+// ─── controle remoto (#698) ──────────────────────────────────────────────────────────────────────
+
+export type FocusDirection = 'up' | 'down' | 'left' | 'right';
+
+/** Teclas do direcional: setas do teclado (computador, Android TV, Fire TV, webOS e Tizen mandam as mesmas). */
+export const FOCUS_KEYS: Record<string, FocusDirection> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+};
+
+/**
+ * Tecla voltar do controle: `Escape` e `GoBack` (Android TV, Fire TV e navegador), `BrowserBack`, e os códigos do
+ * Tizen (10009) e do webOS (461), que chegam sem `key`.
+ */
+export function isBackKey(event: { key?: string; keyCode?: number }): boolean {
+  return (
+    event.key === 'Escape' ||
+    event.key === 'GoBack' ||
+    event.key === 'BrowserBack' ||
+    event.keyCode === 10009 ||
+    event.keyCode === 461
+  );
+}
+
+export interface FocusRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Próximo item no sentido do direcional (navegação espacial): só os que ficam do lado pedido, e entre eles o mais
+ * perto, pesando três vezes o desvio no outro eixo (na lista, "para baixo" vai à linha de baixo, não à coluna ao
+ * lado). Devolve o índice em `candidates`, ou -1 quando não há nada naquele sentido.
+ */
+export function nextFocusIndex(
+  from: FocusRect,
+  candidates: readonly FocusRect[],
+  dir: FocusDirection,
+): number {
+  const cx = (r: FocusRect) => (r.left + r.right) / 2;
+  const cy = (r: FocusRect) => (r.top + r.bottom) / 2;
+  let best = -1;
+  let bestScore = Infinity;
+  candidates.forEach((r, i) => {
+    let main: number;
+    let cross: number;
+    switch (dir) {
+      case 'down':
+        main = r.top - from.bottom;
+        cross = Math.abs(cx(r) - cx(from));
+        if (cy(r) <= cy(from)) return;
+        break;
+      case 'up':
+        main = from.top - r.bottom;
+        cross = Math.abs(cx(r) - cx(from));
+        if (cy(r) >= cy(from)) return;
+        break;
+      case 'right':
+        main = r.left - from.right;
+        cross = Math.abs(cy(r) - cy(from));
+        if (cx(r) <= cx(from)) return;
+        break;
+      case 'left':
+        main = from.left - r.right;
+        cross = Math.abs(cy(r) - cy(from));
+        if (cx(r) >= cx(from)) return;
+        break;
+    }
+    const score = Math.max(main, 0) + cross * 3;
+    if (score < bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** O que recebe foco nos widgets: links, botões, campos e o que tiver `tabindex` (fora os desligados e escondidos). */
+export const FOCUSABLE_SELECTOR =
+  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
