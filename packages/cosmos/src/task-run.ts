@@ -10,6 +10,7 @@
  *
  * A equipe Galaxie acompanhando um tenant não gasta créditos dele: o custo real fica em `cosmos.staff_usage`.
  */
+import { cosmosCall, reservationTtlSeconds } from './policy.js';
 import { estimateCostUsd } from '@galaxie/ai-ledger/pricing';
 import type { Database } from '@galaxie/db/client';
 import { reservation, staffUsage } from '@galaxie/db/schema';
@@ -258,12 +259,18 @@ export function estimateTaskCredits(input: {
 
 export async function runCosmosTask<T>(
   db: Database,
-  input: TaskInput<T>,
+  taskInput: TaskInput<T>,
   deps: TaskDeps,
 ): Promise<TaskResult<T>> {
   const now = deps.now ?? (() => new Date());
   const env = deps.env ?? process.env;
-  const timeoutMs = deps.timeoutMs ?? TASK_LIMITS.timeoutMs;
+  const limits = cosmosCall('cosmos.task');
+  const timeoutMs = deps.timeoutMs ?? limits.timeoutMs;
+  // teto da resposta da política acima do da função (#2071): só corta o que passar dele
+  const input = {
+    ...taskInput,
+    maxOutputTokens: Math.min(taskInput.maxOutputTokens, limits.maxOutputTokens),
+  };
 
   const fn = await activeFunction(db, input.functionName, env);
   const apiKey = fn ? cosmosApiKey(fn.provider, env) : null;
@@ -322,7 +329,7 @@ export async function runCosmosTask<T>(
         estimatedCredits: estimate,
         scope: input.scope,
         userId: input.userId,
-        ttlSeconds: TASK_RESERVATION_TTL_SECONDS,
+        ttlSeconds: reservationTtlSeconds(TASK_RESERVATION_TTL_SECONDS, timeoutMs),
       },
       { settings: deps.settings, now: now() },
     );

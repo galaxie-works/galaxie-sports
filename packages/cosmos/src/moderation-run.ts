@@ -8,6 +8,7 @@
  *   segue as regras e o classificador, e o que pedia a Cosmos vai para a fila humana. Nenhum módulo desliga.
  * - Um lançamento no extrato por lote, pelo custo real, nunca acima da reserva.
  */
+import { cosmosCall, reservationTtlSeconds } from './policy.js';
 import { createCompletionClient, type CompletionClient } from '@galaxie/llm';
 import { estimateCostUsd } from '@galaxie/ai-ledger/pricing';
 import type { Database } from '@galaxie/db/client';
@@ -362,7 +363,9 @@ async function askModel(
     items[0]!.locale,
     items.find((i) => i.context)?.context ?? null,
   );
-  const maxOutputTokens = items.length * ENGINE_LIMITS.outputTokensPerItem + 200;
+  const limits = cosmosCall('cosmos.moderation');
+  const timeoutMs = deps.timeoutMs ?? limits.timeoutMs;
+  const maxOutputTokens = items.length * ENGINE_LIMITS.outputTokensPerItem + limits.maxOutputTokens;
   const wallet = await getWallet(db, tenantId);
   const estimate = creditsFor({
     costUsd: estimateCostUsd(fn.model, {
@@ -383,7 +386,7 @@ async function askModel(
         functionName: MODERATION_FUNCTION,
         estimatedCredits: estimate,
         scope: reservationScope(items[0]!),
-        ttlSeconds: MODERATION_RESERVATION_TTL_SECONDS,
+        ttlSeconds: reservationTtlSeconds(MODERATION_RESERVATION_TTL_SECONDS, timeoutMs),
       },
       { settings },
     );
@@ -399,15 +402,15 @@ async function askModel(
       createCompletionClient(fn.provider, {
         apiKey: apiKey!,
         maxRetries: 0,
-        timeoutMs: deps.timeoutMs ?? ENGINE_LIMITS.batchTimeoutMs,
+        timeoutMs,
       });
     result = await client.complete({
       model: fn.model,
       system: prompt.system,
       messages: [{ role: 'user', content: prompt.message }],
       maxOutputTokens,
-      timeoutMs: deps.timeoutMs ?? ENGINE_LIMITS.batchTimeoutMs,
-      signal: AbortSignal.timeout(deps.timeoutMs ?? ENGINE_LIMITS.batchTimeoutMs),
+      timeoutMs,
+      signal: AbortSignal.timeout(timeoutMs),
       purpose: `cosmos:moderation:${tenantId}`,
     });
   } catch (err) {

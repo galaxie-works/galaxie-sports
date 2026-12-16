@@ -15,6 +15,7 @@
  *   sem a imagem sair do servidor; só a dúvida vai para a IA. No destino infantil (`childAudience` na moderação, ou
  *   autor com menos de 13), a imagem comum também passa pela IA, porque a triagem não vê droga, arma nem ódio.
  */
+import { cosmosCall, reservationTtlSeconds } from './policy.js';
 import { createCompletionClient, type AttachmentMediaType } from '@galaxie/llm';
 import { estimateCostUsd } from '@galaxie/ai-ledger/pricing';
 import type { Database } from '@galaxie/db/client';
@@ -340,7 +341,7 @@ async function decideImage(
   const estimate = creditsFor({
     costUsd: estimateCostUsd(fn.model, {
       inputTokens: IMAGE_LIMITS.imageInputTokens + Math.ceil(prompt.system.length / 3),
-      outputTokens: IMAGE_LIMITS.outputTokens,
+      outputTokens: cosmosCall('cosmos.moderation_image').maxOutputTokens,
     }),
     multiplier: wallet?.multiplier ?? 1,
     creditUsd: settings.creditUsd,
@@ -356,7 +357,10 @@ async function decideImage(
         functionName: IMAGE_MODERATION_FUNCTION,
         estimatedCredits: estimate,
         scope: reservationScope(item),
-        ttlSeconds: IMAGE_LIMITS.reservationTtlSeconds,
+        ttlSeconds: reservationTtlSeconds(
+          IMAGE_LIMITS.reservationTtlSeconds,
+          deps.timeoutMs ?? cosmosCall('cosmos.moderation_image').timeoutMs,
+        ),
       },
       { settings },
     );
@@ -365,7 +369,7 @@ async function decideImage(
     throw err;
   }
 
-  const timeoutMs = deps.timeoutMs ?? IMAGE_LIMITS.timeoutMs;
+  const timeoutMs = deps.timeoutMs ?? cosmosCall('cosmos.moderation_image').timeoutMs;
   let result;
   try {
     const client =
@@ -375,7 +379,7 @@ async function decideImage(
       system: prompt.system,
       messages: [{ role: 'user', content: prompt.message }],
       attachments: [{ mediaType, data: Buffer.from(input.image).toString('base64') }],
-      maxOutputTokens: IMAGE_LIMITS.outputTokens,
+      maxOutputTokens: cosmosCall('cosmos.moderation_image').maxOutputTokens,
       timeoutMs,
       signal: AbortSignal.timeout(timeoutMs),
       purpose: `cosmos:moderation-image:${input.tenantId}`,
