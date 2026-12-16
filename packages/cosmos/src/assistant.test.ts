@@ -228,6 +228,33 @@ describe('resposta em fluxo', () => {
         void _;
     }).rejects.toThrow('sem crédito');
   });
+
+  it('conexão que cai antes do message_stop: entrega o que veio e termina em erro (não assina) (#2076)', async () => {
+    const body = sse([
+      { type: 'message_start', message: { usage: { input_tokens: 10, output_tokens: 1 } } },
+      { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Metade' } },
+    ]);
+    const fetchImpl = (async () =>
+      new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode(body));
+            c.close();
+          },
+        }),
+        { status: 200 },
+      )) as unknown as typeof fetch;
+    const usage: StreamUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+    let text = '';
+    await expect(async () => {
+      for await (const piece of streamAssistant('k', { fixed: 's', screen: '', messages: [] }, usage, {
+        fetchImpl,
+      }))
+        text += piece;
+    }).rejects.toThrow('terminou antes do fim');
+    expect(text).toBe('Metade');
+    expect(usage.inputTokens).toBe(10);
+  });
 });
 
 describe('provedores pelo cliente compartilhado (OpenAI, Gemini, DeepSeek)', () => {
