@@ -140,6 +140,7 @@ export { TeamCard, type TeamCardProps } from './widgets/team-card.js';
 export { RaceResult, type RaceResultProps } from './widgets/race-result.js';
 export { RaceWeekend, type RaceWeekendProps } from './widgets/race-weekend.js';
 export { SeasonCalendar, type SeasonCalendarProps } from './widgets/season-calendar.js';
+export { CompetitionFixtures, type CompetitionFixturesProps } from './widgets/competition-fixtures.js';
 export { AthleteProfile, type AthleteProfileProps } from './widgets/athlete-profile.js';
 export { FightCard, type FightCardProps } from './widgets/fight-card.js';
 export { MatchTimeline, type MatchTimelineProps } from './widgets/match-timeline.js';

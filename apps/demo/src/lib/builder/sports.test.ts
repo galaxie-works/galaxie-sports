@@ -47,6 +47,7 @@ describe('abas de esporte do catálogo', () => {
       'community_feed',
       'community_play',
       'fan_campaigns',
+      'competition_fixtures',
     ]);
     expect(tabs.find((t) => t.family.id === 'automobilismo')?.kinds).toEqual([
       'live_list',
