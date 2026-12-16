@@ -987,7 +987,8 @@ export const SETTINGS: readonly SettingDef[] = [
     max: 100,
     zeroInvalid: true,
     allowEmpty: true,
-    services: ['demo'],
+    // a api também lê: converte o valor do crédito em reais (COSMOS_CREDIT_BRL) em dólar (#2069)
+    services: ['demo', 'api'],
     apply: 'refresh',
     default: null,
   },
@@ -1013,8 +1014,23 @@ export const SETTINGS: readonly SettingDef[] = [
     apply: 'refresh',
     default: '90',
   },
-  // valor de 1 crédito em US$ de custo de provedor (converte o custo real em créditos). Sem padrão no código: o número
-  // é da Galaxie e fica só no banco. Vazio, cada chamada cobra o mínimo da função
+  // custo de provedor de 1 crédito em R$, como na tabela comercial interna (#2069): vira dólar pela COSMOS_USD_BRL. Sem
+  // padrão no código: o número é da Galaxie e fica só no banco. A COSMOS_CREDIT_USD abaixo, preenchida, vale no lugar
+  {
+    key: 'COSMOS_CREDIT_BRL',
+    section: 'cosmos',
+    type: 'number',
+    min: 0.000001,
+    max: 50,
+    zeroInvalid: true,
+    allowEmpty: true,
+    services: ['api', 'demo'],
+    apply: 'refresh',
+    default: null,
+    critical: true,
+  },
+  // valor de 1 crédito em US$ de custo de provedor (converte o custo real em créditos), em dólar direto: sobrescreve o
+  // valor em reais acima. Sem padrão no código. Os dois vazios (ou o em reais sem cotação), cada chamada cobra o mínimo
   {
     key: 'COSMOS_CREDIT_USD',
     section: 'cosmos',

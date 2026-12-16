@@ -18,7 +18,10 @@ import { AUTONOMY_STEPS, type AutonomyStep, type ModerationCeiling } from './mod
 export interface CosmosSettings {
   /** Teto de segurança do dia em US$ (custo real somado de todos os tenants); null = sem teto. */
   dailyUsdCeiling: number | null;
-  /** US$ de custo que valem 1 crédito; null = não configurado (cada chamada cobra o mínimo). */
+  /**
+   * US$ de custo que valem 1 crédito: COSMOS_CREDIT_USD ou, vazia, COSMOS_CREDIT_BRL ÷ COSMOS_USD_BRL (#2069); null = não
+   * configurado (cada chamada cobra o mínimo).
+   */
   creditUsd: number | null;
   /**
    * Limites operacionais (#1442), lidos junto com o teto. Opcional para quem monta as flags à mão (testes, jobs): sem
@@ -53,15 +56,28 @@ function value(key: string, overrides: ReadonlyMap<string, string>, env: Env): s
 }
 
 /** Interpreta as flags já resolvidas (texto). */
+const positive = (raw: string | null | undefined): number | null => {
+  const n = raw == null ? NaN : Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+/**
+ * Interpreta as flags já resolvidas (texto). O valor do crédito em dólar vale se preenchido; senão sai do valor em
+ * reais (o da tabela comercial) dividido pela cotação R$ por US$ (#2069). Faltando um dos dois, null (cobra o mínimo).
+ */
 export function parseCosmosSettings(raw: {
   ceiling: string | null;
   creditUsd: string | null;
+  creditBrl?: string | null;
+  usdBrl?: string | null;
 }): CosmosSettings {
   const ceiling = raw.ceiling === null || raw.ceiling === 'unlimited' ? null : Number(raw.ceiling);
-  const credit = raw.creditUsd === null ? null : Number(raw.creditUsd);
+  const usd = positive(raw.creditUsd);
+  const brl = positive(raw.creditBrl);
+  const rate = positive(raw.usdBrl);
   return {
     dailyUsdCeiling: ceiling !== null && Number.isFinite(ceiling) ? ceiling : null,
-    creditUsd: credit !== null && Number.isFinite(credit) && credit > 0 ? credit : null,
+    creditUsd: usd ?? (brl !== null && rate !== null ? brl / rate : null),
   };
 }
 
@@ -74,6 +90,8 @@ export async function readCosmosSettings(
     ...parseCosmosSettings({
       ceiling: value('COSMOS_DAILY_USD_CEILING', overrides, env),
       creditUsd: value('COSMOS_CREDIT_USD', overrides, env),
+      creditBrl: value('COSMOS_CREDIT_BRL', overrides, env),
+      usdBrl: value('COSMOS_USD_BRL', overrides, env),
     }),
     limits: parseCosmosLimits((key) => value(key, overrides, env)),
   };

@@ -2272,10 +2272,16 @@ export default defineMessages(
           'Reais por dólar, para comparar a receita em reais com o custo do provedor nas Carteiras da Cosmos. Vazio, a margem em reais fica sem valor.',
         unit: 'R$ por US$',
       },
-      COSMOS_CREDIT_USD: {
-        label: 'Valor de 1 crédito da Cosmos AI',
+      COSMOS_CREDIT_BRL: {
+        label: 'Custo de 1 crédito da Cosmos AI',
         description:
-          'Custo de provedor que vale 1 crédito, para converter o custo real em créditos. Vazio, cada chamada cobra só o mínimo da função. O cliente nunca vê este número.',
+          'Custo de provedor de 1 crédito em reais, o mesmo número da tabela comercial. Vira dólar pela cotação acima e converte o custo real de cada chamada em créditos. Vazio, cada chamada cobra só o mínimo da função. O cliente nunca vê este número.',
+        unit: 'R$',
+      },
+      COSMOS_CREDIT_USD: {
+        label: 'Valor de 1 crédito da Cosmos AI em dólar (opcional)',
+        description:
+          'O mesmo valor direto em dólar. Preenchido, vale no lugar do custo em reais. O normal é deixar vazio. O cliente nunca vê este número.',
         unit: 'US$',
       },
       MODERATION_PURGE: {
@@ -4616,10 +4622,16 @@ export default defineMessages(
             'Reais per dollar, to compare BRL revenue with provider cost in Cosmos wallets. Empty, the BRL margin shows no value.',
           unit: 'R$ per US$',
         },
-        COSMOS_CREDIT_USD: {
-          label: 'Value of 1 Cosmos AI credit',
+        COSMOS_CREDIT_BRL: {
+          label: 'Cost of 1 Cosmos AI credit',
           description:
-            'Provider cost worth 1 credit, used to turn real cost into credits. Empty, each call charges only the function minimum. Clients never see this number.',
+            'Provider cost of 1 credit in reais, the same number as in the pricing table. It becomes dollars at the rate above and turns the real cost of each call into credits. Empty, each call charges only the function minimum. Clients never see this number.',
+          unit: 'R$',
+        },
+        COSMOS_CREDIT_USD: {
+          label: 'Value of 1 Cosmos AI credit in dollars (optional)',
+          description:
+            'The same value directly in dollars. When filled, it replaces the cost in reais. Normally left empty. Clients never see this number.',
           unit: 'US$',
         },
         MODERATION_PURGE: {
@@ -6989,10 +7001,16 @@ export default defineMessages(
             'Reales por dólar, para comparar el ingreso en reales con el costo del proveedor en las carteras de Cosmos. Vacío, el margen en reales queda sin valor.',
           unit: 'R$ por US$',
         },
-        COSMOS_CREDIT_USD: {
-          label: 'Valor de 1 crédito de Cosmos AI',
+        COSMOS_CREDIT_BRL: {
+          label: 'Costo de 1 crédito de Cosmos AI',
           description:
-            'Costo de proveedor que vale 1 crédito, para convertir el costo real en créditos. Vacío, cada llamada cobra solo el mínimo de la función. El cliente nunca ve este número.',
+            'Costo de proveedor de 1 crédito en reales, el mismo número de la tabla comercial. Se convierte a dólares con la cotización de arriba y transforma el costo real de cada llamada en créditos. Vacío, cada llamada cobra solo el mínimo de la función. El cliente nunca ve este número.',
+          unit: 'R$',
+        },
+        COSMOS_CREDIT_USD: {
+          label: 'Valor de 1 crédito de Cosmos AI en dólares (opcional)',
+          description:
+            'El mismo valor directo en dólares. Completo, vale en lugar del costo en reales. Lo normal es dejarlo vacío. El cliente nunca ve este número.',
           unit: 'US$',
         },
         MODERATION_PURGE: {
