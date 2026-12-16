@@ -148,8 +148,8 @@
     },
     "textLocale": {
       "type": "string",
-      "enum": ["pt-BR", "es", "es-AR", "es-MX", "es-CO", "es-CL", "es-PE", "es-UY", "es-EC", "es-PY", "es-BO", "es-VE"],
-      "description": "Idioma dos textos livres (identity, mascote, torcida, origin, trivia); es = espanhol neutro da América Latina"
+      "enum": ["pt-BR", "es", "es-AR", "es-MX", "es-CO", "es-CL", "es-PE", "es-UY", "es-EC", "es-PY", "es-BO", "es-VE", "en"],
+      "description": "Idioma dos textos livres (identity, mascote, torcida, origin, trivia); es = espanhol neutro da América Latina; en = inglês dos mercados anglófonos"
     },
     "labels": {
       "type": "object",
@@ -267,6 +267,10 @@
         "identity": {
           "type": "array",
           "items": { "type": "string", "minLength": 1, "maxLength": 400 }
+        },
+        "text_locale": {
+          "$ref": "#/definitions/textLocale",
+          "description": "Idioma dos textos livres deste time quando difere do text_locale do arquivo (ex.: clube novo do curador em inglês num arquivo pt-BR)"
         },
         "copy_hints": {
           "type": "object",

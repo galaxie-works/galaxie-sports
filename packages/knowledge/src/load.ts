@@ -259,7 +259,10 @@ export function buildKnowledgeBase(dir: string, files: KnowledgeFile[]): Knowled
             kind: 'club',
             sport: sportOf(file.rel)!,
             listKey: 'teams',
-            textLocale,
+            // clube com voz própria no arquivo (o curador escreve em inglês num arquivo pt-BR, #2082)
+            textLocale: (TEXT_LOCALES as readonly unknown[]).includes(t.entry.text_locale)
+              ? t.entry.text_locale!
+              : textLocale,
           });
         break;
       }

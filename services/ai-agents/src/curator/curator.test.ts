@@ -5,7 +5,14 @@ import { FakeLlmClient } from '../testing/fake-llm.js';
 import { appendTeam, applyProposals, updateStadium } from './apply.js';
 import { unifiedDiff } from './diff.js';
 import { sameVenue, type MissingTeamGap, type VenueMismatchGap } from './gaps.js';
-import { collectSources, makeSlug, proposeNewTeam, proposeStadiumUpdate, resolveIdNote } from './propose.js';
+import {
+  collectSources,
+  entryTextLocale,
+  makeSlug,
+  proposeNewTeam,
+  proposeStadiumUpdate,
+  resolveIdNote,
+} from './propose.js';
 import { curatorReport } from './run.js';
 
 let kb: KnowledgeBase;
@@ -215,6 +222,23 @@ describe('aplicação e validação (dry-run em memória)', () => {
     expect(parseDocument(appendTeam(null, 'JP', entry)).toJS()).not.toHaveProperty('text_locale');
     // país com variante própria: o texto do clube sai na voz do país
     expect(parseDocument(appendTeam(null, 'PY', entry)).toJS()).toMatchObject({ text_locale: 'es-PY' });
+  });
+
+  it('clube de país anglófono sai em inglês; num arquivo pt-BR a entrada declara o idioma (#2082)', () => {
+    const entry = {
+      slug: 'brentford',
+      names: { official: 'Brentford Football Club', short: 'Brentford' },
+      api_sports: { team_id: null, match: { name: 'Brentford', country: 'England' } },
+      nicknames: [],
+      identity: ['Founded in 1889 by members of a local rowing club.'],
+      sources: ['https://x.test'],
+      review_status: 'draft' as const,
+    };
+    expect(entryTextLocale('GB-ENG')).toBe('en');
+    expect(parseDocument(appendTeam(null, 'GB-ENG', entry)).toJS()).toMatchObject({ text_locale: 'en' });
+    const ptFile = 'schema_version: 1\ncountry: GB-ENG\nteams:\n  - slug: arsenal\n';
+    const teams = parseDocument(appendTeam(ptFile, 'GB-ENG', entry)).toJS().teams;
+    expect(teams.at(-1)).toMatchObject({ slug: 'brentford', text_locale: 'en' });
   });
 
   it('mesmo estádio com grafias diferentes não vira lacuna', () => {
