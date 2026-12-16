@@ -30,9 +30,14 @@ const client = new ApiSportsClient({
 });
 
 const sports = (process.argv.slice(2).length ? process.argv.slice(2) : API_SPORTS) as ApiSport[];
-const rows = [];
+const rows: Record<string, unknown>[] = [];
 for (const sport of sports) {
-  const status = await client.status(sport);
+  // um /status com erro (chave, limite por minuto) não derruba a tabela das outras APIs
+  const status = await client.status(sport).catch((err: unknown) => {
+    rows.push({ api: sport, erro: err instanceof Error ? err.message : String(err) });
+    return null;
+  });
+  if (!status) continue;
   const usage = await governor.usage(sport);
   rows.push({
     api: sport,

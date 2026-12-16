@@ -104,7 +104,8 @@ export function channelImportPrompt(input: {
     .join('\n');
   const message = input.sheet
     ? `<sheet>\n${escapeMarks(input.sheet)}\n</sheet>`
-    : 'The operator lineup is in the attached file.';
+    : // i18n-ignore-next-line: mensagem do prompt do modelo
+      'The operator lineup is in the attached file.';
   return { system, message };
 }
 

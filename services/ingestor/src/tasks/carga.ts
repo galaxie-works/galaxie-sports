@@ -87,6 +87,10 @@ export function cargaLots(p: Pick<CargaParams, 'etapas'>, leagues: readonly numb
 /** O desfecho de um `runJob` para a tarefa: cota e pausa voltam depois; erro do fornecedor que não é de cota, falha. */
 export function lotOutcome(report: JobReport): CargaLotRun {
   const base = { chamadas: report.callsSpent, pendentes: report.totals.pending };
+  // ok com pendentes: pedidos em andamento noutro processo (RequestInFlightError, #2028). A carga é de uma vez só:
+  // o lote volta depois da pausa, em vez de fechar deixando esses itens para trás
+  if (report.status === 'ok' && report.totals.pending > 0)
+    return { status: 'pausa', ...base, detalhe: 'pedidos em andamento noutro processo' };
   // resposta que não normalizou já está em ops.normalize_failure (o normalize tenta de novo): o lote está feito
   if (report.status === 'ok' || report.stoppedBy === 'normalize') return { status: 'ok', ...base };
   const reason = report.reason ?? '';

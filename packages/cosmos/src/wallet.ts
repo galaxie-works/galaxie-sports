@@ -9,7 +9,7 @@
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
 // subcaminhos, não o índice: o índice traz o migrator (pasta drizzle/), que o bundler do Next não resolve
 import type { Database } from '@galaxie/db/client';
-import { functionDef, ledger, reservation, wallet, type LedgerKind } from '@galaxie/db/schema';
+import { functionDef, ledger, reservation, staffUsage, wallet, type LedgerKind } from '@galaxie/db/schema';
 import { ASSISTANT_FUNCTION, ASSISTANT_STREAMERS } from './assistant.js';
 import { evaluateBalance } from './balance.js';
 import { BRANDBOOK_FUNCTION, BRANDBOOK_PROVIDERS } from './brandbook.js';
@@ -263,13 +263,40 @@ export function utcDayStart(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
-/** Custo real somado de todos os tenants no dia UTC de `now`, em US$. */
-export async function spentTodayUsd(db: Db, now: Date = new Date()): Promise<number> {
-  const [row] = await db
-    .select({ total: sql<string | null>`sum(${ledger.costUsd})` })
-    .from(ledger)
-    .where(and(eq(ledger.kind, 'usage'), gte(ledger.createdAt, utcDayStart(now))));
-  return Number(row?.total ?? 0);
+/**
+ * Custo real somado de todos os tenants no dia UTC de `now`, em US$: o uso cobrado do cliente e o uso da equipe
+ * Galaxie (`cosmos.staff_usage`, #2063), que não passa pela carteira mas gasta o mesmo provedor.
+ */
+export async function spentTodayUsd(db: Pick<Database, 'select'>, now: Date = new Date()): Promise<number> {
+  const since = utcDayStart(now);
+  const [[usage], [staff]] = await Promise.all([
+    db
+      .select({ total: sql<string | null>`sum(${ledger.costUsd})` })
+      .from(ledger)
+      .where(and(eq(ledger.kind, 'usage'), gte(ledger.createdAt, since))),
+    db
+      .select({ total: sql<string | null>`sum(${staffUsage.costUsd})` })
+      .from(staffUsage)
+      .where(gte(staffUsage.createdAt, since)),
+  ]);
+  return Number(usage?.total ?? 0) + Number(staff?.total ?? 0);
+}
+
+/**
+ * Teto de segurança do dia alcançado? Para os caminhos da equipe, que não reservam na carteira (#2063): a checagem
+ * vem antes da chamada ao provedor. O teto é o mesmo do painel (Ajustes), lido de `readCosmosSettings`.
+ */
+export async function safetyCeilingReached(
+  db: Pick<Database, 'select'>,
+  now: Date = new Date(),
+  settings?: Pick<CosmosSettings, 'dailyUsdCeiling'>,
+): Promise<boolean> {
+  // sem o teto em mãos (quem chamou só leu os limites), lê do painel: nunca passa por omissão
+  const dailyUsdCeiling =
+    settings?.dailyUsdCeiling !== undefined
+      ? settings.dailyUsdCeiling
+      : (await readCosmosSettings(db)).dailyUsdCeiling;
+  return dailyUsdCeiling !== null && (await spentTodayUsd(db, now)) >= dailyUsdCeiling;
 }
 
 export interface ReserveInput {
