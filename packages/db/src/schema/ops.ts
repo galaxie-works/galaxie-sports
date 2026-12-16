@@ -243,6 +243,8 @@ export const changeFeed = ops.table(
     // dedupe do publish_change (#2088): na transação o now() é fixo, e só o created_at fazia cada gatilho do lote
     // reler todas as linhas que o lote já gravou (O(N²)); com a entidade no índice, a busca acha a linha direto
     index('change_feed_dedupe_idx').on(t.createdAt, t.topic, t.entityType, t.entityId),
+    // poda (#2036): a última linha de cada entidade fica; o `exists` acha a linha mais nova direto pelo índice
+    index('change_feed_entity_idx').on(t.entityType, t.entityId, t.id),
   ],
 );
 
