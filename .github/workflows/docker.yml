@@ -24,10 +24,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Na main, a execução em andamento nunca é cancelada (o deploy exige o CI verde do SHA); o grupo continua por ref para
-  # as tags main/staging saírem em ordem, então só uma execução ainda na fila pode ser trocada pela do commit seguinte.
-  # Na fila de merge cada grupo tem a própria ref.
-  group: docker-${{ github.ref }}
+  # Na main cada commit tem o próprio grupo, como no ci.yml (#2237): nenhuma execução é cancelada nem trocada pela do
+  # commit seguinte, e o portão do deploy nunca vê `cancelled` no SHA que vai publicar. A ordem das tags main/staging
+  # fica com o último passo (só o commit que ainda é a ponta da main as move). Na fila de merge cada grupo tem a própria
+  # ref; nos PRs o push novo cancela o anterior.
+  group: docker-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -118,10 +119,6 @@ jobs:
             echo 'tags<<FIM'
             echo "$IMAGE:$GITHUB_SHA"
             echo "$IMAGE:in-$hash"
-            if [ "$GITHUB_EVENT_NAME" = push ]; then
-              echo "$IMAGE:main"
-              echo "$IMAGE:staging"
-            fi
             echo FIM
           } >> "$GITHUB_OUTPUT"
 
@@ -202,6 +199,19 @@ jobs:
           fi
           echo "nenhum .env na imagem"
 
+      # Tags main e staging (#2237): com um grupo de concorrência por SHA, execuções de commits seguidos da main correm em
+      # paralelo. Só o commit que ainda é a ponta da main move as tags; um mais velho que termina depois não as volta.
+      - name: Tags main e staging (só a ponta da main)
+        if: env.PUBLISH == 'true' && github.event_name == 'push'
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::a main já está em ${head:0:7}: as tags main/staging ficam com a execução dele"
+            exit 0
+          fi
+          docker buildx imagetools create -t "$IMAGE:main" -t "$IMAGE:staging" "$IMAGE:$GITHUB_SHA"
+          echo "main e staging → $GITHUB_SHA"
+
   # A stack de dev do NAS (Portainer, GitOps por polling; infra/nas-dev/compose.yml) acompanha a branch `nas-dev`, não a
   # main: este job avança a branch para o SHA só depois de TODAS as imagens do commit terem saído com a tag `main`.
   # Assim o redeploy do Portainer nunca vê um commit cujas imagens ainda não existem: o poll de 5 min caía no meio do
@@ -223,7 +233,7 @@ jobs:
 
       - name: nas-dev = este SHA (imagens main publicadas)
         run: |
-          # execuções da main saem em ordem (concurrency acima), mas se a branch já estiver à frente deste SHA
+          # execuções da main correm em paralelo, uma por SHA (concurrency acima): se a branch já estiver à frente deste SHA
           # (commit seguinte publicado antes), não há o que fazer: avançar para trás seria voltar o dev
           if git fetch origin nas-dev 2>/dev/null && git merge-base --is-ancestor HEAD FETCH_HEAD; then
             echo "::notice::nas-dev já está em $(git rev-parse --short FETCH_HEAD), à frente de $(git rev-parse --short HEAD); nada a fazer"
