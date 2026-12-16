@@ -497,18 +497,17 @@ export async function* askAssistantAsStaff(
       (input.prompt.fileTokens ?? 0);
     usage.cachedInputTokens = 0;
   }
-  if (row)
-    await db
-      .update(staffUsage)
-      .set({
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
-        costUsd: assistantCostUsd(usage, input.model).toFixed(6),
-        outcome: error || !text ? 'error' : 'ok',
-        error: error ?? (text ? null : 'empty'),
-      })
-      .where(eq(staffUsage.id, row.id))
-      .catch((err) => console.error('[cosmos] uso do assistente da equipe não foi registrado', err));
+  await db
+    .update(staffUsage)
+    .set({
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      costUsd: assistantCostUsd(usage, input.model).toFixed(6),
+      outcome: error || !text ? 'error' : 'ok',
+      error: error ?? (text ? null : 'empty'),
+    })
+    .where(eq(staffUsage.id, row.id))
+    .catch((err) => console.error('[cosmos] uso do assistente da equipe não foi registrado', err));
   const failed = error !== null;
   if (!text) {
     yield { type: 'error', code: 'failed' };
