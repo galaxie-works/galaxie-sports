@@ -21,7 +21,7 @@ export async function SoonPage({ id }: { id: SoonItemId }) {
   return (
     <>
       <PageHeader title={t.ops.nav[id]} kind="ajustes" />
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <SettingsArea active={id} bare>
           <Frame>
             <FramePanel className="flex flex-col gap-4 p-6">
