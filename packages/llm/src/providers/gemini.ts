@@ -22,6 +22,7 @@ import { estimateCostUsd, GEMINI_GROUNDING_USD_PER_QUERY } from '../pricing.js';
 import type { FetchLike } from '../http.js';
 import { withRetry, type RetryOptions } from '../retry.js';
 import type { LlmCitation, LlmClient, LlmJsonRequest, LlmResult, LlmTier } from '../types.js';
+import { untrustedBlock } from '../untrusted.js';
 import { dedupeCitations, splitMessages, UsageMeter, withUsage } from './common.js';
 
 export const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
@@ -243,7 +244,7 @@ export class GeminiLlmClient implements LlmClient {
           const { dialog } = splitMessages(req);
           const input = [
             dialog.map((m) => m.content).join('\n\n'),
-            `## Resultado da pesquisa\n${found.text}`,
+            `## Resultado da pesquisa\n${untrustedBlock(found.text)}`,
             `## Fontes permitidas\n${sources.length ? sourcesBlock(sources) : '(nenhuma: a busca não trouxe fontes)'}`,
           ].join('\n\n');
           return { sources, input };
