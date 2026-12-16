@@ -89,7 +89,7 @@ describe('runChannelLists', () => {
     expect(logs.join('\n')).toMatch(/1 pedido\(s\) acima do teto de 1 ficaram para a próxima rodada/);
     let row = (await getChannelList(db, tenantId))!;
     expect(row.aiStatus).toBe('pending');
-    expect(row.aiNote).toMatch(/1 pedido\(s\) para a próxima rodada/);
+    expect(row.aiNote).toMatch(/1 request\(s\) left for the next round/);
     const decided = row.proposed.filter((m) => m.origin === 'ai').map(rightKey);
     expect(decided).toHaveLength(1);
 
