@@ -119,7 +119,7 @@ export function TeamSchedule({
         ) : null}
       </header>
       {upcoming.length === 0 && results.length === 0 ? <EmptyState>{t.empty}</EmptyState> : null}
-      <TvPaged total={upcoming.length + results.length}>
+      <TvPaged total={upcoming.length + results.length} resetKey={req.path ?? undefined}>
         {(start, end) =>
           sliceGroups(
             [

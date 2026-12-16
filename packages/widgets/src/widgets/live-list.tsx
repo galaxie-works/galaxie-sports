@@ -176,7 +176,10 @@ export function LiveList({
       {events.length === 0 ? (
         <EmptyState>{liveOnly ? texts.emptyLive : texts.emptyDay}</EmptyState>
       ) : (
-        <TvPaged total={groups.reduce((n, g) => n + g.events.length, 0)}>
+        <TvPaged
+          total={groups.reduce((n, g) => n + g.events.length, 0)}
+          resetKey={`${req.path}?${JSON.stringify(req.params)}`}
+        >
           {(start, end) =>
             sliceGroups(groups, (g) => g.events, start, end).map(({ group, items }) => {
               const { sharedRound } = group;

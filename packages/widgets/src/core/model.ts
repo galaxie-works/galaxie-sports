@@ -2382,6 +2382,9 @@ export interface WidgetTexts {
   /** Páginas da lista na TV (#697). */
   previousPage: string;
   nextPage: string;
+  /** Rótulo da paginação e da posição, ex.: "Página {page} de {pages}". */
+  pagination: string;
+  pageOf: string;
   versus: string;
   penalties: string;
   emptyLive: string;
@@ -3358,6 +3361,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     retry: 'Tentar de novo',
     previousPage: 'Página anterior',
     nextPage: 'Próxima página',
+    pagination: 'Páginas',
+    pageOf: 'Página {page} de {pages}',
     versus: 'x',
     penalties: 'pên.',
     emptyLive: 'Nenhum jogo ao vivo agora.',
@@ -4346,6 +4351,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     retry: 'Reintentar',
     previousPage: 'Página anterior',
     nextPage: 'Página siguiente',
+    pagination: 'Páginas',
+    pageOf: 'Página {page} de {pages}',
     versus: 'vs',
     penalties: 'pen.',
     emptyLive: 'No hay partidos en vivo ahora.',
@@ -5338,6 +5345,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     retry: 'Try again',
     previousPage: 'Previous page',
     nextPage: 'Next page',
+    pagination: 'Pages',
+    pageOf: 'Page {page} of {pages}',
     versus: 'vs',
     penalties: 'pens',
     emptyLive: 'No live games right now.',
@@ -6329,6 +6338,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     retry: 'Réessayer',
     previousPage: 'Page précédente',
     nextPage: 'Page suivante',
+    pagination: 'Pages',
+    pageOf: 'Page {page} sur {pages}',
     versus: 'c.',
     penalties: 't.a.b.',
     emptyLive: 'Aucun match en direct pour le moment.',

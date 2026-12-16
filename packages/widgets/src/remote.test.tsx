@@ -290,3 +290,34 @@ describe('páginas na TV (#697)', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 });
+
+describe('páginas na TV: lista que muda', () => {
+  const paged = (total: number, resetKey: string) => (
+    <GalaxieWidgetProvider
+      baseUrl="https://api.x"
+      theme={DEFAULT_THEMES.dark}
+      locale="pt-BR"
+      fetch={vi.fn()}
+      display={{ screen: 'tv' }}
+    >
+      <TvPaged total={total} size={3} resetKey={resetKey}>
+        {(start, end) => <p>{`${start}-${end}`}</p>}
+      </TvPaged>
+    </GalaxieWidgetProvider>
+  );
+
+  it('lista que encolhe traz a página para dentro e não pula de volta; outra lista volta ao começo', () => {
+    const { rerender } = render(paged(9, 'a'));
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima página' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima página' }));
+    expect(screen.getByText('6-9')).toBeTruthy();
+    rerender(paged(6, 'a'));
+    expect(screen.getByText('3-6')).toBeTruthy();
+    rerender(paged(9, 'a'));
+    expect(screen.getByText('3-6')).toBeTruthy();
+    rerender(paged(9, 'b'));
+    expect(screen.getByText('0-3')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Páginas' })).toBeTruthy();
+    expect(screen.getByLabelText('Página 1 de 3')).toBeTruthy();
+  });
+});

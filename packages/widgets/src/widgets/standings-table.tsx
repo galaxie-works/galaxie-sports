@@ -178,7 +178,11 @@ export function StandingsTable({
       {groups.length === 0 ? (
         <EmptyState>{texts.emptyStandings}</EmptyState>
       ) : (
-        <TvPaged total={groups.reduce((n, g) => n + cut(g.rows).rows.length, 0)} size={TV_TABLE_PAGE_SIZE}>
+        <TvPaged
+          total={groups.reduce((n, g) => n + cut(g.rows).rows.length, 0)}
+          size={TV_TABLE_PAGE_SIZE}
+          resetKey={`${competitionId ?? ''}|${season ?? ''}|${table ?? ''}`}
+        >
           {(start, end) =>
             sliceGroups(groups, (g) => cut(g.rows).rows, start, end).map(({ group, items, offset }, i) => (
               <div key={group.name ?? i} className="gs-group">
