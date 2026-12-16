@@ -3,8 +3,9 @@ name: Deploy
 # Publica a main na produção (VPS) quando o CI e as imagens do commit terminam verdes (com a variável do repositório
 # DEPLOY_AUTO=on), ou à mão. A VPS baixa as imagens do SHA no GHCR (docker.yml); o roteiro é o
 # infra/vps-telemetry/deploy-gh.sh (trava na VPS, pull, up, migrate, pós-deploy, smoke test e volta para o SHA anterior
-# se algo falhar sem migration nova). Depois publica as notas de versão (tag deploy-AAAA-MM-DD.N). Plano B, da máquina
-# de dev: infra/ops/deploy-safe.sh. Configuração e transição: docs/runbooks/deploy-pelo-github.md.
+# se algo falhar sem migration nova). Depois publica as notas de versão (tag deploy-AAAA-MM-DD.N), num job à parte: o
+# token que vai à VPS só lê (#2229). Plano B, da máquina de dev: infra/ops/deploy-safe.sh. Configuração e transição:
+# docs/runbooks/deploy-pelo-github.md.
 #
 #   gh workflow run deploy.yml                           # o commit mais novo da main
 #   gh workflow run deploy.yml -f sha=<sha> -f force=1   # um commit específico, mesmo já no ar (voltar versão)
@@ -162,11 +163,15 @@ jobs:
       name: producao
       # vars.DEMO_DOMAIN (Settings › Variables) troca junto com o DEMO_DOMAIN do .env da VPS no corte de domínio (#627)
       url: https://${{ vars.DEMO_DOMAIN || 'platform.galaxiesports.com' }}
+    # Só leitura: o token deste job vai à VPS (login no GHCR do deploy-gh.sh) e vale enquanto o job roda. A tag e a
+    # release das notas de versão saem do job release-notes, o único com escrita (#2229)
     permissions:
-      contents: write # tag e release das notas de versão
+      contents: read
       packages: read # a VPS baixa as imagens com o token deste job (vale só enquanto ele roda)
     outputs:
       result: ${{ steps.deploy.outputs.result }}
+      versions: ${{ steps.deploy.outputs.versions }}
+      swapped: ${{ steps.deploy.outputs.swapped }}
       api_image: ${{ steps.images.outputs.api }}
       demo_image: ${{ steps.images.outputs.demo }}
     env:
@@ -204,7 +209,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.fresh.outputs.go == 'true'
         with:
-          # histórico e tags para as notas de versão (PRs desde a tag deploy-* anterior)
+          # histórico inteiro: o SHA a publicar pode não ser a ponta da main (voltar versão)
           fetch-depth: 0
 
       - name: Checkout do SHA a publicar
@@ -294,14 +299,6 @@ jobs:
           CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
         run: bash infra/vps-telemetry/purge-embed.sh
 
-      - name: Notas de versão
-        if: steps.deploy.outputs.result == 'deployed'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSIONS: ${{ steps.deploy.outputs.versions }}
-          SWAPPED: ${{ steps.deploy.outputs.swapped }}
-        run: node infra/vps-telemetry/release-notes.mjs --to "$SHA" --versions "$VERSIONS" --swapped "$SWAPPED" || echo "::warning::release não publicada"
-
       - name: Resumo
         if: always()
         env:
@@ -345,6 +342,38 @@ jobs:
           ${last:-(sem linha FAIL no log: teto de tempo ou cancelamento)}
           $RUN_URL" "${NTFY_URL%/}" >/dev/null ||
             echo "::warning::push do aviso de deploy não saiu"
+
+  # Notas de versão (tag deploy-AAAA-MM-DD.N e release), só quando publicou. Job à parte por causa do token: o do job
+  # deploy vai à VPS e só lê; este tem contents: write, não sai do runner e não vê os segredos do ambiente producao
+  # (#2229). Falha aqui só avisa, como antes: a release seguinte conclui tag sem release e cobre os PRs que faltarem. O
+  # job inteiro não deixa o run vermelho (um checkout que falhe aqui, com a produção já publicada, também não).
+  release-notes:
+    name: notas de versão
+    needs: [gate, deploy]
+    if: needs.deploy.outputs.result == 'deployed'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 10
+    # uma por vez, na ordem dos deploys (a numeração .N do dia vem das tags no GitHub)
+    concurrency:
+      group: deploy-release-notes
+      cancel-in-progress: false
+    permissions:
+      contents: write # tag e release
+    env:
+      SHA: ${{ needs.gate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # histórico e tags para as notas de versão (PRs desde a tag deploy-* anterior)
+          fetch-depth: 0
+
+      - name: Notas de versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONS: ${{ needs.deploy.outputs.versions }}
+          SWAPPED: ${{ needs.deploy.outputs.swapped }}
+        run: node infra/vps-telemetry/release-notes.mjs --to "$SHA" --versions "$VERSIONS" --swapped "$SWAPPED" || echo "::warning::release não publicada"
 
   # Depois da troca de versão: o smoke de fora da VPS, só GET, no domínio público (#1326; smoke-producao.yml). Confere
   # que a API e a demo no ar são as imagens deste deploy. Vermelho não desfaz o deploy: manda o aviso por push.
