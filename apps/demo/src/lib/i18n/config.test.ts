@@ -8,8 +8,17 @@ import {
   negotiateLocale,
   relevanceMarket,
   resolveLocale,
+  contentLocaleNeedsCountry,
+  watchMarket,
 } from './config';
-import { createFormatters } from './format';
+import {
+  createFormatters,
+  FORMATTERS_CACHE_MAX,
+  formattersCacheSize,
+  hourOptions,
+  numericDatePattern,
+  weekStartsOn,
+} from './format';
 import { fill, localized, ordinal, plural, rich } from './text';
 
 describe('idioma da requisição', () => {
@@ -125,5 +134,54 @@ describe('datas e números', () => {
   it('separa milhares no idioma', () => {
     expect(createFormatters('pt-BR', 'UTC').number(45000)).toBe('45.000');
     expect(createFormatters('en', 'UTC').number(45000)).toBe('45,000');
+  });
+});
+
+describe('cache dos formatadores (#2150)', () => {
+  it('uma entrada por fuso, qualquer que seja a grafia do cookie', () => {
+    const a = createFormatters('pt-BR', 'America/Sao_Paulo');
+    expect(createFormatters('pt-BR', 'america/sao_paulo')).toBe(a);
+    expect(createFormatters('pt-BR', 'AMERICA/SAO_PAULO').timeZone).toBe('America/Sao_Paulo');
+  });
+
+  it('não passa do teto, mesmo com muitos fusos diferentes', () => {
+    const zones = Intl.supportedValuesOf('timeZone');
+    for (const tz of zones) createFormatters('en', tz);
+    expect(zones.length).toBeGreaterThan(FORMATTERS_CACHE_MAX);
+    expect(formattersCacheSize()).toBeLessThanOrEqual(FORMATTERS_CACHE_MAX);
+  });
+});
+
+describe('formatos tirados do Intl (#2170)', () => {
+  it('padrão de data numérica e início da semana por idioma', () => {
+    expect(numericDatePattern('pt-BR')).toBe('dd/MM/yyyy');
+    expect(numericDatePattern('es-AR')).toBe('dd/MM/yyyy');
+    expect(numericDatePattern('en')).toBe('MM/dd/yyyy');
+    expect(weekStartsOn('en')).toBe(0);
+    expect(weekStartsOn('pt-BR')).toBe(0);
+    expect(weekStartsOn('es-AR')).toBe(1);
+  });
+
+  it('ciclo de hora: 12 h em inglês, 24 h nos outros', () => {
+    expect(hourOptions('en').hourCycle).toBe('h12');
+    expect(hourOptions('es-AR').hourCycle).toBe('h23');
+  });
+});
+
+describe('página do evento (#2145, #2147)', () => {
+  it('só o espanhol busca o país do time para a voz do conteúdo', () => {
+    expect(contentLocaleNeedsCountry('pt-BR')).toBe(false);
+    expect(contentLocaleNeedsCountry('en')).toBe(false);
+    expect(contentLocaleNeedsCountry('es-AR')).toBe(true);
+  });
+
+  it('?country= só aceita os mercados atendidos; o resto cai no do idioma', () => {
+    expect(watchMarket('mx', 'pt-BR')).toBe('MX');
+    expect(watchMarket(' ar ', 'pt-BR')).toBe('AR');
+    expect(watchMarket('ZZ', 'pt-BR')).toBe('BR');
+    expect(watchMarket('ZZ', 'es-AR')).toBe('AR');
+    expect(watchMarket('x'.repeat(500), 'en')).toBe('BR');
+    expect(watchMarket(['MX'], 'pt-BR')).toBe('BR');
+    expect(watchMarket(undefined, 'es-AR')).toBe('AR');
   });
 });

@@ -40,7 +40,8 @@ export type OverrideStatus = 'apply' | 'absorbed' | 'conflict' | 'missing';
 /** Campos que identificam o item ou o ligam a outros dados: nunca entram numa edição. */
 const LOCKED_COMMON = ['slug', 'key', 'review_status'] as const;
 const LOCKED_BY_KIND: Record<ReviewKind, readonly string[]> = {
-  team: ['country', 'api_sports', 'f1db'],
+  // os achados são do validador do agente (#2068): a edição muda o texto, não a lista
+  team: ['country', 'api_sports', 'f1db', 'findings'],
   derby: ['teams'],
   'all-time': ['teams'],
   competition: ['api_sports_league_id'],

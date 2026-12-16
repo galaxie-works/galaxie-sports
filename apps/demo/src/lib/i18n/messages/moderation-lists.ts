@@ -54,7 +54,7 @@ export default defineMessages(
       reasonHint: 'Obrigatório: a lista vale para todos os clientes.',
       cancel: 'Cancelar',
       save: 'Gravar',
-      saved: '{list} gravada na versão {version} ({count} itens).',
+      saved: '{list} gravada na versão {version} ({count} {count|item|itens}).',
     },
     log: {
       title: 'Histórico',
@@ -164,7 +164,7 @@ export default defineMessages(
         reasonHint: 'Required: the list applies to every client.',
         cancel: 'Cancel',
         save: 'Save',
-        saved: '{list} saved as version {version} ({count} items).',
+        saved: '{list} saved as version {version} ({count} {count|item|items}).',
       },
       log: {
         title: 'History',
@@ -274,7 +274,7 @@ export default defineMessages(
         reasonHint: 'Obligatorio: la lista vale para todos los clientes.',
         cancel: 'Cancelar',
         save: 'Guardar',
-        saved: '{list} guardada en la versión {version} ({count} ítems).',
+        saved: '{list} guardada en la versión {version} ({count} {count|ítem|ítems}).',
       },
       log: {
         title: 'Historial',

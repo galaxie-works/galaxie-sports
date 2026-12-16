@@ -43,8 +43,12 @@ import {
   FAN_STATUS_EVENT,
   FAN_TOKEN_CHANGED_EVENT,
   WIDGET_KINDS,
+  DISPLAY_PARAMS,
   normalizeLocale,
   parseLiveListOptions,
+  parseWidgetDisplay,
+  parseWidgetNavigation,
+  WIDGET_ACTION_EVENT,
   parseStandingsOptions,
 } from '../core/model.js';
 import type { LiveListOptions, StandingsOptions } from '../core/model.js';
@@ -137,6 +141,10 @@ export const EMBED_ATTRIBUTES = [
   'join-url',
   // adolescente sem autorização (#1108/#1113): `guardian-request` liga o pedido ao responsável pelo fluxo da Galaxie
   'guardian-request',
+  // exibição fora do site (#697, #699): os mesmos nomes da URL da página hospedada (`DISPLAY_PARAMS`)
+  ...DISPLAY_PARAMS,
+  // ações (#700): `navigation="app"` faz o widget só avisar (evento `galaxie:action`), sem abrir link
+  'navigation',
 ] as const;
 
 /** Evento do clique em "Entrar" num recurso do torcedor (sobe até o documento, atravessando o Shadow DOM). */
@@ -730,6 +738,14 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
           fetch={options.fetch}
           fanToken={this.fanTokenValue}
           getFanToken={this.currentFanToken}
+          display={parseWidgetDisplay((name) => this.getAttribute(name))}
+          widgetId={config.id}
+          navigation={parseWidgetNavigation(this.getAttribute('navigation'))}
+          onAction={(action) =>
+            this.dispatchEvent(
+              new CustomEvent(WIDGET_ACTION_EVENT, { bubbles: true, composed: true, detail: action }),
+            )
+          }
           guardianRequest={
             this.hasAttribute('guardian-request') && this.getAttribute('guardian-request') !== 'false'
           }

@@ -121,6 +121,6 @@ describe('FeedbackGithubCard', () => {
         progress: { okAt: NOW, finishedAt: NOW, error: null, issues: 3, notices: 1 },
       }),
     );
-    expect(screen.getByText(/3 sugestões lidas, 1 avisos novos/)).toBeTruthy();
+    expect(screen.getByText(/3 sugestões lidas, 1 aviso novo/)).toBeTruthy();
   });
 });

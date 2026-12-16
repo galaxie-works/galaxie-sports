@@ -85,7 +85,8 @@ describe('enqueueTask', () => {
         requestedBy: ADMIN.email,
       },
     );
-    expect(revalidatePath).toHaveBeenCalledWith('/settings/tasks');
+    expect(revalidatePath).toHaveBeenCalledWith('/pt-BR/settings/tasks');
+    expect(revalidatePath).toHaveBeenCalledWith('/es-AR/settings/tasks');
   });
 
   it('entrada fora do formato não chega na fila', async () => {

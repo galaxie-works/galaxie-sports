@@ -91,7 +91,7 @@ describe('caixa de entrada', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(POLL_MS);
       });
-      expect(screen.getByRole('button', { name: 'Notificações (1 novas)' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Notificações (1 nova)' })).toBeTruthy();
 
       loadInbox.mockResolvedValue(inbox({ unread: 2 }));
       await act(async () => {
@@ -114,9 +114,9 @@ describe('caixa de entrada', () => {
       requestInboxRefresh(); // a lenta
       requestInboxRefresh(); // a nova, que responde primeiro
     });
-    expect(screen.getByRole('button', { name: 'Notificações (1 novas)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Notificações (1 nova)' })).toBeTruthy();
     await act(async () => slow(inbox({ unread: 0, items: [] })));
-    expect(screen.getByRole('button', { name: 'Notificações (1 novas)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Notificações (1 nova)' })).toBeTruthy();
   });
 
   it('com o painel aberto, nenhuma busca automática', async () => {
@@ -136,7 +136,7 @@ describe('caixa de entrada', () => {
   it('aviso novo: sino com contador e faixa com a resposta da equipe', async () => {
     loadInbox.mockResolvedValue(inbox());
     await show();
-    expect(screen.getByRole('button', { name: 'Notificações (1 novas)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Notificações (1 nova)' })).toBeTruthy();
     const alert = screen.getByRole('status');
     expect(alert.textContent).toContain(N.status.needsInfo);
     expect(alert.textContent).toContain('Em qual tela?');
@@ -148,7 +148,7 @@ describe('caixa de entrada', () => {
     fireEvent.click(screen.getByRole('button', { name: N.alertDismiss }));
     expect(screen.queryByRole('status')).toBeNull();
     expect(markRead).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Notificações (1 novas)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Notificações (1 nova)' })).toBeTruthy();
   });
 
   it('abrir a caixa marca como lido, some a faixa e mostra o campo de resposta', async () => {

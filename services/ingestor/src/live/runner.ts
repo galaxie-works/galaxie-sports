@@ -166,6 +166,9 @@ export function rememberPlan(
   while (plans.size > kept) plans.delete(plans.keys().next().value!);
 }
 
+/** Intervalos guardados no resumo (um dia de ticks de 15 s); os mais antigos saem. */
+export const SUMMARY_GAPS_KEPT = 6_000;
+
 export class LiveRunner {
   private readonly clock: LiveClock;
   private readonly log: LiveLogger;
@@ -591,6 +594,9 @@ export class LiveRunner {
       if (this.lastTickAt) {
         const gap = now.getTime() - this.lastTickAt.getTime();
         summary.gaps.push(gap);
+        // só os últimos intervalos: o resumo vive enquanto o processo estiver no ar (#2052)
+        if (summary.gaps.length > SUMMARY_GAPS_KEPT)
+          summary.gaps.splice(0, summary.gaps.length - SUMMARY_GAPS_KEPT);
         // com líder e reserva, o intervalo atravessa as trocas: é a prova de que a passagem não abriu buraco.
         // a métrica sai no /metrics do scheduler (tick-record.ts); o log fica para quem lê só os logs
         if (this.deps.handoff)
