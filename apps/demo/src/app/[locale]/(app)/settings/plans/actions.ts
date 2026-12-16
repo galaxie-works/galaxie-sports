@@ -5,7 +5,7 @@
  * da Galaxie (`requireAdmin`), com a autorização antes de qualquer escrita. Preço é dado (`billing.price`), nunca
  * código: a repo é pública.
  */
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { deactivatePrice, savePrice, validatePriceInput } from '@/lib/admin/prices';
 import { requireAdmin } from '@/lib/auth/admin';
@@ -31,7 +31,7 @@ export async function savePriceAction(raw: Record<string, unknown>): Promise<Pri
     console.error('ajustes/planos: gravação falhou', err instanceof Error ? err.name : 'erro');
     return { ok: false, error: t.generic };
   }
-  revalidatePath(PATH);
+  revalidateRoute(PATH);
   return { ok: true };
 }
 
@@ -45,6 +45,6 @@ export async function deactivatePriceAction(id: string): Promise<PriceActionResu
     console.error('ajustes/planos: desativação falhou', err instanceof Error ? err.name : 'erro');
     return { ok: false, error: t.generic };
   }
-  revalidatePath(PATH);
+  revalidateRoute(PATH);
   return { ok: true };
 }

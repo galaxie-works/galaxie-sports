@@ -13,6 +13,7 @@ import {
   runMigrations,
   runtimeEnv,
   runtimeSettingLog,
+  touchRuntimeEnv,
   writeRuntimeSetting,
   type Database,
 } from '../src/index.js';
@@ -74,6 +75,12 @@ describe('ops.runtime_env', () => {
     await reportRuntimeEnv(db, 'ingestor', [{ key: 'LIVE_FEATURED', value: 'off', configured: true }]);
     const rows = await db.select().from(runtimeEnv).where(eq(runtimeEnv.service, 'agents'));
     expect(rows.map((r) => [r.key, r.value])).toEqual([['AI_PROVIDER', 'anthropic']]);
+  });
+
+  it('o toque diz quantas linhas achou: zero quando o relatório sumiu (#2033)', async () => {
+    expect(await touchRuntimeEnv(db, 'agents')).toBe(1);
+    await db.delete(runtimeEnv).where(eq(runtimeEnv.service, 'agents'));
+    expect(await touchRuntimeEnv(db, 'agents')).toBe(0);
   });
 });
 

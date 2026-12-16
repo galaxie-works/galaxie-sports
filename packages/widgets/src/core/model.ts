@@ -1872,6 +1872,9 @@ export function themeToCssVars(theme: WidgetTheme): GsCssVars {
 export const WIDGET_CSS = `
 .gs-root{font-family:var(--gs-font-family);font-size:var(--gs-font-size);line-height:1.4;color:var(--gs-foreground);-webkit-font-smoothing:antialiased}
 .gs-root[data-gs-mode=dark]{color-scheme:dark}.gs-root[data-gs-mode=light]{color-scheme:light}
+/* exibição fora do site (#697, #699): a escala inteira pelo zoom (vale também para as medidas em px) e o cartão transparente */
+.gs-root[data-gs-zoom]{zoom:var(--gs-screen-zoom,1)}
+.gs-root[data-gs-transparent] .gs-card{background:transparent;border-color:transparent}
 .gs-root *,.gs-root *::before,.gs-root *::after{box-sizing:border-box}
 .gs-card{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-pad);background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-radius);min-width:0}
 .gs-header{display:flex;align-items:center;gap:8px;min-width:0;color:var(--gs-muted-foreground);font-size:.85em}
@@ -1955,6 +1958,9 @@ export const WIDGET_CSS = `
 .gs-row[data-linked]{display:block;padding:0}
 .gs-row-link{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:var(--gs-gap);padding:calc(var(--gs-gap)*.7) 0;color:inherit;text-decoration:none;border-radius:calc(var(--gs-radius)/2);transition:background-color .15s}
 .gs-row-link:hover,.gs-row-link:focus-visible{background:color-mix(in srgb,var(--gs-foreground) 5%,transparent)}
+button.gs-link{border:0;font-family:inherit;cursor:pointer}button.gs-tile{background:transparent;font-family:inherit;cursor:pointer}
+button.gs-row-link{width:100%;border:0;font:inherit;text-align:inherit;cursor:pointer;background:transparent}
+button.gs-row-link:hover,button.gs-row-link:focus-visible{background:color-mix(in srgb,var(--gs-foreground) 5%,transparent)}
 .gs-line-pen{font-size:.75em;font-weight:600;color:var(--gs-muted-foreground);margin-left:3px}
 .gs-line-score{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
 .gs-scroll{overflow-x:auto;margin:0 calc(var(--gs-pad)*-1);padding:0 var(--gs-pad)}
@@ -10244,4 +10250,314 @@ export function qrPath(matrix: QrMatrix, quiet = 4): string {
     }
   });
   return parts.join('');
+}
+
+// ─── exibição fora do site (#697, #699) ─────────────────────────────────────────────────────────────
+
+/**
+ * Exibição dos widgets fora do site (#697, #699): o mesmo widget numa smart TV, num app de celular ou num site,
+ * com os mesmos nomes de parâmetro em três lugares: na URL da página hospedada (`/w/<id>?display=tv`), nos atributos
+ * do `<galaxie-widget>` e na prop `display` do `<GalaxieWidgetProvider>` (e depois no pacote React Native).
+ *
+ * | Parâmetro       | Valores                         | O que faz                                                  |
+ * | --------------- | ------------------------------- | ---------------------------------------------------------- |
+ * | `display`       | `web` (padrão), `mobile`, `tv`  | Preset de tela. `tv` aumenta tudo para leitura a 3 metros. |
+ * | `scale`         | 0.5 a 4                         | Ajuste fino do tamanho (vale mais que o do preset).        |
+ * | `transparent`   | `true` / `false`                | Cartão sem fundo nem borda, sobre o fundo ou vídeo do app. |
+ * | `refresh`       | `auto`, `off` ou segundos (≥ 10) | Atualização automática: a do widget, desligada ou um piso. |
+ * | `primary-color` | `#rrggbb`                       | Só a cor principal, por cima do tema salvo no Builder.     |
+ *
+ * O modo de tela se chama `display` (e não `screen`, que é o id da Screen em `<galaxie-screen screen>`, docs/17).
+ * Parâmetro inválido é ignorado: vale o salvo no Builder (ou o padrão). Puro, sem React: serve ao embed, à página
+ * hospedada e aos testes.
+ */
+
+export const WIDGET_SCREENS = ['web', 'mobile', 'tv'] as const;
+export type WidgetScreen = (typeof WIDGET_SCREENS)[number];
+
+/** Escala de cada preset. Na TV Full HD, o corpo de 14 px vira cerca de 24 px (#697). */
+export const SCREEN_SCALE: Record<WidgetScreen, number> = { web: 1, mobile: 1, tv: 1.7 };
+
+export const MIN_SCALE = 0.5;
+export const MAX_SCALE = 4;
+/** Piso do intervalo de atualização pedido por parâmetro (segundos): menos que isso só gasta a cota do cliente. */
+export const MIN_REFRESH_SECONDS = 10;
+/** Teto: um intervalo maior que um dia é, na prática, "desligado". */
+export const MAX_REFRESH_SECONDS = 86_400;
+
+/** `auto` = o intervalo de cada widget; `off` = sem atualização; número = segundos entre as atualizações. */
+export type WidgetRefresh = 'auto' | 'off' | number;
+
+export interface WidgetDisplay {
+  screen?: WidgetScreen | undefined;
+  /** Multiplica o tamanho do widget inteiro (letra, espaço, escudos). Padrão: o do preset de tela. */
+  scale?: number | undefined;
+  transparent?: boolean | undefined;
+  refresh?: WidgetRefresh | undefined;
+  /** Cor principal por cima do tema (`#rrggbb`). */
+  primaryColor?: string | undefined;
+}
+
+/** Nomes dos parâmetros, iguais na URL e nos atributos do elemento. */
+export const DISPLAY_PARAMS = ['display', 'scale', 'transparent', 'refresh', 'primary-color'] as const;
+export type DisplayParam = (typeof DISPLAY_PARAMS)[number];
+
+const isScreen = (v: string): v is WidgetScreen => (WIDGET_SCREENS as readonly string[]).includes(v);
+
+function parseScale(raw: string): number | undefined {
+  if (!/^\d+(\.\d+)?$/.test(raw)) return undefined;
+  const n = Number(raw);
+  return n >= MIN_SCALE && n <= MAX_SCALE ? n : undefined;
+}
+
+function parseBool(raw: string): boolean | undefined {
+  if (raw === '' || raw === 'true' || raw === '1') return true;
+  if (raw === 'false' || raw === '0') return false;
+  return undefined;
+}
+
+function parseRefresh(raw: string): WidgetRefresh | undefined {
+  if (raw === 'auto' || raw === 'off') return raw;
+  if (!/^\d+$/.test(raw)) return undefined;
+  const n = Number(raw);
+  return n >= MIN_REFRESH_SECONDS && n <= MAX_REFRESH_SECONDS ? n : undefined;
+}
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Lê os parâmetros de exibição de uma fonte de texto (URL ou atributos). `get` devolve null quando o parâmetro não
+ * veio; o que vier inválido fica de fora. `transparent` presente sem valor (`<galaxie-widget transparent>`) liga.
+ */
+export function parseWidgetDisplay(get: (name: DisplayParam) => string | null | undefined): WidgetDisplay {
+  const read = (name: DisplayParam) => {
+    const v = get(name);
+    return typeof v === 'string' ? v.trim().toLowerCase() : null;
+  };
+  const display: WidgetDisplay = {};
+  const screen = read('display');
+  if (screen && isScreen(screen)) display.screen = screen;
+  const scale = read('scale');
+  if (scale) {
+    const n = parseScale(scale);
+    if (n !== undefined) display.scale = n;
+  }
+  const transparent = read('transparent');
+  if (transparent !== null) {
+    const b = parseBool(transparent);
+    if (b !== undefined) display.transparent = b;
+  }
+  const refresh = read('refresh');
+  if (refresh) {
+    const r = parseRefresh(refresh);
+    if (r !== undefined) display.refresh = r;
+  }
+  const primary = read('primary-color');
+  if (primary && HEX_COLOR.test(primary)) display.primaryColor = primary;
+  return display;
+}
+
+/** Parâmetros da URL (`?display=tv&scale=2`). */
+export function displayFromSearchParams(params: URLSearchParams): WidgetDisplay {
+  return parseWidgetDisplay((name) => params.get(name));
+}
+
+/** Confere uma `display` vinda de código (prop do provider): o que estiver fora da faixa fica de fora. */
+export function normalizeWidgetDisplay(display: WidgetDisplay | undefined): WidgetDisplay {
+  if (!display) return {};
+  return parseWidgetDisplay((name) => {
+    switch (name) {
+      case 'display':
+        return display.screen;
+      case 'scale':
+        return display.scale === undefined ? null : String(display.scale);
+      case 'transparent':
+        return display.transparent === undefined ? null : String(display.transparent);
+      case 'refresh':
+        // segundos fracionários vindos de código (30.5) arredondam em vez de sumir
+        return display.refresh === undefined
+          ? null
+          : String(typeof display.refresh === 'number' ? Math.round(display.refresh) : display.refresh);
+      case 'primary-color':
+        return display.primaryColor;
+    }
+  });
+}
+
+/** Escala final: a pedida, senão a do preset de tela. */
+export function displayScale(display: WidgetDisplay): number {
+  return display.scale ?? SCREEN_SCALE[display.screen ?? 'web'];
+}
+
+/**
+ * Próximo intervalo de atualização com o parâmetro `refresh`: `off` para tudo; um número vira piso (o widget nunca
+ * atualiza mais rápido que isso, mas um widget parado continua parado). `auto` deixa o do widget.
+ */
+export function applyRefresh(widgetMs: number | null, refresh: WidgetRefresh | undefined): number | null {
+  if (refresh === 'off') return null;
+  if (typeof refresh === 'number' && widgetMs !== null) return Math.max(widgetMs, refresh * 1000);
+  return widgetMs;
+}
+
+// ─── ações para o app (#700) ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Ações: o widget avisa o app (ou o site) quando a pessoa escolhe algo, para o app decidir o que fazer (ir ao canal do
+ * jogo no guia da operadora, abrir o player dele...). Nomes fixos e em inglês, como o resto da superfície pública.
+ *
+ * Entrega (`deliverWidgetAction`): `postMessage` para a janela pai (iframe e WebView com ponte), a ponte do Android
+ * (`window.GalaxieBridge.postMessage(json)`, `@JavascriptInterface`), a do iOS
+ * (`window.webkit.messageHandlers.galaxie.postMessage(obj)`, `WKScriptMessageHandler`) e a do `react-native-webview`
+ * (`window.ReactNativeWebView.postMessage(json)`, `onMessage`). No embed, sai também como evento DOM
+ * `galaxie:action` no elemento (`detail` = a ação), subindo até o documento.
+ */
+export const WIDGET_ACTIONS = [
+  'game_selected',
+  'channel_selected',
+  'video_selected',
+  'loaded',
+  'error',
+] as const;
+export type WidgetActionType = (typeof WIDGET_ACTIONS)[number];
+
+/** Marca das mensagens (`source`), para o app separar as nossas de outras no `message`. */
+export const WIDGET_ACTION_SOURCE = 'galaxie-sports';
+/** Versão do formato da mensagem; muda só com quebra de formato. */
+export const WIDGET_ACTION_VERSION = 1;
+/** Evento DOM do embed com a ação no `detail`. */
+export const WIDGET_ACTION_EVENT = 'galaxie:action';
+
+/**
+ * Quem navega quando a pessoa escolhe algo: `widget` (padrão, abre o link como hoje e avisa) ou `app` (o widget só
+ * avisa e não abre nada; o app decide tudo, sem navegador dentro da TV).
+ */
+export const WIDGET_NAVIGATIONS = ['widget', 'app'] as const;
+export type WidgetNavigation = (typeof WIDGET_NAVIGATIONS)[number];
+
+export function parseWidgetNavigation(raw: string | null | undefined): WidgetNavigation | undefined {
+  const v = raw?.trim().toLowerCase();
+  return v === 'widget' || v === 'app' ? v : undefined;
+}
+
+export interface WidgetActionTeam {
+  id: string;
+  name: string;
+}
+
+export interface GameSelectedData {
+  event_id: string;
+  sport: string;
+  starts_at: string;
+  status: GsEventStatus;
+  competition: { id: string; name: string } | null;
+  home: WidgetActionTeam | null;
+  away: WidgetActionTeam | null;
+}
+
+export interface ChannelSelectedData {
+  event_id: string | null;
+  /** Id do nosso canal (ou emissora) na biblioteca; null sem id. */
+  channel_id: string | null;
+  channel_name: string;
+  /** O canal na grade da operadora do cliente (id e número), da lista de canais confirmada (#702). */
+  operator_channel: GsOperatorChannel | null;
+  /** Link de assistir, quando há (o app pode ignorar). */
+  url: string | null;
+}
+
+export interface VideoSelectedData {
+  video_id: string;
+  title: string;
+  url: string | null;
+  event_id: string | null;
+}
+
+export interface ErrorActionData {
+  /** Status HTTP (0 = rede ou resposta inválida). */
+  status: number;
+  code: string;
+}
+
+export interface WidgetActionDataMap {
+  game_selected: GameSelectedData;
+  channel_selected: ChannelSelectedData;
+  video_selected: VideoSelectedData;
+  loaded: Record<string, never>;
+  error: ErrorActionData;
+}
+
+export interface WidgetAction<T extends WidgetActionType = WidgetActionType> {
+  source: typeof WIDGET_ACTION_SOURCE;
+  version: typeof WIDGET_ACTION_VERSION;
+  type: T;
+  /** O widget salvo no Builder (id) e o tipo dele. */
+  widget: { id: string | null; kind: WidgetKind | null };
+  data: WidgetActionDataMap[T];
+}
+
+export function widgetAction<T extends WidgetActionType>(
+  type: T,
+  data: WidgetActionDataMap[T],
+  widget: { id?: string | null | undefined; kind?: WidgetKind | null | undefined } = {},
+): WidgetAction<T> {
+  return {
+    source: WIDGET_ACTION_SOURCE,
+    version: WIDGET_ACTION_VERSION,
+    type,
+    widget: { id: widget.id ?? null, kind: widget.kind ?? null },
+    data,
+  };
+}
+
+/** Os dados de `game_selected` a partir do jogo da API. */
+export function gameSelectedData(event: GsEvent): GameSelectedData {
+  const { home, away } = sidesOf(event);
+  const team = (p: GsParticipant | undefined) => (p ? { id: p.id, name: p.name } : null);
+  return {
+    event_id: event.id,
+    sport: event.sport,
+    starts_at: event.starts_at,
+    status: event.status,
+    competition: event.competition ? { id: event.competition.id, name: event.competition.name } : null,
+    home: team(home),
+    away: team(away),
+  };
+}
+
+interface ActionBridges {
+  parent?: { postMessage(message: unknown, targetOrigin: string): void } | null;
+  GalaxieBridge?: { postMessage?: (json: string) => void } | null;
+  webkit?: { messageHandlers?: { galaxie?: { postMessage(message: unknown): void } } } | null;
+  ReactNativeWebView?: { postMessage?: (json: string) => void } | null;
+}
+
+/**
+ * Entrega a ação a todas as pontes presentes e devolve por quais foi. A mensagem não leva segredo (só ids e nomes
+ * públicos), então o `postMessage` vai com `'*'`: a página hospedada abre em iframes de parceiros de qualquer origem.
+ * Ponte que lança não impede as outras.
+ */
+export function deliverWidgetAction(
+  action: WidgetAction,
+  win: ActionBridges & object = globalThis as ActionBridges & object,
+): string[] {
+  const json = JSON.stringify(action);
+  const sent: string[] = [];
+  const attempt = (name: string, send: () => void) => {
+    try {
+      send();
+      sent.push(name);
+    } catch {
+      /* ponte quebrada do app não derruba o widget */
+    }
+  };
+  const parent = win.parent;
+  if (parent && parent !== win) attempt('postMessage', () => parent.postMessage(action, '*'));
+  const android = win.GalaxieBridge;
+  if (android && typeof android.postMessage === 'function')
+    attempt('android', () => android.postMessage!(json));
+  const ios = win.webkit?.messageHandlers?.galaxie;
+  if (ios && typeof ios.postMessage === 'function') attempt('ios', () => ios.postMessage(action));
+  const rn = win.ReactNativeWebView;
+  if (rn && typeof rn.postMessage === 'function') attempt('react-native', () => rn.postMessage!(json));
+  return sent;
 }

@@ -8,6 +8,7 @@ import { fill } from '@/lib/i18n/text';
 import { initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { WatchGroups, WatchLogo } from '@/lib/where-to-watch';
+import { safeExternalUrl } from '@/lib/safe-external-url';
 
 type T = Dictionary['event']['whereToWatch'];
 
@@ -116,9 +117,9 @@ function LogoTile({ item, t, toConfirm }: { item: WatchLogo; t: T; toConfirm: bo
   );
   return (
     <li>
-      {item.href ? (
+      {safeExternalUrl(item.href) ? (
         <a
-          href={item.href}
+          href={safeExternalUrl(item.href)}
           target="_blank"
           rel="noreferrer"
           aria-label={fill(t.open, { provider: item.name })}
@@ -231,7 +232,7 @@ function PlatformCard({ entry, mine, t }: { entry: PlatformAvailability; mine: b
       {platform.logo_credit?.attribution_required ? (
         // CC BY / CC BY-SA: o crédito do logo vai junto, visível
         <a
-          href={platform.logo_credit.page_url}
+          href={safeExternalUrl(platform.logo_credit.page_url)}
           target="_blank"
           rel="noreferrer"
           className="text-muted-foreground basis-full text-[10px] hover:underline"
@@ -307,7 +308,12 @@ export function MatchChannelNotice({
           </span>
           {source ? (
             <span className="text-muted-foreground text-xs">
-              <a href={source.url} target="_blank" rel="noreferrer" className="hover:underline">
+              <a
+                href={safeExternalUrl(source.url)}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:underline"
+              >
                 {fill(t.confirmedSource, { publisher: source.publisher })}
               </a>
               {t.sourceKind[source.kind] ? ` · ${t.sourceKind[source.kind]}` : ''}

@@ -6,7 +6,7 @@
  * cargo saem da sessão; cada gravação entra na auditoria da equipe (`withStaffAudit`). A mensagem fixada passa pela
  * base de regras do cliente nos três idiomas do painel, como a enquete da sala.
  */
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { can } from '@/lib/client/permissions';
 import { withStaffAudit } from '@/lib/client/staff';
@@ -97,7 +97,7 @@ export const saveChatSponsorshipAction = withStaffAudit(
     } catch (err) {
       return failure(err, s.T);
     }
-    revalidatePath('/client/chat', 'layout');
+    revalidateRoute('/client/chat', 'layout');
     return { ok: true };
   },
 );
@@ -117,7 +117,7 @@ export const deleteChatSponsorshipAction = withStaffAudit(
     } catch (err) {
       return failure(err, s.T);
     }
-    revalidatePath('/client/chat', 'layout');
+    revalidateRoute('/client/chat', 'layout');
     return { ok: true };
   },
 );

@@ -30,7 +30,15 @@ import { creditsFor } from './credits.js';
 import { isCosmosError } from './errors.js';
 import { cosmosApiKey, type CosmosProvider } from './models.js';
 import { cosmosLimits, type CosmosSettings } from './settings.js';
-import { activeFunction, getWallet, release, reserve, settle, utcDayStart } from './wallet.js';
+import {
+  activeFunction,
+  getWallet,
+  release,
+  reserve,
+  safetyCeilingReached,
+  settle,
+  utcDayStart,
+} from './wallet.js';
 
 /** Prazo da reserva: maior que o tempo máximo da chamada, com folga para o acerto. */
 export const BRANDBOOK_RESERVATION_TTL_SECONDS = 300;
@@ -237,6 +245,9 @@ export async function runBrandbook(
   const apiKey = cosmosApiKey(quote.provider, env);
   if (!input.client && !apiKey) return { ok: false, error: 'unavailable' };
   if (!input.pdf === !input.site) return { ok: false, error: 'unavailable' };
+  // a equipe não reserva na carteira: o teto de segurança do dia é checado aqui, antes do provedor (#2063)
+  if (input.staff && (await safetyCeilingReached(db, new Date(), input.settings)))
+    return { ok: false, error: 'unavailable' };
   if (input.staff) return runBrandbookAsStaff(db, { ...input, staff: input.staff }, apiKey);
   let reservation: { id: string; credits: number };
   try {

@@ -84,7 +84,11 @@ export async function pruneChangeFeed(
     select cf.id from ops.change_feed cf
      where cf.created_at < ${cutoff.toISOString()}::timestamptz
        ${webhookCursor === null ? sql`` : sql`and cf.id <= ${webhookCursor}`}
-       and cf.id not in (select max(l.id) from ops.change_feed l group by l.entity_type, l.entity_id)`;
+       -- a última linha de cada entidade fica: sai só quem tem linha mais nova da mesma entidade (índice
+       -- change_feed_entity_idx; antes, not in com o max(id) agrupado da tabela inteira a cada lote)
+       and exists (
+         select 1 from ops.change_feed l
+          where l.entity_type = cf.entity_type and l.entity_id = cf.entity_id and l.id > cf.id)`;
 
   if (report.dryRun) {
     const [row] = await db.execute<{ n: number }>(sql`select count(*)::int as n from (${victims}) v`);

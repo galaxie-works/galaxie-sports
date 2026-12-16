@@ -182,6 +182,8 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDef[] = [
   { name: 'review-suggestions', service: 'agents', cron: '*/15 * * * *', runNow: true },
   { name: 'lineups-revisit', service: 'agents', cron: '50 4 * * 1', runNow: false },
   { name: 'lineups-pages', service: 'agents', cron: '20 5 * * *', runNow: false },
+  // curador semântico (#59): semanal, segunda 06:00 UTC; abre PR em rascunho só com CURATOR_GITHUB_TOKEN
+  { name: 'curator-run', service: 'agents', cron: '0 6 * * 1', runNow: false },
   { name: 'channel-lists', service: 'agents', cron: '*/10 * * * *', runNow: true },
 ];
 
