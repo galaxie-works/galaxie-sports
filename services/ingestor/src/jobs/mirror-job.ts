@@ -23,8 +23,8 @@ import { collectFixtures, dateList } from './fixtures.js';
 import { teamTargets, TEAM_ENDPOINTS } from './people-job.js';
 import {
   attemptsOf,
+  exhaustedNow,
   cursorId,
-  MAX_ATTEMPTS,
   type CursorRef,
   type CursorStore,
 } from './runtime/cursor-store.js';
@@ -187,14 +187,11 @@ export async function rotateGroups(
   let left = limit - (opts.force ? 0 : callsSpentToday(all, states, today));
   const out: PlannedRequest[] = [];
   for (const g of groups) {
-    const aged: { item: PlannedRequest; age: number; i: number }[] = [];
+    const aged: { item: PlannedRequest; age: number; i: number; failing: number }[] = [];
     g.candidates.forEach((orig, i) => {
       if (orig.periodDays === null) return;
-      // falhou MAX_ATTEMPTS vezes sem concluir: o runner não tenta de novo, então não ocupa vaga no orçamento
-      const exhausted = (ref: CursorRef) => {
-        const st = states.get(cursorId(ref));
-        return !st?.completedAt && attemptsOf(st) >= MAX_ATTEMPTS;
-      };
+      // em espera depois de MAX_ATTEMPTS falhas (1, 3 e 7 dias): o runner não tenta, então não ocupa vaga no orçamento
+      const exhausted = (ref: CursorRef) => exhaustedNow(states.get(cursorId(ref)), now);
       const c = opts.force ? orig : withoutExhausted(orig, exhausted);
       if (!c) return;
       // corte por dia UTC, não por 24 h exatas: o renovado ontem (a qualquer hora) vence hoje no período de 1 dia;
@@ -212,10 +209,12 @@ export async function rotateGroups(
       const maxAgeMs = opts.force
         ? 0
         : Math.min(ttlFor(c.item.endpoint, c.item.params, now), now.getTime() - staleBefore.getTime());
-      aged.push({ item: { ...c.item, staleBefore, maxAgeMs }, age, i });
+      // já falhou e saiu da espera: vai para o fim da fila, para não tomar todo dia a vaga de quem dá certo
+      const failing = c.item.cursors.some((ref) => attemptsOf(states.get(cursorId(ref))) > 0) ? 1 : 0;
+      aged.push({ item: { ...c.item, staleBefore, maxAgeMs }, age, i, failing });
     });
     if (left <= 0) continue;
-    const picked = aged.sort((a, b) => a.age - b.age || a.i - b.i).slice(0, left);
+    const picked = aged.sort((a, b) => a.failing - b.failing || a.age - b.age || a.i - b.i).slice(0, left);
     left -= picked.length;
     out.push(...picked.map((a) => a.item));
   }

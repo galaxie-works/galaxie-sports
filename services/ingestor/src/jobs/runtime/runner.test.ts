@@ -1,4 +1,4 @@
-import { FREE_PLAN, PlanRules, PRO_PLAN } from '@galaxie/apisports-client';
+import { ApiSportsError, FREE_PLAN, PlanRules, PRO_PLAN } from '@galaxie/apisports-client';
 import { describe, expect, it, vi } from 'vitest';
 import { harness } from '../../testing/fake-api.js';
 import {
@@ -210,6 +210,21 @@ describe('runJob', () => {
     expect(r).toMatchObject({ status: 'partial', stoppedBy: 'provider', callsSpent: 1 });
     expect(r.totals.pending).toBe(3);
     expect(h.cursors.rows.size).toBe(0);
+  });
+
+  it('timeout e HTTP 5xx não contam tentativa no cursor: a próxima execução tenta de novo', async () => {
+    const h = harness();
+    await h.dayWithoutLive();
+    const items = () => teams(1);
+    for (let i = 0; i < 4; i++) {
+      vi.spyOn(h.deps.client, 'get').mockRejectedValueOnce(
+        new ApiSportsError(i % 2 ? 'http_error' : 'timeout', 'passageiro', 'h'.repeat(64)),
+      );
+      const r = await runJob(spec(items), h.deps);
+      expect(r.totals.failed).toBe(1);
+    }
+    expect(h.cursors.rows.size).toBe(0);
+    expect((await planJob(spec(items), h.deps)).totals).toMatchObject({ failed: 0, network: 1 });
   });
 
   it('fases seguintes não são montadas depois que a cota acaba', async () => {

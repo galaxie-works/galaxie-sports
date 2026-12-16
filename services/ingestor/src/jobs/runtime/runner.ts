@@ -13,7 +13,7 @@ import {
   type PlanRules,
   type Priority,
 } from '@galaxie/apisports-client';
-import { attemptsOf, cursorId, MAX_ATTEMPTS, type CursorRef, type CursorStore } from './cursor-store.js';
+import { cursorId, exhaustedNow, type CursorRef, type CursorStore } from './cursor-store.js';
 import type { JobRunStore } from './job-run-store.js';
 import type { RawSource } from './raw-source.js';
 
@@ -184,7 +184,7 @@ export async function classify(items: PlannedRequest[], deps: JobDeps, force = f
         (s) => s?.completedAt && (!item.staleBefore || s.completedAt.getTime() >= item.staleBefore.getTime()),
       );
       if (done) return 'done';
-      if (cs.some((s) => !s?.completedAt && attemptsOf(s) >= MAX_ATTEMPTS)) return 'failed';
+      if (cs.some((s) => exhaustedNow(s, now))) return 'failed';
     }
     try {
       (deps.planFor?.(item.sport) ?? deps.plan).validate(item.params, now);
@@ -275,6 +275,8 @@ export interface JobReport {
 
 /** Erros do fornecedor que valem para a API inteira: não adianta seguir tentando outros itens. */
 const PROVIDER_WIDE = new Set(['quota_exhausted', 'rate_limited', 'auth_error']);
+/** Erro passageiro (timeout, HTTP 5xx): não conta tentativa no cursor; a próxima execução tenta de novo. */
+const TRANSIENT = new Set(['timeout', 'http_error']);
 
 /**
  * Executa as fases em ordem, item a item, pelo ApiSportsClient (cache → plano → Governor → rede).
@@ -359,7 +361,7 @@ export async function runJob(spec: JobSpec, deps: RunDeps, opts: RunOptions = {}
             countInto(steps, item.step, 'failed');
             if (PROVIDER_WIDE.has(err.outcome)) {
               stop('provider', err.message);
-            } else {
+            } else if (!TRANSIENT.has(err.outcome)) {
               await deps.cursors.fail(item.cursors, err.message.slice(0, 500), deps.now());
             }
           } else {
