@@ -24,6 +24,7 @@ export const AI_CALL_STEPS = [
   'context.write',
   'curator.team',
   'curator.stadium',
+  'curator.translate',
   'wtw.allocation',
   'wtw.rights',
   'wtw.channel',

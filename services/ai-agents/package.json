@@ -29,6 +29,7 @@
     "context:run": "node --env-file-if-exists=../../.env dist/cli/context-run.js",
     "recap:run": "node --env-file-if-exists=../../.env dist/cli/recap-run.js",
     "curator:run": "node --env-file-if-exists=../../.env dist/cli/curator-run.js",
+    "knowledge:translate": "node --env-file-if-exists=../../.env dist/cli/knowledge-translate.js",
     "eval:report": "node --env-file-if-exists=../../.env dist/cli/eval-report.js",
     "wtw:run": "node --env-file-if-exists=../../.env dist/cli/wtw-run.js",
     "wtw:audit": "node --env-file-if-exists=../../.env dist/cli/wtw-audit.js",

@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_KNOWLEDGE_DIR, loadKnowledge } from '@galaxie/knowledge';
+import { FakeLlmClient } from '../llm/fake.js';
+import {
+  applyTranslations,
+  missingTranslations,
+  translateItem,
+  translationProblem,
+  type TranslationSource,
+} from './translate.js';
+
+const source: TranslationSource = {
+  kind: 'team',
+  slug: 'clube-teste',
+  file: 'football/teams/br.yaml',
+  from: 'pt-BR',
+  texts: {
+    identity: [
+      'Fundado em 1914 por operários da cidade.',
+      'O apelido Porco foi adotado pela própria torcida.',
+    ],
+    mascot: 'Porco',
+  },
+};
+
+describe('tradutor da base (#2082)', () => {
+  it('lista o que falta (hoje a base inteira ainda não tem inglês)', async () => {
+    const kb = await loadKnowledge(DEFAULT_KNOWLEDGE_DIR);
+    const todo = missingTranslations(kb);
+    expect(todo.some((t) => t.target === 'en')).toBe(true);
+    // nunca pede tradução para o mesmo idioma do original
+    for (const t of todo) expect(t.source.from.slice(0, 2)).not.toBe(t.target.slice(0, 2));
+  });
+
+  it('tradução que tira ou cria fato não é aceita', () => {
+    const out = { identity: ['Founded in 1914 by the city workers.'], mascot: 'Porco' };
+    expect(translationProblem(source, 'en', out)).toMatch(/número de itens/);
+  });
+
+  it('tradução fiel é aceita, com o prompt pedindo os mesmos fatos e sem traduzir apelido', async () => {
+    const llm = new FakeLlmClient([
+      {
+        data: {
+          identity: [
+            'Founded in 1914 by the workers of the city.',
+            'The nickname Porco (pig) was adopted by the fans themselves.',
+          ],
+          mascot: 'Porco (pig)',
+        },
+      },
+    ]);
+    const r = await translateItem(llm, source, 'en');
+    expect(r.status).toBe('accepted');
+    expect(r.texts?.identity).toHaveLength(2);
+    const prompt = String(llm.calls[0]!.messages[0]!.content);
+    expect(prompt).toContain('mesmos fatos');
+    expect(prompt).toContain('apelidos');
+    expect(llm.calls[0]).toMatchObject({ purpose: 'curator:translate:en:team:clube-teste' });
+  });
+
+  it('grava a tradução como draft no i18n do idioma e passa no validador', async () => {
+    const kb = await loadKnowledge(DEFAULT_KNOWLEDGE_DIR);
+    const first = missingTranslations(kb, ['en']).find((t) => t.source.kind === 'team')!;
+    const texts = Object.fromEntries(
+      Object.entries(first.source.texts).map(([k, v]) => [
+        k,
+        Array.isArray(v)
+          ? v.map((_, i) => `The club was founded by the workers, fact ${i + 1}.`)
+          : 'Translated',
+      ]),
+    );
+    const changes = await applyTranslations(kb, [
+      { source: first.source, target: 'en', status: 'accepted', reasons: [], texts },
+    ]);
+    expect(changes.skipped).toEqual([]);
+    expect(changes.applied).toEqual([`en:${first.source.slug}`]);
+    expect(changes.files['i18n/en.yaml']).toContain(`slug: ${first.source.slug}`);
+    expect(changes.files['i18n/en.yaml']).toContain('review_status: draft');
+    expect(changes.files['i18n/en.yaml']).toContain('locale: en');
+  });
+});

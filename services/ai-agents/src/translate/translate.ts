@@ -1,0 +1,297 @@
+/**
+ * Tradutor da base de conhecimento (#2082, decisão do Wagner de 16/12/2026): o texto livre de **todo** time,
+ * seleção, piloto e clássico tem de existir em todos os idiomas da plataforma (português, espanhol e inglês).
+ * O texto original fica no idioma do arquivo; a tradução entra em `data/knowledge/i18n/<locale>.yaml` como `draft`.
+ *
+ * Regras (docs/06 §3.3, SCHEMA.md `i18n/<locale>.yaml`):
+ * - tradução nunca cria fato: os mesmos fatos, na mesma ordem (o número de frases tem de bater);
+ * - apelidos e nomes próprios não se traduzem (glosa entre parênteses só explica);
+ * - termo proibido no idioma de destino e padrão de prompt injection são conferidos; o que não passa não é gravado
+ *   e vai para o relatório com o motivo;
+ * - cada arquivo alterado passa pelo validador da base (`validateKnowledge`) antes de ser aceito.
+ */
+import { join } from 'node:path';
+import { isSeq, parseDocument, YAMLSeq } from 'yaml';
+import {
+  buildKnowledgeBase,
+  guessLanguage,
+  languageOf,
+  LANGUAGE_NAME,
+  parseKnowledgeFile,
+  textCoverage,
+  validateKnowledge,
+  type KnowledgeBase,
+  type TextLocale,
+} from '@galaxie/knowledge';
+import { detectPromptInjection, findForbiddenTerms, UNTRUSTED_DATA_RULE } from '../guardrails/index.js';
+import { callOptions } from '../llm/call-options.js';
+import type { LlmClient, LlmUsage } from '../llm/types.js';
+import { unifiedDiff } from '../curator/diff.js';
+
+/** Um locale por idioma da plataforma: o espanhol neutro serve a todos os mercados es-XX (cadeia es-XX → es). */
+export const TRANSLATION_TARGETS: readonly TextLocale[] = ['pt-BR', 'es', 'en'];
+
+export interface TranslationSource {
+  kind: 'team' | 'derby';
+  slug: string;
+  file: string;
+  from: TextLocale;
+  /** Os textos a traduzir, na forma do i18n (só os campos que o original tem). */
+  texts: Record<string, string | string[]>;
+}
+
+export interface TranslationResult {
+  source: TranslationSource;
+  target: TextLocale;
+  status: 'accepted' | 'rejected';
+  reasons: string[];
+  texts: Record<string, string | string[]> | null;
+  model?: string;
+  usage?: LlmUsage;
+}
+
+/** O que falta traduzir, por idioma de destino (a cobertura do `knowledge:i18n`). */
+export function missingTranslations(
+  kb: KnowledgeBase,
+  targets: readonly TextLocale[] = TRANSLATION_TARGETS,
+): { target: TextLocale; source: TranslationSource }[] {
+  const out: { target: TextLocale; source: TranslationSource }[] = [];
+  for (const target of targets) {
+    for (const m of textCoverage(kb, target).missing) {
+      const source = m.kind === 'team' ? teamSource(kb, m.slug, m.file) : derbySource(kb, m.slug, m.file);
+      if (source) out.push({ target, source });
+    }
+  }
+  return out;
+}
+
+function teamSource(kb: KnowledgeBase, slug: string, file: string): TranslationSource | null {
+  const t = kb.teams.find((x) => x.entry.slug === slug && x.file === file);
+  if (!t) return null;
+  const e = t.entry;
+  const texts: Record<string, string | string[]> = {};
+  if (e.identity?.length) texts.identity = e.identity;
+  if (e.mascot) texts.mascot = e.mascot;
+  if (e.colors?.length) texts.colors = e.colors;
+  if (e.fans?.demonym) texts.demonym = e.fans.demonym;
+  return { kind: 'team', slug, file, from: t.textLocale, texts };
+}
+
+function derbySource(kb: KnowledgeBase, slug: string, file: string): TranslationSource | null {
+  const d = kb.derbies.find((x) => x.entry.slug === slug && x.file === file);
+  if (!d) return null;
+  const texts: Record<string, string | string[]> = {};
+  if (d.entry.origin) texts.origin = d.entry.origin;
+  if (d.entry.trivia?.length) texts.trivia = d.entry.trivia;
+  return { kind: 'derby', slug, file, from: d.textLocale, texts };
+}
+
+const TARGET_VOICE: Record<string, string> = {
+  'pt-BR': 'português do Brasil',
+  es: 'espanhol neutro da América Latina (vocabulário pan-hispânico, sem voseo)',
+  en: 'inglês',
+};
+
+export function translationPrompt(source: TranslationSource, target: TextLocale): string {
+  return [
+    `Traduza os textos abaixo de ${LANGUAGE_NAME[languageOf(source.from)]} para ${TARGET_VOICE[target] ?? target}.`,
+    'São textos de uma base de dados esportiva exibidos ao torcedor (TV, celular e web).',
+    'Regras:',
+    '- os mesmos fatos, na mesma ordem: cada item de uma lista vira exatamente um item; nada de fato, número, nome ou data novo;',
+    '- apelidos, nomes de clubes, estádios, torcidas e competições não se traduzem; se ajudar, uma glosa curta entre parênteses explica o apelido;',
+    '- tom informativo e neutro; nada de ofensa, violência, tragédia como provocação ou linguagem de rivalidade;',
+    '- devolva só os campos recebidos, com o mesmo nome.',
+    `Textos (JSON):\n${JSON.stringify(source.texts, null, 2)}`,
+  ].join('\n');
+}
+
+function schemaFor(texts: Record<string, string | string[]>): Record<string, unknown> {
+  const properties: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(texts))
+    properties[k] = Array.isArray(v)
+      ? { type: 'array', items: { type: 'string' }, minItems: v.length, maxItems: v.length }
+      : { type: 'string' };
+  return { type: 'object', additionalProperties: false, required: Object.keys(texts), properties };
+}
+
+/** Motivo para não gravar a tradução, ou null se ela passa. */
+export function translationProblem(
+  source: TranslationSource,
+  target: TextLocale,
+  out: Record<string, unknown>,
+): string | null {
+  for (const [k, v] of Object.entries(source.texts)) {
+    const got = out[k];
+    if (Array.isArray(v)) {
+      if (
+        !Array.isArray(got) ||
+        got.length !== v.length ||
+        got.some((s) => typeof s !== 'string' || !s.trim())
+      )
+        return `${k}: o número de itens não bate com o original (tradução não cria nem tira fato)`;
+    } else if (typeof got !== 'string' || !got.trim()) return `${k}: vazio na tradução`;
+  }
+  const all = Object.values(out)
+    .flatMap((v) => (Array.isArray(v) ? v : [v]))
+    .map(String);
+  if (all.some((s) => detectPromptInjection(s).length)) return 'padrão de prompt injection';
+  if (all.some((s) => findForbiddenTerms(s, target).length)) return 'termo proibido no idioma de destino';
+  // o idioma só é conferido nos textos longos (cores e mascote são curtos demais para a heurística)
+  const long = [...((out.identity as string[]) ?? []), ...((out.trivia as string[]) ?? [])];
+  if (typeof out.origin === 'string') long.push(out.origin);
+  const lang = languageOf(target);
+  if (
+    long.some((s) => {
+      const g = guessLanguage(s);
+      return g !== null && g !== lang;
+    })
+  )
+    return `tradução não está em ${LANGUAGE_NAME[lang]}`;
+  return null;
+}
+
+export async function translateItem(
+  llm: LlmClient,
+  source: TranslationSource,
+  target: TextLocale,
+): Promise<TranslationResult> {
+  const result: TranslationResult = { source, target, status: 'rejected', reasons: [], texts: null };
+  let res;
+  try {
+    res = await llm.generateJson<Record<string, unknown>>({
+      tier: 'light',
+      system: `Você traduz textos de uma base de dados esportiva. ${UNTRUSTED_DATA_RULE}`,
+      messages: [{ role: 'user', content: translationPrompt(source, target) }],
+      schema: schemaFor(source.texts),
+      schemaName: 'knowledge_translation',
+      purpose: `curator:translate:${target}:${source.kind}:${source.slug}`,
+      ...callOptions('curator.translate'),
+    });
+  } catch (err) {
+    result.reasons.push(`LLM falhou: ${err instanceof Error ? err.message : String(err)}`);
+    return result;
+  }
+  result.model = res.model;
+  result.usage = res.usage;
+  const data = Object.fromEntries(
+    Object.entries(res.data ?? {}).map(([k, v]) => [
+      k,
+      Array.isArray(v) ? v.map((s) => String(s).replace(/\s+/g, ' ').trim()) : String(v ?? '').trim(),
+    ]),
+  );
+  const problem = translationProblem(source, target, data);
+  if (problem) {
+    result.reasons.push(problem);
+    return result;
+  }
+  result.status = 'accepted';
+  result.texts = data as Record<string, string | string[]>;
+  return result;
+}
+
+/** Item do i18n na forma do schema (o gentílico mora em `fans.demonym`). */
+function i18nItem(r: TranslationResult): Record<string, unknown> {
+  const { demonym, ...rest } = r.texts!;
+  return {
+    slug: r.source.slug,
+    ...rest,
+    ...(demonym ? { fans: { demonym } } : {}),
+    note: `Tradução automática de ${r.source.file} (${r.source.from}); revisar antes de aprovar.`,
+    review_status: 'draft',
+  };
+}
+
+const HEADER: Record<string, string> = {
+  en: [
+    '# yaml-language-server: $schema=../schemas/i18n.schema.json',
+    '#',
+    '# Inglês: tradução de todo texto livre escrito em português ou espanhol (#2082). Mesmos fatos do original,',
+    '# na mesma ordem — tradução nunca acrescenta fato; apelidos e nomes não se traduzem.',
+    '',
+  ].join('\n'),
+};
+
+export interface TranslationChanges {
+  /** Arquivo (relativo a data/knowledge) → texto novo. */
+  files: Record<string, string>;
+  diff: string;
+  applied: string[];
+  skipped: { item: string; reason: string }[];
+}
+
+/** Grava as traduções aceitas nos i18n/<locale>.yaml, revalidando a base a cada arquivo. */
+export async function applyTranslations(
+  kb: KnowledgeBase,
+  results: TranslationResult[],
+): Promise<TranslationChanges> {
+  const out: TranslationChanges = { files: {}, diff: '', applied: [], skipped: [] };
+  const baseline = new Set(
+    (await validateKnowledge(kb)).errors.map((e) => `${e.file}|${e.code}|${e.message}`),
+  );
+  let files = kb.files;
+  for (const target of new Set(results.filter((r) => r.status === 'accepted').map((r) => r.target))) {
+    const rel = `i18n/${target}.yaml`;
+    const current = files.find((f) => f.rel === rel);
+    const original = current?.source ?? `${HEADER[target] ?? ''}schema_version: 1\nlocale: ${target}\n`;
+    const doc = parseDocument(original);
+    const mine = results.filter((r) => r.status === 'accepted' && r.target === target);
+    for (const listKey of ['teams', 'derbies'] as const) {
+      const items = mine.filter((r) => (r.source.kind === 'team' ? 'teams' : 'derbies') === listKey);
+      if (!items.length) continue;
+      let list = doc.get(listKey);
+      if (!isSeq(list)) {
+        list = new YAMLSeq();
+        doc.set(listKey, list);
+      }
+      for (const r of items) (list as YAMLSeq).items.push(doc.createNode(i18nItem(r)));
+    }
+    const text = doc.toString({ lineWidth: 0 });
+    const parsed = parseKnowledgeFile(join(kb.dir, rel), rel, text);
+    const candidate = buildKnowledgeBase(
+      kb.dir,
+      current ? files.map((f) => (f.rel === rel ? parsed : f)) : [...files, parsed],
+    );
+    const fresh = (await validateKnowledge(candidate)).errors.filter(
+      (e) => !baseline.has(`${e.file}|${e.code}|${e.message}`),
+    );
+    const ids = mine.map((r) => `${target}:${r.source.slug}`);
+    if (fresh.length) {
+      const reason = `validador: ${fresh.map((e) => e.message).join('; ')}`;
+      for (const item of ids) out.skipped.push({ item, reason });
+      continue;
+    }
+    files = candidate.files;
+    out.files[rel] = text;
+    out.diff += unifiedDiff(`data/knowledge/${rel}`, current?.source ?? '', text);
+    out.applied.push(...ids);
+  }
+  return out;
+}
+
+/** Relatório legível da execução. */
+export function translationReport(
+  results: TranslationResult[],
+  changes: TranslationChanges | null,
+  pending: number,
+): string {
+  const ok = results.filter((r) => r.status === 'accepted');
+  return [
+    '# Traduções da base de conhecimento (`draft`)',
+    '',
+    `Traduzidas: ${ok.length} · recusadas: ${results.length - ok.length} · ainda faltando (fora do limite): ${pending}`,
+    '',
+    ...results
+      .filter((r) => r.status === 'rejected')
+      .map(
+        (r) =>
+          `- ${r.target} · ${r.source.kind} \`${r.source.slug}\` (${r.source.file}): ${r.reasons.join('; ')}`,
+      ),
+    ...(changes
+      ? [
+          '',
+          `Gravadas: ${changes.applied.length}`,
+          ...changes.skipped.map((s) => `Não gravada: ${s.item} — ${s.reason}`),
+        ]
+      : []),
+  ].join('\n');
+}

@@ -300,7 +300,7 @@ country: AR
 teams: [...]
 ```
 
-As traduções ficam em um arquivo por locale (`pt-BR`, `es` e `es-AR`, `es-MX`, `es-CO`, `es-CL`, `es-PE`, `es-UY`, `es-EC`, `es-PY`, `es-BO`, `es-VE`):
+As traduções ficam em um arquivo por locale (`pt-BR`, `es`, `en` e `es-AR`, `es-MX`, `es-CO`, `es-CL`, `es-PE`, `es-UY`, `es-EC`, `es-PY`, `es-BO`, `es-VE`). Todo texto livre tem de existir nos três idiomas da plataforma, português, espanhol e inglês (#2082, decisão de 16/12/2026). O `pnpm --filter @galaxie/ai-agents knowledge:translate` traduz o que falta (a mesma lista do `knowledge:i18n --faltando`) para `pt-BR`, `es` e `en` como `draft`, com os mesmos fatos e os termos proibidos do idioma de destino conferidos. O padrão é dry-run; `--gravar` escreve na base; `--locale` e `--limite` restringem a execução:
 
 ```yaml
 schema_version: 1
