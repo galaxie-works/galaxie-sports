@@ -58,7 +58,7 @@ export default defineMessages(
       testQueued: 'Teste na fila: chega em segundos, com o tópico webhook.test.',
       history: 'Ver entregas',
       replay: 'Reenviar a DLQ',
-      replayed: '{n} entrega(s) de volta na fila.',
+      replayed: '{n} {n|entrega|entregas} de volta na fila.',
       rotate: 'Gerar segredo novo',
       rotateTitle: 'Gerar um segredo novo?',
       rotateDescription:
@@ -160,7 +160,7 @@ export default defineMessages(
         testQueued: 'Test queued: it arrives in seconds, with the webhook.test topic.',
         history: 'View deliveries',
         replay: 'Resend DLQ',
-        replayed: '{n} delivery(ies) back in the queue.',
+        replayed: '{n} {n|delivery|deliveries} back in the queue.',
         rotate: 'Generate new secret',
         rotateTitle: 'Generate a new secret?',
         rotateDescription:
@@ -263,7 +263,7 @@ export default defineMessages(
         testQueued: 'Prueba en cola: llega en segundos, con el tópico webhook.test.',
         history: 'Ver entregas',
         replay: 'Reenviar la DLQ',
-        replayed: '{n} entrega(s) de vuelta en la cola.',
+        replayed: '{n} {n|entrega|entregas} de vuelta en la cola.',
         rotate: 'Generar secreto nuevo',
         rotateTitle: '¿Generar un secreto nuevo?',
         rotateDescription:

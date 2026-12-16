@@ -253,7 +253,13 @@ export const competitionEventsRequest = (
   note: text(locale).competitionEventsNote,
 });
 
-/** Todos os jogos de uma janela (segue o cursor; a API devolve até 200 por página). */
+/** Teto de jogos de uma temporada na página da competição (10 páginas de 200). */
+export const COMPETITION_EVENTS_MAX = 2000;
+
+/**
+ * Todos os jogos de uma janela (segue o cursor; a API devolve até 200 por página), até `COMPETITION_EVENTS_MAX`.
+ * Bater no teto com página sobrando fica no log, e a página avisa (#2154).
+ */
 export async function getCompetitionEvents(
   competitionId: string,
   from: string,
@@ -276,7 +282,14 @@ export async function getCompetitionEvents(
     });
     all.push(...page.data);
     cursor = page.next_cursor ?? undefined;
-  } while (cursor && all.length < 2000);
+  } while (cursor && all.length < COMPETITION_EVENTS_MAX);
+  if (cursor)
+    console.warn('[competição] jogos cortados no teto', {
+      competitionId,
+      from,
+      to,
+      max: COMPETITION_EVENTS_MAX,
+    });
   return all;
 }
 
@@ -716,7 +729,7 @@ export async function getShop(
   cacheLife('minutes');
   cacheTag(`shop:${kind}:${id}`);
   try {
-    return await galaxieGet<ShopEntity>(`/v1/shop/${kind}/${id}`, {
+    return await galaxieGet<ShopEntity>(`/v1/shop/${kind}/${encodeURIComponent(id)}`, {
       country,
       origin: 'site',
       lang: apiLocale(locale),

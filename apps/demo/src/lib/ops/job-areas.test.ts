@@ -9,9 +9,9 @@ describe('Agenda dos jobs agrupada por área (#1075)', () => {
     expect(jobsWithArea().sort()).toEqual(SCHEDULED_JOBS.map((j) => j.name).sort());
   });
 
-  it('os 34 ajustes da Agenda (31, o tenant-lifecycle da F3, o usage-alerts e o close-month da F6) e o volume dos jobs de IA (#1443)', () => {
+  it('os 35 ajustes da Agenda (31, o tenant-lifecycle da F3, o usage-alerts e o close-month da F6, o curator-run do #59) e o volume dos jobs de IA (#1443)', () => {
     const schedule = SETTINGS.filter((d) => settingPage(d.key)?.item === 'schedule');
-    expect(schedule).toHaveLength(34 + AI_JOB_VOLUMES.length);
+    expect(schedule).toHaveLength(35 + AI_JOB_VOLUMES.length);
     expect(schedule.filter((d) => d.job)).toHaveLength(SCHEDULED_JOBS.length);
   });
 

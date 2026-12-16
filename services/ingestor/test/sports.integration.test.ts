@@ -314,6 +314,10 @@ describe('runSportCatalogJob', () => {
       true,
     );
     expect(result.stats.competitions.inserted).toBe(2);
+    const [run] = await db.select().from(jobRun).where(eq(jobRun.job, 'bootstrap:handball-catalog'));
+    expect(run).toMatchObject({ status: 'partial' });
+    expect(run!.stats).toMatchObject({ failed: 0 });
+    expect((run!.stats as { deferred: number }).deferred).toBeGreaterThan(0);
   });
 
   it('AFL: quartos guardados antes de o jogo virar definitivo são buscados uma última vez', async () => {

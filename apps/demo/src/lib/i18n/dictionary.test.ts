@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { LOCALES } from './config';
 import { NAMESPACES } from './dictionary';
-import { placeholdersOf } from './text';
+import { fill, placeholdersOf } from './text';
 
 type Tree = { [key: string]: string | Tree };
 
@@ -153,6 +153,69 @@ describe('espanhol neutro com tú (#2207, #2208)', () => {
     expect(
       spanishVoiceIssues('Después de esto, el país está aquí y la caché aparecerá. ¿Estás listo?'),
     ).toEqual([]);
+  });
+});
+
+/**
+ * Contagem seguida de substantivo precisa de forma plural (#2214): objeto `{ one, other }` ou a forma
+ * em linha `{count} {count|dia|dias}`. Sem isso a tela mostra "1 dias". Ficam de fora as unidades
+ * (h, min, s, px, pts), as palavras que não flexionam e os números que nunca valem 1 (prazos e
+ * tetos de configuração).
+ */
+const COUNT_VARS =
+  'count|n|days|hours|minutes|seconds|months|credits|matches|draws|laps|calls|searches|issues|notices|events|likes|comments|created|reactivated|archived|rooms';
+const COUNT_THEN_WORD = new RegExp(
+  `\\{(${COUNT_VARS})\\} +(?!(?:h|s|min|px|pts|d|de|a|até|no|na|em|por|e|com|con|with|of|da|do|in|at|on|to|from|esperando|awaiting|previsto|expected|held|new|approved|created|reactivated|archived|left|likes|me|waiting|past|decided|del|ao|en|more|más|live|vivo|desde|since|queued)(?![\\p{L}\\p{N}]))[\\p{L}]`,
+  'gu',
+);
+/** Números de configuração (nunca 1) e textos longos em que a contagem é exemplo. */
+const PLURAL_EXEMPT = new Set([
+  'client.planStore.trialDays',
+  'client.planStore.startTrial',
+  'client.members.inviteTtl',
+  'email.otp.validity',
+  'signup.shell.subtitle',
+  'cosmos.overview.enableSafety',
+  'cosmos.overview.emptyDescription',
+  'ops.modules.measuredWindow',
+  'ops.tasks.limit',
+  'client.editor.liveList.limitItem',
+  'client.overview.rate',
+  'client.overview.quota',
+  'landing.bento.profile.form',
+  'landing.markets.summaryWatch',
+  'landing.markets.summaryVoices',
+  'live.board.finished',
+  'live.filters.windowOption',
+  'live.filters.finishedEmpty',
+  'pages.competition.eventsCapped',
+  'lineup.admin.verification.commitment',
+  'equestrian.recent.latam',
+  'race.bio.diedAge',
+  'auth.code.sent',
+  'chatPanel.legalExport.description',
+  'ops.modules.intro',
+]);
+
+describe.each(namespaces)('formas plurais em %s (#2214)', (name, messages) => {
+  it.each(LOCALES)('%s não escreve contagem com substantivo sem forma plural', (locale) => {
+    const missing = [...leaves(messages[locale])]
+      .filter(([key]) => !PLURAL_EXEMPT.has(`${name}.${key}`) && !/\.(one|other)$/.test(key))
+      .filter(([, text]) => [...text.matchAll(COUNT_THEN_WORD)].some((m) => !text.includes(`{${m[1]}|`)))
+      .map(([key, text]) => `${name}.${key}: ${text}`);
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('fill com plural em linha (#2214)', () => {
+  it('escolhe singular só quando o valor é 1', () => {
+    expect(fill('{count} {count|dia|dias}', { count: 1 })).toBe('1 dia');
+    expect(fill('{count} {count|dia|dias}', { count: 0 })).toBe('0 dias');
+    expect(fill('{count} {count|dia|dias}', { count: 3 })).toBe('3 dias');
+    expect(fill('{count} {count|dia|dias}', { count: '1' })).toBe('1 dia');
+    expect(fill('{count} {count|dia|dias}', { count: '1.000' })).toBe('1.000 dias');
+    expect(fill('{n|widget usa|widgets usam}', { n: -1 })).toBe('widget usa');
+    expect(fill('{n|a|b}', {})).toBe('{n|a|b}');
   });
 });
 

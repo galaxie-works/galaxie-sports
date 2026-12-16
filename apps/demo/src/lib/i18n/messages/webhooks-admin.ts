@@ -20,7 +20,7 @@ export default defineMessages(
       down: 'Fora do ar',
       neverReported: 'Nunca relatou (versão sem o relato ou fora do ar)',
       lastReport: 'Último relato {when}',
-      endpointsValue: '{n} ({active} ativos)',
+      endpointsValue: '{n} ({active} {active|ativo|ativos})',
       queueValue: '{pending} na fila · {dead} na DLQ',
       overdue: 'a mais antiga está atrasada {duration}',
       noneLeft: 'Nenhum',
@@ -36,7 +36,7 @@ export default defineMessages(
       reject: 'Recusar segredo sem cifra',
       rejectHint:
         'Endpoint com segredo em texto puro deixa de receber. Só liga quando todos os segredos estiverem cifrados.',
-      rejectBlocked: 'Cifre os {n} segredo(s) antigos antes de ligar.',
+      rejectBlocked: 'Cifre {n|o|os} {n} {n|segredo antigo|segredos antigos} antes de ligar.',
       seal: 'Cifrar segredos antigos',
       sealHint:
         'Cifra os segredos gravados antes da chave e recifra os que usam uma chave antiga. Pode rodar com o worker no ar.',
@@ -48,9 +48,10 @@ export default defineMessages(
       resumed: 'Entregas religadas.',
       rejectOn: 'Segredo sem cifra passa a ser recusado.',
       rejectOff: 'Segredo sem cifra volta a ser aceito.',
-      sealed: '{n} segredo(s) cifrado(s).',
+      sealed: '{n} {n|segredo cifrado|segredos cifrados}.',
       sealedNone: 'Nenhum segredo precisava de cifra.',
-      sealFailed: '{n} segredo(s) não abriram com a chave atual: veja o runbook (troca da chave).',
+      sealFailed:
+        '{n} {n|segredo não abriu|segredos não abriram} com a chave atual: veja o runbook (troca da chave).',
     },
     errors: {
       generic: 'Não deu certo. Tente de novo.',
@@ -93,7 +94,7 @@ export default defineMessages(
         reject: 'Reject unencrypted secrets',
         rejectHint:
           'Endpoints with a plain-text secret stop receiving. Only turn on once every secret is encrypted.',
-        rejectBlocked: 'Encrypt the {n} old secret(s) before turning this on.',
+        rejectBlocked: 'Encrypt the {n} old {n|secret|secrets} before turning this on.',
         seal: 'Encrypt old secrets',
         sealHint:
           'Encrypts secrets saved before the key existed and re-encrypts those using an old key. Safe with the worker running.',
@@ -105,9 +106,10 @@ export default defineMessages(
         resumed: 'Deliveries back on.',
         rejectOn: 'Unencrypted secrets are now rejected.',
         rejectOff: 'Unencrypted secrets are accepted again.',
-        sealed: '{n} secret(s) encrypted.',
+        sealed: '{n} {n|secret|secrets} encrypted.',
         sealedNone: 'No secret needed encryption.',
-        sealFailed: "{n} secret(s) didn't open with the current key: see the runbook (key rotation).",
+        sealFailed:
+          "{n} {n|secret|secrets} didn't open with the current key: see the runbook (key rotation).",
       },
       errors: {
         generic: 'Something went wrong. Try again.',
@@ -133,7 +135,7 @@ export default defineMessages(
         down: 'Caído',
         neverReported: 'Nunca reportó (versión vieja o caído)',
         lastReport: 'Último reporte {when}',
-        endpointsValue: '{n} ({active} activos)',
+        endpointsValue: '{n} ({active} {active|activo|activos})',
         queueValue: '{pending} en cola · {dead} en la DLQ',
         overdue: 'la más vieja está atrasada {duration}',
         noneLeft: 'Ninguno',
@@ -149,7 +151,7 @@ export default defineMessages(
         reject: 'Rechazar secretos sin cifrar',
         rejectHint:
           'Un endpoint con secreto en texto plano deja de recibir. Enciéndelo solo cuando todos los secretos estén cifrados.',
-        rejectBlocked: 'Cifra los {n} secreto(s) viejos antes de prenderlo.',
+        rejectBlocked: 'Cifra {n|el|los} {n} {n|secreto viejo|secretos viejos} antes de encenderlo.',
         seal: 'Cifrar secretos viejos',
         sealHint:
           'Cifra los secretos guardados antes de la clave y vuelve a cifrar los que usan una clave vieja. Se puede correr con el worker activo.',
@@ -161,9 +163,10 @@ export default defineMessages(
         resumed: 'Entregas prendidas de nuevo.',
         rejectOn: 'Los secretos sin cifrar pasan a ser rechazados.',
         rejectOff: 'Los secretos sin cifrar vuelven a aceptarse.',
-        sealed: '{n} secreto(s) cifrado(s).',
+        sealed: '{n} {n|secreto cifrado|secretos cifrados}.',
         sealedNone: 'Ningún secreto necesitaba cifrado.',
-        sealFailed: '{n} secreto(s) no abrieron con la clave actual: mira el runbook (cambio de clave).',
+        sealFailed:
+          '{n} {n|secreto no abrió|secretos no abrieron} con la clave actual: mira el runbook (cambio de clave).',
       },
       errors: {
         generic: 'No salió bien. Prueba de nuevo.',
