@@ -270,8 +270,7 @@ Confira com `docker compose ps` que nenhum serviço ficou `Exited` e que as tags
 
 ### Dados e observabilidade
 
-O deploy automático só conhece o `compose.yml` de apps. `gh workflow run deploy.yml -f project=obs` publica Prometheus e
-Grafana. Dados, só por runbook: [Dados e observabilidade](stack-dados-e-observabilidade.md). VPS ainda num projeto só: o deploy
+O deploy automático publica os apps (`compose.yml`) e, no mesmo job, Prometheus e Grafana (`compose.obs.yml`, passo "Observabilidade", #2701). O passo de obs só troca o que mudou, volta sozinho se falhar e, se falhar, só avisa: o deploy de apps não é desfeito. `gh workflow run deploy.yml -f project=obs` continua publicando só obs, à mão. Dados, só por runbook: [Dados e observabilidade](stack-dados-e-observabilidade.md). VPS ainda num projeto só: o deploy
 recusa ([transição](stack-em-tres-projetos.md)).
 
 ### Site de docs (docs.galaxiesports.com)

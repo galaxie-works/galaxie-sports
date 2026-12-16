@@ -8,7 +8,7 @@ name: Deploy
 #
 #   gh workflow run deploy.yml                           # o commit mais novo da main
 #   gh workflow run deploy.yml -f sha=<sha> -f force=1   # um commit específico, mesmo já no ar (voltar versão)
-#   gh workflow run deploy.yml -f project=obs            # Prometheus e Grafana (o automático só publica os apps)
+#   gh workflow run deploy.yml -f project=obs            # só Prometheus e Grafana (o automático publica apps e, em seguida, obs)
 #
 # O deploy não espera jogo ao vivo (a trava de 28/10/2026 saiu em 02/11/2026: com merges em sequência, cada commit
 # novo reiniciava a espera e nada publicava). O smoke roda num candidato antes da troca, e a API, os webhooks e a demo
@@ -241,6 +241,24 @@ jobs:
         run: |
           set -o pipefail
           bash infra/vps-telemetry/deploy-gh.sh 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+
+      # Prometheus e Grafana (projeto obs, compose.obs.yml) no mesmo deploy (#2701): sem este passo, alertas e dashboards
+      # novos ficavam na main até alguém disparar `-f project=obs` à mão. O deploy-gh.sh só troca o que mudou
+      # (DEPLOY_SHA_OBS) e volta sozinho se a troca falhar; falha aqui só avisa, sem derrubar o deploy de apps.
+      - name: Observabilidade (Prometheus e Grafana)
+        if: steps.deploy.outcome == 'success' && (inputs.project || 'apps') == 'apps'
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROJECT: obs
+          ON_SKIP: pass
+          TARGET_DIR: ${{ runner.temp }}/alvo
+        run: |
+          set -o pipefail
+          bash infra/vps-telemetry/deploy-gh.sh --project obs 2>&1 | tee "$RUNNER_TEMP/deploy-obs.log" ||
+            { echo "::warning::Prometheus e Grafana não foram publicados (ver o log deste passo; o deploy de apps segue)"; exit 1; }
 
       # para o smoke de fora: a tag in-<hash> da API e da demo no ar (versions = "api=in-… demo=in-… …"); uma tag que não
       # é in-<hash> (versão de antes do /version) fica de fora e o smoke só confere que a versão responde
