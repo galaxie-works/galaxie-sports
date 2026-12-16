@@ -275,6 +275,11 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'community.invite',
       'community.join_request',
       'community.membership',
+      // Feed das Comunidades (#946): o post da equipe é criado pela demo (#2678); fixar, tirar do ar e devolver são
+      // UPDATE. Nada é apagado aqui
+      'community.post',
+      // enquete da equipe na Comunidade e na Sala (#947, #2678): criar e fechar (closed_at); nada é apagado
+      'community.poll',
       // correção manual de evento (#1690): grava a correção e trava a linha para desfazer; nunca apaga
       'core.event_override',
     ],
@@ -287,8 +292,7 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       // Prêmio atribuído (#945): o cliente marca a entrega; a atribuição é do fechamento, na API
       'game.prize_award',
       'chat.message',
-      // Feed das Comunidades (#946): fixar, tirar do ar e devolver post e comentário; nada é apagado aqui
-      'community.post',
+      // Feed das Comunidades (#946): fixar, tirar do ar e devolver comentário; nada é apagado aqui (o post está em `modify`)
       'community.comment',
       // correção manual de evento (#1690): aplica o status ou o placar corrigido na hora; nunca cria nem apaga jogo
       'core.event',
@@ -323,6 +327,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'core.event_state_log',
       // histórico da curadoria do Catálogo em Ajustes (#910)
       'game.catalog_revision',
+      // opções da enquete da equipe (#947, #2678): nascem com a enquete e não mudam
+      'community.poll_option',
     ],
   },
   // ingestor (agendador e CLIs manuais, inclusive o seed semântico do pós-deploy); o cursor do cache da demo é

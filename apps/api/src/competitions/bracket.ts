@@ -130,7 +130,7 @@ type Pair = { home: number | null; away: number | null };
 /** Nomes das fases deduzidas pela profundidade (playoffs divididos por semana). */
 const DERIVED: Record<string, Tri> = {
   final: { 'pt-BR': 'Final', es: 'Final', en: 'Final' },
-  semi_final: { 'pt-BR': 'Semifinal', es: 'Semifinales', en: 'Semi-finals' },
+  semi_final: { 'pt-BR': 'Semifinais', es: 'Semifinales', en: 'Semi-finals' },
 };
 const KIND_BY_TIES: Record<number, string> = {
   1: 'final',

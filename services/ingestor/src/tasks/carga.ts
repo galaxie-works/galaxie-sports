@@ -91,7 +91,8 @@ export function lotOutcome(report: JobReport): CargaLotRun {
   // o lote volta depois da pausa, em vez de fechar deixando esses itens para trás
   if (report.status === 'ok' && report.totals.pending > 0)
     return { status: 'pausa', ...base, detalhe: 'pedidos em andamento noutro processo' };
-  if (report.status === 'ok') return { status: 'ok', ...base };
+  // resposta que não normalizou já está em ops.normalize_failure (o normalize tenta de novo): o lote está feito
+  if (report.status === 'ok' || report.stoppedBy === 'normalize') return { status: 'ok', ...base };
   const reason = report.reason ?? '';
   if (report.stoppedBy === 'quota' || /quota_exhausted/.test(reason))
     return { status: 'cota', ...base, detalhe: reason };
@@ -163,7 +164,7 @@ export function cargaEnvDeps(): CargaDeps {
       return lotOutcome(
         await runJob(s, job(), {
           maxCalls: p.maxChamadasPorLote,
-          ...(after ? { afterFetch: after.afterFetch } : {}),
+          ...(after ? { afterFetch: after.afterFetch, afterRun: after.afterRun } : {}),
         }),
       );
     },

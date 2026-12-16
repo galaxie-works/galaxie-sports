@@ -14,6 +14,7 @@ import { Separator } from '@/components/ui/separator';
 import { EARLIEST_DAY } from '@/lib/cosmos/data-utils';
 import { periodFromSelector, selectorFromPeriod } from '@/lib/cosmos/period';
 import { useI18n } from '@/lib/i18n/client';
+import { numericDatePattern, weekStartsOn } from '@/lib/i18n/format';
 
 /** Meses e dias da semana no idioma da tela, pelo Intl; o resto dos textos vem do dicionário. */
 function useSelectorI18n(): Partial<DateSelectorI18nConfig> {
@@ -104,8 +105,8 @@ export function PeriodPicker({
             label={T.period}
             inputHint={T.periodHint}
             i18n={i18n}
-            dayDateFormat={locale === 'en' ? 'MM/dd/yyyy' : 'dd/MM/yyyy'}
-            weekStartsOn={locale === 'en' ? 0 : 1}
+            dayDateFormat={numericDatePattern(locale)}
+            weekStartsOn={weekStartsOn(locale)}
           />
         </div>
         <Separator className="p-0" />

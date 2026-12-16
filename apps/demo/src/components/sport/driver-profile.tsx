@@ -26,7 +26,7 @@ function Tile({ label, value }: { label: string; value: string }) {
 }
 
 /** Link discreto para a fonte do item (o domínio, sem o `www.`). */
-function SourceLink({ url, label }: { url: string; label: string }) {
+function SourceLink({ url, label, template }: { url: string; label: string; template: string }) {
   let host = url;
   try {
     host = new URL(url).hostname.replace(/^www\./, '');
@@ -38,7 +38,7 @@ function SourceLink({ url, label }: { url: string; label: string }) {
       href={url}
       target="_blank"
       rel="noreferrer"
-      title={`${label}: ${url}`}
+      title={fill(template, { label, name: url })}
       className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs hover:underline"
     >
       <ExternalLink className="size-3" aria-hidden />
@@ -117,7 +117,9 @@ export async function DriverStyleCard({
             {style ? (
               <p className="text-sm">
                 {style.text}{' '}
-                {style.sources[0] ? <SourceLink url={style.sources[0]} label={tx.source} /> : null}
+                {style.sources[0] ? (
+                  <SourceLink url={style.sources[0]} label={tx.source} template={t.common.labelFor} />
+                ) : null}
               </p>
             ) : null}
           </div>
@@ -140,7 +142,10 @@ export async function DriverStyleCard({
                 <li key={s.key} className="flex flex-col gap-0.5 text-sm">
                   <span className="font-medium">{tx.strengthLabels[s.key] ?? s.key}</span>
                   <span className="text-muted-foreground">
-                    {s.text} {s.source ? <SourceLink url={s.source} label={tx.source} /> : null}
+                    {s.text}{' '}
+                    {s.source ? (
+                      <SourceLink url={s.source} label={tx.source} template={t.common.labelFor} />
+                    ) : null}
                   </span>
                 </li>
               ))}
@@ -306,7 +311,7 @@ export async function DriverMomentsCard({
                 ) : null}
               </span>
               <p className="text-sm">{m.text}</p>
-              {m.source ? <SourceLink url={m.source} label={tx.source} /> : null}
+              {m.source ? <SourceLink url={m.source} label={tx.source} template={t.common.labelFor} /> : null}
             </li>
           ))}
         </ol>
@@ -328,7 +333,10 @@ export async function DriverMomentsCard({
                     <span className="font-medium">{r.driver.name}</span>
                   )}
                   <span className="text-muted-foreground">
-                    {r.text} {r.source ? <SourceLink url={r.source} label={tx.source} /> : null}
+                    {r.text}{' '}
+                    {r.source ? (
+                      <SourceLink url={r.source} label={tx.source} template={t.common.labelFor} />
+                    ) : null}
                   </span>
                 </li>
               ))}

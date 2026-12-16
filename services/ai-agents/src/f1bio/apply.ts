@@ -43,7 +43,15 @@ function entryOf(p: BioProposal, previous: Record<string, unknown> | null): Reco
     ...(p.region ? { region: p.region } : {}),
     nicknames: p.nicknames,
     identity: p.identity.map((s) => s.text),
-    sources: [...new Set(p.identity.map((s) => s.source))],
+    // só a fonte das frases sem achado de fonte entra na lista (a marcada fica no achado, para o revisor)
+    sources: [
+      ...new Set(
+        p.identity
+          .filter((_, i) => !p.findings?.some((f) => f.field === `identity[${i}]` && f.severity === 'severe'))
+          .map((s) => s.source),
+      ),
+    ],
+    ...(p.findings?.length ? { findings: p.findings } : {}),
     review_status: 'draft',
   };
 }

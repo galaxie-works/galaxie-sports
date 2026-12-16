@@ -14,6 +14,12 @@ export default defineMessages(
     back: 'Voltar',
     scrollPrevious: 'Rolar para a esquerda',
     scrollNext: 'Rolar para a direita',
+    /** Rótulo acessível de um controle sobre um item (#2222): a ordem das palavras fica no dicionário. */
+    labelFor: '{label}: {name}',
+    /** Título com o contexto depois (ação · marca). */
+    labelWithContext: '{label} · {name}',
+    /** Rótulo numerado (degrau 2, país 3). */
+    labelWithNumber: '{label} {name}',
     showMore: 'Ver mais {count}',
     showLess: 'Ver menos',
     unknownError: 'Não foi possível concluir a ação.',
@@ -79,6 +85,9 @@ export default defineMessages(
       },
       scrollPrevious: 'Scroll left',
       scrollNext: 'Scroll right',
+      labelFor: '{label}: {name}',
+      labelWithContext: '{label} · {name}',
+      labelWithNumber: '{label} {name}',
       routeNotAllowed: 'Route not allowed',
       fanTokenRequired: 'Sign in with your fan profile to take part.',
       bodyTooLarge: 'Message too large.',
@@ -131,6 +140,9 @@ export default defineMessages(
       },
       scrollPrevious: 'Desplazar a la izquierda',
       scrollNext: 'Desplazar a la derecha',
+      labelFor: '{label}: {name}',
+      labelWithContext: '{label} · {name}',
+      labelWithNumber: '{label} {name}',
       routeNotAllowed: 'Ruta no permitida',
       fanTokenRequired: 'Entrá con tu perfil de hincha para participar.',
       bodyTooLarge: 'Mensaje demasiado grande.',

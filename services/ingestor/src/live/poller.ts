@@ -128,7 +128,23 @@ export class LivePoller {
     return { priority: 'LIVE' as const, ...(this.options.jobId ? { jobId: this.options.jobId } : {}) };
   }
 
+  /**
+   * Esquece as tentativas que já não decidem nada (#2052): jogo abandonado depois do teto de tentativas nunca sai pelo
+   * caminho normal e ficaria no mapa enquanto o `live-run` estivesse no ar.
+   */
+  private pruneFinalizeAttempts(now: Date): void {
+    const cutoff = now.getTime() - FINALIZE_MEMORY_MS;
+    for (const [id, state] of this.finalizeAttempts)
+      if (state.nextAt <= cutoff) this.finalizeAttempts.delete(id);
+  }
+
+  /** Quantas tentativas o poller guarda (testes). */
+  finalizeAttemptsSize(): number {
+    return this.finalizeAttempts.size;
+  }
+
   async tick(input: TickInput): Promise<TickReport> {
+    this.pruneFinalizeAttempts(input.now);
     const { sport } = this.options;
     const providerId = this.provider.id;
     const leagues = new Set(input.leagues);

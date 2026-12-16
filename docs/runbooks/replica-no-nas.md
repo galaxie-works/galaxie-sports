@@ -61,7 +61,7 @@ flowchart LR
   conflito com a recuperação. O recibo `.nas_last_dump` na VPS é a prova que o deploy e o verificador conferem.
 - **Deploy com migration**: sem recibo recente, o deploy deixa um **pedido de dump** na VPS e espera o NAS atender
   ([Deploy sem dump local](#deploy-sem-dump-local)).
-- **VPS**: dump semanal (domingo, 3 guardados) para o pior caso; `nas-pull.sh` continua copiando os assets do S3.
+- **VPS**: dump semanal (domingo, só o último desde 16/12/2026) para o pior caso; `nas-pull.sh` continua copiando os assets do S3.
 
 ## O que não muda
 
@@ -179,8 +179,8 @@ Só com os passos 4 e 5 conferidos. Em ordem:
    padrão 120). O próximo deploy com migration confere o recibo em vez de rodar o `pg_dump`
    ([Deploy sem dump local](#deploy-sem-dump-local)).
 2. **VPS, `.env`** (confira antes que não há deploy em curso): `BACKUP_DUMP_SOURCE=nas`, `BACKUP_DAYS=0`,
-   `BACKUP_KEEP_DAILY=3`; depois `docker compose -f compose.dados.yml up -d --no-deps backup`. O `backup` passa a dumpar
-   só aos domingos (3 guardados) e o verificador passa a aceitar o recibo do NAS como prova (registrando os jobs
+   `BACKUP_KEEP_DAILY=1`; depois `docker compose -f compose.dados.yml up -d --no-deps backup`. O `backup` passa a dumpar
+   só aos domingos (1 guardado; eram 3 até 16/12/2026, [disco-da-vps.md](disco-da-vps.md)) e o verificador passa a aceitar o recibo do NAS como prova (registrando os jobs
    `nas-dump` e `backup-mode-nas` para os alertas). Esta mudança precisa da imagem do `backup` com este PR
    (`gh workflow run dados-backup.yml`, [stack-dados-e-observabilidade.md](stack-dados-e-observabilidade.md)).
 3. Observabilidade: `gh workflow run deploy.yml -f project=obs` para os alertas novos (`NasDumpStale`, o `BackupStale`
@@ -270,7 +270,8 @@ Em qualquer ordem, cada um independente:
 
 - Deploy: `gh variable set DUMP_MODE --body vps` (ou `gh variable delete DUMP_MODE`): o `pg_dump` volta para a VPS no
   próximo deploy com migration.
-- VPS: `BACKUP_DUMP_SOURCE=vps`, `BACKUP_DAYS=` (vazio) e `BACKUP_KEEP_DAILY=3` no `.env`, `up -d --no-deps backup`.
+- VPS: `BACKUP_DUMP_SOURCE=vps`, `BACKUP_DAYS=` (vazio) e `BACKUP_KEEP_DAILY=3` no `.env` (o diário volta para a VPS;
+  confira antes o espaço livre, [disco-da-vps.md](disco-da-vps.md)), `up -d --no-deps backup`.
   **Alerta preso?** Não: a série `nas-dump` continua no banco (o último recibo envelhece para sempre), mas o
   `NasDumpStale` exige o job `backup-mode-nas` com menos de 12 h, que o verificador só registra em modo `nas`; duas
   verificações depois (12 h) o alerta desarma sozinho, e o `BackupStale` volta a depender só do `pg-backup`, que o

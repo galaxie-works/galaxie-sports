@@ -2266,15 +2266,21 @@ export default defineMessages(
         unit: 'US$',
       },
       COSMOS_USD_BRL: {
-        label: 'Cotação para a margem da Cosmos AI',
+        label: 'Cotação do dólar da Cosmos AI',
         description:
-          'Reais por dólar, para comparar a receita em reais com o custo do provedor nas Carteiras da Cosmos. Vazio, a margem em reais fica sem valor.',
+          'Reais por dólar. Converte o custo de 1 crédito em reais para dólar na cobrança e compara a receita em reais com o custo do provedor nas Carteiras. Vazio, o custo em reais não é usado e a margem em reais fica sem valor.',
         unit: 'R$ por US$',
       },
-      COSMOS_CREDIT_USD: {
-        label: 'Valor de 1 crédito da Cosmos AI',
+      COSMOS_CREDIT_BRL: {
+        label: 'Custo de 1 crédito da Cosmos AI',
         description:
-          'Custo de provedor que vale 1 crédito, para converter o custo real em créditos. Vazio, cada chamada cobra só o mínimo da função. O cliente nunca vê este número.',
+          'Custo de provedor de 1 crédito em reais, o mesmo número da tabela comercial. Vira dólar pela cotação acima e converte o custo real de cada chamada em créditos. Vazio, cada chamada cobra só o mínimo da função. O cliente nunca vê este número.',
+        unit: 'R$',
+      },
+      COSMOS_CREDIT_USD: {
+        label: 'Valor de 1 crédito da Cosmos AI em dólar (opcional)',
+        description:
+          'O mesmo valor direto em dólar. Preenchido, vale no lugar do custo em reais. O normal é deixar vazio. O cliente nunca vê este número.',
         unit: 'US$',
       },
       MODERATION_PURGE: {
@@ -2359,6 +2365,7 @@ export default defineMessages(
       SETTINGS_KEK: { label: 'Chave de cifra dos ajustes' },
       YOUTUBE_API_KEY: { label: 'Chave do YouTube' },
       QUALITY_API_KEY: { label: 'Qualidade dos dados: chave da API' },
+      CURATOR_GITHUB_TOKEN: { label: 'Curador semântico: token do GitHub' },
       S3_ACCESS_KEY: { label: 'Armazenamento: chave de acesso' },
       S3_SECRET_KEY: { label: 'Armazenamento: segredo' },
       METRICS_TOKEN: { label: 'Token das métricas' },
@@ -4609,15 +4616,21 @@ export default defineMessages(
           unit: 'US$',
         },
         COSMOS_USD_BRL: {
-          label: 'Exchange rate for the Cosmos AI margin',
+          label: 'Cosmos AI dollar exchange rate',
           description:
-            'Reais per dollar, to compare BRL revenue with provider cost in Cosmos wallets. Empty, the BRL margin shows no value.',
+            'Reais per dollar. Converts the BRL cost of 1 credit to dollars for billing and compares BRL revenue with provider cost in the wallets. Empty, the BRL cost is not used and the BRL margin shows no value.',
           unit: 'R$ per US$',
         },
-        COSMOS_CREDIT_USD: {
-          label: 'Value of 1 Cosmos AI credit',
+        COSMOS_CREDIT_BRL: {
+          label: 'Cost of 1 Cosmos AI credit',
           description:
-            'Provider cost worth 1 credit, used to turn real cost into credits. Empty, each call charges only the function minimum. Clients never see this number.',
+            'Provider cost of 1 credit in reais, the same number as in the pricing table. It becomes dollars at the rate above and turns the real cost of each call into credits. Empty, each call charges only the function minimum. Clients never see this number.',
+          unit: 'R$',
+        },
+        COSMOS_CREDIT_USD: {
+          label: 'Value of 1 Cosmos AI credit in dollars (optional)',
+          description:
+            'The same value directly in dollars. When filled, it replaces the cost in reais. Normally left empty. Clients never see this number.',
           unit: 'US$',
         },
         MODERATION_PURGE: {
@@ -4701,6 +4714,7 @@ export default defineMessages(
         SETTINGS_KEK: { label: 'Settings encryption key' },
         YOUTUBE_API_KEY: { label: 'YouTube key' },
         QUALITY_API_KEY: { label: 'Data quality: API key' },
+        CURATOR_GITHUB_TOKEN: { label: 'Semantic curator: GitHub token' },
         S3_ACCESS_KEY: { label: 'Storage: access key' },
         S3_SECRET_KEY: { label: 'Storage: secret' },
         METRICS_TOKEN: { label: 'Metrics token' },
@@ -6981,15 +6995,21 @@ export default defineMessages(
           unit: 'US$',
         },
         COSMOS_USD_BRL: {
-          label: 'Cotización para el margen de Cosmos AI',
+          label: 'Cotización del dólar de Cosmos AI',
           description:
-            'Reales por dólar, para comparar el ingreso en reales con el costo del proveedor en las carteras de Cosmos. Vacío, el margen en reales queda sin valor.',
+            'Reales por dólar. Convierte a dólares el costo de 1 crédito en reales para el cobro y compara el ingreso en reales con el costo del proveedor en las carteras. Vacío, el costo en reales no se usa y el margen en reales queda sin valor.',
           unit: 'R$ por US$',
         },
-        COSMOS_CREDIT_USD: {
-          label: 'Valor de 1 crédito de Cosmos AI',
+        COSMOS_CREDIT_BRL: {
+          label: 'Costo de 1 crédito de Cosmos AI',
           description:
-            'Costo de proveedor que vale 1 crédito, para convertir el costo real en créditos. Vacío, cada llamada cobra solo el mínimo de la función. El cliente nunca ve este número.',
+            'Costo de proveedor de 1 crédito en reales, el mismo número de la tabla comercial. Se convierte a dólares con la cotización de arriba y transforma el costo real de cada llamada en créditos. Vacío, cada llamada cobra solo el mínimo de la función. El cliente nunca ve este número.',
+          unit: 'R$',
+        },
+        COSMOS_CREDIT_USD: {
+          label: 'Valor de 1 crédito de Cosmos AI en dólares (opcional)',
+          description:
+            'El mismo valor directo en dólares. Completo, vale en lugar del costo en reales. Lo normal es dejarlo vacío. El cliente nunca ve este número.',
           unit: 'US$',
         },
         MODERATION_PURGE: {
@@ -7074,6 +7094,7 @@ export default defineMessages(
         SETTINGS_KEK: { label: 'Clave de cifrado de los ajustes' },
         YOUTUBE_API_KEY: { label: 'Clave de YouTube' },
         QUALITY_API_KEY: { label: 'Calidad de los datos: clave de la API' },
+        CURATOR_GITHUB_TOKEN: { label: 'Curador semántico: token de GitHub' },
         S3_ACCESS_KEY: { label: 'Almacenamiento: clave de acceso' },
         S3_SECRET_KEY: { label: 'Almacenamiento: secreto' },
         METRICS_TOKEN: { label: 'Token de las métricas' },
