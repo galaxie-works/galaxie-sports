@@ -609,7 +609,7 @@ jobs:
         postgres: [17, 18]
     services:
       postgres:
-        image: postgres:${{ matrix.postgres }}-alpine
+        image: mirror.gcr.io/library/postgres:${{ matrix.postgres }}-alpine
         env:
           POSTGRES_USER: galaxie
           POSTGRES_PASSWORD: galaxie
