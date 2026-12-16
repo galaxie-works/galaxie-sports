@@ -47,8 +47,6 @@ import { providerStandingOrder, settleLotsByCurrent } from './lots.js';
 import { rankNbaStandings } from './nba.js';
 import { regularSeasonCutoff, teamGroupTables, winPctTables, type RecordScoring } from './win-pct.js';
 
-/** Fases que entram na tabela (pontos corridos, fase de liga, grupos). */
-
 /**
  * Dois recálculos da mesma temporada ao mesmo tempo (o normalize e o pós-jogo, por ex.) apagam e gravam as mesmas
  * linhas em ordens diferentes e podem se travar: o segundo espera o primeiro terminar (trava da transação, solta
@@ -60,6 +58,7 @@ async function lockSeason(tx: Database, seasonId: string | number): Promise<void
   );
 }
 
+/** Fases que entram na tabela (pontos corridos, fase de liga, grupos). */
 export const TABLE_STAGE_KINDS = ['regular', 'league_phase', 'group'] as const;
 
 /**
