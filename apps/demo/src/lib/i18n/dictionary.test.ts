@@ -81,6 +81,7 @@ const PLURAL_EXEMPT = new Set([
   'live.board.finished',
   'live.filters.windowOption',
   'live.filters.finishedEmpty',
+  'pages.competition.eventsCapped',
   'lineup.admin.verification.commitment',
   'equestrian.recent.latam',
   'race.bio.diedAge',
