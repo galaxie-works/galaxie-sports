@@ -6,9 +6,9 @@
  * - frase sem fonte, ou com fonte que não veio da busca (`groundedUrls` do Gemini) ou de domínio não
  *   permitido, **não entra** — não se inventa nada;
  * - termo proibido, padrão de prompt injection ou letra de música reprovam a frase;
- * - a frase reprovada não é cortada de cara (#2068): a IA a reescreve, com o motivo e as fontes que a busca trouxe,
- *   até `REWRITE_ROUNDS` vezes; só o que continuar reprovado fica de fora, listado no relatório com o motivo.
- *   Padrão de prompt injection não é reescrito;
+ * - frase reprovada só pela forma (longa, termo proibido, validador da base) não é cortada de cara (#2068): a IA a
+ *   reescreve até `REWRITE_ROUNDS` vezes, com a **mesma fonte**; só o que continuar reprovado fica de fora, listado no
+ *   relatório com o motivo. Problema de fonte e padrão de prompt injection não se reescrevem (nada se inventa);
  * - sem nenhuma frase com fonte, não há proposta.
  */
 import { checkProse } from '@galaxie/knowledge';
@@ -102,8 +102,13 @@ export function bioPrompt(f: DriverFacts): string {
 
 /** Rodadas de reescrita das frases reprovadas (#2068). */
 export const REWRITE_ROUNDS = 2;
-/** Motivo que não se reescreve: texto com cara de ataque fica de fora e aparece no relatório. */
 const INJECTION = 'padrão de prompt injection';
+/** Motivos de forma, que a reescrita pode resolver sem mudar o fato nem a fonte. Os demais ficam de fora. */
+const REWRITABLE = new Set([
+  'frase longa demais',
+  'termo proibido',
+  'texto reprovado pelo validador da base',
+]);
 
 interface SentenceCheck {
   grounded: Set<string> | null;
@@ -113,11 +118,12 @@ interface SentenceCheck {
 /** Motivo da reprovação da frase, ou null se ela passa (as mesmas regras de sempre, numa função só). */
 export function sentenceProblem(s: BioSentence, ctx: SentenceCheck): string | null {
   const text = s.text;
+  // injeção antes de tudo: texto com cara de ataque nunca vai para o prompt da reescrita
+  if (detectPromptInjection(text).length) return INJECTION;
   if (text.length > 260) return 'frase longa demais';
   if (!s.source || !/^https?:\/\//.test(s.source)) return 'sem fonte';
   if (ctx.grounded ? !ctx.grounded.has(s.source) : !ctx.cited.has(s.source)) return 'fonte não veio da busca';
   if (!isAllowedUrl(s.source)) return 'domínio da fonte não permitido';
-  if (detectPromptInjection(text).length) return INJECTION;
   if (findForbiddenTerms(text, 'pt-BR').length) return 'termo proibido';
   if (checkProse(text)?.level === 'error') return 'texto reprovado pelo validador da base';
   return null;
@@ -133,11 +139,13 @@ const REWRITE_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['index', 'text', 'source'],
+        required: ['index', 'text'],
         properties: {
           index: { type: 'integer', description: 'Número da frase na lista recebida.' },
-          text: { type: ['string', 'null'], description: 'A frase reescrita; null se não der sem inventar.' },
-          source: { type: ['string', 'null'], description: 'URL da lista de fontes que sustenta a frase.' },
+          text: {
+            type: ['string', 'null'],
+            description: 'A frase reescrita; null se não der sem mudar o fato.',
+          },
         },
       },
     },
@@ -145,22 +153,16 @@ const REWRITE_SCHEMA = {
 } as const;
 
 /**
- * Uma rodada de reescrita: o modelo recebe cada frase reprovada com o motivo e a lista de fontes que a busca trouxe,
- * e devolve a frase corrigida (mais curta, sem o termo, com uma fonte da lista) ou null. Sem nova busca: o fato precisa
- * estar nas fontes já encontradas.
+ * Uma rodada de reescrita: o modelo recebe cada frase reprovada pela forma, com o motivo, e devolve o mesmo fato em
+ * outra forma (mais curta, sem o termo) ou null. Sem busca e sem escolher fonte: a frase segue com a fonte original.
  */
 async function rewriteRound(
   llm: LlmClient,
   facts: DriverFacts,
   bad: { s: BioSentence; reason: string }[],
-  sources: string[],
-): Promise<Map<number, BioSentence>> {
-  const list = bad.map(
-    (b, i) => `${i + 1}. "${b.s.text}" (fonte: ${b.s.source || 'nenhuma'}) — motivo: ${b.reason}`,
-  );
-  const res = await llm.generateJson<{
-    sentences: { index: number; text: string | null; source: string | null }[];
-  }>({
+): Promise<{ rewrites: Map<number, BioSentence>; usage: LlmUsage | undefined }> {
+  const list = bad.map((b, i) => `${i + 1}. "${b.s.text}" — motivo: ${b.reason}`);
+  const res = await llm.generateJson<{ sentences: { index: number; text: string | null }[] }>({
     tier: 'standard',
     system: `Você revisa frases de uma base de dados esportiva. ${UNTRUSTED_DATA_RULE}`,
     messages: [
@@ -169,10 +171,8 @@ async function rewriteRound(
         content: [
           `Piloto: ${facts.name}. As frases abaixo foram reprovadas pelo validador. Reescreva cada uma em português do Brasil para passar:`,
           '- até 220 caracteres; um fato só; sem opinião, adjetivo exagerado nem termos de violência ou ofensa;',
-          '- a fonte precisa ser uma das URLs da lista e sustentar o fato; se nenhuma sustentar, devolva text null;',
-          '- não invente fatos nem mude o sentido.',
+          '- mantenha exatamente o mesmo fato; não acrescente nada; se não der, devolva text null.',
           `Frases:\n${list.join('\n')}`,
-          `Fontes permitidas:\n${sources.map((u) => `- ${u}`).join('\n') || '(nenhuma)'}`,
         ].join('\n'),
       },
     ],
@@ -180,12 +180,30 @@ async function rewriteRound(
     schemaName: 'f1_bio_rewrite',
     purpose: `f1bio:rewrite:${facts.f1dbId}`,
   });
-  const out = new Map<number, BioSentence>();
+  const rewrites = new Map<number, BioSentence>();
   for (const r of res.data.sentences ?? []) {
     const i = Number(r.index) - 1;
     if (!Number.isInteger(i) || i < 0 || i >= bad.length || !r.text) continue;
-    out.set(i, { text: r.text.replace(/\s+/g, ' ').trim(), source: (r.source ?? '').trim() });
+    rewrites.set(i, { text: r.text.replace(/\s+/g, ' ').trim(), source: bad[i]!.s.source });
   }
+  return { rewrites, usage: res.usage };
+}
+
+/** Soma o uso de duas chamadas (a pesquisa e as reescritas entram no mesmo custo do piloto). */
+function addUsage(a: LlmUsage | undefined, b: LlmUsage | undefined): LlmUsage | undefined {
+  if (!a || !b) return a ?? b;
+  const sum = (x?: number, y?: number) =>
+    x === undefined && y === undefined ? undefined : (x ?? 0) + (y ?? 0);
+  const out: LlmUsage = {
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+  };
+  const cached = sum(a.cachedInputTokens, b.cachedInputTokens);
+  if (cached !== undefined) out.cachedInputTokens = cached;
+  const write = sum(a.cacheWriteTokens, b.cacheWriteTokens);
+  if (write !== undefined) out.cacheWriteTokens = write;
+  const cost = sum(a.costUsd, b.costUsd);
+  if (cost !== undefined) out.costUsd = cost;
   return out;
 }
 
@@ -220,8 +238,6 @@ export async function proposeBio(llm: LlmClient, facts: DriverFacts): Promise<Bi
   const cited = new Set(result.citations.map((c) => c.url));
   const out: BioProposal = { ...base, model: result.model, usage: result.usage, rewritten: [] };
   const ctx: SentenceCheck = { grounded, cited };
-  // fontes que a reescrita pode usar: as da busca que o domínio permite
-  const sources = [...(grounded ?? cited)].filter((u) => isAllowedUrl(u));
   // cada frase reprovada guarda o texto original, para o relatório mostrar o antes e o depois
   let pending: { origin: string; s: BioSentence; reason: string }[] = [];
   for (const raw of result.data.identity) {
@@ -232,16 +248,19 @@ export async function proposeBio(llm: LlmClient, facts: DriverFacts): Promise<Bi
     else out.identity.push(s);
   }
   for (let round = 0; round < REWRITE_ROUNDS; round++) {
-    const fixable = pending.filter((p) => p.reason !== INJECTION);
+    const fixable = pending.filter((p) => REWRITABLE.has(p.reason));
     if (!fixable.length) break;
     let rewrites: Map<number, BioSentence>;
     try {
-      rewrites = await rewriteRound(llm, facts, fixable, sources);
+      const round = await rewriteRound(llm, facts, fixable);
+      rewrites = round.rewrites;
+      const usage = addUsage(out.usage, round.usage);
+      if (usage) out.usage = usage;
     } catch {
       // a reescrita falhou: o que estava reprovado fica de fora, como antes
       break;
     }
-    const next = pending.filter((p) => p.reason === INJECTION);
+    const next = pending.filter((p) => !REWRITABLE.has(p.reason));
     fixable.forEach((p, i) => {
       const fixed = rewrites.get(i);
       if (!fixed) return next.push(p);
