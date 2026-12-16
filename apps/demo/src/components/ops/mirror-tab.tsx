@@ -272,7 +272,13 @@ function PeriodsEditor({
                             checked={cell.on}
                             disabled={pending}
                             onCheckedChange={(on) => setCell(def.id, col, { on })}
-                            aria-label={`${def.id} ${tierLabel(M, def, col)}: ${M.on}`}
+                            aria-label={fill(t.common.labelFor, {
+                              label: fill(t.common.labelWithNumber, {
+                                label: def.id,
+                                name: tierLabel(M, def, col),
+                              }),
+                              name: M.on,
+                            })}
                           />
                           <Input
                             inputMode="numeric"

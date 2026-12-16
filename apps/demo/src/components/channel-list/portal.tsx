@@ -269,7 +269,15 @@ function CorrectDialog({ right, view }: { right: RightView; view: ChannelListVie
         if (o) setSelected(new Set(right.channels));
       }}
     >
-      <DialogTrigger render={<Button size="xs" variant="ghost" aria-label={`${C.trigger}: ${right.name}`} />}>
+      <DialogTrigger
+        render={
+          <Button
+            size="xs"
+            variant="ghost"
+            aria-label={fill(t.common.labelFor, { label: C.trigger, name: right.name })}
+          />
+        }
+      >
         <Pencil />
         {C.trigger}
       </DialogTrigger>
