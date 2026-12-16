@@ -360,12 +360,14 @@ jobs:
 
   # Notas de versão (tag deploy-AAAA-MM-DD.N e release), só quando publicou. Job à parte por causa do token: o do job
   # deploy vai à VPS e só lê; este tem contents: write, não sai do runner e não vê os segredos do ambiente producao
-  # (#2229). Falha aqui só avisa, como antes: a release seguinte conclui tag sem release e cobre os PRs que faltarem.
+  # (#2229). Falha aqui só avisa, como antes: a release seguinte conclui tag sem release e cobre os PRs que faltarem. O
+  # job inteiro não deixa o run vermelho (um checkout que falhe aqui, com a produção já publicada, também não).
   release-notes:
     name: notas de versão
     needs: [gate, deploy]
     if: needs.deploy.outputs.result == 'deployed'
     runs-on: ubuntu-latest
+    continue-on-error: true
     timeout-minutes: 10
     # uma por vez, na ordem dos deploys (a numeração .N do dia vem das tags no GitHub)
     concurrency:

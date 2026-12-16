@@ -178,7 +178,7 @@ o que faltar.
 11. lineup-render: baixa a imagem da versão do Playwright quando a pasta mudou (nunca falha o deploy).
 12. Publica as notas de versão (`release-notes.mjs`), só quando publicou, no job **notas de versão**, separado do job
     do deploy: é o único do workflow com `contents: write`, não fala com a VPS e não vê os segredos do ambiente
-    `producao`. Falha nele só avisa (`::warning::`), como antes; a release seguinte conclui tag sem release. A seção "Serviços publicados" (cada imagem com os
+    `producao`. Falha nele só avisa (`::warning::`), como antes, e o job tem `continue-on-error`: nem um checkout que falhe ali deixa o run vermelho com a produção já publicada. A release seguinte conclui tag sem release. A seção "Serviços publicados" (cada imagem com os
     serviços que a rodam, a tag anterior → nova e "trocada" ou "sem troca") e, no fim, um marcador `galaxie-versions` com as
     tags inteiras, de onde a release seguinte lê a tag anterior e o alerta `ProducaoAtrasada` lê a do ingestor.
 
