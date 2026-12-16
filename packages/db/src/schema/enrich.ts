@@ -772,6 +772,11 @@ export const broadcastRights = enrich.table(
     index('broadcast_rights_current_idx')
       .on(t.competitionSlug, t.season, t.countryCode)
       .where(sql`${t.supersededBy} is null`),
+    // uma versão vigente por competição, temporada e país (#2040): duas gravações ao mesmo tempo não deixam duas no ar.
+    // O índice comum acima fica até um PR de contração (este cobre as mesmas consultas)
+    uniqueIndex('broadcast_rights_current_uq')
+      .on(t.competitionSlug, t.season, t.countryCode)
+      .where(sql`${t.supersededBy} is null`),
   ],
 );
 
