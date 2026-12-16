@@ -191,6 +191,9 @@ export async function translateItem(
     result.reasons.push(problem);
     // texto com cara de ataque nunca é gravado; o resto vai ao painel com o motivo
     if (problem === INJECTION) return result;
+    // campo vazio não cabe no schema do i18n: nada para o revisor ler, não é gravada
+    const empty = Object.values(data).some((v) => (Array.isArray(v) ? !v.length || v.some((x) => !x) : !v));
+    if (empty) return result;
     result.status = 'flagged';
     result.texts = data as Record<string, string | string[]>;
     return result;
@@ -285,34 +288,57 @@ export async function applyTranslations(
     (await validateKnowledge(kb)).errors.map((e) => `${e.file}|${e.code}|${e.message}`),
   );
   let files = kb.files;
+  const validate = async (rel: string, text: string, exists: boolean) => {
+    const parsed = parseKnowledgeFile(join(kb.dir, rel), rel, text);
+    const candidate = buildKnowledgeBase(
+      kb.dir,
+      exists ? files.map((f) => (f.rel === rel ? parsed : f)) : [...files, parsed],
+    );
+    const fresh = (await validateKnowledge(candidate)).errors.filter(
+      (e) => !baseline.has(`${e.file}|${e.code}|${e.message}`),
+    );
+    return { candidate, fresh };
+  };
+  const append = (text: string, rs: TranslationResult[]) => {
+    for (const listKey of ['teams', 'derbies'] as const) {
+      const items = rs.filter((r) => (r.source.kind === 'team' ? 'teams' : 'derbies') === listKey);
+      if (items.length) text = appendItems(text, listKey, items.map(i18nItem));
+    }
+    return text;
+  };
   for (const target of new Set(results.filter((r) => r.texts).map((r) => r.target))) {
     const rel = `i18n/${target}.yaml`;
     const current = files.find((f) => f.rel === rel);
     const original = current?.source ?? `${HEADER[target] ?? ''}schema_version: 1\nlocale: ${target}\n`;
     const mine = results.filter((r) => r.texts && r.target === target);
-    let text = original;
-    for (const listKey of ['teams', 'derbies'] as const) {
-      const items = mine.filter((r) => (r.source.kind === 'team' ? 'teams' : 'derbies') === listKey);
-      if (items.length) text = appendItems(text, listKey, items.map(i18nItem));
+    const id = (r: TranslationResult) => `${target}:${r.source.slug}`;
+    // o lote inteiro de uma vez; se o validador reprovar, item a item, para um item ruim não derrubar os outros
+    let text = append(original, mine);
+    let check = await validate(rel, text, !!current);
+    let accepted = mine;
+    if (check.fresh.length) {
+      text = original;
+      accepted = [];
+      for (const r of mine) {
+        const next = append(text, [r]);
+        const one = await validate(rel, next, !!current);
+        if (one.fresh.length) {
+          out.skipped.push({
+            item: id(r),
+            reason: `validador: ${one.fresh.map((e) => e.message).join('; ')}`,
+          });
+          continue;
+        }
+        text = next;
+        accepted.push(r);
+      }
+      if (!accepted.length) continue;
+      check = await validate(rel, text, !!current);
     }
-    const parsed = parseKnowledgeFile(join(kb.dir, rel), rel, text);
-    const candidate = buildKnowledgeBase(
-      kb.dir,
-      current ? files.map((f) => (f.rel === rel ? parsed : f)) : [...files, parsed],
-    );
-    const fresh = (await validateKnowledge(candidate)).errors.filter(
-      (e) => !baseline.has(`${e.file}|${e.code}|${e.message}`),
-    );
-    const ids = mine.map((r) => `${target}:${r.source.slug}`);
-    if (fresh.length) {
-      const reason = `validador: ${fresh.map((e) => e.message).join('; ')}`;
-      for (const item of ids) out.skipped.push({ item, reason });
-      continue;
-    }
-    files = candidate.files;
+    files = check.candidate.files;
     out.files[rel] = text;
     out.diff += unifiedDiff(`data/knowledge/${rel}`, current?.source ?? '', text);
-    out.applied.push(...ids);
+    out.applied.push(...accepted.map(id));
   }
   return out;
 }
@@ -323,9 +349,12 @@ export function translationReport(
   changes: TranslationChanges | null,
   pending: number,
 ): string {
-  const live = results.filter((r) => r.texts && i18nItem(r).review_status === 'approved');
-  const panel = results.filter((r) => r.texts && i18nItem(r).review_status !== 'approved');
-  const notWritten = results.filter((r) => !r.texts);
+  // conta o que foi gravado de fato (o validador da base pode recusar um item)
+  const written = new Set(changes?.applied ?? []);
+  const saved = (r: TranslationResult) => !!r.texts && written.has(`${r.target}:${r.source.slug}`);
+  const live = results.filter((r) => saved(r) && i18nItem(r).review_status === 'approved');
+  const panel = results.filter((r) => saved(r) && i18nItem(r).review_status !== 'approved');
+  const notWritten = results.filter((r) => !saved(r));
   const line = (r: TranslationResult) =>
     `- ${r.target} · ${r.source.kind} \`${r.source.slug}\` (${r.source.file}): ${r.reasons.join('; ') || 'original ainda não aprovado'}`;
   return [

@@ -149,4 +149,36 @@ describe('tradutor da base (#2082)', () => {
     expect(attack.status).toBe('rejected');
     expect(attack.texts).toBeNull();
   });
+
+  it('campo vazio não é gravado e um item ruim não derruba os outros do mesmo idioma', async () => {
+    const empty = await translateItem(
+      new FakeLlmClient([{ data: { identity: ['', ''], mascot: '' } }]),
+      source,
+      'en',
+    );
+    expect(empty.status).toBe('rejected');
+    expect(empty.texts).toBeNull();
+
+    const kb = await loadKnowledge(DEFAULT_KNOWLEDGE_DIR);
+    const [a, b] = missingTranslations(kb, ['en']).filter(
+      (t) => t.source.kind === 'team' && t.source.texts.identity,
+    );
+    const good = (src: TranslationSource) =>
+      Object.fromEntries(
+        Object.entries(src.texts).map(([k, v]) => [
+          k,
+          Array.isArray(v)
+            ? v.map((_, i) => `The club was founded by the workers, fact ${i + 1}.`)
+            : 'Translated',
+        ]),
+      );
+    // item com slug inexistente: o validador recusa só ele
+    const bad = { ...a!.source, slug: 'clube-que-nao-existe' };
+    const changes = await applyTranslations(kb, [
+      { source: bad, target: 'en', status: 'accepted', reasons: [], texts: good(a!.source) },
+      { source: b!.source, target: 'en', status: 'accepted', reasons: [], texts: good(b!.source) },
+    ]);
+    expect(changes.applied).toEqual([`en:${b!.source.slug}`]);
+    expect(changes.skipped.map((x) => x.item)).toEqual(['en:clube-que-nao-existe']);
+  });
 });
