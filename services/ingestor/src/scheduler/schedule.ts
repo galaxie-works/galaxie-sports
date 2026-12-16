@@ -117,8 +117,9 @@ export const DEFAULT_JOBS: readonly ScheduledJob[] = [
     timeoutMs: 5 * MINUTE,
     // a mesma decisão do job ("precisa recalcular?"), no processo do scheduler: em dia, nenhum processo sobe (#2039)
     idleCheck: {
-      hasWork: async (db) =>
-        (await exploreRefreshReason(db, new Date(), { minIntervalMs: exploreMinIntervalMs() })) !== null,
+      // o freio do painel (EXPLORE_MIN_INTERVAL_SEC) chega no env efetivo, não no do contêiner
+      hasWork: async (db, env) =>
+        (await exploreRefreshReason(db, new Date(), { minIntervalMs: exploreMinIntervalMs(env) })) !== null,
     },
     heapMb: 128,
   },
