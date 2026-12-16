@@ -91,6 +91,8 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   { path: '/example', owner: 'site' },
   { path: '/docs', owner: 'site' },
   { path: '/embed.js', owner: 'site' },
+  // versões fixas do embed com SRI (#2185): /embed/v/<versão>/embed.js e /embed/versions.json
+  { path: '/embed', owner: 'site' },
   { path: '/e', owner: 'site' },
   { path: '/r', owner: 'site' },
   { path: '/schedule', owner: 'site' },
