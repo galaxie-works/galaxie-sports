@@ -468,6 +468,41 @@ describe('equipe Galaxie no assistente', () => {
     expect(Number(rows[0]!.costUsd)).toBeGreaterThan(0);
   });
 
+  it('para no teto de segurança do dia, que soma o uso da equipe (#2063)', async () => {
+    const t = await newTenant(1);
+    const day = new Date('2031-05-05T12:00:00Z');
+    await db.insert(staffUsage).values({
+      tenantId: t,
+      userId: 'staff-teto',
+      route: '/',
+      provider: 'anthropic',
+      model: ASSISTANT_MODEL,
+      costUsd: '1',
+      outcome: 'ok',
+      createdAt: new Date('2031-05-05T08:00:00Z'),
+    });
+    const ask = async (ceiling: number) => {
+      const events: AssistantEvent[] = [];
+      for await (const e of askAssistantAsStaff(
+        db,
+        {
+          tenantId: t,
+          userId: 'staff-teto-2',
+          route: '/',
+          prompt,
+          provider: 'anthropic',
+          model: ASSISTANT_MODEL,
+          settings: { limits: COSMOS_LIMIT_DEFAULTS, dailyUsdCeiling: ceiling },
+        },
+        { stream: fakeStream(['x']), now: () => day },
+      ))
+        events.push(e);
+      return events;
+    };
+    expect(await ask(0.5)).toEqual([{ type: 'error', code: 'unavailable' }]);
+    expect((await ask(1000)).at(-1)).toMatchObject({ type: 'done', staff: true });
+  });
+
   it('para no limite por minuto, contando as perguntas em andamento', async () => {
     const t = await newTenant(1);
     await db.insert(staffUsage).values(

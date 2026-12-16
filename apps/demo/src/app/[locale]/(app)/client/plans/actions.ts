@@ -9,7 +9,7 @@
  * (`@galaxie/billing`): registro, `module_grant` e faixas mínimas numa transação, uma vez por organização e módulo,
  * evento `tenant.module_trial_started`. A demo não tem o cache de direitos do Valkey: a API vê o módulo em até 60 s.
  */
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import {
   applySubscriptionChange,
@@ -82,7 +82,7 @@ export const startModuleTrialAction = withStaffAudit(
         module,
         actor,
       });
-      for (const path of PATHS) revalidatePath(path);
+      for (const path of PATHS) revalidateRoute(path);
       return { ok: true, endsAt: started.endsAt.toISOString() };
     } catch (err) {
       if (err instanceof ModuleTrialError) return fail(p.errors[err.code]);
@@ -260,7 +260,7 @@ async function runChange(
       requestId,
       requestedBy: isStaffRole(ctx.role) ? `galaxie:${ctx.userId}` : `panel:${ctx.userId}`,
     });
-    for (const path of PATHS) revalidatePath(path);
+    for (const path of PATHS) revalidateRoute(path);
     return {
       ok: true,
       direction: done.direction,
@@ -324,7 +324,7 @@ export const chooseCoverageCountriesAction = withStaffAudit(
         // a troca vale uma vez por ciclo da assinatura (anual: 365 dias)
         cycleDays: await cycleDaysOf(ctx.tenant.organizationId),
       });
-      for (const path of PATHS) revalidatePath(path);
+      for (const path of PATHS) revalidateRoute(path);
       return { ok: true, effectiveAt: new Date().toISOString() };
     } catch (err) {
       if (err instanceof ChooseCountriesError) return fail(c.errors[err.code]);
@@ -363,7 +363,7 @@ export const changeCoveragePackageAction = withStaffAudit(
         pkg,
         requestedBy: isStaffRole(ctx.role) ? `galaxie:${ctx.userId}` : `panel:${ctx.userId}`,
       });
-      for (const path of PATHS) revalidatePath(path);
+      for (const path of PATHS) revalidateRoute(path);
       if (done.pendingPayment) return fail(c.pendingPayment);
       return { ok: true, effectiveAt: done.effectiveAt.toISOString() };
     } catch (err) {

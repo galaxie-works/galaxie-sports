@@ -7,7 +7,7 @@
  * domínios de e-mail ficam com o admin. O banco confere a posse de novo (`forbidden_target`).
  */
 import { parseLineupTarget } from '@galaxie/db/lineups';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { can } from '@/lib/client/permissions';
 import { withStaffAudit } from '@/lib/client/staff';
@@ -79,7 +79,7 @@ export const requestLineupReview = withStaffAudit(
         message,
         proposed,
       });
-      revalidatePath('/client/lineup');
+      revalidateRoute('/client/lineup');
       return { ok: true };
     } catch (err) {
       if (err instanceof LineupError) {
@@ -106,7 +106,7 @@ export const setShowOtherOperators = withStaffAudit(
     try {
       // Só o campo da preferência: a operadora ligada e os domínios ficam como estão.
       await setTenantOperator(db, r.tenantId, { showOtherOperators: value === true });
-      revalidatePath('/client/lineup');
+      revalidateRoute('/client/lineup');
       return { ok: true };
     } catch (err) {
       console.error('[cliente] falha ao salvar a preferência de outras operadoras', err);

@@ -60,7 +60,7 @@ export default defineMessages(
       noTest: 'Este provedor não tem teste.',
       testRejected: 'O provedor recusou a chave.',
       testUnreachable: 'O provedor não respondeu a tempo. Tente de novo.',
-      resealed: '{n} chave(s) recifrada(s) com a chave atual.',
+      resealed: '{n} {n|chave recifrada|chaves recifradas} com a chave atual.',
     },
     prices: {
       title: 'Planos e preços',
@@ -507,7 +507,7 @@ export default defineMessages(
         description:
           'Uma vez por dia, às 9h de Brasília, o app lê as colunas do projeto e os comentários /responder das issues e avisa quem enviou, na caixa de entrada.',
         never: 'Ainda não conferido.',
-        last: 'Última conferência {when}: {issues} sugestões lidas, {notices} avisos novos.',
+        last: 'Última conferência {when}: {issues} {issues|sugestão lida|sugestões lidas}, {notices} {notices|aviso novo|avisos novos}.',
         error: 'A última tentativa falhou {when}. O app tenta de novo em 2 horas.',
         run: 'Verificar agora',
         done: 'Andamento conferido.',
@@ -588,7 +588,7 @@ export default defineMessages(
       llmNone: 'Nenhuma chamada de IA hoje.',
       llmUsd: 'US$ {used} de US$ {budget}',
       llmUsdUnlimited: 'US$ {used} (sem limite)',
-      llmCalls: '{calls} chamadas · {searches} buscas',
+      llmCalls: '{calls} {calls|chamada|chamadas} · {searches} {searches|busca|buscas}',
       llmOverSearchCap: {
         one: '{count} chamada passou de {max} buscas',
         other: '{count} chamadas passaram de {max} buscas',
@@ -790,6 +790,11 @@ export default defineMessages(
           description:
             'Uma vez por semana, relê a página oficial de planos das operadoras vistas há mais de 30 dias; a IA (sem busca na web) só extrai de novo se a página mudou (até 4 chamadas por execução).',
         },
+        'curator-run': {
+          label: 'Curador semântico',
+          description:
+            'Uma vez por semana, procura lacunas na base (clube ausente, estádio divergente) e abre um PR em rascunho com as propostas e as fontes, para revisão editorial. Não roda sem o token do GitHub do curador.',
+        },
         'lineups-pages': {
           label: 'Grade de canais: página oficial',
           description:
@@ -828,6 +833,7 @@ export default defineMessages(
       requestDetail: {
         not_allowed: 'job não liberado para o painel',
         already_running: 'já estava rodando',
+        lock_error: 'trava do banco não respondeu; tente de novo',
         budget_skipped: 'texto determinístico: orçamento de IA recusou',
       },
     },
@@ -975,7 +981,7 @@ export default defineMessages(
         'Um frame por esporte, uma linha por tier. Cada switch liga ou desliga um módulo de dados naquele tier. Sem ledger ainda: o custo medido aparece depois das primeiras execuções.',
       plan: 'Plano {plan} · {limit} chamadas/dia',
       noPlan: 'Plano desconhecido',
-      measuredTotal: '{calls} chamadas/dia nos módulos',
+      measuredTotal: '{calls} {calls|chamada|chamadas}/dia nos módulos',
       measuredWindow: 'média dos últimos {days} dias',
       measuredApi: 'API inteira {calls}/dia',
       noLedger: 'sem medição',
@@ -1098,7 +1104,7 @@ export default defineMessages(
       budget: 'Orçamento: {budget} chamadas/dia ({percent}% de {limit})',
       budgetFree: 'Orçamento: {budget} chamadas/dia (plano free)',
       noPlan: 'Plano desconhecido: sem cota para comparar.',
-      estimate: 'Estimativa: {calls} chamadas/dia',
+      estimate: 'Estimativa: {calls} {calls|chamada|chamadas}/dia',
       overBudget:
         'A estimativa passa do orçamento: o rodízio renova primeiro os grupos de cima e os itens mais velhos, e o resto atrasa.',
       overFree: 'O orçamento passa da parte livre da cota ({free}%).',
@@ -1112,7 +1118,7 @@ export default defineMessages(
       save: 'Salvar períodos',
       saveTitle: 'Salvar os períodos de {api}?',
       saveBody:
-        'A estimativa passa a {calls} chamadas/dia (orçamento de {budget}). Vale na próxima execução do sync:mirror.',
+        'A estimativa passa a {calls} {calls|chamada|chamadas}/dia (orçamento de {budget}). Vale na próxima execução do sync:mirror.',
       discard: 'Descartar',
       reset: 'Voltar ao padrão',
       resetTitle: 'Voltar os períodos de {api} ao padrão?',
@@ -1328,7 +1334,7 @@ export default defineMessages(
       undo: 'Desfazer',
       save: 'Salvar',
       pendingCount: 'Alterações sem salvar: {count}',
-      saveTitle: 'Salvar {count} alterações?',
+      saveTitle: 'Salvar {count} {count|alteração|alterações}?',
       saveBody: '{changes}. Cada chave fica registrada no histórico.',
       sports: {
         postgameTitle: 'Pós-jogo por esporte',
@@ -1343,9 +1349,10 @@ export default defineMessages(
         turnAllOn: 'Ligar todos',
         allOffTitle: 'Desligar o pós-jogo de todos os esportes?',
         allOffBody:
-          'Os {count} esportes ligados passam a ter o resultado só na agenda do dia seguinte. Cada esporte fica registrado no histórico.',
+          '{count|O|Os} {count} {count|esporte ligado passa|esportes ligados passam} a ter o resultado só na agenda do dia seguinte. Cada esporte fica registrado no histórico.',
         allOnTitle: 'Ligar o pós-jogo de todos os esportes?',
-        allOnBody: 'Os {count} esportes desligados voltam ao modo do .env ou ao fechamento.',
+        allOnBody:
+          '{count|O|Os} {count} {count|esporte desligado volta|esportes desligados voltam} ao modo do .env ou ao fechamento.',
         planTitle: 'Plano por esporte',
         planDescription: 'Plano contratado de cada API. Sem plano próprio, o esporte herda o plano padrão.',
         planOf: 'Plano: {sport}',
@@ -1358,7 +1365,7 @@ export default defineMessages(
         title: 'Períodos por esporte',
         description:
           'Um esporte por linha: quantas chamadas por dia o espelho estima com os períodos gravados. Escolha o esporte para editar os períodos de cada endpoint.',
-        estimate: '~{calls} chamadas/dia',
+        estimate: '~{calls} {calls|chamada|chamadas}/dia',
         noInventory: 'sem inventário',
         edit: 'Editar períodos',
         editOf: 'Editar períodos: {sport}',
@@ -1389,7 +1396,7 @@ export default defineMessages(
       status: {
         configured: 'Configurada',
         missing: 'Faltando',
-        expiresIn: 'Vence em {days} dias',
+        expiresIn: 'Vence em {days} {days|dia|dias}',
         online: 'No ar',
         offline: 'Fora do ar',
         endsWith: 'termina em {hint}',
@@ -1450,9 +1457,9 @@ export default defineMessages(
         pricingChecked: 'Conferida em',
         pricingOk: 'Nenhum aviso: preços conferidos há menos de 60 dias e sem mudança nos próximos 30.',
         pricingStale:
-          'Preços de {provider} conferidos há {days} dias ({date}): confira a página oficial e atualize config/ai-pricing.yaml.',
+          'Preços de {provider} conferidos há {days} {days|dia|dias} ({date}): confira a página oficial e atualize config/ai-pricing.yaml.',
         pricingChange:
-          '{model} muda de preço em {date} (daqui a {days} dias): US$ {input}/{output} por 1 milhão de tokens. Entra sozinho no dia.',
+          '{model} muda de preço em {date} (daqui a {days} {days|dia|dias}): US$ {input}/{output} por 1 milhão de tokens. Entra sozinho no dia.',
         pricingUnpriced:
           '{model} está em uso sem preço próprio: o teto usa o preço mais caro do provedor. Inclua o preço em AI_MODEL_PRICES.',
         spendTitle: 'Gasto do dia',
@@ -2260,15 +2267,21 @@ export default defineMessages(
         unit: 'US$',
       },
       COSMOS_USD_BRL: {
-        label: 'Cotação para a margem da Cosmos AI',
+        label: 'Cotação do dólar da Cosmos AI',
         description:
-          'Reais por dólar, para comparar a receita em reais com o custo do provedor nas Carteiras da Cosmos. Vazio, a margem em reais fica sem valor.',
+          'Reais por dólar. Converte o custo de 1 crédito em reais para dólar na cobrança e compara a receita em reais com o custo do provedor nas Carteiras. Vazio, o custo em reais não é usado e a margem em reais fica sem valor.',
         unit: 'R$ por US$',
       },
-      COSMOS_CREDIT_USD: {
-        label: 'Valor de 1 crédito da Cosmos AI',
+      COSMOS_CREDIT_BRL: {
+        label: 'Custo de 1 crédito da Cosmos AI',
         description:
-          'Custo de provedor que vale 1 crédito, para converter o custo real em créditos. Vazio, cada chamada cobra só o mínimo da função. O cliente nunca vê este número.',
+          'Custo de provedor de 1 crédito em reais, o mesmo número da tabela comercial. Vira dólar pela cotação acima e converte o custo real de cada chamada em créditos. Vazio, cada chamada cobra só o mínimo da função. O cliente nunca vê este número.',
+        unit: 'R$',
+      },
+      COSMOS_CREDIT_USD: {
+        label: 'Valor de 1 crédito da Cosmos AI em dólar (opcional)',
+        description:
+          'O mesmo valor direto em dólar. Preenchido, vale no lugar do custo em reais. O normal é deixar vazio. O cliente nunca vê este número.',
         unit: 'US$',
       },
       MODERATION_PURGE: {
@@ -2353,6 +2366,7 @@ export default defineMessages(
       SETTINGS_KEK: { label: 'Chave de cifra dos ajustes' },
       YOUTUBE_API_KEY: { label: 'Chave do YouTube' },
       QUALITY_API_KEY: { label: 'Qualidade dos dados: chave da API' },
+      CURATOR_GITHUB_TOKEN: { label: 'Curador semântico: token do GitHub' },
       S3_ACCESS_KEY: { label: 'Armazenamento: chave de acesso' },
       S3_SECRET_KEY: { label: 'Armazenamento: segredo' },
       METRICS_TOKEN: { label: 'Token das métricas' },
@@ -2413,7 +2427,7 @@ export default defineMessages(
         noTest: 'This provider has no test.',
         testRejected: 'The provider rejected the key.',
         testUnreachable: 'The provider did not answer in time. Try again.',
-        resealed: '{n} key(s) re-encrypted with the current key.',
+        resealed: '{n} {n|key|keys} re-encrypted with the current key.',
       },
       prices: {
         title: 'Plans and pricing',
@@ -2850,7 +2864,7 @@ export default defineMessages(
           description:
             'Once a day, at 9 a.m. Brasília time, the app reads the project columns and the /responder comments on the issues and tells the sender in their inbox.',
           never: 'Not checked yet.',
-          last: 'Last check {when}: {issues} suggestions read, {notices} new notices.',
+          last: 'Last check {when}: {issues} {issues|suggestion|suggestions} read, {notices} new {notices|notice|notices}.',
           error: 'The last attempt failed {when}. The app tries again in 2 hours.',
           run: 'Check now',
           done: 'Progress checked.',
@@ -2931,7 +2945,7 @@ export default defineMessages(
         llmNone: 'No AI calls today.',
         llmUsd: 'US$ {used} of US$ {budget}',
         llmUsdUnlimited: 'US$ {used} (no limit)',
-        llmCalls: '{calls} calls · {searches} searches',
+        llmCalls: '{calls} {calls|call|calls} · {searches} {searches|search|searches}',
         llmOverSearchCap: {
           one: '{count} call went over {max} searches',
           other: '{count} calls went over {max} searches',
@@ -3123,6 +3137,11 @@ export default defineMessages(
             description:
               'Once a week, re-reads the official plans page of operators seen more than 30 days ago; the AI (no web search) only extracts again when the page changed (up to 4 calls per run).',
           },
+          'curator-run': {
+            label: 'Semantic curator',
+            description:
+              "Once a week, looks for gaps in the knowledge base (missing club, mismatched stadium) and opens a draft PR with the proposals and their sources for editorial review. Does not run without the curator's GitHub token.",
+          },
           'lineups-pages': {
             label: 'Channel lineup: official page',
             description:
@@ -3161,6 +3180,7 @@ export default defineMessages(
         requestDetail: {
           not_allowed: 'job not allowed from the panel',
           already_running: 'was already running',
+          lock_error: 'database lock did not respond; try again',
           budget_skipped: 'deterministic text: AI budget refused',
         },
       },
@@ -3304,7 +3324,7 @@ export default defineMessages(
           'One frame per sport, one row per tier. Each switch turns a data module on or off for that tier. No ledger yet: the measured cost shows up after the first runs.',
         plan: 'Plan {plan} · {limit} calls/day',
         noPlan: 'Unknown plan',
-        measuredTotal: '{calls} calls/day in the modules',
+        measuredTotal: '{calls} {calls|call|calls}/day in the modules',
         measuredWindow: 'average of the last {days} days',
         measuredApi: 'whole API {calls}/day',
         noLedger: 'not measured',
@@ -3426,7 +3446,7 @@ export default defineMessages(
         budget: 'Budget: {budget} calls/day ({percent}% of {limit})',
         budgetFree: 'Budget: {budget} calls/day (free plan)',
         noPlan: 'Unknown plan: no quota to compare.',
-        estimate: 'Estimate: {calls} calls/day',
+        estimate: 'Estimate: {calls} {calls|call|calls}/day',
         overBudget:
           'The estimate exceeds the budget: the rotation refreshes the top groups and the oldest items first, and the rest falls behind.',
         overFree: 'The budget exceeds the free share of the quota ({free}%).',
@@ -3440,7 +3460,7 @@ export default defineMessages(
         save: 'Save periods',
         saveTitle: 'Save the periods for {api}?',
         saveBody:
-          'The estimate becomes {calls} calls/day (budget of {budget}). It applies on the next sync:mirror run.',
+          'The estimate becomes {calls} {calls|call|calls}/day (budget of {budget}). It applies on the next sync:mirror run.',
         discard: 'Discard',
         reset: 'Back to default',
         resetTitle: 'Reset the periods for {api}?',
@@ -3659,7 +3679,7 @@ export default defineMessages(
         undo: 'Undo',
         save: 'Save',
         pendingCount: 'Unsaved changes: {count}',
-        saveTitle: 'Save {count} changes?',
+        saveTitle: 'Save {count} {count|change|changes}?',
         saveBody: '{changes}. Each key is recorded in the history.',
         sports: {
           postgameTitle: 'Post-match by sport',
@@ -3674,9 +3694,10 @@ export default defineMessages(
           turnAllOn: 'Turn all on',
           allOffTitle: 'Turn post-match off for every sport?',
           allOffBody:
-            'The {count} sports that are on will only get results with the next day schedule. Each sport is recorded in the history.',
+            'The {count} {count|sport that is|sports that are} on will only get results with the next day schedule. Each sport is recorded in the history.',
           allOnTitle: 'Turn post-match on for every sport?',
-          allOnBody: 'The {count} sports that are off go back to the .env mode or to closing.',
+          allOnBody:
+            'The {count} {count|sport that is off goes|sports that are off go} back to the .env mode or to closing.',
           planTitle: 'Plan by sport',
           planDescription:
             'Contracted plan of each API. Without its own plan, the sport inherits the default plan.',
@@ -3690,7 +3711,7 @@ export default defineMessages(
           title: 'Periods by sport',
           description:
             'One sport per row: how many calls per day the mirror estimates with the saved periods. Pick a sport to edit the periods of each endpoint.',
-          estimate: '~{calls} calls/day',
+          estimate: '~{calls} {calls|call|calls}/day',
           noInventory: 'no inventory',
           edit: 'Edit periods',
           editOf: 'Edit periods: {sport}',
@@ -3721,7 +3742,7 @@ export default defineMessages(
         status: {
           configured: 'Set',
           missing: 'Missing',
-          expiresIn: 'Expires in {days} days',
+          expiresIn: 'Expires in {days} {days|day|days}',
           online: 'Up',
           offline: 'Down',
           endsWith: 'ends with {hint}',
@@ -3785,9 +3806,9 @@ export default defineMessages(
           pricingChecked: 'Checked on',
           pricingOk: 'No warnings: prices checked less than 60 days ago and no change in the next 30.',
           pricingStale:
-            '{provider} prices checked {days} days ago ({date}): check the official page and update config/ai-pricing.yaml.',
+            '{provider} prices checked {days} {days|day|days} ago ({date}): check the official page and update config/ai-pricing.yaml.',
           pricingChange:
-            '{model} changes price on {date} (in {days} days): US$ {input}/{output} per 1 million tokens. It applies on that day automatically.',
+            '{model} changes price on {date} (in {days} {days|day|days}): US$ {input}/{output} per 1 million tokens. It applies on that day automatically.',
           pricingUnpriced:
             '{model} is in use without its own price: the cap uses the provider’s most expensive price. Add the price in AI_MODEL_PRICES.',
           spendTitle: 'Spend today',
@@ -4597,15 +4618,21 @@ export default defineMessages(
           unit: 'US$',
         },
         COSMOS_USD_BRL: {
-          label: 'Exchange rate for the Cosmos AI margin',
+          label: 'Cosmos AI dollar exchange rate',
           description:
-            'Reais per dollar, to compare BRL revenue with provider cost in Cosmos wallets. Empty, the BRL margin shows no value.',
+            'Reais per dollar. Converts the BRL cost of 1 credit to dollars for billing and compares BRL revenue with provider cost in the wallets. Empty, the BRL cost is not used and the BRL margin shows no value.',
           unit: 'R$ per US$',
         },
-        COSMOS_CREDIT_USD: {
-          label: 'Value of 1 Cosmos AI credit',
+        COSMOS_CREDIT_BRL: {
+          label: 'Cost of 1 Cosmos AI credit',
           description:
-            'Provider cost worth 1 credit, used to turn real cost into credits. Empty, each call charges only the function minimum. Clients never see this number.',
+            'Provider cost of 1 credit in reais, the same number as in the pricing table. It becomes dollars at the rate above and turns the real cost of each call into credits. Empty, each call charges only the function minimum. Clients never see this number.',
+          unit: 'R$',
+        },
+        COSMOS_CREDIT_USD: {
+          label: 'Value of 1 Cosmos AI credit in dollars (optional)',
+          description:
+            'The same value directly in dollars. When filled, it replaces the cost in reais. Normally left empty. Clients never see this number.',
           unit: 'US$',
         },
         MODERATION_PURGE: {
@@ -4689,6 +4716,7 @@ export default defineMessages(
         SETTINGS_KEK: { label: 'Settings encryption key' },
         YOUTUBE_API_KEY: { label: 'YouTube key' },
         QUALITY_API_KEY: { label: 'Data quality: API key' },
+        CURATOR_GITHUB_TOKEN: { label: 'Semantic curator: GitHub token' },
         S3_ACCESS_KEY: { label: 'Storage: access key' },
         S3_SECRET_KEY: { label: 'Storage: secret' },
         METRICS_TOKEN: { label: 'Metrics token' },
@@ -4749,7 +4777,7 @@ export default defineMessages(
         noTest: 'Este proveedor no tiene prueba.',
         testRejected: 'El proveedor rechazó la clave.',
         testUnreachable: 'El proveedor no respondió a tiempo. Probá de nuevo.',
-        resealed: '{n} clave(s) cifrada(s) de nuevo con la clave actual.',
+        resealed: '{n} {n|clave cifrada|claves cifradas} de nuevo con la clave actual.',
       },
       prices: {
         title: 'Planes y precios',
@@ -5195,7 +5223,7 @@ export default defineMessages(
           description:
             'Una vez por día, a las 9 h de Brasilia, la app lee las columnas del proyecto y los comentarios /responder de los issues y avisa a quien envió, en su bandeja de entrada.',
           never: 'Todavía sin comprobar.',
-          last: 'Última comprobación {when}: {issues} sugerencias leídas, {notices} avisos nuevos.',
+          last: 'Última comprobación {when}: {issues} {issues|sugerencia leída|sugerencias leídas}, {notices} {notices|aviso nuevo|avisos nuevos}.',
           error: 'El último intento falló {when}. La app vuelve a intentar en 2 horas.',
           run: 'Comprobar ahora',
           done: 'Avance comprobado.',
@@ -5278,7 +5306,7 @@ export default defineMessages(
         llmNone: 'Ninguna llamada de IA hoy.',
         llmUsd: 'US$ {used} de US$ {budget}',
         llmUsdUnlimited: 'US$ {used} (sin límite)',
-        llmCalls: '{calls} llamadas · {searches} búsquedas',
+        llmCalls: '{calls} {calls|llamada|llamadas} · {searches} {searches|búsqueda|búsquedas}',
         llmOverSearchCap: {
           one: '{count} llamada superó {max} búsquedas',
           other: '{count} llamadas superaron {max} búsquedas',
@@ -5476,6 +5504,11 @@ export default defineMessages(
             description:
               'Una vez por semana, vuelve a leer la página oficial de planes de los operadores vistos hace más de 30 días; la IA (sin búsqueda web) solo extrae de nuevo si la página cambió (hasta 4 llamadas por ejecución).',
           },
+          'curator-run': {
+            label: 'Curador semántico',
+            description:
+              'Una vez por semana, busca huecos en la base (club ausente, estadio distinto) y abre un PR en borrador con las propuestas y sus fuentes, para revisión editorial. No corre sin el token de GitHub del curador.',
+          },
           'lineups-pages': {
             label: 'Grilla de canales: página oficial',
             description:
@@ -5514,6 +5547,7 @@ export default defineMessages(
         requestDetail: {
           not_allowed: 'job no habilitado para el panel',
           already_running: 'ya estaba corriendo',
+          lock_error: 'el bloqueo de la base no respondió; inténtalo de nuevo',
           budget_skipped: 'texto determinístico: el presupuesto de IA rechazó',
         },
       },
@@ -5659,7 +5693,7 @@ export default defineMessages(
           'Un marco por deporte, una fila por tier. Cada switch enciende o apaga un módulo de datos en ese tier. Sin ledger todavía: el costo medido aparece después de las primeras ejecuciones.',
         plan: 'Plan {plan} · {limit} llamadas/día',
         noPlan: 'Plan desconocido',
-        measuredTotal: '{calls} llamadas/día en los módulos',
+        measuredTotal: '{calls} {calls|llamada|llamadas}/día en los módulos',
         measuredWindow: 'promedio de los últimos {days} días',
         measuredApi: 'API entera {calls}/día',
         noLedger: 'sin medición',
@@ -5781,7 +5815,7 @@ export default defineMessages(
         budget: 'Presupuesto: {budget} llamadas/día ({percent}% de {limit})',
         budgetFree: 'Presupuesto: {budget} llamadas/día (plan free)',
         noPlan: 'Plan desconocido: sin cuota para comparar.',
-        estimate: 'Estimación: {calls} llamadas/día',
+        estimate: 'Estimación: {calls} {calls|llamada|llamadas}/día',
         overBudget:
           'La estimación supera el presupuesto: la rotación renueva primero los grupos de arriba y los ítems más viejos, y el resto se atrasa.',
         overFree: 'El presupuesto supera la parte libre de la cuota ({free}%).',
@@ -5795,7 +5829,7 @@ export default defineMessages(
         save: 'Guardar períodos',
         saveTitle: '¿Guardar los períodos de {api}?',
         saveBody:
-          'La estimación pasa a {calls} llamadas/día (presupuesto de {budget}). Vale en la próxima ejecución del sync:mirror.',
+          'La estimación pasa a {calls} {calls|llamada|llamadas}/día (presupuesto de {budget}). Vale en la próxima ejecución del sync:mirror.',
         discard: 'Descartar',
         reset: 'Volver al valor por defecto',
         resetTitle: '¿Volver los períodos de {api} al valor por defecto?',
@@ -6014,7 +6048,7 @@ export default defineMessages(
         undo: 'Deshacer',
         save: 'Guardar',
         pendingCount: 'Cambios sin guardar: {count}',
-        saveTitle: '¿Guardar {count} cambios?',
+        saveTitle: '¿Guardar {count} {count|cambio|cambios}?',
         saveBody: '{changes}. Cada clave queda registrada en el historial.',
         sports: {
           postgameTitle: 'Pospartido por deporte',
@@ -6029,9 +6063,10 @@ export default defineMessages(
           turnAllOn: 'Encender todos',
           allOffTitle: '¿Apagar el pospartido de todos los deportes?',
           allOffBody:
-            'Los {count} deportes encendidos tendrán el resultado solo con la agenda del día siguiente. Cada deporte queda registrado en el historial.',
+            '{count|El|Los} {count} {count|deporte encendido tendrá|deportes encendidos tendrán} el resultado solo con la agenda del día siguiente. Cada deporte queda registrado en el historial.',
           allOnTitle: '¿Encender el pospartido de todos los deportes?',
-          allOnBody: 'Los {count} deportes apagados vuelven al modo del .env o al cierre.',
+          allOnBody:
+            '{count|El|Los} {count} {count|deporte apagado vuelve|deportes apagados vuelven} al modo del .env o al cierre.',
           planTitle: 'Plan por deporte',
           planDescription:
             'Plan contratado de cada API. Sin plan propio, el deporte hereda el plan por defecto.',
@@ -6045,7 +6080,7 @@ export default defineMessages(
           title: 'Períodos por deporte',
           description:
             'Un deporte por fila: cuántas llamadas por día estima el espejo con los períodos guardados. Elegí el deporte para editar los períodos de cada endpoint.',
-          estimate: '~{calls} llamadas/día',
+          estimate: '~{calls} {calls|llamada|llamadas}/día',
           noInventory: 'sin inventario',
           edit: 'Editar períodos',
           editOf: 'Editar períodos: {sport}',
@@ -6076,7 +6111,7 @@ export default defineMessages(
         status: {
           configured: 'Configurada',
           missing: 'Falta',
-          expiresIn: 'Vence en {days} días',
+          expiresIn: 'Vence en {days} {days|día|días}',
           online: 'En línea',
           offline: 'Caído',
           endsWith: 'termina en {hint}',
@@ -6141,9 +6176,9 @@ export default defineMessages(
           pricingChecked: 'Revisada el',
           pricingOk: 'Sin avisos: precios revisados hace menos de 60 días y sin cambios en los próximos 30.',
           pricingStale:
-            'Precios de {provider} revisados hace {days} días ({date}): revisa la página oficial y actualiza config/ai-pricing.yaml.',
+            'Precios de {provider} revisados hace {days} {days|día|días} ({date}): revisa la página oficial y actualiza config/ai-pricing.yaml.',
           pricingChange:
-            '{model} cambia de precio el {date} (en {days} días): US$ {input}/{output} por 1 millón de tokens. Entra solo ese día.',
+            '{model} cambia de precio el {date} (en {days} {days|día|días}): US$ {input}/{output} por 1 millón de tokens. Entra solo ese día.',
           pricingUnpriced:
             '{model} está en uso sin precio propio: el tope usa el precio más caro del proveedor. Agrega el precio en AI_MODEL_PRICES.',
           spendTitle: 'Gasto del día',
@@ -6963,15 +6998,21 @@ export default defineMessages(
           unit: 'US$',
         },
         COSMOS_USD_BRL: {
-          label: 'Cotización para el margen de Cosmos AI',
+          label: 'Cotización del dólar de Cosmos AI',
           description:
-            'Reales por dólar, para comparar el ingreso en reales con el costo del proveedor en las carteras de Cosmos. Vacío, el margen en reales queda sin valor.',
+            'Reales por dólar. Convierte a dólares el costo de 1 crédito en reales para el cobro y compara el ingreso en reales con el costo del proveedor en las carteras. Vacío, el costo en reales no se usa y el margen en reales queda sin valor.',
           unit: 'R$ por US$',
         },
-        COSMOS_CREDIT_USD: {
-          label: 'Valor de 1 crédito de Cosmos AI',
+        COSMOS_CREDIT_BRL: {
+          label: 'Costo de 1 crédito de Cosmos AI',
           description:
-            'Costo de proveedor que vale 1 crédito, para convertir el costo real en créditos. Vacío, cada llamada cobra solo el mínimo de la función. El cliente nunca ve este número.',
+            'Costo de proveedor de 1 crédito en reales, el mismo número de la tabla comercial. Se convierte a dólares con la cotización de arriba y transforma el costo real de cada llamada en créditos. Vacío, cada llamada cobra solo el mínimo de la función. El cliente nunca ve este número.',
+          unit: 'R$',
+        },
+        COSMOS_CREDIT_USD: {
+          label: 'Valor de 1 crédito de Cosmos AI en dólares (opcional)',
+          description:
+            'El mismo valor directo en dólares. Completo, vale en lugar del costo en reales. Lo normal es dejarlo vacío. El cliente nunca ve este número.',
           unit: 'US$',
         },
         MODERATION_PURGE: {
@@ -7056,6 +7097,7 @@ export default defineMessages(
         SETTINGS_KEK: { label: 'Clave de cifrado de los ajustes' },
         YOUTUBE_API_KEY: { label: 'Clave de YouTube' },
         QUALITY_API_KEY: { label: 'Calidad de los datos: clave de la API' },
+        CURATOR_GITHUB_TOKEN: { label: 'Curador semántico: token de GitHub' },
         S3_ACCESS_KEY: { label: 'Almacenamiento: clave de acceso' },
         S3_SECRET_KEY: { label: 'Almacenamiento: secreto' },
         METRICS_TOKEN: { label: 'Token de las métricas' },

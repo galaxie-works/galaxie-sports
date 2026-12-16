@@ -1,5 +1,5 @@
 import { systemClock, type Clock } from '@galaxie/apisports-client';
-import { guardedFetch, isNotPublicError } from '@galaxie/net-guard';
+import { BODY_TOO_LARGE, guardedFetch, isNotPublicError } from '@galaxie/net-guard';
 
 /** User-Agent genérico: nunca identifica pessoas (CONTRIBUTING, regra de privacidade). */
 export const MEDIA_USER_AGENT = 'galaxie-sports-asset-mirror/0.1';
@@ -37,6 +37,10 @@ export interface MediaFetcherOptions {
  * 429 e 5xx repetem com backoff exponencial (respeitando Retry-After) e, no 429, pausam
  * TODOS os downloads em andamento — evita rajadas de 429 quando a CDN começa a limitar.
  */
+const isBodyTooLarge = (err: unknown): boolean =>
+  (err as { code?: unknown } | null)?.code === BODY_TOO_LARGE ||
+  ((err as { cause?: { code?: unknown } } | null)?.cause?.code ?? null) === BODY_TOO_LARGE;
+
 export class MediaFetcher implements MediaSource {
   private readonly fetchFn: MediaFetch;
   private readonly clock: Clock;
@@ -47,12 +51,13 @@ export class MediaFetcher implements MediaSource {
   private pauseUntil = 0;
 
   constructor(options: MediaFetcherOptions = {}) {
-    this.fetchFn = options.fetch ?? guardedFetch();
+    this.timeoutMs = options.timeoutMs ?? 30_000;
+    // o prazo de cada tentativa é o deste fetcher (o padrão de 15 s do guardedFetch cortaria antes)
+    this.fetchFn = options.fetch ?? guardedFetch({ timeoutMs: this.timeoutMs });
     this.clock = options.clock ?? systemClock;
     this.maxRetries = options.maxRetries ?? 4;
     this.backoffBaseMs = options.backoffBaseMs ?? 1_000;
     this.backoffMaxMs = options.backoffMaxMs ?? 60_000;
-    this.timeoutMs = options.timeoutMs ?? 30_000;
   }
 
   private backoff(attempt: number, retryAfter: string | null): number {
@@ -82,8 +87,8 @@ export class MediaFetcher implements MediaSource {
         });
       } catch (err) {
         lastReason = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-        // endereço não público (na URL ou num redirecionamento): repetir não muda nada
-        if (isNotPublicError(err))
+        // endereço não público (na URL ou num redirecionamento) ou corpo acima do teto: repetir não muda nada
+        if (isNotPublicError(err) || isBodyTooLarge(err))
           return { status: 'error', reason: lastReason, rateLimited: false, attempts: attempt };
         rateLimited = false;
         if (attempt <= this.maxRetries) await this.clock.sleep(this.backoff(attempt, null));
@@ -95,8 +100,10 @@ export class MediaFetcher implements MediaSource {
         try {
           body = new Uint8Array(await response.arrayBuffer());
         } catch (err) {
-          // conexão caiu no meio do corpo: como erro de rede, tenta de novo
+          // conexão caiu no meio do corpo: como erro de rede, tenta de novo (corpo acima do teto não)
           lastReason = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+          if (isBodyTooLarge(err))
+            return { status: 'error', reason: lastReason, rateLimited: false, attempts: attempt };
           rateLimited = false;
           if (attempt <= this.maxRetries) await this.clock.sleep(this.backoff(attempt, null));
           continue;
