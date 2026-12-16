@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/spinner';
+import { useI18n } from '@/lib/i18n/client';
+import { fill } from '@/lib/i18n/text';
 
 /** Uma temporada com jogos do time (`seasons` do overview), com os textos já no idioma da demo. */
 export interface SeasonOption {
@@ -43,6 +45,7 @@ export function SeasonSelect({
   texts: { label: string; search: string; empty: string; current: string };
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const selected = options.find((o) => o.year === value) ?? options[0];
@@ -64,7 +67,7 @@ export function SeasonSelect({
             size="sm"
             role="combobox"
             aria-expanded={open}
-            aria-label={`${texts.label}: ${selected.label}`}
+            aria-label={fill(t.common.labelFor, { label: texts.label, name: selected.label })}
             className="bg-background/60 min-w-32 justify-between gap-2 backdrop-blur"
           />
         }

@@ -194,6 +194,10 @@ export default defineMessages(
         observed: 'observado pela Galaxie',
         clock: 'início do período + relógio de jogo',
         provider: 'informado pelo fornecedor',
+        /** Dica do horário (#2222): instante em UTC e a origem. */
+        title: '{at} (UTC) · {origin}',
+        /** Horário local e o mesmo em UTC. */
+        localAndUtc: '{local} · {utc} UTC',
       },
       fullTimePenalties: 'Fim de jogo · decidido nos pênaltis',
       kinds: {
@@ -470,6 +474,8 @@ export default defineMessages(
           observed: 'observed by Galaxie',
           clock: 'start of the period + match clock',
           provider: 'reported by the provider',
+          title: '{at} (UTC) · {origin}',
+          localAndUtc: '{local} · {utc} UTC',
         },
         fullTimePenalties: 'Full time · decided on penalties',
         kinds: {
@@ -748,6 +754,8 @@ export default defineMessages(
           observed: 'observado por Galaxie',
           clock: 'inicio del período + reloj del partido',
           provider: 'informado por el proveedor',
+          title: '{at} (UTC) · {origin}',
+          localAndUtc: '{local} · {utc} UTC',
         },
         fullTimePenalties: 'Final del partido · definido por penales',
         kinds: {
