@@ -53,6 +53,31 @@ describe('proposeBio', () => {
     expect(llm.calls[0]).toMatchObject({ tier: 'research', webSearch: true });
   });
 
+  it('frase reprovada é reescrita com uma fonte da busca; só o que não passa fica de fora (#2068)', async () => {
+    const llm = new FakeLlmClient([
+      reply,
+      {
+        data: {
+          sentences: [
+            { index: 1, text: 'Estreou na Fórmula 1 em 1984, pela Toleman.', source: WIKI },
+            { index: 2, text: 'Venceu 41 corridas na Fórmula 1.', source: 'https://exemplo.invalido/x' },
+          ],
+        },
+      },
+      { data: { sentences: [{ index: 1, text: null, source: null }] } },
+    ]);
+    const p = await proposeBio(llm, senna);
+    expect(p.identity.map((s) => s.text)).toContain('Estreou na Fórmula 1 em 1984, pela Toleman.');
+    expect(p.rewritten).toEqual([
+      { from: 'Frase sem fonte.', reason: 'sem fonte', to: 'Estreou na Fórmula 1 em 1984, pela Toleman.' },
+    ]);
+    // a segunda continuou com fonte de fora da busca nas duas rodadas
+    expect(p.dropped).toEqual([{ text: 'Fonte inventada pelo modelo.', reason: 'fonte não veio da busca' }]);
+    expect(llm.calls).toHaveLength(3);
+    expect(llm.calls[1]).toMatchObject({ purpose: 'f1bio:rewrite:ayrton-senna' });
+    expect(llm.calls[1]).not.toHaveProperty('webSearch');
+  });
+
   it('sem nenhuma frase com fonte, não há proposta (nada inventado)', async () => {
     const llm = new FakeLlmClient([{ ...reply, groundedUrls: ['https://outra.fonte/x'] }]);
     const p = await proposeBio(llm, senna);

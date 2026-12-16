@@ -12,7 +12,8 @@ export function bioReport(proposals: BioProposal[], changes: BioChanges | null):
       [
         `## ${p.facts.name} (\`${p.facts.f1dbId}\`) — ${p.status}`,
         ...p.identity.map((s) => `- ${s.text} — ${s.source}`),
-        ...p.dropped.map((d) => `- ~~${d.text}~~ (${d.reason})`),
+        ...(p.rewritten ?? []).map((r) => `- reescrita (${r.reason}): ~~${r.from}~~ → ${r.to}`),
+        ...p.dropped.map((d) => `- ~~${d.text}~~ (${d.reason}; continuou reprovada depois das reescritas)`),
         ...p.reasons.map((r) => `> ${r}`),
       ].join('\n'),
     ),
