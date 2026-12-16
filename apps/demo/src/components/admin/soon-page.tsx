@@ -23,7 +23,7 @@ export async function SoonPage({ id }: { id: SoonItemId }) {
       <PageHeader title={t.ops.nav[id]} kind="ajustes" />
       <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <SettingsArea active={id} bare>
-          <Frame>
+          <Frame className="max-w-3xl">
             <FramePanel className="flex flex-col gap-4 p-6">
               <FrameHeader className="flex flex-col gap-2 p-0">
                 <div className="flex flex-wrap items-center gap-2">
