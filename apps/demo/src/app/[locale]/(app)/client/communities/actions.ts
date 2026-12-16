@@ -32,7 +32,7 @@ import {
   validateCommunityConfig,
   validateCommunityTerms,
 } from '@galaxie/engage';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { isStaffRole } from '@/lib/auth/roles';
 import { communityDb } from '@/lib/client/communities';
@@ -110,7 +110,7 @@ export const addScopeRuleAction = withStaffAudit(
         actor: c.actor,
         limitDef: moduleLimits()['communities.max_communities'],
       });
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true, sync: syncView(r) };
     } catch (err) {
       return failure(err, c.t);
@@ -132,7 +132,7 @@ export const removeScopeRuleAction = withStaffAudit(
         actor: c.actor,
         limitDef: moduleLimits()['communities.max_communities'],
       });
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true, sync: syncView(r) };
     } catch (err) {
       return failure(err, c.t);
@@ -176,7 +176,7 @@ export const saveCommunityConfigAction = withStaffAudit(
     } catch (err) {
       return failure(err, c.t);
     }
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );
@@ -203,7 +203,7 @@ export const publishTermsAction = withStaffAudit(
     } catch (err) {
       return failure(err, c.t);
     }
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );
@@ -256,7 +256,7 @@ export const decideJoinRequestAction = withStaffAudit(
       actor: c.actor,
       now: new Date(),
     });
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return ok ? { ok: true } : { ok: false, error: c.t.errors.not_found };
   },
 );
@@ -278,7 +278,7 @@ export const suspendCommunityAction = withStaffAudit(
     } catch (err) {
       return failure(err, c.t);
     }
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );
@@ -339,7 +339,7 @@ export const createCommunityPollAction = withStaffAudit(
         createdBy: c.actor,
         options: options.map((label) => ({ label, personId: null, participantId: null })),
       });
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true };
     } catch (err) {
       if (err instanceof CommunityPollError) return { ok: false, error: c.t.errors.invalid };
@@ -469,7 +469,7 @@ export const createStaffPostAction = withStaffAudit(
         flags: [],
         purgeAt: new Date(Date.now() + STAFF_POST_KEEP_DAYS * 86_400_000),
       });
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true };
     } catch (err) {
       if (err instanceof CommunityPhotoError) return { ok: false, error: c.t.feed[err.code] };

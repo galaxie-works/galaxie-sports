@@ -107,6 +107,7 @@ describe('agregadores do Início', () => {
       'FEEDBACK_GITHUB_TOKEN',
       'METRICS_TOKEN',
       'QUALITY_API_KEY',
+      'CURATOR_GITHUB_TOKEN',
     ];
     for (const key of optional) expect(requiredSecret(ops(), key), key).toBe(false);
     expect(missingCredentials(ops({ settings: optional.map((k) => setting(k, false)) }))).toBe(0);

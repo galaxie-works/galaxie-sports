@@ -31,7 +31,7 @@ Só alerta `severity: critical` vira push. Cada um tem o rótulo `sinal`, que ap
 | `ao-vivo` | `LiveTickGap` | Há jogo em andamento (janela do plano aberta) e o último tick do `live-run`, de qualquer cópia, passou de 60 s (ou de 2 intervalos do plano, quando o plano espaça mais) por 1 min. Meio-tempo, orçamento do dia e espera depois de erro da fonte não contam. Olha o runner parado, antes de o jogo ficar atrasado: deploy do `live` que não passou o bastão aparece aqui |
 | `ia` | `AiCreditExhausted` | A checagem horária do crédito voltou `fail`: conta sem crédito (402, cota/billing) ou chave recusada (401/403) |
 | `ia` | `AiSpendNearDailyBudget` | Gasto do dia de orçamento em 80% ou mais do `AI_DAILY_USD_BUDGET` efetivo |
-| `backup-disco` | `BackupStale`, `NasDumpStale`, `BackupCheckFailed`, `RestoreDrillFailed`, `DiskAlmostFull` | Backup atrasado (nem na VPS nem no NAS há 26 h), dump da réplica do NAS sem recibo novo há 26 h, só enquanto `BACKUP_DUMP_SOURCE=nas` ([replica-no-nas.md](replica-no-nas.md)), verificação ou ensaio falhando, disco acima de 85% |
+| `backup-disco` | `BackupStale`, `NasDumpStale`, `BackupCheckFailed`, `RestoreDrillFailed`, `DiskFilling`, `DiskAlmostFull` | Backup atrasado (nem na VPS nem no NAS há 26 h), dump da réplica do NAS sem recibo novo há 26 h, só enquanto `BACKUP_DUMP_SOURCE=nas` ([replica-no-nas.md](replica-no-nas.md)), verificação ou ensaio falhando, disco acima de 80% (aviso) e de 85% (crítico) |
 | `deploy` | Passo "Aviso por push" do `deploy.yml` | Deploy falhou, foi cancelado ou estourou o teto de 45 min |
 | (alertador cego) | `DatasourceError` do Grafana | O Grafana não consegue consultar o Prometheus |
 
@@ -180,8 +180,15 @@ Para listar as abertas: `gh issue list --label alerta --state open`.
    - Repository permissions: **Actions: Read and write** (Metadata: Read-only vem junto). Nada mais;
    - validade: até 1 ano, com lembrete para renovar.
 
-   O token só dispara workflows deste repositório (inclusive o deploy manual, que segue protegido pelo ambiente
-   `producao`); não lê nem grava código. Ele fica só no `.env` da VPS.
+   O token só dispara workflows deste repositório; não lê nem grava código. Ele fica só no `.env` da VPS.
+
+   Disparar workflow inclui o Deploy e o Trem de merge, e o token é da mesma conta que dispara todo o resto. Por isso o
+   disparo privilegiado pede a chave de disparo (secret `DEPLOY_DISPATCH_KEY` do ambiente `producao`, que o Grafana não
+   tem). Com este token sozinho, nunca sai um SHA escolhido, `force=1` ou `skip_ci_check=1`, e nunca o Trem de merge,
+   nem por um branch antigo (#2228; [deploy-pelo-github.md › Chave de disparo](deploy-pelo-github.md#chave-de-disparo)).
+   O que sobra é o Deploy comum, que não é só o que o automático faria: publica o head verde da `main` por cima de uma
+   volta de versão proposital, e `project=obs` publica o obs da `main`, que o automático não publica. Pedir a chave em
+   todo disparo manual é decisão do dono.
 2. No `.env` da VPS (`/docker/galaxie-sports/.env`):
 
    ```dotenv
@@ -303,7 +310,8 @@ Sem o secret, fica a issue e o e-mail do GitHub. Como não passa pelo Grafana, n
    (`diagnosticos/` na pasta da stack), não no comentário da issue, que é público.
 5. **O que roda de fato:** `ssh "$VPS" 'cd /docker/galaxie-sports && docker compose ps -a --format "{{.Service}}: {{.Image}} ({{.Status}})"'`.
    Compare com o `image_hash` do `/version`. Contêiner com tag antiga e deploy verde: o swap falhou, ver o log do passo.
-6. Publique de novo com `gh workflow run deploy.yml` (SHA já no ar precisa de `-f force=1`). A issue fecha na checagem
+6. Publique de novo com `gh workflow run deploy.yml` (SHA já no ar precisa de `-f force=1` e da
+   [chave de disparo](deploy-pelo-github.md#chave-de-disparo), `-f chave="$(cat <arquivo da chave>)"`). A issue fecha na checagem
    seguinte (até 30 min) quando a versão alcançar a main.
 
 **Limites conhecidos:**

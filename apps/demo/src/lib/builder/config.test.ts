@@ -17,6 +17,7 @@ import {
   parseWidgetInput,
   themeOverridesOf,
   usageSnippet,
+  registryFileName,
 } from './config';
 
 const ID = '01a16029-9283-77d0-b2e5-1d89336b2dbc';
@@ -290,18 +291,29 @@ describe('catálogo de @galaxie/widgets', () => {
   it('o snippet de uso aponta para o arquivo e o componente que o registry instala', () => {
     for (const kind of WIDGET_KINDS) {
       expect(REGISTRY_COMPONENTS[kind]).toBe(WIDGET_CATALOG[kind].registryComponent);
+      const widget = { kind, id: ID };
       const item = buildRegistryItem({
         kind,
-        name: 'Operadora Exemplo · Placar!',
+        name: registryFileName(widget),
         theme: DEFAULT_THEMES.light,
         apiBaseUrl: 'https://api.sports.galaxie.works',
       });
       const files = item.files.map((f) => f.target.replace(/\.tsx$/, ''));
-      const snippet = usageSnippet({ kind, name: 'Operadora Exemplo · Placar!' });
+      const snippet = usageSnippet(widget);
       const path = /from '@\/(.+)'/.exec(snippet)?.[1];
       expect(files).toContain(path);
       expect(snippet).toContain(`<${REGISTRY_COMPONENTS[kind]} />`);
     }
+  });
+});
+
+describe('nome público no registry (#2155)', () => {
+  it('tipo e fim do id, sem o nome dado no Builder', () => {
+    expect(registryFileName({ kind: 'match_card', id: ID })).toBe('galaxie-match-card-336b2dbc');
+    expect(registryFileName({ kind: 'live_list' })).toBe('galaxie-live-list');
+    expect(usageSnippet({ kind: 'match_card', id: ID })).toContain(
+      "'@/components/galaxie/galaxie-match-card-336b2dbc'",
+    );
   });
 });
 

@@ -10,6 +10,7 @@ import {
   normalizePolicy,
   policyAllows,
   policyChangeIssues,
+  POLICY_ISSUE_CODES,
   galaxieVerificationUnavailable,
   resolvePolicy,
   strictestOf,
@@ -229,7 +230,7 @@ describe('verificação de idade da Galaxie por país (#1857)', () => {
     const on = { ...INITIAL_COUNTRY_POLICIES.US!, galaxieAgeVerification: true };
     expect(completePolicy(on).galaxieAgeVerification).toBe(true);
     expect(validatePolicy({ ...on, galaxieAgeVerification: 'sim' as unknown as boolean })).toEqual([
-      { path: 'galaxieAgeVerification', message: 'sim ou não' },
+      { path: 'galaxieAgeVerification', message: 'sim ou não', code: 'boolean' },
     ]);
     expect(normalizePolicy(on).galaxieAgeVerification).toBe(true);
   });
@@ -375,6 +376,31 @@ describe('mudança de ficha pela Galaxie', () => {
     expect(policyChangeIssues(BR, next, { allowLowerWriteAge: true }).map((i) => i.path)).toContain(
       'minAgeParticipate',
     );
+  });
+
+  it('todo problema da ficha traz o código e os parâmetros que a tela traduz (#2571)', () => {
+    const bad = {
+      ...structuredClone(BR),
+      minAgeParticipate: 12,
+      currency: 'real',
+      timeZone: 'Lua/Base',
+      languages: ['de'],
+      entity: 'sa',
+      dateFormat: 'x',
+      adsToMinors: 'no',
+      laws: [1],
+      ageAssuranceMin: { social: 'face', restrictedContent: 'self' },
+      marketingConsent: { email: 'talvez', push: 'opt_in', sms: 'opt_in' },
+    } as unknown as CountryPolicy;
+    const issues = [...validatePolicy(bad), ...policyChangeIssues(BR, { ...BR, minAgeWrite: 16 })];
+    expect(issues.length).toBeGreaterThan(8);
+    for (const i of issues) expect(POLICY_ISSUE_CODES, i.path).toContain(i.code);
+    expect(issues.find((i) => i.path === 'minAgeParticipate')).toMatchObject({
+      code: 'int_range',
+      params: { min: 13, max: 21 },
+    });
+    expect(issues.find((i) => i.code === 'lower_write_age')).toMatchObject({ params: { floor: 18 } });
+    expect(issues.find((i) => i.path === 'languages')?.params?.options).toContain('pt-BR');
   });
 
   it('recusa moeda, fuso, idioma e retenção inválidos', () => {

@@ -26,7 +26,17 @@ export async function sendInvite(userId: string): Promise<InviteResult> {
     name: string;
     access_expires_at: Date | null;
     locale: string | null;
-  }>('select email, name, access_expires_at, locale from "user" where id = $1', [userId]);
+    country: string | null;
+  }>(
+    // país da organização da marca da pessoa (cliente): a validade sai no fuso dele (#2151). O tenant_id do
+    // Better Auth é texto e o id do tenant é uuid: compara como texto
+    `select u.email, u.name, u.access_expires_at, u.locale, o.country
+       from "user" u
+       left join api.tenant t on t.id::text = u.tenant_id::text
+       left join billing.organization o on o.id = t.organization_id
+      where u.id = $1`,
+    [userId],
+  );
   const user = rows[0];
   if (!user) throw new Error('Usuário não encontrado.');
   const url = loginUrl();
@@ -38,6 +48,7 @@ export async function sendInvite(userId: string): Promise<InviteResult> {
     accessExpiresAt: user.access_expires_at,
     // O convite sai no idioma escolhido para a pessoa (no convite ou depois, por ela mesma).
     locale: isLocale(user.locale) ? user.locale : DEFAULT_LOCALE,
+    country: user.country,
   });
   await pool.query('insert into invite (user_id, kind, delivered, error) values ($1, $2, $3, $4)', [
     userId,
