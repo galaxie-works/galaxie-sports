@@ -28,6 +28,13 @@ describe.each(namespaces)('dicionário %s', (_name, messages) => {
     expect([...leaves(messages[locale]).keys()].sort()).toEqual([...base.keys()].sort());
   });
 
+  it.each(LOCALES)('%s não marca gênero com parênteses, como "convidado(a)" (#2224)', (locale) => {
+    const marked = [...leaves(messages[locale])]
+      .filter(([, text]) => /\p{L}\((?:a|as|o|os)\)/u.test(text))
+      .map(([k]) => k);
+    expect(marked).toEqual([]);
+  });
+
   it.each(LOCALES)('%s não tem texto vazio', (locale) => {
     const empty = [...leaves(messages[locale])].filter(([, text]) => !text.trim()).map(([k]) => k);
     expect(empty).toEqual([]);

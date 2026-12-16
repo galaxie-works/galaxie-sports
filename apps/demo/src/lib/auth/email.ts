@@ -13,6 +13,7 @@ import nodemailer, { type Transporter } from 'nodemailer';
 
 import type { Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/dictionary';
+import { emailLongDate } from '@/lib/i18n/email-date';
 import { fill } from '@/lib/i18n/text';
 
 /**
@@ -73,6 +74,8 @@ export type AccessEmail =
       accessExpiresAt: Date | null;
       /** Idioma de quem recebe. */
       locale: Locale;
+      /** País da organização da pessoa (fuso da data de validade); null = o do idioma (#2151). */
+      country?: string | null;
     }
   | {
       kind: 'otp';
@@ -99,13 +102,6 @@ export type AccessEmailKind = AccessEmail['kind'];
 
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
-/** Data longa no idioma de quem recebe, no fuso do mercado (o e-mail não sabe o fuso da pessoa). */
-const longDate = (locale: Locale, date: Date) =>
-  new Intl.DateTimeFormat(locale, {
-    dateStyle: 'long',
-    timeZone: locale === 'es-AR' ? 'America/Argentina/Buenos_Aires' : 'America/Sao_Paulo',
-  }).format(date);
 
 const firstName = (name: string) => name.split(/\s+/)[0] || name;
 
@@ -137,7 +133,7 @@ function renderInvite(mail: Extract<AccessEmail, { kind: 'invite' }>) {
   const greeting = greetingOf(mail);
   const { subject, intro, how, action, ignore } = t.invite;
   const validity = mail.accessExpiresAt
-    ? fill(t.invite.validUntil, { date: longDate(mail.locale, mail.accessExpiresAt) })
+    ? fill(t.invite.validUntil, { date: emailLongDate(mail.locale, mail.country, mail.accessExpiresAt) })
     : t.invite.noExpiry;
   const text = `${greeting}\n\n${intro}\n\n${how}\n\n${action}: ${mail.url}\n\n${validity} ${ignore}\n\n${t.signature}`;
   const html = frame(

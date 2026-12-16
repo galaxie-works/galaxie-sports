@@ -302,6 +302,7 @@ pnpm --filter @galaxie/ingestor assets:mirror --descobrir-raw
 | — | [On-call](docs/runbooks/on-call.md) | Recebi um push: o primeiro passo de cada alerta grave |
 | — | [Postmortems](docs/postmortems/README.md) | Incidentes de produção, sem culpados, com linha do tempo e ações |
 | — | [Exercício de DR](docs/runbooks/exercicio-dr.md) | Backup → ensaio → restauração, com o registro do último exercício |
+| — | [Disco da VPS](docs/runbooks/disco-da-vps.md) | O que ocupa o disco da VPS e como liberar sem perder backup |
 | — | [Testes de carga](tests/load/README.md) | Cenários k6, metas p95 e modelo de relatório |
 | — | [QA de ponta a ponta e visual](docs/qa/README.md) | Playwright no navegador, comparação visual, smoke pós-deploy e os cenários mínimos para vender |
 
