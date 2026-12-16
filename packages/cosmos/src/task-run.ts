@@ -215,7 +215,7 @@ async function runTask<T>(
     } catch (err) {
       // tempo esgotado pode ter sido cobrado: entra pela estimativa, para o extrato e o teto do dia (#2066)
       if (mayHaveBeenBilled(err)) {
-        const e = estimatedFailedUsage(req);
+        const e = estimatedFailedUsage(req, attachmentTokens(input.attachments));
         usage.inputTokens += e.inputTokens;
         usage.outputTokens += e.outputTokens;
         usage.estimated = true;
