@@ -1383,6 +1383,8 @@ export const SETTINGS: readonly SettingDef[] = [
     demo: 'refresh',
   }),
   panelSecret('QUALITY_API_KEY', 'credentials', ['ingestor'], SECRET_FORMATS.token),
+  // curador semântico (#59): token fine-grained do GitHub para abrir o PR em rascunho; vale na próxima execução do job
+  panelSecret('CURATOR_GITHUB_TOKEN', 'credentials', ['agents'], SECRET_FORMATS.token),
   panelSecret('S3_SECRET_KEY', 'credentials', ['ingestor', 'demo'], SECRET_FORMATS.plain, 'next-run', {
     demo: 'refresh',
   }),
