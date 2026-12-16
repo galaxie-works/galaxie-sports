@@ -202,7 +202,11 @@ function Calendar({ weekends, t, f }: { weekends: RaceWeekend[]; t: Dictionary; 
 /** Lendas da F1 (`GET /v1/sports/formula-1/legends`); sem a API, o hub segue sem o carrossel. */
 async function F1Legends() {
   const { locale } = await getI18n();
-  const legends = await getRaceLegends(locale).catch(() => []);
+  const legends = await getRaceLegends(locale).catch((err: unknown) => {
+    // sem a API, o hub segue sem o carrossel, mas a falha fica no log (#2164)
+    console.error('[race-hub] lendas da F1 falharam', err);
+    return [];
+  });
   return <LegendsCarousel legends={legends} api={raceLegendsRequest(locale)} />;
 }
 

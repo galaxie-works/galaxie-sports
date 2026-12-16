@@ -4,7 +4,7 @@
  * Ações do painel de usuários. Cada uma revalida a sessão de admin no servidor (o proxy é só a primeira
  * barreira) e chama a API do Better Auth com os headers do admin, para o plugin conferir a permissão.
  */
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 import { headers } from 'next/headers';
 
 import { requireAdmin } from '@/lib/auth/admin';
@@ -137,7 +137,7 @@ export async function inviteUser(input: InviteInput): Promise<ActionResult> {
     });
     const userId = created.user.id;
     const sent = await sendInvite(userId);
-    revalidatePath('/settings/users');
+    revalidateRoute('/settings/users');
     return { ok: true, userId, ...sent };
   } catch (err) {
     return { ok: false, error: await message(err) };
@@ -162,8 +162,8 @@ export async function updateProfile(userId: string, input: ProfileInput): Promis
         },
       },
     });
-    revalidatePath(`/settings/users/${userId}`);
-    revalidatePath('/settings/users');
+    revalidateRoute(`/settings/users/${userId}`);
+    revalidateRoute('/settings/users');
     return { ok: true };
   } catch (err) {
     return { ok: false, error: await message(err) };
@@ -205,8 +205,8 @@ export async function updateAccess(
         },
       },
     });
-    revalidatePath(`/settings/users/${userId}`);
-    revalidatePath('/settings/users');
+    revalidateRoute(`/settings/users/${userId}`);
+    revalidateRoute('/settings/users');
     return { ok: true };
   } catch (err) {
     return { ok: false, error: await message(err) };
@@ -219,8 +219,8 @@ export async function resendInvite(userId: string): Promise<ActionResult> {
   if (!rows[0]) return fail('notFound');
   try {
     const sent = await sendInvite(userId);
-    revalidatePath(`/settings/users/${userId}`);
-    revalidatePath('/settings/users');
+    revalidateRoute(`/settings/users/${userId}`);
+    revalidateRoute('/settings/users');
     return { ok: true, ...sent };
   } catch (err) {
     return { ok: false, error: await message(err) };
@@ -234,8 +234,8 @@ export async function setDisabled(userId: string, disabled: boolean): Promise<Ac
     const h = await headers();
     if (disabled) await auth.api.banUser({ headers: h, body: { userId, banReason: 'panel_disabled' } });
     else await auth.api.unbanUser({ headers: h, body: { userId } });
-    revalidatePath(`/settings/users/${userId}`);
-    revalidatePath('/settings/users');
+    revalidateRoute(`/settings/users/${userId}`);
+    revalidateRoute('/settings/users');
     return { ok: true };
   } catch (err) {
     return { ok: false, error: await message(err) };
@@ -254,7 +254,7 @@ export async function revokeSession(userId: string, sessionId: string): Promise<
     const target = sessions.find((s) => s.id === sessionId);
     if (!target) return fail('sessionNotFound');
     await auth.api.revokeUserSession({ headers: h, body: { sessionToken: target.token } });
-    revalidatePath(`/settings/users/${userId}`);
+    revalidateRoute(`/settings/users/${userId}`);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: await message(err) };
@@ -270,7 +270,7 @@ export async function unlockOtpSignIn(userId: string): Promise<ActionResult> {
   const { rows } = await pool.query<{ email: string }>('select email from "user" where id = $1', [userId]);
   if (!rows[0]) return fail('notFound');
   await clearOtpFailures(rows[0].email.toLowerCase());
-  revalidatePath(`/settings/users/${userId}`);
+  revalidateRoute(`/settings/users/${userId}`);
   return { ok: true };
 }
 
@@ -278,7 +278,7 @@ export async function revokeAllSessions(userId: string): Promise<ActionResult> {
   await requireAdmin();
   try {
     await auth.api.revokeUserSessions({ headers: await headers(), body: { userId } });
-    revalidatePath(`/settings/users/${userId}`);
+    revalidateRoute(`/settings/users/${userId}`);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: await message(err) };
@@ -295,7 +295,7 @@ export async function removeUser(userId: string): Promise<ActionResult> {
     await auth.api.removeUser({ headers: await headers(), body: { userId } });
     await pool.query('delete from activity where user_id = $1', [userId]);
     await pool.query('delete from invite where user_id = $1', [userId]);
-    revalidatePath('/settings/users');
+    revalidateRoute('/settings/users');
     return { ok: true };
   } catch (err) {
     return { ok: false, error: await message(err) };

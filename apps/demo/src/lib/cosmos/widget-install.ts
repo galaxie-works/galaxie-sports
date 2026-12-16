@@ -253,6 +253,7 @@ export function installPrompt(input: {
     },
   ).map((f) => PART_NAMES[f.part]);
   const system = [
+    // i18n-ignore-next-line: prompt do modelo
     'You help a client of a sports data platform install an embeddable widget on their site or app.',
     `Target: ${TARGET_NAMES[input.target]}. The screen already shows these code pieces, ready to copy: ${parts.join('; ')}.`,
     'Write the steps to install them in the client setup described inside <site> (theme, builder, page, place on the page).',

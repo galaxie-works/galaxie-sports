@@ -159,7 +159,8 @@ export class PgQuotaGovernor implements QuotaGovernor {
       // novo: assim day_utc é sempre o dia do sent_at, e as buscas por janela só olham os dias que ela cruza.
       const nowMs = this.now().getTime();
       if (utcDayString(new Date(nowMs)) !== day) return { waitMs: 0 };
-      // provider/api/dia usam o índice quota_ledger_day_idx (só pelo hash seria seq scan sob o lock)
+      // o índice parcial quota_ledger_pending_idx (#2022) acha a reserva aberta pelo hash; o 'pending' vai literal no SQL,
+      // não como parâmetro, para o plano genérico do prepared statement também poder usar o índice parcial
       const staleBefore = nowMs - IN_FLIGHT_STALE_MS;
       const [inFlight] = await tx
         .select({ id: quotaLedger.id })
@@ -170,7 +171,7 @@ export class PgQuotaGovernor implements QuotaGovernor {
             eq(quotaLedger.api, req.api),
             inArray(quotaLedger.dayUtc, utcDaysBetween(staleBefore, nowMs)),
             eq(quotaLedger.requestHash, req.requestHash),
-            eq(quotaLedger.outcome, 'pending'),
+            sql`${quotaLedger.outcome} = 'pending'`,
             gte(quotaLedger.sentAt, new Date(staleBefore)),
           ),
         )
@@ -318,7 +319,8 @@ export class PgQuotaGovernor implements QuotaGovernor {
       await this.writeSnapshot(tx, api, dayUtc, {
         providerUsed: Math.max(baseline, providerUsed),
         providerLimit,
-        plan: plan ?? null,
+        // sem plano na leitura, mantém o que já estava gravado
+        ...(plan ? { plan } : {}),
         capturedAt: this.now(),
       });
     });

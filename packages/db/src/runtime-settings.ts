@@ -131,9 +131,17 @@ export async function reportRuntimeEnv(
   });
 }
 
-/** Sinal de vida: atualiza `reported_at` do relatório do serviço sem reescrever os valores. */
-export async function touchRuntimeEnv(db: Pick<Database, 'update'>, service: string): Promise<void> {
-  await db.update(runtimeEnv).set({ reportedAt: new Date() }).where(eq(runtimeEnv.service, service));
+/**
+ * Sinal de vida: atualiza `reported_at` do relatório do serviço sem reescrever os valores. Devolve quantas linhas
+ * tocou: zero quer dizer que o relatório sumiu (ex.: espelho prod → dev apaga a tabela) e precisa ser reescrito.
+ */
+export async function touchRuntimeEnv(db: Pick<Database, 'update'>, service: string): Promise<number> {
+  const rows = await db
+    .update(runtimeEnv)
+    .set({ reportedAt: new Date() })
+    .where(eq(runtimeEnv.service, service))
+    .returning({ key: runtimeEnv.key });
+  return rows.length;
 }
 
 /** Pedidos pendentes há mais que isto expiram (o scheduler do perfil estava fora do ar). */

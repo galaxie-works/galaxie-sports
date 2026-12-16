@@ -6,7 +6,7 @@
  * `@galaxie/engage`.
  */
 import { SCREEN_KINDS, screen, screenNotice, type ScreenKind, type ScreenResult } from '@galaxie/engage';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { ModerationListError, compiledBaseLists, saveBaseList } from '@/lib/engage/moderation-lists';
@@ -41,7 +41,7 @@ export async function saveModerationListAction(input: {
       reason: typeof input?.reason === 'string' ? input.reason : null,
       actor: `galaxie:${me.id}`,
     });
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true, version: r.version, count: r.count };
   } catch (err) {
     if (err instanceof ModerationListError) return { ok: false, error: t[err.code] };

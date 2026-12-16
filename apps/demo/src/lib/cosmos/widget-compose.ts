@@ -134,11 +134,13 @@ export function composePrompt(input: {
 }): { system: string; message: string } {
   const max = input.mode === 'page' ? COMPOSE_MAX_WIDGETS : 1;
   const system = [
+    // i18n-ignore-next-line: prompt do modelo
     'You configure embeddable sports widgets for a client of a sports data platform.',
     input.mode === 'page'
       ? `The client describes a page of their site. Suggest between 2 and ${max} widgets that fit that page, most useful first.`
       : 'The client describes one widget. Return exactly 1 widget.',
     'Use only the widget kinds, entity types, sports and option keys listed below. Never invent ids: for the entity,',
+    // i18n-ignore-next-line: prompt do modelo
     'give a short search term (the competition, team, match "Team A x Team B" or person name as fans write it).',
     'Leave out anything the client did not ask for; the defaults apply.',
     '',

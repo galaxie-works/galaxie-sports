@@ -195,6 +195,16 @@ export const assetCredit = core.table('asset_credit', {
   retrievedAt: timestamp('retrieved_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Índice parcial de uma coluna que aponta para o acervo (#2026): soltar o vínculo de um ativo perdido
+ * (`update ... where <coluna> = id`) e apagar um ativo (a FK confere quem aponta) varriam a tabela inteira.
+ */
+function assetRefIndex(name: string, column: AnyPgColumn) {
+  return index(name)
+    .on(column)
+    .where(sql`${column} is not null`);
+}
+
 export const country = core.table('country', {
   /** ISO 3166-1 alpha-2, com extensões da api-sports (ex.: GB-ENG); "WORLD" para competições internacionais. */
   code: text('code').primaryKey(),
@@ -235,6 +245,8 @@ export const competition = core.table(
   (t) => [
     uniqueIndex('competition_sport_slug_uq').on(t.sport, t.slug),
     index('competition_tier_idx').on(t.tier),
+    assetRefIndex('competition_logo_asset_idx', t.logoAssetId),
+    assetRefIndex('competition_custom_logo_asset_idx', t.customLogoAssetId),
   ],
 );
 
@@ -295,27 +307,31 @@ export interface VenueCuration {
   matched_by: 'provider_id' | 'name';
 }
 
-export const venue = core.table('venue', {
-  id: pkUuidV7(),
-  /** Nome como o fornecedor manda (pode estar desatualizado após venda de naming rights). */
-  name: text('name').notNull(),
-  city: text('city'),
-  countryCode: text('country_code').references(() => country.code),
-  capacity: integer('capacity'),
-  surface: text('surface'),
-  imageAssetId: uuid('image_asset_id').references(() => asset.id),
-  /**
-   * Data do jogo (início) em que `name` foi visto. O bloco `venue` de `/teams` não tem data e
-   * fica para trás após uma troca de nome; o nome do jogo mais recente vence (null = só `/teams`).
-   */
-  nameSeenAt: timestamp('name_seen_at', { withTimezone: true }),
-  /** Nome curado da base semântica; null = sem curadoria (vale o do fornecedor). */
-  curated: jsonb('curated').$type<VenueCuration>(),
-  /** Nomes anteriores derivados dos jogos do fornecedor (`pnpm --filter @galaxie/ingestor names:derive`). */
-  providerFormerNames: jsonb('provider_former_names').$type<ProviderFormerName[]>(),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const venue = core.table(
+  'venue',
+  {
+    id: pkUuidV7(),
+    /** Nome como o fornecedor manda (pode estar desatualizado após venda de naming rights). */
+    name: text('name').notNull(),
+    city: text('city'),
+    countryCode: text('country_code').references(() => country.code),
+    capacity: integer('capacity'),
+    surface: text('surface'),
+    imageAssetId: uuid('image_asset_id').references(() => asset.id),
+    /**
+     * Data do jogo (início) em que `name` foi visto. O bloco `venue` de `/teams` não tem data e
+     * fica para trás após uma troca de nome; o nome do jogo mais recente vence (null = só `/teams`).
+     */
+    nameSeenAt: timestamp('name_seen_at', { withTimezone: true }),
+    /** Nome curado da base semântica; null = sem curadoria (vale o do fornecedor). */
+    curated: jsonb('curated').$type<VenueCuration>(),
+    /** Nomes anteriores derivados dos jogos do fornecedor (`pnpm --filter @galaxie/ingestor names:derive`). */
+    providerFormerNames: jsonb('provider_former_names').$type<ProviderFormerName[]>(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [assetRefIndex('venue_image_asset_idx', t.imageAssetId)],
+);
 
 /**
  * Nome anterior derivado do histórico de jogos do fornecedor: cada jogo grava o nome do estádio/time
@@ -444,6 +460,8 @@ export const participant = core.table(
   (t) => [
     index('participant_sport_country_idx').on(t.sport, t.countryCode),
     index('participant_name_idx').on(t.name),
+    assetRefIndex('participant_logo_asset_idx', t.logoAssetId),
+    assetRefIndex('participant_custom_logo_asset_idx', t.customLogoAssetId),
   ],
 );
 
@@ -502,6 +520,7 @@ export const person = core.table(
       'gin',
       sql`(coalesce(${t.name}, '') || ' ' || coalesce(${t.firstName}, '') || ' ' || coalesce(${t.lastName}, '')) gin_trgm_ops`,
     ),
+    assetRefIndex('person_photo_asset_idx', t.photoAssetId),
   ],
 );
 
