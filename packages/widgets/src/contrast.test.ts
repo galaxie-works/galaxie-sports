@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_THEMES, themeToCssVars } from './core/model.js';
+import { DEFAULT_THEMES, themeToCssVars, warnColorFor } from './core/model.js';
 
 /** Contraste WCAG entre duas cores hex (#rrggbb). */
 function contrast(a: string, b: string): number {
@@ -24,4 +24,17 @@ describe('cores de estado dos widgets com contraste AA (#2190)', () => {
       expect(contrast(vars['--gs-warn']!, theme.surface)).toBeGreaterThanOrEqual(4.5);
     });
   }
+
+  it('transferência de saída: texto branco sobre a cor da derrota', () => {
+    expect(contrast('#ffffff', themeToCssVars(DEFAULT_THEMES.dark)['--gs-loss']!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
+  it('tema customizado com cartão acinzentado: o aviso escurece até passar de 4,5:1', () => {
+    for (const surface of ['#e5e7eb', '#d1d5db']) {
+      const warn = warnColorFor('#f3f4f6', surface);
+      expect(contrast(warn, surface)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

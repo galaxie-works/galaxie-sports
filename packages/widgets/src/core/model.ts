@@ -1826,6 +1826,32 @@ function hexAlpha(color: string): number {
   return parseInt(a, 16) / 255;
 }
 
+/** Luminância relativa WCAG de um hex; null quando não é hex. */
+function luminanceOf(color: string): number | null {
+  const rgb = parseHex(color);
+  if (!rgb) return null;
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const contrastOf = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+/**
+ * Cor do aviso (#2190): a 1ª da lista com 4,5:1 sobre o fundo e o cartão do tema, escolhida pela luminância (cartão
+ * claro → tons escuros; escuro → claros). Nenhuma chega lá (tema com cartão no meio-termo): a de maior contraste.
+ */
+export function warnColorFor(background: string, surface: string): string {
+  const under = [luminanceOf(background), luminanceOf(surface)].filter((l): l is number => l !== null);
+  if (!under.length) return '#b45309';
+  const light = under.reduce((a, b) => a + b, 0) / under.length > 0.18;
+  const options = light ? ['#b45309', '#92400e', '#78350f'] : ['#f59e0b', '#fbbf24', '#fde68a'];
+  const worst = (c: string) => Math.min(...under.map((l) => contrastOf(luminanceOf(c)!, l)));
+  return options.find((c) => worst(c) >= 4.5) ?? options.reduce((a, b) => (worst(b) > worst(a) ? b : a));
+}
+
 /**
  * Texto legível sobre a cor primária (luminância relativa WCAG). Primária com transparência
  * (`#rrggbbaa`) é misturada sobre `backdrop` (o fundo do widget) antes do cálculo.
@@ -1859,8 +1885,9 @@ export function themeToCssVars(theme: WidgetTheme): GsCssVars {
     '--gs-muted-foreground': theme.mutedForeground,
     '--gs-border': theme.border,
     '--gs-live': theme.mode === 'dark' ? '#ff6b6b' : '#e5383b',
-    // cores de estado com contraste AA (#2190): aviso como texto sobre o fundo; vitória e derrota como fundo de texto branco
-    '--gs-warn': theme.mode === 'dark' ? '#f59e0b' : '#b45309',
+    // cores de estado com contraste AA (#2190): aviso como texto sobre o fundo e o cartão do tema; vitória e derrota como
+    // fundo de texto branco
+    '--gs-warn': warnColorFor(theme.background, theme.surface),
     '--gs-win': '#15803d',
     '--gs-loss': '#c62828',
     '--gs-radius': `${radius}px`,
@@ -2147,7 +2174,7 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-kv{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--gs-border);font-size:.85em}
 .gs-kv:first-child{border-top:0}.gs-kv>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 .gs-transfer-dir{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:6px;font-size:.8em;font-weight:800;color:#fff;background:var(--gs-win)}
-.gs-transfer-dir[data-dir=out]{background:var(--gs-live)}
+.gs-transfer-dir[data-dir=out]{background:var(--gs-loss)}
 .gs-bracket{display:flex;align-items:stretch;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 calc(var(--gs-pad)*-1);padding:0 var(--gs-pad) 4px;-webkit-overflow-scrolling:touch}
 .gs-bracket-round{display:flex;flex-direction:column;gap:6px;flex:0 0 min(210px,82%);min-width:0;scroll-snap-align:start}
 .gs-bracket-ties{display:flex;flex-direction:column;justify-content:space-around;gap:8px;flex:1;margin:0;padding:0;list-style:none}
