@@ -10,11 +10,14 @@ name: Trem de merge
 # Todo disparo exige a chave de disparo (input chave igual ao secret DEPLOY_DISPATCH_KEY do ambiente producao, o mesmo
 # do deploy privilegiado): o trem mergeia PRs na main, e o merge leva ao deploy automático. Sem ela, quem só consegue
 # disparar workflow (o token do Grafana, #2228) mergearia qualquer PR aberto com CI verde, inclusive de fork. A chave
-# nunca vai em env: nem em if: (o runner imprime o env: de cada passo no log público); o job a lê do evento e mascara.
+# nunca vai em env: nem em if: (o runner imprime o env: de cada passo no log público); o job a lê do evento, recusa
+# formato fora de [A-Za-z0-9_-]{16,} sem ecoar e só então mascara.
 #
-# Precisa do secret MERGE_TRAIN_TOKEN (token fino só deste repositório: Contents e Pull requests em escrita, Checks e
-# Actions em leitura). Com o GITHUB_TOKEN o update-branch e o merge não disparariam o CI nem o deploy (o GitHub não
-# dispara workflow por evento desse token).
+# Precisa do secret MERGE_TRAIN_TOKEN do ambiente producao (token fino só deste repositório: Contents e Pull requests em
+# escrita, Checks e Actions em leitura). Com o GITHUB_TOKEN o update-branch e o merge não disparariam o CI nem o deploy
+# (o GitHub não dispara workflow por evento desse token). O token e a chave ficam no ambiente, e não no repositório,
+# porque o workflow_dispatch roda o arquivo do --ref escolhido: um branch antigo, sem a chave, teria o token à mão. O
+# ambiente producao só aceita a main, então os dois jobs daqui só rodam com este arquivo, da main.
 on:
   workflow_dispatch:
     inputs:
@@ -38,8 +41,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # O secret da chave mora no ambiente producao (restrito à main), então a conferência roda num job só dela, sem os
-  # outros segredos do ambiente chegarem ao trem.
+  # A chave e o token do trem moram no ambiente producao (restrito à main). A conferência fica num job só dela, com o
+  # aviso por push quando falha: disparo do trem sem a chave certa é o sinal de token vazado.
   chave:
     name: chave de disparo
     runs-on: ubuntu-latest
@@ -51,6 +54,12 @@ jobs:
           DISPATCH_KEY: ${{ secrets.DEPLOY_DISPATCH_KEY }}
         run: |
           chave=$(jq -r '.inputs.chave // ""' "$GITHUB_EVENT_PATH")
+          # formato antes do add-mask: quebra de linha injetaria comando de workflow, e texto curto mascararia pedaços
+          # do log. Fora do formato, recusa sem ecoar o valor
+          if [ -n "$chave" ] && ! [[ "$chave" =~ ^[A-Za-z0-9_-]{16,}$ ]]; then
+            echo "::error::chave de disparo em formato inválido, nada mergeado"
+            exit 1
+          fi
           [ -z "$chave" ] || echo "::add-mask::$chave"
           if [ -z "$DISPATCH_KEY" ]; then
             echo "::error::o trem exige a chave de disparo, e o secret DEPLOY_DISPATCH_KEY do ambiente producao não existe: nada mergeado"
@@ -62,10 +71,33 @@ jobs:
           fi
           echo "chave de disparo conferida"
 
+      # mesmo tópico do aviso de deploy (secrets ALERT_NTFY_URL e, opcional, ALERT_NTFY_TOKEN do ambiente producao)
+      - name: Aviso por push
+        if: failure()
+        env:
+          NTFY_URL: ${{ secrets.ALERT_NTFY_URL }}
+          NTFY_TOKEN: ${{ secrets.ALERT_NTFY_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$NTFY_URL" ]; then
+            echo "::notice::sem o secret ALERT_NTFY_URL no ambiente producao: aviso só pelo e-mail do GitHub"
+            exit 0
+          fi
+          auth=()
+          [ -z "$NTFY_TOKEN" ] || auth=(-H "Authorization: Bearer $NTFY_TOKEN")
+          curl -fsS -m 15 "${auth[@]}" \
+            -H "Title: Galaxie Sports: trem de merge recusado (chave de disparo) [trem]" \
+            -H 'Priority: high' -H 'Tags: lock' -H "Click: $RUN_URL" \
+            --data-binary "Disparo do trem de merge sem a chave de disparo certa. Nenhum PR foi mergeado. Se ninguém da equipe disparou, o token que dispara workflows pode ter vazado: troque o token e a chave.
+          $RUN_URL" "${NTFY_URL%/}" >/dev/null ||
+            echo "::warning::push do aviso do trem não saiu"
+
   train:
     name: merge ${{ inputs.prs }}
     needs: chave
     runs-on: ubuntu-latest
+    # o MERGE_TRAIN_TOKEN é do ambiente producao, que só aceita a main (ver o cabeçalho)
+    environment: producao
     # 7 PRs levam ~1 h (CI de cada um de novo depois do update-branch)
     timeout-minutes: 240
     steps:
@@ -78,7 +110,7 @@ jobs:
           TOKEN: ${{ secrets.MERGE_TRAIN_TOKEN }}
         run: |
           if [ -z "$TOKEN" ]; then
-            echo "::error::secret MERGE_TRAIN_TOKEN não configurado (docs/runbooks/deploy-pelo-github.md, passo a passo)"
+            echo "::error::secret MERGE_TRAIN_TOKEN do ambiente producao não configurado (docs/runbooks/deploy-pelo-github.md, passo a passo)"
             exit 1
           fi
 

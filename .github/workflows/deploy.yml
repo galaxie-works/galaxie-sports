@@ -15,9 +15,11 @@ name: Deploy
 #
 # Disparo privilegiado (sha informado, force=1 ou skip_ci_check=1) exige a chave de disparo: o input chave igual ao
 # secret DEPLOY_DISPATCH_KEY do ambiente producao. Sem a chave certa (ou sem o secret), o job deploy falha antes de
-# tocar a VPS. Quem só consegue disparar workflow (o token do Grafana, #2228) publica no máximo o head verde da main.
+# tocar a VPS. Quem só consegue disparar workflow (o token do Grafana, #2228) ainda faz o disparo comum: publica o head
+# verde da main (inclusive por cima de uma volta de versão proposital, se o head não for o SHA no ar) e o project=obs
+# da main, que o automático não publica. Chave em todo disparo manual é decisão do dono (runbook › Chave de disparo).
 # A chave nunca vai em env: nem em if:, porque o runner imprime o env: de cada passo no log público; o passo a lê do
-# evento e mascara.
+# evento, recusa formato fora de [A-Za-z0-9_-]{16,} sem ecoar e só então mascara.
 #
 # O deploy não espera jogo ao vivo (a trava de 28/10/2026 saiu em 02/11/2026: com merges em sequência, cada commit
 # novo reiniciava a espera e nada publicava). O smoke roda num candidato antes da troca, e a API, os webhooks e a demo
@@ -199,6 +201,7 @@ jobs:
           FORCE: ${{ inputs.force }}
           SKIP_CI: ${{ inputs.skip_ci_check }}
           DISPATCH_KEY: ${{ secrets.DEPLOY_DISPATCH_KEY }}
+        id: chave
         run: |
           [ "$EVENT" = workflow_dispatch ] || exit 0
           # qualquer valor que não seja um "não" explícito conta como pedido (na dúvida, pede a chave)
@@ -212,6 +215,12 @@ jobs:
             exit 0
           fi
           chave=$(jq -r '.inputs.chave // ""' "$GITHUB_EVENT_PATH")
+          # formato antes do add-mask: quebra de linha injetaria comando de workflow, e texto curto mascararia pedaços
+          # do log. Fora do formato, recusa sem ecoar o valor
+          if [ -n "$chave" ] && ! [[ "$chave" =~ ^[A-Za-z0-9_-]{16,}$ ]]; then
+            echo "::error::disparo privilegiado (${why[*]}): chave de disparo em formato inválido, nada publicado"
+            exit 1
+          fi
           [ -z "$chave" ] || echo "::add-mask::$chave"
           if [ -z "$DISPATCH_KEY" ]; then
             echo "::error::disparo privilegiado (${why[*]}) exige a chave, e o secret DEPLOY_DISPATCH_KEY do ambiente producao não existe: nada publicado"
@@ -342,6 +351,8 @@ jobs:
           NTFY_TOKEN: ${{ secrets.ALERT_NTFY_TOKEN }}
           STATUS: ${{ job.status }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # recusa da chave de disparo: nada tocou a VPS, e o aviso é outro (possível token vazado)
+          KEY_FAIL: ${{ steps.chave.outcome == 'failure' && '1' || '' }}
         run: |
           if [ -z "$NTFY_URL" ]; then
             echo "::notice::sem o secret ALERT_NTFY_URL no ambiente producao: aviso só pelo e-mail do GitHub"
@@ -349,6 +360,15 @@ jobs:
           fi
           auth=()
           [ -z "$NTFY_TOKEN" ] || auth=(-H "Authorization: Bearer $NTFY_TOKEN")
+          if [ -n "$KEY_FAIL" ]; then
+            curl -fsS -m 15 "${auth[@]}" \
+              -H "Title: Galaxie Sports: deploy privilegiado recusado (chave de disparo) [deploy]" \
+              -H 'Priority: high' -H 'Tags: lock' -H "Click: $RUN_URL" \
+              --data-binary "Disparo do deploy com sha, force ou skip_ci_check sem a chave de disparo certa. Nada foi publicado e a VPS não foi tocada. Se ninguém da equipe disparou, o token que dispara workflows pode ter vazado: troque o token e a chave.
+          $RUN_URL" "${NTFY_URL%/}" >/dev/null ||
+              echo "::warning::push do aviso de deploy não saiu"
+            exit 0
+          fi
           last=$(grep -E '^(FAIL|WARN)' "$RUNNER_TEMP/deploy.log" 2>/dev/null | tail -n 3 || true)
           curl -fsS -m 15 "${auth[@]}" \
             -H "Title: Galaxie Sports: deploy ${SHA:0:7} parou ($STATUS) [deploy]" \

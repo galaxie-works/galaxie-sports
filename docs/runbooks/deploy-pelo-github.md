@@ -296,7 +296,8 @@ contêiner das docs.
 Quem consegue disparar workflow neste repositório consegue disparar o Deploy e o Trem de merge. Isso inclui o token do
 Grafana (`ALERT_GITHUB_TOKEN`, Actions em escrita, para abrir as issues de alerta), que é da mesma conta que dispara
 todo o resto: filtrar por `github.actor` não separa um do outro, e revisor obrigatório no ambiente `producao` travaria o
-deploy automático (#2228). Por isso os disparos que fazem mais do que "publicar o head verde da `main`" pedem uma chave:
+deploy automático (#2228). Por isso os disparos que escolhem o que publicar, publicam de novo ou pulam o CI pedem uma
+chave:
 
 | Workflow | Pede a chave | Não pede |
 |---|---|---|
@@ -308,14 +309,27 @@ deploy automático (#2228). Por isso os disparos que fazem mais do que "publicar
 - **Uso:** `-f chave="$(cat <arquivo da chave>)"` no `gh workflow run`, para a chave não ficar no histórico do shell.
   Exemplos: `gh workflow run deploy.yml -f sha=<sha> -f force=1 -f chave="$(cat <arquivo da chave>)"` e
   `gh workflow run merge-train.yml -f prs="301 302" -f chave="$(cat <arquivo da chave>)"`.
+- **Formato:** só letras, números, `_` e `-`, com 16 caracteres ou mais (`^[A-Za-z0-9_-]{16,}$`). Fora disso o job
+  recusa sem ecoar o valor, antes do `::add-mask::`: uma quebra de linha injetaria comando de workflow, e um texto
+  curto mascararia pedaços do log.
 - **Sem a chave, ou errada:** o job falha (`::error::… exige a chave de disparo`) antes de tocar a VPS ou de mergear
-  qualquer PR. No Deploy, a falha manda o aviso por push de sempre ("deploy parou"): disparo privilegiado sem chave que
-  ninguém da equipe fez é sinal de token vazado.
+  qualquer PR, e manda um push próprio ("deploy privilegiado recusado" ou "trem de merge recusado", diferente do
+  "deploy parou"): disparo sem chave que ninguém da equipe fez é sinal de token vazado.
 - **Sem o secret:** todo disparo privilegiado falha (fail closed), inclusive com chave. O disparo normal e o automático
   não mudam.
 - **No log:** a chave nunca vai em `env:` nem em `if:` (o runner imprime o `env:` de cada passo no log público). O passo
-  lê o input do arquivo do evento e faz `::add-mask::` antes de comparar.
-- **Criar ou trocar** (o dono): gere um valor aleatório longo (`openssl rand -hex 32`), guarde a cópia local e grave
+  lê o input do arquivo do evento, confere o formato e só então faz `::add-mask::` e compara.
+- **Branch antigo não contorna:** o `workflow_dispatch` roda o arquivo do workflow do `--ref` escolhido, e há branches
+  antigos com versões sem a chave. Por isso tudo o que publica ou mergeia lê segredo do ambiente `producao`, que só
+  aceita a `main`: o job do Deploy, a chave e o `MERGE_TRAIN_TOKEN` (secret do ambiente, não do repositório; ver o passo
+  8 da [configuração](#configurações-a-ligar-passo-a-passo)). Um `--ref` de outro branch não chega a esses segredos.
+- **O que sobra sem chave:** quem só dispara workflow ainda faz o Deploy comum. Ele publica o head verde da `main`, o
+  que inclui desfazer uma volta de versão proposital (voltou com `sha` e `force=1`, o head não é o SHA no ar, e o
+  disparo comum publica o head de novo). E `project=obs` publica o Prometheus e o Grafana da `main`, que o automático
+  não publica. Depois de uma volta de versão proposital, desligar o `DEPLOY_AUTO` não basta para segurar isso. Pedir a
+  chave em todo disparo manual fecha o resto, mas o disparo de cada lote (`skip_dump=1`) passaria a precisar dela:
+  decisão do dono.
+- **Criar ou trocar** (o dono): gere um valor aleatório longo (`openssl rand -hex 32`, que já sai no formato), guarde a cópia local e grave
   `gh secret set DEPLOY_DISPATCH_KEY --env producao` (colando no prompt). Troque se a chave aparecer em log, issue ou
   conversa, ou quando quem a tem sair.
 
@@ -515,7 +529,10 @@ Cada item precisa do OK do dono. Estado em 2026-10-26:
 8. **Merge**: escolher o caminho A ou B (seção acima).
    - Caminho B: criar o token fino (Settings → Developer settings → Fine-grained tokens), só deste repositório, com
      Contents e Pull requests em escrita e Checks e Actions em leitura, e validade de 90 dias. Depois:
-     `gh secret set MERGE_TRAIN_TOKEN`. Uso: `gh workflow run merge-train.yml -f prs="301 302" -f chave="$(cat <arquivo da chave>)"`
+     `gh secret set MERGE_TRAIN_TOKEN --env producao`, **no ambiente, não no repositório** (o `workflow_dispatch` com
+     `--ref` de um branch antigo leria o secret do repositório sem passar pela chave; o ambiente só aceita a `main`).
+     Quem já tinha criado no repositório: crie no ambiente e apague o do repositório (`gh secret delete MERGE_TRAIN_TOKEN`).
+     O `visual-atualizar.yml` deixou de usar esse token: o commit das capturas sai com o `GITHUB_TOKEN`. Uso: `gh workflow run merge-train.yml -f prs="301 302" -f chave="$(cat <arquivo da chave>)"`
      ([Chave de disparo](#chave-de-disparo)).
    - Caminho A: transferência e ruleset com fila.
 9. **Proteção da main** (seção acima), depois que o `Codex sem P1 aberto` já tiver rodado em algum PR. O GitHub só
