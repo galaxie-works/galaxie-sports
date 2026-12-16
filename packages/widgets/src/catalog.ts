@@ -1133,9 +1133,9 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     name: { 'pt-BR': 'Álbum de Cartas', es: 'Álbum de cartas', en: 'Card album' },
     description: {
       'pt-BR':
-        'O álbum do torcedor: as Cartas que ele tem e as que faltam, por família de Conquista, com como ganhar cada uma. Sem sorteio, compra ou troca. Precisa do login do torcedor.',
-      es: 'El álbum del hincha: las cartas que tiene y las que faltan, por familia de logros, con cómo ganar cada una. Sin sorteo, compra ni intercambio. Requiere la sesión del hincha.',
-      en: "The fan's album: the cards they own and the ones still missing, by achievement family, with how to earn each one. No draws, purchases or trading. Needs the fan's sign-in.",
+        'O álbum do torcedor: as Cartas que ele tem e as que faltam, por Coleção, com o progresso, o cosmético do Perfil que completar destrava e como ganhar cada Carta. Sem sorteio, compra ou troca. Precisa do login do torcedor.',
+      es: 'El álbum del hincha: las cartas que tiene y las que faltan, por colección, con el avance, el cosmético del perfil que desbloquea completarla y cómo ganar cada carta. Sin sorteo, compra ni intercambio. Requiere la sesión del hincha.',
+      en: "The fan's album: the cards they own and the ones still missing, by collection, with progress, the profile cosmetic that completing it unlocks and how to earn each card. No draws, purchases or trading. Needs the fan's sign-in.",
     },
     requiredProps: [],
     optionalProps: ['sport', 'show'],

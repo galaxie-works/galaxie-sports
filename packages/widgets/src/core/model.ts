@@ -3000,6 +3000,18 @@ export interface WidgetTexts {
     /** Como ganhar: "{step} de {name}: {threshold}". */
     howTo: string;
     close: string;
+    /** Coleções (#922): o que completar destrava, "{kind}: {name}". */
+    reward: string;
+    /** Coleção completa: "Completa em {date}. Destravou {kind}: {name}". */
+    rewardDone: string;
+    /** Coleção com Conquista desligada no programa: não completa até ela voltar. */
+    paused: string;
+    /** Silhueta da Carta cuja Conquista está desligada. */
+    unavailable: string;
+    /** As Cartas que não estão em Coleção nenhuma. */
+    otherCards: string;
+    /** Nome de cada tipo de cosmético do Perfil. */
+    cosmeticKinds: Record<GsCosmeticKind, string>;
     /** Rótulo da Carta para leitor de tela: "{name}, {step}". */
     cardLabel: string;
     /** Nome de cada raridade do Catálogo, lido junto do nome da Carta (a moldura só mostra pela cor). */
@@ -4013,6 +4025,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       earnedOn: 'Ganha em {date}',
       howTo: '{step} de {name}: {threshold}',
       close: 'Fechar',
+      reward: 'Ao completar: {kind} {name}',
+      rewardDone: 'Completa em {date}. Destravou: {kind} {name}',
+      paused:
+        'Uma Conquista desta Coleção está desligada no programa: ela só completa quando a Conquista voltar.',
+      unavailable: 'Indisponível no momento',
+      otherCards: 'Outras Cartas',
+      cosmeticKinds: { frame: 'Moldura', background: 'Fundo', title: 'Título' },
       cardLabel: '{name}, {step}',
       rarities: {
         common: 'Comum',
@@ -5004,6 +5023,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       earnedOn: 'Ganada el {date}',
       howTo: '{step} de {name}: {threshold}',
       close: 'Cerrar',
+      reward: 'Al completarla: {kind} {name}',
+      rewardDone: 'Completada el {date}. Desbloqueaste: {kind} {name}',
+      paused:
+        'Un logro de esta colección está apagado en el programa: solo se completa cuando el logro vuelva.',
+      unavailable: 'No disponible por ahora',
+      otherCards: 'Otras cartas',
+      cosmeticKinds: { frame: 'Marco', background: 'Fondo', title: 'Título' },
       cardLabel: '{name}, {step}',
       rarities: {
         common: 'Común',
@@ -5981,6 +6007,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       earnedOn: 'Earned on {date}',
       howTo: '{step} of {name}: {threshold}',
       close: 'Close',
+      reward: 'Complete it to unlock: {kind} {name}',
+      rewardDone: 'Completed on {date}. Unlocked: {kind} {name}',
+      paused:
+        'An achievement in this collection is off in the program: it only completes once the achievement is back.',
+      unavailable: 'Not available right now',
+      otherCards: 'Other cards',
+      cosmeticKinds: { frame: 'Frame', background: 'Background', title: 'Title' },
       cardLabel: '{name}, {step}',
       rarities: {
         common: 'Common',
@@ -6992,6 +7025,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       earnedOn: 'Obtenue le {date}',
       howTo: '{step} de {name} : {threshold}',
       close: 'Fermer',
+      reward: 'À la clé : {kind} {name}',
+      rewardDone: 'Terminée le {date}. Débloqué : {kind} {name}',
+      paused:
+        'Un succès de cette collection est désactivé dans le programme : elle ne se termine qu’à son retour.',
+      unavailable: 'Indisponible pour le moment',
+      otherCards: 'Autres cartes',
+      cosmeticKinds: { frame: 'Cadre', background: 'Fond', title: 'Titre' },
       cardLabel: '{name}, {step}',
       rarities: {
         common: 'Commune',
@@ -9325,6 +9365,95 @@ export function albumTotals(
   );
   const owned = new Set(cards.map((c) => c.card_key).filter((k) => keys.has(k)));
   return { owned: owned.size, total: keys.size };
+}
+
+// ─── Gamificação: Coleções e cosméticos do Perfil (#922) ─────────────────────────────────────────
+
+export type GsCosmeticKind = 'frame' | 'background' | 'title';
+
+/** Uma Coleção de `GET /v1/fans/me/collections`: as Cartas que a formam e o cosmético que completar destrava. */
+export interface GsFanCollection {
+  collection_id: string;
+  sport: string | null;
+  name: GsGameI18n;
+  description: GsGameI18n;
+  unlock: { kind: GsCosmeticKind; id: string };
+  cards_total: number;
+  cards_owned: number;
+  /** Todas as Conquistas das Cartas estão ligadas no programa; com uma desligada, não completa. */
+  completable: boolean;
+  completed_at: string | null;
+  cards: {
+    card_key: string;
+    rarity: string;
+    owned: boolean;
+    /** false = a Conquista está desligada no programa: a Carta aparece como silhueta. */
+    available: boolean;
+    art?: GsCardArt | null;
+  }[];
+}
+
+/** Um cosmético de `GET /v1/fans/me/cosmetics`: moldura, fundo ou título do Perfil, nunca à venda. */
+export interface GsFanCosmetic {
+  id: string;
+  kind: GsCosmeticKind;
+  name: GsGameI18n;
+  animated: boolean;
+  unlock: { kind: 'level' | 'collection' | 'achievement'; ref: string; step: number | null };
+  owned: boolean;
+  equipped: boolean;
+}
+
+/** Uma Coleção no álbum: as Cartas do Catálogo que estão nela e as que aparecem só como silhueta. */
+export interface GsCollectionGroup {
+  collection: GsFanCollection;
+  cards: GsAlbumCard[];
+  /** Cartas da Coleção cuja Conquista está desligada no programa (ou fora do recorte): só a silhueta. */
+  unavailable: number;
+}
+
+/**
+ * Álbum por Coleção (#922): cada Coleção com as suas Cartas na ordem da API, e as Cartas do Catálogo que não estão
+ * em Coleção nenhuma agrupadas pela família, como antes. O filtro (tenho, faltam) vale dentro de cada grupo; a
+ * silhueta só aparece em "todas" e "faltam", porque ninguém tem Carta de Conquista desligada para mostrar.
+ */
+export function buildCollectionAlbum(
+  collections: readonly GsFanCollection[],
+  catalog: readonly GsAchievementCatalogEntry[],
+  cards: readonly GsFanCard[],
+  options: { show?: 'all' | 'owned' | 'missing'; locale?: WidgetLocale } = {},
+): { collections: GsCollectionGroup[]; loose: GsAlbumGroup[] } {
+  const { show = 'all' } = options;
+  const all = buildAlbum(catalog, cards, { ...options, show: 'all' });
+  const byKey = new Map(all.flatMap((g) => g.cards).map((c) => [c.cardKey, c]));
+  const keep = (c: GsAlbumCard) =>
+    show === 'owned' ? c.copies > 0 : show === 'missing' ? c.copies === 0 : true;
+  const inCollection = new Set<string>();
+  const groups: GsCollectionGroup[] = [];
+  for (const col of collections) {
+    const list: GsAlbumCard[] = [];
+    let unavailable = 0;
+    for (const k of col.cards) {
+      inCollection.add(k.card_key);
+      const card = k.available ? byKey.get(k.card_key) : undefined;
+      if (!card) {
+        if (!k.owned) unavailable += 1;
+        continue;
+      }
+      if (keep(card)) list.push(card);
+    }
+    const silhouettes = show === 'owned' ? 0 : unavailable;
+    if (list.length + silhouettes > 0)
+      groups.push({ collection: col, cards: list, unavailable: silhouettes });
+  }
+  const loose = buildAlbum(catalog, cards, options)
+    .map((g) => {
+      const rest = g.cards.filter((c) => !inCollection.has(c.cardKey));
+      const total = all.find((a) => a.family === g.family)?.cards.filter((c) => !inCollection.has(c.cardKey));
+      return { family: g.family, cards: rest, owned: (total ?? rest).filter((c) => c.copies > 0).length };
+    })
+    .filter((g) => g.cards.length > 0);
+  return { collections: groups, loose };
 }
 
 // ─── Gamificação: Campanhas e Prêmios (#941, #945) ───────────────────────────────────────────────
