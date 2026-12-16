@@ -16,6 +16,9 @@ import {
 } from './config';
 import {
   createFormatters,
+  formatLocale,
+  formatMoney,
+  numberFormat,
   FORMATTERS_CACHE_MAX,
   formattersCacheSize,
   hourOptions,
@@ -51,6 +54,12 @@ describe('idioma da requisição', () => {
     expect(toLocale('es-MX')).toBeNull();
     expect(toLocale(null)).toBeNull();
     expect(toLocale(42)).toBeNull();
+    // propriedade herdada do objeto não é idioma antigo (cookie forjado)
+    for (const forged of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+      expect(toLocale(forged), forged).toBeNull();
+      expect(resolveLocale(forged, 'en'), forged).toBe('en');
+      expect(resolveLocale(forged, null), forged).toBe('pt-BR');
+    }
     expect(LOCALES).toEqual(['pt-BR', 'en', 'es']);
     expect(isLocale('es-AR')).toBe(false);
   });
@@ -166,6 +175,39 @@ describe('cache dos formatadores (#2150)', () => {
     for (const tz of zones) createFormatters('en', tz);
     expect(zones.length).toBeGreaterThan(FORMATTERS_CACHE_MAX);
     expect(formattersCacheSize()).toBeLessThanOrEqual(FORMATTERS_CACHE_MAX);
+  });
+});
+
+describe('formato regional do espanhol (#2207)', () => {
+  it('texto em es, números e moeda pelo mercado; sem mercado, es-419; nunca es puro', () => {
+    expect(formatLocale('es', 'AR')).toBe('es-AR');
+    expect(formatLocale('es', 'es-MX')).toBe('es-MX');
+    expect(formatLocale('es', 'co')).toBe('es-CO');
+    expect(formatLocale('es', null)).toBe('es-419');
+    expect(formatLocale('es', 'ZZ')).toBe('es-419');
+    expect(formatLocale('es', 'x"><')).toBe('es-419');
+    expect(formatLocale('pt-BR', 'AR')).toBe('pt-BR');
+    expect(formatLocale('en', 'MX')).toBe('en');
+  });
+
+  it('Argentina, México e sem mercado', () => {
+    expect(numberFormat({ locale: 'es', region: 'AR' }).format(1200)).toBe('1.200');
+    expect(formatMoney(5, 'usd', { locale: 'es', region: 'AR' })).toBe('US$\u00a05,00');
+    expect(numberFormat({ locale: 'es', region: 'MX' }).format(1200)).toBe('1,200');
+    expect(formatMoney(5, 'USD', { locale: 'es', region: 'MX' })).toBe(
+      new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'USD' }).format(5),
+    );
+    expect(formatMoney(5, 'USD', 'es')).toBe(
+      new Intl.NumberFormat('es-419', { style: 'currency', currency: 'USD' }).format(5),
+    );
+    expect(numberFormat('es').resolvedOptions().locale).toBe('es-419');
+  });
+
+  it('os formatadores da página seguem o mercado', () => {
+    expect(createFormatters('es', 'UTC', 'AR').number(1200)).toBe('1.200');
+    expect(createFormatters('es', 'UTC', 'es-MX').number(1200)).toBe('1,200');
+    expect(createFormatters('es', 'UTC').intlLocale).toBe('es-419');
+    expect(createFormatters('es', 'UTC', 'AR').money(5, 'USD')).toBe('US$\u00a05,00');
   });
 });
 

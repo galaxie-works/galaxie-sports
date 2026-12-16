@@ -43,7 +43,12 @@ export const LEGACY_LOCALES: Readonly<Record<string, Locale>> = { 'es-AR': 'es' 
 
 /** Idioma de um valor gravado (cookie, usuário): o atual, o que substituiu um antigo (`es-AR` → `es`) ou null. */
 export const toLocale = (value: unknown): Locale | null =>
-  isLocale(value) ? value : typeof value === 'string' ? (LEGACY_LOCALES[value] ?? null) : null;
+  isLocale(value)
+    ? value
+    : // só chave própria: `__proto__`, `constructor` ou `toString` num cookie não viram idioma
+      typeof value === 'string' && Object.hasOwn(LEGACY_LOCALES, value)
+      ? LEGACY_LOCALES[value]!
+      : null;
 
 /** Idioma de uma tag qualquer: exata (`en`) ou só pelo idioma (`es-AR` e `es-MX` → `es`, `en-US` → `en`). */
 function matchTag(tag: string): Locale | null {
