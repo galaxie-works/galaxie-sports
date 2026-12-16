@@ -597,7 +597,14 @@ export class LiveRunner {
       summary.goals += report.changes.filter((c) => c.goal).length;
       summary.finalized += report.finalized.length;
 
-      if (report.outcome === 'error') {
+      if (report.outcome === 'error' && report.error?.kind === 'parse_error') {
+        // bug de normalização (#2027): a fonte respondeu, então nada de backoff nem de contar como falha dela
+        summary.errors += 1;
+        this.log.error(
+          { leagues: report.leagues, error: report.error },
+          'tick ao vivo: a normalização falhou com a resposta da fonte (bug nosso)',
+        );
+      } else if (report.outcome === 'error') {
         summary.errors += 1;
         this.consecutiveFailures += 1;
         if (report.error?.kind === 'quota') {

@@ -75,6 +75,8 @@ export type FailureReason =
   | 'quota'
   | 'rate_limited'
   | 'auth'
+  /** A resposta chegou e a nossa normalização falhou: bug nosso, não da fonte (#2027). */
+  | 'parse_error'
   | 'unknown';
 
 /** A fonte falhou (4xx/5xx), veio vazia ou não trouxe o evento pedido. */

@@ -230,6 +230,55 @@ test.describe('autoatendimento ligado', () => {
     }
   });
 
+  test('#2118: o e-mail de boas-vindas mostra o fim do trial no fuso do país da organização', async ({
+    page,
+  }) => {
+    const run3 = hex();
+    const mxEmail = `signup-mx-${run3}@empresa-mx-${run3}.test`;
+    const mxBrand = { name: `Marca México ${run3}`, slug: `mexico-${run3}` };
+    await signUp(page, mxEmail);
+    await page.getByLabel('Nome da organização').fill(`Organização México ${run3}`);
+    await page.getByRole('combobox', { name: 'País principal' }).click();
+    await page.getByRole('option', { name: 'México' }).click();
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await brandStep(page, mxBrand);
+    await declareUsage(page, '100000', '1000', '0');
+    await page.getByRole('button', { name: 'Criar organização' }).click();
+    await expect(page.getByRole('heading', { name: 'Tudo pronto' })).toBeVisible({ timeout: 20_000 });
+
+    const sql = postgres(seeded('E2E_DATABASE_URL'), { max: 1, onnotice: () => {} });
+    let trialEndsAt: Date;
+    try {
+      const [row] = await sql<{ trial_ends_at: Date }[]>`
+        select trial_ends_at from api.tenant where slug = ${mxBrand.slug}`;
+      trialEndsAt = row!.trial_ends_at;
+    } finally {
+      await sql.end();
+    }
+    // a data no fuso de referência do México, no idioma da organização (o do cadastro)
+    const expected = new Intl.DateTimeFormat('pt-BR', {
+      dateStyle: 'long',
+      timeZone: 'America/Mexico_City',
+    }).format(trialEndsAt);
+    const subject = `Bem-vindo(a) à Galaxie Sports: ${mxBrand.name} está pronta`;
+    // o primeiro e-mail é o código; o de boas-vindas vem depois
+    let welcomeId = '';
+    await expect
+      .poll(async () => {
+        const res = await page.request.get(`${MAILPIT_URL}/api/v1/search`, {
+          params: { query: `to:"${mxEmail}"`, limit: '50' },
+        });
+        const list = ((await res.json()) as { messages: { ID: string; Subject: string }[] | null }).messages;
+        welcomeId = list?.find((m) => m.Subject === subject)?.ID ?? '';
+        return Boolean(welcomeId);
+      })
+      .toBe(true);
+    const res = await page.request.get(`${MAILPIT_URL}/api/v1/message/${welcomeId}`);
+    const mail = (await res.json()) as { Text: string };
+    expect(mail.Text).toContain(expected);
+  });
+
   // O comando que a tela "Tudo pronto" manda copiar usa `Authorization: Bearer` e a API responde 401 (#1661).
   test.fixme('o comando de primeira chamada da tela "Tudo pronto" responde 200', async ({ request }) => {
     const res = await request.get(`${API_URL}/v1/account`, {

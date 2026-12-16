@@ -33,6 +33,13 @@ export interface PolicyLogRow {
   changedAt: string;
 }
 
+/**
+ * Problemas dos países de um cliente (`setTenantCountries`), em código: a ação de Ajustes traduz pelo dicionário
+ * `countryPolicies.tenantIssues`, e a tela mostra o texto no idioma de quem usa (#2513).
+ */
+export const TENANT_COUNTRY_ISSUES = ['duplicate', 'iso2', 'no_policy', 'harden_only'] as const;
+export type TenantCountryIssue = (typeof TENANT_COUNTRY_ISSUES)[number];
+
 export class PolicyError extends Error {
   constructor(
     readonly code: 'invalid' | 'stale' | 'exists' | 'not_found' | 'no_policy' | 'primary',
@@ -161,19 +168,27 @@ export async function setTenantCountries(
   const list = countries.map((c) => ({ ...c, country: c.country.trim().toUpperCase() }));
   if (list.length && list.filter((c) => c.primary).length !== 1) throw new PolicyError('primary');
   if (new Set(list.map((c) => c.country)).size !== list.length)
-    throw new PolicyError('invalid', [{ path: 'country', message: 'país repetido' }]);
+    throw new PolicyError('invalid', [
+      { path: 'country', message: 'duplicate' satisfies TenantCountryIssue },
+    ]);
   const policies = new Map((await listPolicies()).map((p) => [p.country, p.policy]));
   for (const c of list) {
     if (!/^[A-Z]{2}$/.test(c.country))
-      throw new PolicyError('invalid', [{ path: c.country, message: 'ISO2' }]);
+      throw new PolicyError('invalid', [{ path: c.country, message: 'iso2' satisfies TenantCountryIssue }]);
     const policy = policies.get(c.country);
-    if (!policy) throw new PolicyError('no_policy', [{ path: c.country, message: 'sem ficha' }]);
+    if (!policy)
+      throw new PolicyError('no_policy', [
+        { path: c.country, message: 'no_policy' satisfies TenantCountryIssue },
+      ]);
     if (c.hardening) {
       const { rejected } = hardenPolicy(policy, c.hardening);
       if (rejected.length)
         throw new PolicyError(
           'invalid',
-          rejected.map((path) => ({ path: `${c.country}.${path}`, message: 'só pode endurecer' })),
+          rejected.map((path) => ({
+            path: `${c.country}.${path}`,
+            message: 'harden_only' satisfies TenantCountryIssue,
+          })),
         );
     }
   }

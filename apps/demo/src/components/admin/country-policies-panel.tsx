@@ -258,7 +258,12 @@ function TenantCountriesCard({
     start(async () => {
       if (!tenant) return;
       const r: PolicyActionResult = await setTenantCountriesAction(tenant.id, selected);
-      if (!r.ok) return void toast.error(r.error ?? T.errors.generic);
+      if (!r.ok)
+        return void toast.error(r.error ?? T.errors.generic, {
+          description: r.issues?.length
+            ? r.issues.map((i) => `${i.path}: ${i.message}`).join(' · ')
+            : undefined,
+        });
       toast.success(T.tenants.saved);
       router.refresh();
     });
