@@ -150,11 +150,13 @@ jobs:
     # o roteiro leva ~10 min; o teto de 75 min fica no passo do deploy (dump pré-migrate de até 45) (folga para o pull da imagem do lineup-render,
     # ~2 GB, quando a pasta muda). O do job é maior: estourar o do job cancela tudo, e o aviso por push não sairia
     timeout-minutes: 90
-    # Um deploy por vez e nunca cancelado no meio. Com outro rodando, o GitHub guarda só o pendente mais novo:
-    # merges em sequência viram um deploy só, do último commit.
+    # Um deploy por vez e nunca cancelado no meio. Fila em ordem (#2235): antes o GitHub guardava só o pendente mais novo
+    # do grupo, e um deploy automático trocava o rollback manual ou o backup (dados-backup.yml, mesmo grupo) que
+    # esperavam. Com a fila, nada é descartado; o automático que chega à vez com a main já à frente não publica (passo
+    # "Ainda é a ponta da main"), então merges em sequência continuam virando um deploy só, do último commit.
     concurrency:
       group: deploy-producao
-      cancel-in-progress: false
+      queue: max
     # segredos da VPS só neste ambiente (restrito à branch main nas configurações do repositório)
     environment:
       name: producao
@@ -176,7 +178,23 @@ jobs:
       # o alvo (root@<ip>) só fica fora do log público como secret do ambiente producao: o runner imprime o `env:` do
       # job e do passo no cabeçalho de cada passo, e variável não é mascarada. Enquanto só existir a var, o cabeçalho
       # mostra o valor (como antes); com o secret criado, sai como *** em todo lugar (#2226)
+      - name: Ainda é a ponta da main (deploy automático)
+        id: fresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [ "$EVENT" = workflow_run ] && [ "$head" != "$SHA" ]; then
+            echo "::notice::a main já está em ${head:0:7} enquanto este esperava na fila: o deploy dele cobre ${SHA:0:7}"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Mascarar o alvo da VPS no log
+        if: steps.fresh.outputs.go == 'true'
         run: |
           # o secret já sai como *** em todo lugar; isto cobre o host solto que o ssh imprime na queda ("connect to host <ip>")
           [ -z "$VPS" ] || { echo "::add-mask::$VPS"; echo "::add-mask::${VPS#*@}"; }
@@ -184,18 +202,22 @@ jobs:
       # O roteiro vem da main de agora (o checkout padrão); a versão publicada, de um checkout separado no SHA. Voltar
       # para um SHA anterior ao deploy-gh.sh também funciona: só o compose.yml, o env.example e o smoke são dele.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.fresh.outputs.go == 'true'
         with:
           # histórico e tags para as notas de versão (PRs desde a tag deploy-* anterior)
           fetch-depth: 0
 
       - name: Checkout do SHA a publicar
+        if: steps.fresh.outputs.go == 'true'
         run: git worktree add --detach "$RUNNER_TEMP/alvo" "$SHA"
 
       - name: Vars da VPS definidas
+        if: steps.fresh.outputs.go == 'true'
         run: |
           [ -n "$VPS" ] && [ -n "$VPS_DIR" ] || { echo "::error::vars VPS_SSH_TARGET e VPS_DIR do ambiente producao não configuradas"; exit 1; }
 
       - name: Chave SSH da VPS
+        if: steps.fresh.outputs.go == 'true'
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
@@ -211,6 +233,7 @@ jobs:
           chmod 600 ~/.ssh/config
 
       - name: Login no GHCR (conferir as imagens do SHA)
+        if: steps.fresh.outputs.go == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -219,6 +242,7 @@ jobs:
 
       - name: Deploy na VPS
         id: deploy
+        if: steps.fresh.outputs.go == 'true'
         timeout-minutes: 75
         env:
           GHCR_USER: ${{ github.actor }}
@@ -280,13 +304,19 @@ jobs:
 
       - name: Resumo
         if: always()
+        env:
+          FRESH: ${{ steps.fresh.outputs.go }}
         run: |
           {
             echo "## Deploy ${SHA:0:7}"
             echo
-            echo '```'
-            grep -E '^(PASS|FAIL|WARN|SKIP|plano:)|ok ·|aviso|na VPS:|release ' "$RUNNER_TEMP/deploy.log" 2>/dev/null | tail -n 40 || echo "(sem log)"
-            echo '```'
+            if [ "$FRESH" = false ]; then
+              echo "Pulado: a main andou enquanto este esperava na fila; o deploy da ponta cobre este commit (#2235)."
+            else
+              echo '```'
+              grep -E '^(PASS|FAIL|WARN|SKIP|plano:)|ok ·|aviso|na VPS:|release ' "$RUNNER_TEMP/deploy.log" 2>/dev/null | tail -n 40 || echo "(sem log)"
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f ~/.ssh/id_deploy
 
