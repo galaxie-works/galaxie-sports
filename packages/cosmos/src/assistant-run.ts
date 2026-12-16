@@ -227,7 +227,7 @@ export interface AskInput {
   model?: string;
   /** Chave para assinar a resposta (histórico); sem chave, a resposta sai sem assinatura. */
   signingKey?: string | null;
-  /** A conversa até a resposta (histórico verificado + a pergunta): entra na assinatura (#2074). */
+  /** A conversa até a resposta (histórico verificado + a pergunta): a última pergunta entra na assinatura (#2074). Sem ela, a resposta sai sem assinatura que confira. */
   conversation?: readonly ChatTurn[];
   /** Tipo e tamanho dos anexos (#1065): conferidos antes de reservar e levados ao extrato, sem o conteúdo. */
   attachments?: readonly AttachmentMeta[];
@@ -482,7 +482,7 @@ export interface StaffAskInput {
   provider: string;
   model: string;
   signingKey?: string | null;
-  /** A conversa até a resposta (histórico verificado + a pergunta): entra na assinatura (#2074). */
+  /** A conversa até a resposta (histórico verificado + a pergunta): a última pergunta entra na assinatura (#2074). Sem ela, a resposta sai sem assinatura que confira. */
   conversation?: readonly ChatTurn[];
   attachments?: readonly AttachmentMeta[];
   /** Flags da Cosmos (o ritmo por pessoa vem delas); sem elas, os padrões. */
