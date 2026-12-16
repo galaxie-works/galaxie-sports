@@ -66,7 +66,8 @@ describe('página hospedada dos widgets (#696)', () => {
     for (const production of [true, false]) {
       const h = hosted(production);
       expect(h.has('x-frame-options')).toBe(false);
-      expect(h.get('content-security-policy')).toContain('frame-ancestors *');
+      // sem frame-ancestors: o `*` bloquearia file://, capacitor:// e origens null de WebView
+      expect(h.get('content-security-policy') ?? '').not.toContain('frame-ancestors');
       expect(h.get('x-content-type-options')).toBe('nosniff');
       expect(h.get('referrer-policy')).toBe('no-referrer');
     }

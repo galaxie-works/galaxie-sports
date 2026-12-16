@@ -39,7 +39,9 @@ describe('página hospedada /w/[id] (#696)', () => {
     );
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/html');
-    expect(res.headers.get('cache-control')).toBe('private, max-age=60');
+    expect(res.headers.get('cache-control')).toBe(
+      'public, max-age=60, s-maxage=60, stale-while-revalidate=300',
+    );
     const html = await res.text();
     expect(html).toContain('<script src="/embed.js" async></script>');
     expect(html).toContain(

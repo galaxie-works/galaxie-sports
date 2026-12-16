@@ -102,8 +102,8 @@ export async function GET(request: Request, ctx: RouteContext<'/w/[id]'>) {
   return new Response(html, {
     headers: {
       ...headers,
-      // a chave vem na URL: o cache fica no navegador (privado), nunca numa borda compartilhada
-      'cache-control': 'private, max-age=60',
+      // a chave na URL é a publicável (já pública no HTML do cliente): a borda pode guardar, como o /e/<id>.json
+      'cache-control': 'public, max-age=60, s-maxage=60, stale-while-revalidate=300',
       'referrer-policy': 'no-referrer',
     },
   });
