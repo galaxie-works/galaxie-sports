@@ -37,7 +37,7 @@ export function TierUsage({
           <FrameTitle>{x.title}</FrameTitle>
           <FrameDescription>{x.description}</FrameDescription>
         </FrameHeader>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 min-[1920px]:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]">
           {view.rows.map((r) => {
             const metric = r.metric ? x.metrics[r.metric as keyof typeof x.metrics] : undefined;
             const owner = r.module ? o.moduleNames[r.module] : x.capacity;

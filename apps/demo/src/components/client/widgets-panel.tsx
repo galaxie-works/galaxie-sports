@@ -280,7 +280,7 @@ export function WidgetsPanel({
               </TabsList>
               {tabs.map(({ family, kinds }) => (
                 <TabsContent key={family.id} value={family.slug}>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 min-[1920px]:grid-cols-5">
+                  <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]">
                     {kinds.map((kind) => (
                       <KindCard key={kind} kind={kind} family={family.slug} />
                     ))}

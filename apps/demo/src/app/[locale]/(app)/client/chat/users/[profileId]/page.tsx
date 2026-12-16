@@ -184,7 +184,7 @@ async function UserFilePage({
           { path: '/client/chat', label: t.chatPanel.title, kind: 'cliente' },
         ]}
       />
-      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full max-w-5xl flex-col gap-4 p-4 md:p-6">
         {/* ficha do torcedor: fora do contexto do assistente da Cosmos (#2064) */}
         <div data-cosmos-ignore className="contents">
           <UserFileView profileId={raw.toLowerCase()} tenant={tenant} />
@@ -204,7 +204,7 @@ export default function ClientChatUserFilePage({
   return (
     <Suspense
       fallback={
-        <LoadingStatus className="w-full p-4 md:p-6">
+        <LoadingStatus className="w-full max-w-5xl p-4 md:p-6">
           <TablePanelSkeleton rows={4} columns={['flex-1', 'w-16']} />
         </LoadingStatus>
       }
