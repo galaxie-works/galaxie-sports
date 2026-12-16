@@ -22,6 +22,7 @@ import {
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  useWidgetAction,
 } from '../core/react.js';
 
 export interface RelatedVideosProps {
@@ -120,6 +121,7 @@ export function RelatedVideos({
               showDuration={showDuration}
               meta={relatedVideoMeta(item, showChannel, showDate, fmt.date)}
               onPlay={() => setPlaying({ eventId, id: item.id })}
+              eventId={eventId}
             />
           ))}
         </ul>
@@ -134,10 +136,12 @@ function VideoTile({
   onPlay,
   showDuration,
   meta,
+  eventId,
 }: {
   item: GsRelatedItem;
   label: string;
   onPlay: () => void;
+  eventId: string;
   showDuration: boolean;
   meta: string;
 }) {
@@ -151,14 +155,41 @@ function VideoTile({
     </>
   );
   const href = safeLink(item.url);
+  // ação `video_selected` (#700): com o app decidindo, o vídeo toca no player do app, nunca dentro do widget
+  const { select, appNavigates } = useWidgetAction();
+  const choose = (e?: { preventDefault(): void }) =>
+    select(
+      'video_selected',
+      { video_id: item.id, title: item.title, url: href, event_id: eventId || null },
+      e ?? null,
+    );
   return (
     <li className="gs-video" data-gs-video={item.id}>
-      {safeEmbedUrl(item.embed_url) ? (
-        <button type="button" className="gs-thumb" aria-label={label} onClick={onPlay}>
+      {appNavigates && !href ? (
+        <button type="button" className="gs-thumb" aria-label={label} onClick={() => choose()}>
+          {inner}
+        </button>
+      ) : safeEmbedUrl(item.embed_url) && !appNavigates ? (
+        <button
+          type="button"
+          className="gs-thumb"
+          aria-label={label}
+          onClick={() => {
+            choose();
+            onPlay();
+          }}
+        >
           {inner}
         </button>
       ) : href ? (
-        <a className="gs-thumb" href={href} target="_blank" rel="noopener noreferrer" aria-label={label}>
+        <a
+          className="gs-thumb"
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={label}
+          onClick={choose}
+        >
           {inner}
         </a>
       ) : (
