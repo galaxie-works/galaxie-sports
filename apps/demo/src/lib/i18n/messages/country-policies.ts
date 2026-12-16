@@ -284,7 +284,7 @@ export default defineMessages(
         lower_write_age: 'lowering the age to write below {floor} requires an explicit decision',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Ficha por país · Ajustes' },
       policies: {
         title: 'Fichas por país',
@@ -385,7 +385,7 @@ export default defineMessages(
         description:
           'Dónde opera cada cliente. El país principal vale cuando el hincha viene de un país sin ficha. El cliente solo puede endurecer la ficha.',
         tenant: 'Cliente',
-        chooseTenant: 'Elegí un cliente',
+        chooseTenant: 'Elige un cliente',
         countries: 'Países',
         primary: 'País principal',
         none: 'Ningún país marcado.',
@@ -393,13 +393,13 @@ export default defineMessages(
         saved: 'Países del cliente guardados.',
       },
       errors: {
-        generic: 'No salió bien. Probá de nuevo.',
+        generic: 'No salió bien. Prueba de nuevo.',
         invalid: 'La ficha tiene campos inválidos.',
-        stale: 'Otra persona guardó esta ficha antes. Recargá la página.',
-        exists: 'Este país ya tiene ficha. Editá la que está en la tabla.',
+        stale: 'Otra persona guardó esta ficha antes. Recarga la página.',
+        exists: 'Este país ya tiene ficha. Edita la que está en la tabla.',
         not_found: 'Ficha no encontrada.',
-        no_policy: 'Hay un país sin ficha. Creá la ficha antes de marcar el país.',
-        primary: 'Marcá un solo país principal.',
+        no_policy: 'Hay un país sin ficha. Crea la ficha antes de marcar el país.',
+        primary: 'Marca un solo país principal.',
       },
       tenantIssues: {
         duplicate: 'país marcado dos veces',

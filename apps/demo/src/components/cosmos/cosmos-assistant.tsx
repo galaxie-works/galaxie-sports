@@ -94,6 +94,7 @@ import { fill } from '@/lib/i18n/text';
 
 import { CosmosIcon } from './cosmos-icon';
 import { CosmosMarkdown } from './cosmos-markdown';
+import { numberFormat } from '@/lib/i18n/format';
 
 /** Mesmo limite do servidor (`QUESTION_MAX`). */
 const QUESTION_MAX = 2000;
@@ -164,9 +165,9 @@ export function CosmosAssistant({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.assistant;
-  const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const n = numberFormat({ locale, region }, { maximumFractionDigits: 2 });
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const [estimate, setEstimate] = useState<number | null>(null);

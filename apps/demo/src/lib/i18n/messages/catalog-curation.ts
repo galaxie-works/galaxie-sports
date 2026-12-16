@@ -169,12 +169,12 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Gamificación · Ajustes' },
       list: {
         title: 'Catálogo de logros',
         description:
-          'El catálogo vale para todos los clientes. Acá Galaxie ajusta el texto, activa o desactiva un logro y cambia el umbral de un escalón que nadie tiene todavía. La regla, los escalones, el bono y las cartas vienen del importador.',
+          'El catálogo vale para todos los clientes. Aquí Galaxie ajusta el texto, activa o desactiva un logro y cambia el umbral de un escalón que nadie tiene todavía. La regla, los escalones, el bono y las cartas vienen del importador.',
         search: 'Buscar por nombre o id',
         sport: 'Deporte',
         allSports: 'Todos los deportes',
@@ -228,7 +228,7 @@ export default defineMessages(
       },
       log: {
         title: 'Historial de la curaduría',
-        description: 'Los últimos cambios hechos acá, con quién, cuándo y por qué.',
+        description: 'Los últimos cambios hechos aquí, con quién, cuándo y por qué.',
         when: 'Cuándo',
         who: 'Quién',
         what: 'Qué cambió',
@@ -241,15 +241,15 @@ export default defineMessages(
       },
       errors: {
         not_found: 'Logro no encontrado.',
-        stale: 'Otra persona cambió este logro. Recargá e intentá de nuevo.',
+        stale: 'Otra persona cambió este logro. Recarga e intenta de nuevo.',
         invalid_text:
           'El nombre es obligatorio en los tres idiomas (hasta 60 caracteres); la descripción, hasta 240.',
-        invalid_reason: 'Escribí el motivo (de 3 a 500 caracteres).',
+        invalid_reason: 'Escribe el motivo (de 3 a 500 caracteres).',
         locked_source: 'Este logro solo se activa por el importador.',
         step_granted: 'Ya hay un perfil con este escalón: el umbral ya no cambia.',
         invalid_threshold: 'El umbral tiene que quedar entre el del escalón de abajo y el de arriba.',
         no_change: 'No cambió nada.',
-        generic: 'No se pudo guardar. Intentá de nuevo.',
+        generic: 'No se pudo guardar. Intenta de nuevo.',
       },
     },
   },
