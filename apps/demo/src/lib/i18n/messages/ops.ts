@@ -5558,7 +5558,7 @@ export default defineMessages(
         lastRun: 'Última ejecución: {when} ({trigger})',
         never: 'Todavía no corrió. Usa "Ejecutar ahora" o el quality:run del ingestor.',
         unavailable:
-          'Las tablas de calidad todavía no existen en esta base. Ejecuta las migrations (pnpm db:migrate).',
+          'Las tablas de calidad todavía no existen en esta base. Ejecuta las migraciones (pnpm db:migrate).',
         triggers: { schedule: 'agendada', cli: 'línea de comandos' },
         kpi: {
           results: 'Reglas × deportes',
@@ -5656,15 +5656,15 @@ export default defineMessages(
         football: 'Fútbol',
         afl: 'Fútbol australiano',
         baseball: 'Béisbol',
-        basketball: 'Básquet',
+        basketball: 'Baloncesto',
         'formula-1': 'Fórmula 1',
-        handball: 'Handball',
+        handball: 'Balonmano',
         hockey: 'Hockey',
         mma: 'MMA',
         nba: 'NBA',
         'american-football': 'Fútbol americano',
         rugby: 'Rugby',
-        volleyball: 'Vóley',
+        volleyball: 'Voleibol',
       },
       postgameFor: {
         label: 'Cierre pospartido: {api}',

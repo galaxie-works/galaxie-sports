@@ -2747,7 +2747,7 @@ export default defineMessages(
         subscription: {
           title: 'Suscripción',
           description:
-            'Suscribe el plan de la marca para seguir después de la prueba. Se cobra con tarjeta, se renueva sola y se puede cancelar para que termine al final del ciclo.',
+            'Suscríbete al plan de la marca para seguir después de la prueba. Se cobra con tarjeta, se renueva sola y se puede cancelar para que termine al final del ciclo.',
           monthly: 'Mensual',
           yearly: 'Anual',
           perMonth: '{price} por mes',
@@ -2834,7 +2834,7 @@ export default defineMessages(
           addCountry: 'Comprar un país más',
           removeCountry: 'Quitar un país al fin del ciclo',
           noPrice: 'Sin precio cargado',
-          needsSubscription: 'Suscribe el plan para comprar paquetes.',
+          needsSubscription: 'Suscríbete al plan para comprar paquetes.',
           confirmBuy:
             '¿Comprar {name}? El cobro proporcional del ciclo sale ahora en la tarjeta de la suscripción.',
           added:
@@ -3324,7 +3324,7 @@ export default defineMessages(
               hint: 'Los canales del partido en el país del widget. Requiere el módulo Dónde Ver en el plan.',
             },
           },
-          linkTitle: 'Link a tu sitio',
+          linkTitle: 'Enlace a tu sitio',
           link: 'Página del partido',
           linkPlaceholder: 'https://tusitio.com/partido/{eventId}',
           linkHint:
@@ -3584,7 +3584,7 @@ export default defineMessages(
       cosmosChannels: {
         title: 'Leer la guía de canales con Cosmos',
         description:
-          'Envía la guía de canales en PDF, captura (PNG, JPG o WEBP) o planilla (XLSX, CSV o TXT). Cosmos arma la lista de nombres en el formato aceptado; tú la revisas y la envías, y el emparejamiento con las emisoras sigue igual.',
+          'Envía la guía de canales en PDF, captura (PNG, JPG o WEBP) o hoja de cálculo (XLSX, CSV o TXT). Cosmos arma la lista de nombres en el formato aceptado; tú la revisas y la envías, y el emparejamiento con las emisoras sigue igual.',
         file: 'Archivo de la guía de canales',
         fileHint: 'Hasta {max} (imagen hasta 3,5 MB). El archivo solo se lee; no lo guardamos.',
         submit: 'Leer el archivo',
@@ -3607,7 +3607,7 @@ export default defineMessages(
           fileTooLarge: 'Usa un archivo de hasta {max}.',
           imageTooLarge: 'Usa una imagen de hasta {max}, o envía la guía de canales en PDF.',
           tooManyPages: 'El PDF tiene más de {max} páginas. Envía solo las páginas de la guía de canales.',
-          fileUnreadable: 'No se pudo leer esta planilla. Guárdala como CSV e intenta de nuevo.',
+          fileUnreadable: 'No se pudo leer esta hoja de cálculo. Guárdala como CSV e intenta de nuevo.',
           unavailable: 'Cosmos no está disponible ahora. Intenta más tarde.',
           insufficient: 'Sin créditos de Cosmos. Recarga en el área Cosmos AI.',
           blocked: 'La billetera de Cosmos está bloqueada.',
@@ -3703,7 +3703,7 @@ export default defineMessages(
             'La persona deja de entrar en todas las marcas de la organización por este cargo. La auditoría guarda quién lo quitó y cuándo.',
           readOnly: 'Solo el Dueño invita y cambia los cargos de la organización.',
           auditNote: 'Los cambios en los cargos de la organización aparecen en la auditoría de cada marca.',
-          errors: { none: 'Esta marca todavía no tiene organización. Hable con Galaxie.' },
+          errors: { none: 'Esta marca todavía no tiene organización. Habla con Galaxie.' },
         },
         readOnly: 'Solo el Dueño y los Admin invitan y cambian roles.',
         volunteerNote:

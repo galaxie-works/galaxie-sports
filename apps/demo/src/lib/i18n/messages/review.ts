@@ -400,7 +400,7 @@ export default defineMessages(
           'Perfiles, clásicos, competiciones, copy, glosario y traducciones de la base semántica. La decisión rige al instante para todo cliente de la API, sea cual sea su piso editorial, y el próximo deploy no la deshace.',
         unavailableTitle: 'Revisión no disponible',
         unavailableDescription:
-          'Las tablas de la revisión todavía no existen en esta base. Ejecuta las migrations y el seed de la base semántica.',
+          'Las tablas de la revisión todavía no existen en esta base. Ejecuta las migraciones y el seed de la base semántica.',
         empty: 'Ningún ítem con esos filtros.',
         emptyCatalog: 'El catálogo está vacío: ejecuta el seed de la base semántica (pnpm db:seed:semantic).',
       },

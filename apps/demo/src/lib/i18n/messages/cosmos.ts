@@ -1119,7 +1119,7 @@ export default defineMessages(
           sexual: 'Contenido sexual',
           spam: 'Spam y estafas',
           personal_data: 'Datos personales',
-          betting: 'Links y menciones a casas de apuestas',
+          betting: 'Enlaces y menciones a casas de apuestas',
           minors: 'Contenido sexual con menores',
         },
         locked: 'Bloqueada al máximo',

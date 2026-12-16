@@ -902,7 +902,7 @@ export default defineMessages(
         spendNone: 'Cosmos no leyó nada en esta sala.',
         none: 'Nada bloqueado en esta sala.',
         reasons: {
-          link: 'Link',
+          link: 'Enlace',
           personal_data: 'Datos personales',
           contact: 'Contacto fuera de la sala',
           betting: 'Apuestas',
@@ -917,7 +917,7 @@ export default defineMessages(
           minors: 'Menores',
           bot_cadence: 'Bot: ritmo de máquina',
           bot_shared_account: 'Bot: cuenta compartida',
-          bot_shared_link: 'Bot: mismo link en varias cuentas',
+          bot_shared_link: 'Bot: mismo enlace en varias cuentas',
           other: 'Otro',
         },
       },

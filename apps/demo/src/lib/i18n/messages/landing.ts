@@ -882,10 +882,10 @@ export default defineMessages(
         featured: 'Cobertura completa',
         names: {
           football: 'Fútbol',
-          basketball: 'Básquet',
+          basketball: 'Baloncesto',
           nba: 'NBA',
-          volleyball: 'Vóley',
-          handball: 'Handball',
+          volleyball: 'Voleibol',
+          handball: 'Balonmano',
           hockey: 'Hockey sobre hielo',
           rugby: 'Rugby',
           americanFootball: 'Fútbol americano',

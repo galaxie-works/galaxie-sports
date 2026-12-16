@@ -242,18 +242,18 @@ describe('esportes em ordem alfabética do idioma', () => {
 
   it('es', () => {
     expect(order('es')).toEqual([
-      'Básquet',
+      'Baloncesto',
+      'Balonmano',
       'Béisbol',
       'Fórmula 1',
       'Fútbol',
       'Fútbol americano',
       'Fútbol australiano',
-      'Handball',
       'Hockey',
       'MMA',
       'NBA',
       'Rugby',
-      'Vóley',
+      'Voleibol',
     ]);
   });
 });

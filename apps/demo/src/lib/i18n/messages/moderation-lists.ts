@@ -313,7 +313,7 @@ export default defineMessages(
         shadow: 'Se oculta solo para los demás',
       },
       reasons: {
-        link: 'Link fuera de la lista',
+        link: 'Enlace fuera de la lista',
         personal_data: 'Dato personal (teléfono, e-mail, documento)',
         contact: 'Contacto fuera de la sala (redes sociales, otra app)',
         betting: 'Apuestas',

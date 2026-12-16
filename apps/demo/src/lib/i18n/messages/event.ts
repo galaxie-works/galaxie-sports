@@ -620,7 +620,7 @@ export default defineMessages(
       related: {
         title: 'Contenido relacionado',
         description:
-          'Links directos a videos del partido, ordenados por tipo — primero los canales oficiales',
+          'Enlaces directos a videos del partido, ordenados por tipo — primero los canales oficiales',
       },
       chat: {
         moduleOff: {

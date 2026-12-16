@@ -159,7 +159,7 @@ export default defineMessages(
       event:
         'Evento completo: participantes, resultado, estado, importancia (con detalle), relevancia en el mercado y en cada país, clásico y lo que está en juego.',
       related:
-        'Videos relacionados con el partido: links directos y embed oficial, por tipo (resumen, goles, conferencia de prensa…), formato y relación de aspecto (16:9/9:16).',
+        'Videos relacionados con el partido: enlaces directos y embed oficial, por tipo (resumen, goles, conferencia de prensa…), formato y relación de aspecto (16:9/9:16).',
       eventCard:
         'Cartelera de MMA de la pelea: todas las peleas de la noche, de la principal a las preliminares iniciales.',
       h2h: 'Historial del cruce entre los dos participantes, con el resumen de victorias y goles.',
