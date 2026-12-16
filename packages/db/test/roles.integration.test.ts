@@ -244,6 +244,9 @@ describe('papéis por serviço', () => {
       expect({ table, ok: await priv('demo', table, 'insert') }).toEqual({ table, ok: true });
       expect({ table, ok: await priv('demo', table, 'delete') }).toEqual({ table, ok: false });
     }
+    // fechar a enquete (closePoll) é UPDATE em community.poll; as opções não mudam
+    expect(await priv('demo', 'community.poll', 'update')).toBe(true);
+    expect(await priv('demo', 'community.poll_option', 'update')).toBe(false);
   });
 
   it('toda tabela citada na matriz existe (nome errado deixaria o papel sem a escrita, calado)', async () => {

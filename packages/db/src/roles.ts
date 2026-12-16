@@ -278,6 +278,8 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       // Feed das Comunidades (#946): o post da equipe é criado pela demo (#2678); fixar, tirar do ar e devolver são
       // UPDATE. Nada é apagado aqui
       'community.post',
+      // enquete da equipe na Comunidade e na Sala (#947, #2678): criar e fechar (closed_at); nada é apagado
+      'community.poll',
       // correção manual de evento (#1690): grava a correção e trava a linha para desfazer; nunca apaga
       'core.event_override',
     ],
@@ -325,8 +327,7 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
       'core.event_state_log',
       // histórico da curadoria do Catálogo em Ajustes (#910)
       'game.catalog_revision',
-      // enquete da equipe na Comunidade (#947, #2678): a pergunta e as opções nascem aqui e não mudam
-      'community.poll',
+      // opções da enquete da equipe (#947, #2678): nascem com a enquete e não mudam
       'community.poll_option',
     ],
   },
