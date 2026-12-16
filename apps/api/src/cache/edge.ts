@@ -20,8 +20,8 @@ export const EDGE_MIN_RESOURCE_TTL_SEC = 3600;
 export const EDGE_MAX_TTL_SEC = 15 * 60;
 
 /**
- * Caminhos que nunca vão à borda, mesmo com TTL longo: ao vivo e SSE, agenda do dia, onde assistir e a grade de
- * canais que o alimenta, e o que é da conta, do torcedor ou de escrita.
+ * Caminhos que nunca vão à borda, mesmo com TTL longo: ao vivo e SSE, o dia de hoje, onde assistir e a grade de
+ * canais que o alimenta, e o que é da conta, do torcedor ou de escrita (a agenda e o jogo vão só pelo micro-cache).
  */
 const EDGE_EXCLUDED_PATHS: readonly RegExp[] = [
   /(^|\/)stream(\/|$)/,

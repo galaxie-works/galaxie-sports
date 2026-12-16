@@ -37,7 +37,7 @@ a chave ele mesmo e usa a Cache API.
   plano; se a origem não deixar mais guardar (chave recusada, recurso sumido, 200 sem marca), a cópia é apagada; com
   erro passageiro (5xx, 429, rede) ela fica até o fim da janela. Numa chave que já deu cópia (vencida ou purgada),
   as requisições do mesmo isolate esperam uma ida só à origem (até 10 s; depois, ou se a ida falhar ou não puder ser
-  guardada, cada uma vai sozinha). Chaves que nunca deram cópia (ao vivo, agenda) não esperam umas pelas outras. O
+  guardada, cada uma vai sozinha). Chaves que nunca deram cópia não esperam umas pelas outras. O
   purge apaga a cópia: depois dele não há cópia velha.
 - **`Age` (#2198):** HIT e STALE mandam a idade da cópia; o navegador desconta do `max-age` da origem.
 - **Cliente:** IP (`x-real-ip`, que vira o `CF-Connecting-IP` da sub-requisição) e país (`CF-IPCountry`, lido pelo

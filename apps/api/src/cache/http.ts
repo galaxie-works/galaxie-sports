@@ -43,7 +43,8 @@ export interface CachedRouteOptions {
   staleSec?: number;
   /**
    * Micro-cache na borda (#1832): segundos que a Cloudflare pode segurar a resposta mesmo com TTL abaixo de 1 h.
-   * O caminho precisa estar liberado em `EDGE_ALLOWED_LIVE_PATHS` (edge.ts); resposta STALE (`no-cache`) nunca vai.
+   * O caminho precisa estar liberado em `EDGE_ALLOWED_LIVE_PATHS` ou `EDGE_MICRO_PATHS` (edge.ts); resposta STALE
+   * (`no-cache`) nunca vai.
    */
   edgeMicroSec?: number;
 }
