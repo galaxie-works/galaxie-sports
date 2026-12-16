@@ -112,7 +112,7 @@ export function displayValue(
   if (def.type === 'cron' && isCronOff(value)) return t.cron.off;
   if (def.type === 'enum') return optionLabel(t, def, value);
   if ((def.type === 'int' || def.type === 'number') && /^-?\d+(\.\d+)?$/.test(value)) {
-    // sem o teto padrão de 3 casas: um valor pequeno (custo de 1 crédito, 0,000139) não pode virar "0" (#2665)
+    // sem o teto padrão de 3 casas: um valor pequeno (como o custo de 1 crédito) não pode virar "0" (#2665)
     const n = new Intl.NumberFormat(ctx.locale, { maximumFractionDigits: 20 }).format(Number(value));
     const unit = settingText(t, def).unit;
     return unit ? `${n} ${unit}` : n;
