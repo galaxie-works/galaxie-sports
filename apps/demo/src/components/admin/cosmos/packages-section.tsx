@@ -57,7 +57,11 @@ function PackageDialog({ pkg }: { pkg?: StaffPackage }) {
     <ReasonDialog
       trigger={
         pkg ? (
-          <Button variant="ghost" size="icon-sm" aria-label={`${T.edit}: ${pkg.name}`}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={fill(t.common.labelFor, { label: T.edit, name: pkg.name })}
+          >
             <Pencil aria-hidden />
           </Button>
         ) : (

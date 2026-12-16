@@ -86,7 +86,7 @@ await runCli(async () => {
           ctx,
           spec,
           { ...values, 'sem-live': false },
-          normalize ? { afterFetch: normalize.afterFetch } : {},
+          normalize ? { afterFetch: normalize.afterFetch, afterRun: normalize.afterRun } : {},
         );
         ran = !!report || ran;
         // 429 ou erro do fornecedor que vale para a API toda: o runner para e devolve parcial, sem exceção

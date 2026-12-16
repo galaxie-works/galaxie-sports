@@ -236,6 +236,17 @@ describe('papéis por serviço', () => {
         ok: false,
       });
     expect(await col('demo', 'engage.moderation_audit', 'content')).toBe(false);
+    // post e enquete da equipe nas Comunidades (#2678): a demo cria, fixa e tira do ar, nunca apaga
+    for (const p of ['select', 'insert', 'update'])
+      expect({ p, ok: await priv('demo', 'community.post', p) }).toEqual({ p, ok: true });
+    expect(await priv('demo', 'community.post', 'delete')).toBe(false);
+    for (const table of ['community.poll', 'community.poll_option']) {
+      expect({ table, ok: await priv('demo', table, 'insert') }).toEqual({ table, ok: true });
+      expect({ table, ok: await priv('demo', table, 'delete') }).toEqual({ table, ok: false });
+    }
+    // fechar a enquete (closePoll) é UPDATE em community.poll; as opções não mudam
+    expect(await priv('demo', 'community.poll', 'update')).toBe(true);
+    expect(await priv('demo', 'community.poll_option', 'update')).toBe(false);
   });
 
   it('toda tabela citada na matriz existe (nome errado deixaria o papel sem a escrita, calado)', async () => {
