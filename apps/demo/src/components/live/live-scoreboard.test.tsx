@@ -53,6 +53,31 @@ describe('liveState (#2146)', () => {
   });
 });
 
+describe('luta encerrada (#2146)', () => {
+  it('o selo mantém o resultado da luta e diz encerrado, não aguardando resultado', () => {
+    const client = new QueryClient();
+    const fightServer = {
+      status: 'finished' as const,
+      clock: null,
+      score: { home: null, away: null },
+      fight: { result: { method: 'ko' } },
+    };
+    const initial = timeline({
+      status: 'finished',
+      live: false,
+      clock: null,
+      score: { home: null, away: null },
+    });
+    expect(liveState(fightServer, initial).fight).toEqual({ result: { method: 'ko' } });
+    const html = render(
+      client,
+      <LiveStatusBadge eventId={EVENT} initial={initial} content="pt-BR" server={fightServer} />,
+    );
+    expect(html).toContain(clientDictionary('pt-BR').sport.status.finished);
+    expect(html).not.toContain(clientDictionary('pt-BR').sport.awaitingResult);
+  });
+});
+
 describe('LiveScore e LiveStatusBadge (#2146)', () => {
   it('antes do apito, sem linha do tempo, mostra o horário do servidor', () => {
     const html = render(

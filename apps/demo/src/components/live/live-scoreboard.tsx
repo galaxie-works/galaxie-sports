@@ -19,6 +19,8 @@ import { useLiveRefresh } from './use-live-refresh';
 
 /** Estados com placar no topo (os mesmos do server component da página). */
 const STARTED = new Set(['live', 'break', 'finished', 'suspended', 'abandoned']);
+/** Antes do apito: a API só marca `live` com a bola rolando, então o topo confere de tempos em tempos até começar. */
+const PRE_MATCH = new Set(['scheduled', 'starting']);
 
 /**
  * A linha do tempo do evento, viva enquanto o jogo está ao vivo. Sem `initial` (evento sem linha do tempo), não busca
@@ -39,22 +41,30 @@ export function useLiveTimeline(
     enabled: !!initial,
   });
   const live = !!q.data?.live;
+  // ao vivo: SSE; antes do apito: verificação periódica (sem SSE) até a linha do tempo dizer que começou;
+  // encerrado, adiado ou cancelado: nada
+  const preMatch = !!q.data && PRE_MATCH.has(q.data.status);
   useLiveRefresh({
     queryKey: key,
     eventIds: live ? [eventId] : [],
-    enabled: live,
+    enabled: live || preMatch,
     dataUpdatedAt: q.dataUpdatedAt,
     errorUpdatedAt: q.errorUpdatedAt,
   });
   return initial ? q.data : undefined;
 }
 
-type ServerState = Pick<Event, 'status' | 'clock'> & { score: Pick<Event['score'], 'home' | 'away'> };
+type ServerState = Pick<Event, 'status' | 'clock'> & {
+  score: Pick<Event['score'], 'home' | 'away'>;
+  /** Luta (MMA): com o resultado gravado, o selo diz "encerrado", não "aguardando resultado". */
+  fight?: { result: unknown } | null;
+};
 
 /** O estado como o topo desenha: o da linha do tempo quando há, senão o do servidor. */
 export function liveState(server: ServerState, timeline: EventTimeline | undefined): ServerState {
   if (!timeline) return server;
   return {
+    ...server,
     status: timeline.status,
     clock: timeline.clock
       ? { minute: timeline.clock.minute, extra: timeline.clock.extra_minute, period: timeline.clock.period }

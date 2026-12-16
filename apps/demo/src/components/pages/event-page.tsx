@@ -141,7 +141,12 @@ function Scoreboard({
     eventId: event.id,
     initial: timeline,
     content,
-    server: { status: event.status, clock: event.clock, score: { home: score.home, away: score.away } },
+    server: {
+      status: event.status,
+      clock: event.clock,
+      score: { home: score.home, away: score.away },
+      fight: fight ? { result: fight.result } : null,
+    },
   };
 
   return (
