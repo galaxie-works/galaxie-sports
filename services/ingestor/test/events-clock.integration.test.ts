@@ -5,7 +5,7 @@
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { event, sport, type Database } from '@galaxie/db';
-import { advanceEventClock } from '@galaxie/core-writer';
+import { advanceEventClock, hasEventClockWork } from '@galaxie/core-writer';
 import { disposableDb } from './db.js';
 
 const env = disposableDb();
@@ -63,5 +63,11 @@ describe('relógio dos eventos em páginas', () => {
     expect(await advanceEventClock(db, NOW, { pageSize: 2 })).toMatchObject({ examined: 5, changed: 0 });
     // página do tamanho exato do total: uma página cheia e uma vazia
     expect(await advanceEventClock(db, NOW, { pageSize: 5 })).toMatchObject({ examined: 5, changed: 0 });
+  });
+
+  it('"há trabalho?" do scheduler (#2039): só com evento ao alcance do relógio', async () => {
+    // os do teste anterior: candidatos agora; muito antes deles, nenhum ao alcance
+    expect(await hasEventClockWork(db, NOW)).toBe(true);
+    expect(await hasEventClockWork(db, at(-60))).toBe(false);
   });
 });

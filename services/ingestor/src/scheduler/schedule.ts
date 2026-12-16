@@ -1,3 +1,5 @@
+import { hasEventClockWork } from '@galaxie/core-writer';
+import { exploreMinIntervalMs, exploreRefreshReason } from '@galaxie/explore';
 import { MINUTE, type ScheduledJob } from '@galaxie/scheduler';
 
 /**
@@ -90,6 +92,8 @@ export const DEFAULT_JOBS: readonly ScheduledJob[] = [
     script: 'dist/cli/events-clock.js',
     args: [],
     timeoutMs: 5 * MINUTE,
+    // sem evento que o relógio possa mover, o scheduler nem sobe o processo (#2039)
+    idleCheck: { hasWork: (db) => hasEventClockWork(db) },
     live: true,
     heapMb: 64,
   },
@@ -111,6 +115,11 @@ export const DEFAULT_JOBS: readonly ScheduledJob[] = [
     args: [],
     onDemandArgs: ['--forcar'],
     timeoutMs: 5 * MINUTE,
+    // a mesma decisão do job ("precisa recalcular?"), no processo do scheduler: em dia, nenhum processo sobe (#2039)
+    idleCheck: {
+      hasWork: async (db) =>
+        (await exploreRefreshReason(db, new Date(), { minIntervalMs: exploreMinIntervalMs() })) !== null,
+    },
     heapMb: 128,
   },
   {
