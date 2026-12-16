@@ -107,7 +107,7 @@ await runCli(async () => {
           onError: (err, endpoint, params) =>
             logger.warn(
               { err, endpoint, params },
-              'falha ao normalizar resposta; o normalize:football tenta de novo',
+              'falha ao normalizar resposta; fica em ops.normalize_failure e o normalize tenta de novo',
             ),
         });
     // temporadas relistadas: a tabela é recalculada mesmo sem jogo recente (a relista traz os antigos)
@@ -116,7 +116,7 @@ await runCli(async () => {
       ctx,
       spec,
       { ...values, 'sem-live': false },
-      { afterFetch: lists.afterFetch },
+      { afterFetch: lists.afterFetch, ...(normalize ? { afterRun: normalize.afterRun } : {}) },
     );
     await reopenSeasonLists(ctx.cursors, lists.failed());
     if (report && normalize) {

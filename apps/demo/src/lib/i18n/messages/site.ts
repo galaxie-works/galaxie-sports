@@ -2,6 +2,11 @@
  * Páginas públicas: moldura (cabeçalho, rodapé, empresa), metadados, termos de uso, termos padrão
  * da API e política de privacidade. O conteúdo da apresentação fica em `landing.ts`. Texto real e indexável: é o que filtros web corporativos e buscadores leem para
  * classificar o domínio. Só no servidor (não vai ao navegador).
+ *
+ * MASTER EM INGLÊS (#2218) na moldura, nos metadados e no texto de apresentação: mudança de copy entra primeiro no
+ * bloco `en`, e o pt-BR e o espanhol neutro (com tú) saem dele. Termos de uso, termos da API e política de
+ * privacidade seguem o texto aprovado pelo jurídico em cada idioma, não uma tradução livre do inglês. O pt-BR
+ * continua no primeiro argumento só porque define o tipo do dicionário.
  */
 import { defineMessages } from '../define';
 

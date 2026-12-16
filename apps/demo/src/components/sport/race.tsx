@@ -85,7 +85,7 @@ export function RaceScoreboard({ event, t, f }: { event: Event; t: Dictionary; f
         <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-2 text-sm">
           {event.competition ? (
             <Link
-              href={eventCompetitionHref(event)!}
+              href={eventCompetitionHref(event, f.timeZone)!}
               className="text-foreground flex items-center gap-2 hover:underline"
             >
               <Crest src={event.competition.logo} name={event.competition.name} size="xs" />
