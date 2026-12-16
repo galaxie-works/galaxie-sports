@@ -30,7 +30,21 @@ export async function GET(_request: Request, ctx: RouteContext<'/s/[id]'>) {
   const parsed = published ? parseScreen(published.version.document) : null;
   if (!published || !parsed?.ok) return notFound();
   const { screen, version } = published;
-  const doc = parsed.screen;
+  let doc = parsed.screen;
+
+  // Screen de jogo que abre os jogos (#2545): só do mesmo cliente, de jogo e ainda no ar; senão sai do documento
+  if (doc.eventScreenId) {
+    const target = await getPublishedScreen(db, doc.eventScreenId);
+    const ok =
+      !!target &&
+      target.screen.tenantId === screen.tenantId &&
+      !target.screen.archivedAt &&
+      (target.version.document as { context?: unknown } | null)?.context === 'event';
+    if (!ok) {
+      const { eventScreenId: _gone, ...rest } = doc;
+      doc = rest;
+    }
+  }
 
   const brand = doc.brandThemeId ? await getWidgetTheme(db, screen.tenantId, doc.brandThemeId) : null;
 

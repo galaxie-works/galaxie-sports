@@ -243,6 +243,10 @@ export function ScreenEditor(props: ScreenEditorProps) {
   const openItems = [
     { value: '', label: e.openEvents.none },
     ...eventScreens.map((sc) => ({ value: sc.id, label: sc.name })),
+    // a escolhida foi arquivada ou saiu do ar: aparece como indisponível (publicar pede outra)
+    ...(draft.eventScreenId && !eventScreens.some((sc) => sc.id === draft.eventScreenId)
+      ? [{ value: draft.eventScreenId, label: e.openEvents.unavailable }]
+      : []),
   ];
   // Screen de jogo escolhida, na versão publicada, para a prévia abrir o jogo como no portal
   const eventTarget = useMemo(() => {

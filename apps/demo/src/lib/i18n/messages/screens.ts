@@ -71,6 +71,7 @@ export default defineMessages(
       openEvents: {
         label: 'Ao tocar num jogo',
         none: 'O jogo não abre',
+        unavailable: 'Screen indisponível (arquivada ou fora do ar)',
         hint: 'Escolha uma Screen de jogo publicada: o jogo abre dentro desta Screen, com Voltar.',
       },
       previewInvalid: 'A prévia aparece quando a Screen estiver completa: {reason}',
@@ -201,6 +202,7 @@ export default defineMessages(
         openEvents: {
           label: 'When a game is tapped',
           none: 'The game does not open',
+          unavailable: 'Screen unavailable (archived or not published)',
           hint: 'Pick a published game Screen: the game opens inside this Screen, with Back.',
         },
         previewInvalid: 'The preview shows up once the Screen is complete: {reason}',
@@ -329,6 +331,7 @@ export default defineMessages(
         openEvents: {
           label: 'Al tocar un partido',
           none: 'El partido no se abre',
+          unavailable: 'Screen no disponible (archivada o sin publicar)',
           hint: 'Elige una Screen de partido publicada: el partido se abre dentro de esta Screen, con Volver.',
         },
         previewInvalid: 'La vista previa aparece cuando la Screen esté completa: {reason}',

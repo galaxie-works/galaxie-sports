@@ -104,4 +104,30 @@ describe('rota pública /s/[id].json (Screen no embed HTML, #2533)', () => {
     getPublishedScreen.mockResolvedValue(published({ schema: 99 }));
     expect((await call(`${ID}.json`)).status).toBe(404);
   });
+
+  it('Screen de campeonato só aponta para Screen de jogo do mesmo cliente e no ar (#2545)', async () => {
+    const GAME = '01a16029-9283-77d0-b2e5-1d89336b2e30';
+    const league = document_({
+      context: 'competition',
+      eventScreenId: GAME,
+      blocks: [{ id: 'f', type: 'widget', kind: 'competition_fixtures' }],
+    });
+    const game = (tenantId: string, context = 'event') => ({
+      ...published(document_({ context })),
+      screen: { ...published().screen, id: GAME, tenantId },
+    });
+    getPublishedScreen.mockImplementation(async (_db: unknown, id: string) =>
+      id === ID ? published(league) : game(TENANT),
+    );
+    const first = await (await call(`${ID}.json`)).json();
+    expect(first.screen.eventScreenId).toBe(GAME);
+    getPublishedScreen.mockImplementation(async (_db: unknown, id: string) =>
+      id === ID ? published(league) : game('01a16029-0000-7000-8000-0000000000ff'),
+    );
+    expect((await (await call(`${ID}.json`)).json()).screen.eventScreenId).toBeUndefined();
+    getPublishedScreen.mockImplementation(async (_db: unknown, id: string) =>
+      id === ID ? published(league) : null,
+    );
+    expect((await (await call(`${ID}.json`)).json()).screen.eventScreenId).toBeUndefined();
+  });
 });

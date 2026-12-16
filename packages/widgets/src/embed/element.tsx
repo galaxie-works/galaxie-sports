@@ -654,7 +654,14 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
             teamId={teamId}
             refKinds={config.refKinds}
             eventScreen={eventScreen}
-            onTabChange={(tab) => this.emit(SCREEN_TAB_EVENT, { screen: config.id, ...subject, tab })}
+            onTabChange={(tab, openEventId) =>
+              this.emit(SCREEN_TAB_EVENT, {
+                screen: config.id,
+                ...subject,
+                tab,
+                ...(openEventId ? { openEventId } : {}),
+              })
+            }
             onStatus={(status) =>
               status === 'ok'
                 ? this.emit(SCREEN_READY_EVENT, { screen: config.id, version: config.version, ...subject })

@@ -204,9 +204,9 @@ describe('Screen de campeonato e de time (#2545)', () => {
   it('o contexto do campeonato liga tabela e jogos; bloco que exige jogo fica de fora', () => {
     const ctx = { ...screenEventContext('', null), kind: 'competition' as const, competitionId: 'c1' };
     const [fixtures, standings, card] = league().blocks as never[];
-    expect(blockConfig(fixtures, ctx, league())?.defaults).toMatchObject({ competitionId: 'c1' });
-    expect(blockConfig(standings, ctx, league())?.defaults).toMatchObject({ competitionId: 'c1' });
-    expect(blockConfig(card, ctx, league())).toBeNull();
+    expect(blockConfig(fixtures!, ctx, league())?.defaults).toMatchObject({ competitionId: 'c1' });
+    expect(blockConfig(standings!, ctx, league())?.defaults).toMatchObject({ competitionId: 'c1' });
+    expect(blockConfig(card!, ctx, league())).toBeNull();
   });
 
   it('a Screen de jogo não aponta para outra; a de campeonato guarda a de jogo', () => {
@@ -231,8 +231,13 @@ describe('Screen de campeonato e de time (#2545)', () => {
     expect(onNavigate).toHaveBeenCalledWith(id);
     await waitFor(() => expect(screen.getAllByRole('tab').length).toBeGreaterThan(0));
     expect(document.querySelector(`[data-gs-screen-event="${id}"]`)).not.toBeNull();
+    // foco no "Voltar" ao abrir; de volta na linha do jogo ao voltar
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Voltar/ }));
     fireEvent.click(screen.getByRole('button', { name: /Voltar/ }));
     expect(onNavigate).toHaveBeenLastCalledWith(null);
+    await waitFor(() =>
+      expect(document.activeElement?.closest('[data-gs-event]')?.getAttribute('data-gs-event')).toBe(id),
+    );
     expect(document.querySelector('[data-gs-screen-event]')).toBeNull();
     expect(document.querySelector('.gs-row-button')).not.toBeNull();
   });

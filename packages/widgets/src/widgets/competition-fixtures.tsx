@@ -284,13 +284,13 @@ function FixtureRow({
   const badge = started || PROBLEM_STATUSES.has(event.status) || event.status === 'starting';
   const content = (
     <>
-      <div className="gs-row-status">
+      <span className="gs-row-status">
         {badge ? <StatusBadge event={event} /> : <time dateTime={event.starts_at}>{when}</time>}
-      </div>
-      <div className="gs-row-teams">
+      </span>
+      <span className="gs-row-teams">
         <Side p={home} short={shortNames} goals={started ? event.score.home : null} />
         <Side p={away} short={shortNames} goals={started ? event.score.away : null} />
-      </div>
+      </span>
     </>
   );
   if (open)
@@ -326,12 +326,12 @@ function Side({ p, short, goals }: { p: GsParticipant | undefined; short: boolea
   if (!p) return null;
   const name = short ? p.short_name || p.name : p.name;
   return (
-    <div className="gs-line" data-lost={p.winner === false || undefined}>
+    <span className="gs-line" data-lost={p.winner === false || undefined}>
       <Crest decorative={name === p.name} src={p.logo} name={p.name} size="sm" />
       <span className="gs-truncate" title={name === p.name ? undefined : p.name}>
         {name}
       </span>
       {goals !== null ? <span className="gs-line-score">{goals}</span> : null}
-    </div>
+    </span>
   );
 }

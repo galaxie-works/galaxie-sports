@@ -336,8 +336,13 @@ export interface ScreenViewProps {
   refKinds?: Readonly<Record<string, WidgetKind>> | undefined;
   /** Screen de jogo que abre ao tocar num jogo (`eventScreenId`, já carregada). Ausente = o jogo não abre. */
   eventScreen?: ScreenEventTarget | null | undefined;
-  /** Aba aberta pelo torcedor (o embed vira o evento `galaxie:screen-tab`). */
-  onTabChange?: ((tabId: string) => void) | undefined;
+  /** Aba aberta pelo torcedor (o embed vira o evento `galaxie:screen-tab`); no jogo aberto por dentro, com o jogo. */
+  onTabChange?: ((tabId: string, openEventId?: string) => void) | undefined;
+  /**
+   * Conta a visualização da Screen (padrão). A Screen de jogo aberta dentro da de campeonato ou de time não conta à
+   * parte: é a mesma Screen aberta pelo torcedor.
+   */
+  countView?: boolean | undefined;
   /** A entidade carregou (`ok`) ou não existe (`not_found`): o embed vira `screen-ready` ou `screen-error`. */
   onStatus?: ((status: 'ok' | 'not_found') => void) | undefined;
   /** Jogo aberto (ou null, ao voltar), na Screen que navega: o embed vira `galaxie:screen-navigate`. */
@@ -372,6 +377,7 @@ export function ScreenView({
   onTabChange,
   onStatus,
   onNavigate,
+  countView = true,
 }: ScreenViewProps) {
   const widgetCtx = useGalaxieWidget();
   const { locale, texts } = widgetCtx;
@@ -405,10 +411,10 @@ export function ScreenView({
   // uma visualização por Screen aberta (decisão do dono de 15/12/2026): os widgets dentro não contam
   const counted = useRef<string | null>(null);
   useEffect(() => {
-    if (status !== 'ok' || !id || counted.current === id) return;
+    if (!countView || status !== 'ok' || !id || counted.current === id) return;
     counted.current = id;
     reportWidgetView(widgetCtx, 'screen');
-  }, [status, id, widgetCtx]);
+  }, [countView, status, id, widgetCtx]);
 
   // navegação (#2545): o jogo abre por cima da lista, que fica montada (volta na mesma rodada e aba)
   const [openEvent, setOpenEvent] = useState<string | null>(null);
@@ -419,7 +425,22 @@ export function ScreenView({
     setOpenEvent(event);
     onNavigateRef.current?.(event);
   }, []);
+  // foco (#2694): ao abrir, no "Voltar"; ao voltar, na linha do jogo que estava aberto
+  const root = useRef<HTMLDivElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (openEvent) {
+      backButton.current?.focus();
+      return;
+    }
+    const id = returnTo.current;
+    if (!id) return;
+    returnTo.current = null;
+    root.current?.querySelector<HTMLElement>(`[data-gs-event="${CSS.escape(id)}"] .gs-row-button`)?.focus();
+  }, [openEvent]);
   const back = () => {
+    returnTo.current = openEvent;
     setOpenEvent(null);
     onNavigateRef.current?.(null);
   };
@@ -451,7 +472,7 @@ export function ScreenView({
     body = screen.blocks.map((b) => <Block key={b.id} block={b} r={r} locale={locale} />);
   }
   return (
-    <div className="gs-screen" data-gs-screen="">
+    <div className="gs-screen" data-gs-screen="" ref={root}>
       <style>{SCREEN_CSS + NAV_CSS}</style>
       <ScreenNavContext.Provider value={canNavigate ? open : null}>
         <div className="gs-screen gs-screen-layer" hidden={covered}>
@@ -460,7 +481,7 @@ export function ScreenView({
       </ScreenNavContext.Provider>
       {covered && eventScreen ? (
         <div className="gs-screen gs-screen-layer" data-gs-screen-event={openEvent}>
-          <button type="button" className="gs-screen-back" onClick={back}>
+          <button type="button" className="gs-screen-back" onClick={back} ref={backButton}>
             <span aria-hidden="true">‹</span> {texts.screen.back}
           </button>
           <ScreenView
@@ -468,7 +489,8 @@ export function ScreenView({
             screen={eventScreen.screen}
             eventId={openEvent}
             refKinds={eventScreen.refKinds}
-            onTabChange={onTabChange}
+            countView={false}
+            onTabChange={(tab) => onTabChange?.(tab, openEvent!)}
           />
         </div>
       ) : null}
