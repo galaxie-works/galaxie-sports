@@ -155,6 +155,16 @@ A variante herda do `es` campo a campo: `es-AR` pode trazer só `identity` e `ma
 
 **Cobertura (out/2026).** Todo texto livre da base tem `es` neutro e `pt-BR`: em espanhol, os clubes do Brasil e da Europa, as seleções, NBA/NBB, vôlei, F1 e os clássicos escritos em português; em português, os clubes e clássicos hispânicos. Há variantes nos 7 mercados para Palmeiras, Flamengo, Fluminense e Atlético-MG e para os clássicos do Povo e da Amizade, e gritos por mercado (`es` + 7 variantes) para os 12 grandes do Brasil. Os 73 clubes de futebol de Argentina, Uruguai, Chile, Peru, Colômbia, Equador, México, Paraguai, Bolívia e Venezuela e os clássicos deles estão na voz do próprio país, com os gritos da torcida local. O CI cobra que nada fique sem tradução (`packages/knowledge/src/i18n.test.ts`); `pnpm knowledge:i18n --faltando` mostra o que falta ao acrescentar itens.
 
+### 3.4 Espanhol da interface: `es` neutro (decisão 16/12/2026)
+
+**Decisão 16/12/2026** (#2207, #2208). A interface da demo (`apps/demo`: site público, portal do cliente, console e e-mails) tem **um** espanhol só, o `es` neutro latino-americano: tratamento por *tú* (plural *ustedes*), sem voseo, sem *vosotros* e sem termo de um país só — as mesmas regras de [`docs/gamificacao/catalogo/padronizacao.md`](gamificacao/catalogo/padronizacao.md) §2. O `usted` fica só onde o texto fala com um adulto num ato legal (a página e o e-mail do responsável legal, como a API já faz em `apps/api/src/guardian/texts.ts`).
+
+- **Interface:** `LOCALES = ['pt-BR', 'en', 'es']` em `apps/demo/src/lib/i18n/config.ts`. Todo `es-*` do navegador (`es-AR`, `es-MX`, `es-CO`…) abre o `es`.
+- **Conteúdo:** as variantes regionais continuam só no conteúdo (`contentLocale`), como na API (§3.3): a tela `es` pede à API o `es-AR` padrão (`apiLocale`) e, na página do jogo e do time, a voz do país do clube (`es-MX`, `es-CL`…). Nada muda na API nem nos 9 locales dela.
+- **Endereços e preferências antigos:** `/es-AR/...` responde **301** para `/es/...` (308 fora de GET/HEAD), num salto só com as rotas antigas do #630; cookie `galaxie-idioma=es-AR` e o `locale` salvo no usuário são lidos como `es` (sem migration: a leitura converte).
+- **Termos:** *tiempo extra* (não *alargue*), *medio tiempo* (não *entretiempo*), *guía de canales* para a grade de canais de uma operadora e *parrilla* para o grid de largada (não *grilla*).
+- **Guarda:** `apps/demo/src/lib/i18n/dictionary.test.ts` reprova voseo e regionalismo rioplatense no dicionário `es` (*probá*, *elegí*, *podés*, *vos*, *acá*, *grilla*, *alargue*…).
+
 ## 4. Framework de linguagem, badges e momentum
 
 Camadas **independentes** em todo card (nunca misturar):

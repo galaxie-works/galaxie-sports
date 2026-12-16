@@ -18,6 +18,30 @@ function leaves(tree: Tree, prefix = ''): Map<string, string> {
   return out;
 }
 
+/**
+ * Espanhol neutro de interface (decisão de 16/12/2026, #2207): tratamento por "tú", plural "ustedes", sem voseo e sem
+ * termo de um país só. A lista pega as formas que mais apareciam; nome próprio que caia aqui vai para PROPER_NAMES.
+ */
+const VOSEO = [
+  'probá',
+  'elegí',
+  'usá',
+  'podés',
+  'querés',
+  'tenés',
+  'sabés',
+  'hablá',
+  'escribí',
+  'revisá',
+  'mirá',
+  'fijate',
+  'vos',
+  'sos',
+  'acá',
+  'grilla',
+  'alargue',
+].map((word) => new RegExp(`(?<![\\p{L}\\p{N}])${word}(?![\\p{L}\\p{N}])`, 'iu'));
+
 const namespaces = Object.entries(NAMESPACES) as [string, Record<(typeof LOCALES)[number], Tree>][];
 const translations = LOCALES.filter((l) => l !== 'pt-BR');
 
@@ -53,6 +77,13 @@ describe.each(namespaces)('dicionário %s', (_name, messages) => {
       .filter(([, text]) => /[ãõçÃÕÇ]/.test(text.replace(PROPER_NAMES, '')))
       .map(([key, text]) => `${key}: ${text}`);
     expect(leftovers).toEqual([]);
+  });
+
+  it('es é neutro: sem voseo nem regionalismo rioplatense (#2207, #2208)', () => {
+    const voseo = [...leaves(messages.es)]
+      .filter(([, text]) => VOSEO.some((re) => re.test(text)))
+      .map(([key, text]) => `${key}: ${text}`);
+    expect(voseo).toEqual([]);
   });
 });
 
