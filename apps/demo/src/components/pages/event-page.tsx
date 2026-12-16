@@ -561,15 +561,17 @@ export async function EventContent({ params, searchParams, source }: PageContent
   const country = watchMarket(query.country, locale);
 
   // os mercados com pesquisa de direitos para este jogo (#2148): resposta diferente de `unknown`. Cada leitura fica
-  // no cache da rota, e a do país aberto é a mesma do card
+  // no cache da rota, e a do país aberto é a mesma do card. Um país que falha (403, 429, 5xx) só fica sem aba:
+  // não pode derrubar a página do jogo
   const rightsMarkets = async (content: ContentLocale) =>
     source.showcase
       ? []
       : Promise.all(
           WTW_MARKET_CODES.map((code) =>
-            (code === country ? Promise.resolve(null) : source.getWhereToWatch(id, code, content)).then(
-              (w) => [code, w] as const,
-            ),
+            (code === country
+              ? Promise.resolve(null)
+              : source.getWhereToWatch(id, code, content).catch(() => null)
+            ).then((w) => [code, w] as const),
           ),
         );
   // tags do torcedor, gritos e contexto na voz do país do mandante (um jogo no Chile sai em es-CL), com a

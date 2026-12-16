@@ -29,6 +29,7 @@ const TEXT: Record<
     possession: string;
     nextMatch: string;
     standings: string;
+    watch: string;
   }
 > = {
   'pt-BR': {
@@ -41,6 +42,7 @@ const TEXT: Record<
     possession: 'Posse de bola',
     nextMatch: 'Próximo jogo',
     standings: 'Classificação',
+    watch: 'Onde assistir',
   },
   en: {
     versus: 'vs',
@@ -52,6 +54,7 @@ const TEXT: Record<
     possession: 'Possession',
     nextMatch: 'Next match',
     standings: 'Standings',
+    watch: 'Where to watch',
   },
   'es-AR': {
     versus: 'vs.',
@@ -63,6 +66,7 @@ const TEXT: Record<
     possession: 'Posesión',
     nextMatch: 'Próximo partido',
     standings: 'Tabla',
+    watch: 'Dónde ver',
   },
 };
 
@@ -210,6 +214,8 @@ for (const locale of LOCALES) {
       // o jogo do seed não tem direitos em mercado nenhum: antes saíam as abas de todos os países
       await page.goto(`/events/${seed.eventId}`);
       await expect(page.locator('main').getByText(t.scheduled).first()).toBeVisible();
+      // o card aparece (a contagem zero abaixo não pode vir de um card que sumiu)
+      await expect(page.locator('main').getByText(t.watch, { exact: true }).first()).toBeVisible();
       await expect(page.locator(`main a[href^="/events/${seed.eventId}?"][href*="country="]`)).toHaveCount(0);
       expect(errors).toEqual([]);
     });
