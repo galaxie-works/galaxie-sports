@@ -56,6 +56,6 @@ describe('valor de ajuste no painel (#2665)', () => {
   it('número pequeno não vira 0 no diálogo de confirmação', () => {
     const def = SETTINGS.find((d) => d.key === 'COSMOS_CREDIT_USD')!;
     const text = displayValue(pt, def, '0.000042', { locale: 'pt-BR' });
-    expect(text).toContain('0.000042');
+    expect(text).toContain('0,000042');
   });
 });
