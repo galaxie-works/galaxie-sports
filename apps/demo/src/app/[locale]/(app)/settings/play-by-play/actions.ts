@@ -4,7 +4,7 @@
  * Ações de Ajustes → Produtos → Lance a lance (#1167), só admin da Galaxie: gravar as frases de uma chave e idioma,
  * ou voltar ao padrão. A sessão de admin é conferida de novo no servidor; a validação fica em `@galaxie/contracts`.
  */
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { getDictionary } from '@/lib/i18n/dictionary';
@@ -39,7 +39,7 @@ export async function saveNarrationAction(input: {
       reason: typeof input?.reason === 'string' ? input.reason : null,
       actor: `galaxie:${me.id}`,
     });
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true, version: r.version };
   } catch (err) {
     if (err instanceof NarrationTemplateError) {

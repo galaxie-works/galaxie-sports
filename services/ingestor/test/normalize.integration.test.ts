@@ -50,7 +50,11 @@ import {
 import { advanceEventClock, applyProviderFailure, upsertBatch } from '@galaxie/core-writer';
 import { deriveProviderNames } from '../src/normalize/name-history.js';
 import { ingestProviderResult } from '../src/normalize/ingest.js';
-import { normalizeFootballFromRaw, runNormalizeFootballJob } from '../src/normalize/raw-runner.js';
+import {
+  latestSuccessfulResponses,
+  normalizeFootballFromRaw,
+  runNormalizeFootballJob,
+} from '../src/normalize/raw-runner.js';
 
 const adminUrl = process.env.DATABASE_URL;
 if (!adminUrl) throw new Error('DATABASE_URL é obrigatória para os testes de integração (pnpm infra:up).');
@@ -364,6 +368,24 @@ describe('normalização raw → core (futebol)', () => {
     const runs = await db.select().from(jobRun).where(eq(jobRun.job, 'normalize:football'));
     expect(runs.every((r) => r.status === 'ok')).toBe(true);
     expect(await snapshot()).toEqual(first);
+  });
+
+  it('incremental só olha os hashes que ganharam linha depois do cursor (#2024)', async () => {
+    const [row] = await db.execute<{ max: number }>(sql`select max(id)::int as max from raw.api_response`);
+    const max = row!.max;
+    const scope = { provider: 'api-sports', sport: 'football', endpoints: ['/fixtures'] };
+    expect(await latestSuccessfulResponses(db, { ...scope, afterId: max })).toHaveLength(0);
+    // a mesma requisição coletada de novo volta; uma resposta com erro depois do cursor não volta
+    await insertRaw('fixtures-id-1492407.json', '/fixtures', '2026-10-22T10:00:00Z');
+    await insertRaw('fixtures-league-71-2024.json', '/fixtures', '2026-10-22T10:00:00Z', { statusCode: 500 });
+    const rows = await latestSuccessfulResponses(db, { ...scope, afterId: max });
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0]!.id)).toBeGreaterThan(max);
+    // o completo (cursor 0) segue devolvendo a última resposta boa de cada requisição
+    const all = await latestSuccessfulResponses(db, { ...scope, afterId: 0 });
+    expect(all.length).toBeGreaterThan(1);
+    // os testes seguintes partem do raw original
+    await db.execute(sql`delete from raw.api_response where id > ${max}`);
   });
 });
 

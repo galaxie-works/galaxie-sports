@@ -332,7 +332,8 @@ export async function upsertCatalog(
           return row!.id;
         },
         async (id, values) => {
-          await tx.update(participant).set(values).where(eq(participant.id, id));
+          // nulo do fornecedor não apaga o que outra fonte preencheu (#2025): o espelho completa, não apaga
+          await tx.update(participant).set(withoutNulls(values)).where(eq(participant.id, id));
         },
       );
       stats.participants = { inserted: res.inserted, updated: res.updated };
@@ -363,7 +364,7 @@ export async function upsertCatalog(
           return row!.id;
         },
         async (id, values) => {
-          await tx.update(venue).set(values).where(eq(venue.id, id));
+          await tx.update(venue).set(withoutNulls(values)).where(eq(venue.id, id));
         },
       );
       stats.venues = { inserted: res.inserted, updated: res.updated };
@@ -371,4 +372,11 @@ export async function upsertCatalog(
 
     return stats;
   });
+}
+
+/** Tira do SET os campos nulos: no UPDATE, ausente equivale a `coalesce(novo, atual)` (#2025). */
+export function withoutNulls<T extends Record<string, unknown>>(values: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, v]) => v !== null && v !== undefined),
+  ) as Partial<T>;
 }

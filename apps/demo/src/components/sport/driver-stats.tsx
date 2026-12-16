@@ -96,7 +96,7 @@ export async function SeasonStatsCard({ career, api }: { career: RaceCareer; api
       <CardContent className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
           <Tile label={tx.position} value={s.position != null ? fill(tx.rank, { rank: s.position }) : '–'} />
-          <Tile label={tx.points} value={s.points ?? 0} />
+          <Tile label={tx.points} value={s.points ?? '–'} />
           <Tile label={tx.races} value={s.races} />
           <Tile label={tx.wins} value={s.wins} />
           <Tile label={tx.podiums} value={s.podiums} />
