@@ -411,7 +411,7 @@ function OptionRow({ option, logo }: { option: GsWatchOption; logo: string | nul
   const name = option.channel && option.channel !== option.provider ? option.channel : option.provider;
   const { choose, appNavigates } = useChooseChannel();
   const onChoose = choose(
-    { id: option.provider_id, name, url: option.watch_url },
+    { id: option.provider_id, name, url: safeLink(option.watch_url) },
     option.operator_channel ?? null,
   );
   return (

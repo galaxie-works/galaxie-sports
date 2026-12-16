@@ -13,7 +13,14 @@ import {
   type WidgetAction,
   type WidgetNavigation,
 } from './core/model.js';
-import { GalaxieWidgetProvider, WidgetFrame, useWidgetAction } from './core/react.js';
+import {
+  ErrorState,
+  GalaxieWidgetError,
+  GalaxieWidgetProvider,
+  WidgetFrame,
+  errorActionCode,
+  useWidgetAction,
+} from './core/react.js';
 
 afterEach(cleanup);
 
@@ -175,5 +182,60 @@ describe('ações no provider', () => {
     fireEvent.click(screen.getByText('jogo'));
     expect(screen.getByText('jogo')).toBeTruthy();
     spy.mockRestore();
+  });
+});
+
+describe('loaded e error (#700)', () => {
+  const frame = (error: GalaxieWidgetError | null, actions: WidgetAction[]) => (
+    <GalaxieWidgetProvider
+      baseUrl="https://api.x"
+      theme={DEFAULT_THEMES.dark}
+      locale="pt-BR"
+      fetch={vi.fn()}
+      onAction={(a) => actions.push(a)}
+    >
+      <WidgetFrame kind="where_to_watch">
+        {error ? <ErrorState error={error} onRetry={() => {}} /> : <p>conteúdo</p>}
+      </WidgetFrame>
+    </GalaxieWidgetProvider>
+  );
+
+  it('com o aviso de erro, sai error e não loaded; depois do tentar de novo, sai loaded', () => {
+    const actions: WidgetAction[] = [];
+    const { rerender } = render(frame(new GalaxieWidgetError(404, 'Not Found'), actions));
+    expect(actions.map((a) => [a.type, a.data])).toEqual([['error', { status: 404, code: 'not_found' }]]);
+    rerender(frame(null, actions));
+    expect(actions.map((a) => a.type)).toEqual(['error', 'loaded']);
+    rerender(frame(null, actions));
+    expect(actions.map((a) => a.type)).toEqual(['error', 'loaded']);
+  });
+
+  it('aviso sem erro não manda nada', () => {
+    const actions: WidgetAction[] = [];
+    render(
+      <GalaxieWidgetProvider
+        baseUrl="https://api.x"
+        theme={DEFAULT_THEMES.dark}
+        locale="pt-BR"
+        fetch={vi.fn()}
+        onAction={(a) => actions.push(a)}
+      >
+        <ErrorState error={null} onRetry={() => {}} />
+      </GalaxieWidgetProvider>,
+    );
+    expect(actions).toEqual([]);
+  });
+
+  it('código fixo em inglês, não o título da API nem a mensagem do navegador', () => {
+    const code = (status: number, message = 'x') => errorActionCode(new GalaxieWidgetError(status, message));
+    expect(code(401, 'missing_key')).toBe('missing_key');
+    expect(code(200, 'invalid_response')).toBe('invalid_response');
+    expect(code(0, 'Failed to fetch')).toBe('network_error');
+    expect(code(401)).toBe('invalid_key');
+    expect(code(403)).toBe('forbidden');
+    expect(code(404, 'Not Found')).toBe('not_found');
+    expect(code(429)).toBe('rate_limited');
+    expect(code(503, 'HTTP 503')).toBe('server_error');
+    expect(code(418)).toBe('error');
   });
 });

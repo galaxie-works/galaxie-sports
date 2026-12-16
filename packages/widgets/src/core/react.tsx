@@ -1728,7 +1728,32 @@ export function reportWidgetView(
 }
 
 /** Tipo do widget em volta (dentro da `WidgetFrame`), para as ações saírem com ele. */
-const WidgetKindContext = createContext<WidgetKind | null>(null);
+const WidgetKindContext = createContext<{
+  kind: WidgetKind;
+  /** Quantos avisos de erro estão na tela da moldura: com erro, não há `loaded`. */
+  errors: { current: number };
+} | null>(null);
+
+/** Código fixo da ação `error` (#700), em inglês, pelo status e pela mensagem do erro. */
+export function errorActionCode(error: GalaxieWidgetError): string {
+  if (error.message === 'missing_key') return 'missing_key';
+  if (error.message === 'invalid_response') return 'invalid_response';
+  switch (error.status) {
+    case 0:
+      return 'network_error';
+    case 401:
+      return 'invalid_key';
+    case 403:
+      return 'forbidden';
+    case 404:
+    case 410:
+      return 'not_found';
+    case 429:
+      return 'rate_limited';
+    default:
+      return error.status >= 500 ? 'server_error' : 'error';
+  }
+}
 
 /**
  * Ação do widget em volta (#700). `select(type, data, event?)`: avisa o app e, com `navigation="app"`, cancela o
@@ -1736,7 +1761,7 @@ const WidgetKindContext = createContext<WidgetKind | null>(null);
  */
 export function useWidgetAction() {
   const ctx = useContext(GalaxieWidgetContext);
-  const kind = useContext(WidgetKindContext);
+  const kind = useContext(WidgetKindContext)?.kind ?? null;
   const emit = ctx?.emitAction;
   const appNavigates = ctx?.navigation === 'app';
   const select = useCallback(
@@ -1765,14 +1790,25 @@ export function WidgetFrame({
 }) {
   const ctx = useContext(GalaxieWidgetContext);
   const counted = useRef(false);
+  const loadedSent = useRef(false);
+  const errors = useRef(0);
+  const frame = useMemo(() => ({ kind, errors }), [kind]);
   useEffect(() => {
-    if (busy || counted.current || !ctx) return;
-    counted.current = true;
-    reportWidgetView(ctx, kind);
-    ctx.emitAction('loaded', {}, kind);
-  }, [busy, ctx, kind]);
+    if (busy || !ctx) return;
+    if (!counted.current) {
+      counted.current = true;
+      reportWidgetView(ctx, kind);
+    }
+    // `loaded` só com o conteúdo na tela: o aviso de erro (efeito do filho, que roda antes) segura; um
+    // "tentar de novo" que dá certo manda o `loaded` depois
+    if (errors.current > 0) loadedSent.current = false;
+    else if (!loadedSent.current) {
+      loadedSent.current = true;
+      ctx.emitAction('loaded', {}, kind);
+    }
+  });
   return (
-    <WidgetKindContext.Provider value={kind}>
+    <WidgetKindContext.Provider value={frame}>
       <section className="gs-card" data-gs-widget={kind} aria-busy={busy || undefined}>
         {children}
       </section>
@@ -1885,10 +1921,25 @@ export function LoadingState({ lines = 3 }: { lines?: number }) {
 
 export function ErrorState({ error, onRetry }: { error: GalaxieWidgetError | null; onRetry: () => void }) {
   const { texts, emitAction } = useGalaxieWidget();
-  const kind = useContext(WidgetKindContext);
+  const frame = useContext(WidgetKindContext);
+  const kind = frame?.kind ?? null;
   const status = error?.status ?? 0;
-  const code = error?.message ?? 'error';
+  const code = error ? errorActionCode(error) : null;
+  // o aviso conta como erro na moldura enquanto está na tela
   useEffect(() => {
+    if (!frame) return;
+    frame.errors.current += 1;
+    return () => {
+      frame.errors.current -= 1;
+    };
+  }, [frame]);
+  // uma ação por erro diferente (o StrictMode roda o efeito duas vezes em dev); aviso sem erro não manda nada
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!code) return;
+    const key = `${kind}|${status}|${code}`;
+    if (sent.current === key) return;
+    sent.current = key;
     emitAction('error', { status, code }, kind);
   }, [emitAction, kind, status, code]);
   const message =

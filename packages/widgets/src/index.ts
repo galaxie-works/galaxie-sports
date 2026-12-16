@@ -134,6 +134,7 @@ export {
   useFanSession,
   useGalaxieWidget,
   useWidgetAction,
+  errorActionCode,
   type FanTokenResult,
   type GalaxieFanSession,
   type GalaxieWidgetProviderProps,
