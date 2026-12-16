@@ -1,4 +1,4 @@
-import type { Event, HeadToHead, WhereToWatch } from '@galaxie/contracts';
+import type { Event, EventTimeline, HeadToHead, WhereToWatch } from '@galaxie/contracts';
 import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
 import {
   BadgeInfo,
@@ -34,6 +34,7 @@ import { MatchDetails } from '@/components/sport/match-details';
 import { MarketTabs } from '@/components/sport/market-tabs';
 import { MatchStakes } from '@/components/sport/match-stakes';
 import { PeriodScores } from '@/components/sport/period-scores';
+import { LiveScore, LiveStatusBadge } from '@/components/live/live-scoreboard';
 import { isRaceEvent, RaceClassification, RaceScoreboard, raceTitle } from '@/components/sport/race';
 import { PhotoFigure } from '@/components/sport/race-career';
 import { RelatedContentGrid } from '@/components/sport/related-content';
@@ -42,7 +43,6 @@ import { MatchTextSlot } from '@/components/cosmos/match-text-slot';
 import { Section } from '@/components/sport/section';
 import { SourceNote } from '@/components/sport/source-note';
 import { BrandLogo, WhereToWatchGroups } from '@/components/sport/where-to-watch-groups';
-import { StatusBadge } from '@/components/sport/status-badge';
 import { ApiCodeButton } from '@/components/docs/api-code-button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -117,13 +117,32 @@ function Side({
   );
 }
 
-function Scoreboard({ event, t, f }: { event: Event; t: Dictionary; f: Formatters }) {
+function Scoreboard({
+  event,
+  t,
+  f,
+  timeline,
+  content,
+}: {
+  event: Event;
+  t: Dictionary;
+  f: Formatters;
+  /** Linha do tempo do servidor: o placar e o estado do topo acompanham o jogo por ela (#2146). */
+  timeline: EventTimeline | null;
+  content: SupportedLocale;
+}) {
   const tx = t.event.scoreboard;
   const home = event.participants.find((p) => p.side === 'home') ?? event.participants[0];
   const away = event.participants.find((p) => p.side === 'away') ?? event.participants[1];
   const started = STARTED.has(event.status);
   const tbc = timeToBeConfirmed(event);
   const { score, fight } = event;
+  const live = {
+    eventId: event.id,
+    initial: timeline,
+    content,
+    server: { status: event.status, clock: event.clock, score: { home: score.home, away: score.away } },
+  };
 
   return (
     <Card>
@@ -142,7 +161,7 @@ function Scoreboard({ event, t, f }: { event: Event; t: Dictionary; f: Formatter
           {fight?.weight_class ? <span>· {fight.weight_class.name}</span> : null}
           {fight?.main_event ? <Badge variant="primary-light">{t.event.fight.mainEvent}</Badge> : null}
           <ProvisionalBadgeView event={event} t={t.sport} />
-          <StatusBadge event={event} />
+          <LiveStatusBadge {...live} />
         </div>
 
         <div className="flex items-center gap-4">
@@ -159,17 +178,17 @@ function Scoreboard({ event, t, f }: { event: Event; t: Dictionary; f: Formatter
               </span>
             ) : awaitingResult(event) ? (
               <span className="text-muted-foreground text-xl font-semibold">{t.sport.awaitingResult}</span>
-            ) : started ? (
-              // Placar ausente (ex.: jogo abandonado sem dado do fornecedor) aparece como "?", não vira 0.
-              <span className="text-4xl font-bold tabular-nums sm:text-5xl">
-                {score.home ?? <span className="text-muted-foreground">?</span>}
-                <span className="text-muted-foreground mx-2">–</span>
-                {score.away ?? <span className="text-muted-foreground">?</span>}
-              </span>
-            ) : tbc ? (
-              <span className="text-muted-foreground text-xl font-semibold">{t.sport.provisional.tbc}</span>
             ) : (
-              <span className="text-3xl font-semibold tabular-nums">{f.time(event.starts_at)}</span>
+              // placar vivo pela linha do tempo; antes do apito, o horário ou "a confirmar"
+              <LiveScore {...live}>
+                {tbc ? (
+                  <span className="text-muted-foreground text-xl font-semibold">
+                    {t.sport.provisional.tbc}
+                  </span>
+                ) : (
+                  <span className="text-3xl font-semibold tabular-nums">{f.time(event.starts_at)}</span>
+                )}
+              </LiveScore>
             )}
             {score.halftime ? (
               <span className="text-muted-foreground text-xs">{fill(tx.halftime, pair(score.halftime))}</span>
@@ -563,7 +582,11 @@ export async function EventContent({ params, searchParams, source }: PageContent
         api={eventRequest(id, locale, undefined, content)}
       />
       <div className="flex flex-col gap-6 p-4 md:p-6">
-        {race ? <RaceScoreboard event={event} t={t} f={f} /> : <Scoreboard event={event} t={t} f={f} />}
+        {race ? (
+          <RaceScoreboard event={event} t={t} f={f} />
+        ) : (
+          <Scoreboard event={event} t={t} f={f} timeline={timeline} content={content} />
+        )}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="flex flex-col gap-6 lg:col-span-2">
             {race ? (
