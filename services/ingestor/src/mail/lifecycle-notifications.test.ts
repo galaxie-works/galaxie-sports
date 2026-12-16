@@ -193,5 +193,8 @@ describe('quem recebe o quê no ciclo de vida (F3, decisão 11)', () => {
     expect(mailLocale('en-US')).toBe('en');
     expect(mailLocale('pt-BR')).toBe('pt-BR');
     expect(mailLocale(null)).toBe('pt-BR');
+    expect(mailLocale('pt')).toBe('pt-BR');
+    expect(mailLocale('fr-CA')).toBe('en');
+    expect(mailLocale('de')).toBe('en');
   });
 });
