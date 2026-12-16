@@ -136,6 +136,19 @@ describe('tarefa de uma chamada da Cosmos (#1005)', () => {
     expect(await usage(t)).toHaveLength(0);
   });
 
+  it('tempo esgotado: pode ter sido cobrado, então o custo estimado vai para o extrato sem débito (#2066)', async () => {
+    const t = await newTenant();
+    const before = (await getWallet(db, t))!.available;
+    const timeout = Object.assign(new Error('Request timed out.'), { name: 'TimeoutError' });
+    const r = await runCosmosTask(db, input(t), { client: fakeClient(timeout), env, settings });
+    expect(r).toEqual({ ok: false, error: 'failed' });
+    expect(await getWallet(db, t)).toMatchObject({ available: before, reserved: 0 });
+    const [row] = await usage(t);
+    expect(Number(row!.credits)).toBe(0);
+    expect(Number(row!.costUsd)).toBeGreaterThan(0);
+    expect(row!.metadata).toMatchObject({ failed: 'timeout', estimatedCost: true });
+  });
+
   it('conferência que quebra depois da resposta: o custo vai para o extrato sem débito', async () => {
     const t = await newTenant();
     const before = (await getWallet(db, t))!.available;
