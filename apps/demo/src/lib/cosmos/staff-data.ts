@@ -44,6 +44,20 @@ export async function readUsdBrl(): Promise<number | null> {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/**
+ * O valor de 1 crédito (COSMOS_CREDIT_USD) está preenchido? Vazio, cada chamada cobra só o mínimo da função (#2069):
+ * a tela das carteiras avisa a equipe. O número fica só no banco (tabela comercial interna), nunca no código.
+ */
+export async function creditUsdConfigured(): Promise<boolean> {
+  const overrides = await readRuntimeOverrides(builderDb());
+  const value = resolveSetting(settingDef('COSMOS_CREDIT_USD')!, {
+    overrides,
+    env: (k) => process.env[k],
+  }).value;
+  const n = value === null ? NaN : Number(value);
+  return Number.isFinite(n) && n > 0;
+}
+
 export interface StaffWalletRow extends WalletOverviewRow {
   marginUsd: number | null;
 }
@@ -57,13 +71,16 @@ export async function loadStaffWallets(): Promise<{
   /** Funções sem dado pessoal, as únicas que oferecem a DeepSeek (#1854). */
   deepSeekFunctions: readonly string[];
   usdBrl: number | null;
+  /** COSMOS_CREDIT_USD preenchido (#2069). */
+  creditUsdSet: boolean;
 }> {
   const db = builderDb();
-  const [rows, packages, functions, usdBrl] = await Promise.all([
+  const [rows, packages, functions, usdBrl, creditUsdSet] = await Promise.all([
     walletsOverview(db),
     listAllPackages(db),
     listFunctionDefs(db),
     readUsdBrl(),
+    creditUsdConfigured(),
   ]);
   return {
     rows: rows.map((r) => ({ ...r, marginUsd: marginUsd(r, usdBrl) })),
@@ -77,6 +94,7 @@ export async function loadStaffWallets(): Promise<{
     ),
     deepSeekFunctions: COSMOS_FUNCTIONS_WITHOUT_PERSONAL_DATA,
     usdBrl,
+    creditUsdSet,
   };
 }
 
