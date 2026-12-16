@@ -126,9 +126,9 @@ export default defineMessages(
         nextVideo: 'Video siguiente',
         position: '{index} de {total}',
         openOnPlatform: 'Abrir en la plataforma',
-        unmute: 'Tocá para activar el sonido',
+        unmute: 'Toca para activar el sonido',
         unplayable: {
-          title: 'Este video no se reproduce acá',
+          title: 'Este video no se reproduce aquí',
           embedBlocked: 'El dueño del contenido no permite reproducir este video fuera de YouTube.',
           removed: 'El video fue eliminado o es privado.',
           error: 'El reproductor de YouTube no pudo reproducir este video.',

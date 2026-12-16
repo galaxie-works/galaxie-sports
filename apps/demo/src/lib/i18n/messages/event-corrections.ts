@@ -158,7 +158,7 @@ export default defineMessages(
       page: {
         title: 'Correcciones de partidos',
         description:
-          'Corregí el estado o el resultado de un partido cuando el proveedor se equivoca (partido duplicado, resultado invertido). La corrección vale al instante, la reingesta no la deshace y queda registrado quién corrigió y por qué. Cuando el proveedor sigue mandando otro valor, la corrección aparece como cuestionada para que la revises. Después de corregir un partido terminado, recalculá la tabla de la temporada.',
+          'Corrige el estado o el resultado de un partido cuando el proveedor se equivoca (partido duplicado, resultado invertido). La corrección vale al instante, la reingesta no la deshace y queda registrado quién corrigió y por qué. Cuando el proveedor sigue mandando otro valor, la corrección aparece como cuestionada para que la revises. Después de corregir un partido terminado, recalcula la tabla de la temporada.',
       },
       filters: {
         label: 'Mostrar',
@@ -199,13 +199,13 @@ export default defineMessages(
         submit: 'Buscar',
         results: '{count} {count|partido|partidos}',
         empty: 'Ningún partido encontrado con "{query}".',
-        hint: 'Buscá por el nombre de uno de los equipos, por el ID del partido en el proveedor (solo números) o por el ID del partido acá.',
+        hint: 'Busca por el nombre de uno de los equipos, por el ID del partido en el proveedor (solo números) o por el ID del partido aquí.',
       },
       form: {
         correct: 'Corregir',
         field: 'Qué corregir',
         status: 'Estado correcto',
-        statusPlaceholder: 'Elegí el estado',
+        statusPlaceholder: 'Elige el estado',
         score: 'Resultado correcto',
         home: 'Goles del local',
         away: 'Goles del visitante',
@@ -219,13 +219,13 @@ export default defineMessages(
       vs: '{home} vs. {away}',
       unknownTeam: 'A definir',
       errors: {
-        notFound: 'Partido o corrección no encontrado. Actualizá la página.',
+        notFound: 'Partido o corrección no encontrado. Actualiza la página.',
         invalid: 'Corrección inválida.',
-        invalidStatus: 'Elegí un estado.',
-        invalidScore: 'Ingresá los goles de los dos equipos (números enteros desde cero).',
-        reason: 'Escribí el motivo.',
+        invalidStatus: 'Elige un estado.',
+        invalidScore: 'Ingresa los goles de los dos equipos (números enteros desde cero).',
+        reason: 'Escribe el motivo.',
         alreadyRevoked: 'Esta corrección ya fue deshecha.',
-        generic: 'No se pudo guardar. Probá de nuevo.',
+        generic: 'No se pudo guardar. Prueba de nuevo.',
       },
     },
   },
