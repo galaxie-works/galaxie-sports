@@ -781,13 +781,13 @@ export default defineMessages(
           tags: {
             a: 'Se juega el título',
             b: 'Necesita ganar',
-            c: 'El empate lleva al alargue',
+            c: 'El empate lleva al tiempo extra',
           },
           list: {
             s1: 'Necesita ganar para avanzar directo',
             s2: 'Necesita ganar para avanzar directo',
-            s3: 'El empate lleva el partido al alargue',
-            s4: 'Si hay igualdad, alargue y después penales',
+            s3: 'El empate lleva el partido al tiempo extra',
+            s4: 'Si hay igualdad, tiempo extra y después penales',
             s5: 'Se define el campeón',
           },
           both: 'Los dos equipos',
@@ -846,7 +846,7 @@ export default defineMessages(
       app: {
         open: 'Explorar la página del partido',
         title: '{home} × {away}',
-        description: 'La página del partido como en la demo: recorré las pestañas, la formación y la cancha.',
+        description: 'La página del partido como en la demo: recorre las pestañas, la formación y la cancha.',
         close: 'Cerrar',
         fullScreen: 'Pantalla completa',
         explore: 'Explorar',
@@ -912,7 +912,7 @@ export default defineMessages(
           byHalf: 'Marcador por tiempo',
           byPeriod: 'Marcador por período',
           byInning: 'Marcador por entrada',
-          overtime: 'Tabla con alargue',
+          overtime: 'Tabla con tiempo extra',
           bonus: 'Tabla con bonus',
           winPct: 'Porcentaje de victorias',
           percentage: 'Porcentaje',
@@ -955,7 +955,7 @@ export default defineMessages(
       },
       access: {
         eyebrow: 'Acceso',
-        heading: 'Empezá con una demo a medida',
+        heading: 'Empieza con una demo a medida',
         lead: 'Presentamos la capa con los partidos y los mercados más relevantes para tu audiencia y estructuramos un piloto con metas claras.',
         title: 'Cómo funciona el acceso',
         steps: {
@@ -974,8 +974,8 @@ export default defineMessages(
         },
       },
       cta: {
-        title: 'Llevá la capa Galaxie a tu producto',
-        body: 'Contanos qué partidos y mercados le importan a tu audiencia y te presentamos la capa funcionando en esos partidos. ¿Ya tenés invitación? Ingresá a la demo.',
+        title: 'Lleva la capa Galaxie a tu producto',
+        body: 'Cuéntanos qué partidos y mercados le importan a tu audiencia y te presentamos la capa funcionando en esos partidos. ¿Ya tienes invitación? Ingresa a la demo.',
         signIn: 'Ingresar a la demo',
         contact: 'Agendar una demo',
       },

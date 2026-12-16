@@ -381,7 +381,7 @@ export default defineMessages(
         scheduled: 'Programado',
         starting: 'Por empezar',
         live: 'En vivo',
-        break: 'Entretiempo',
+        break: 'Medio tiempo',
         finished: 'Finalizado',
         postponed: 'Postergado',
         cancelled: 'Cancelado',
