@@ -158,7 +158,7 @@ export function countryGroups(
  * devolveu no idioma pedido, senão o nome da região pelo navegador (`Intl.DisplayNames`), senão o código.
  */
 export function countryName(
-  t: { nav: Pick<Dictionary['nav'], 'countries'> },
+  t: { nav: Pick<Dictionary['nav'], 'countries'> & Partial<Pick<Dictionary['nav'], 'ukNations'>> },
   locale: string,
   code: string,
   apiName?: string | null,
@@ -166,23 +166,15 @@ export function countryName(
   const known = (t.nav.countries as Record<string, string | undefined>)[code];
   if (known) return known;
   if (apiName) return apiName;
-  // extensões da api-sports (GB-SCT) não são regiões ISO: o nome sai da lista de exceções
-  const nation = UK_NATIONS[code];
-  if (nation) return nation[locale.startsWith('pt') ? 'pt' : locale.startsWith('es') ? 'es' : 'en'];
+  // extensões de código (GB-SCT) não são regiões ISO: o nome sai do dicionário (#2168)
+  const nation = (t.nav.ukNations as Record<string, string | undefined> | undefined)?.[code];
+  if (nation) return nation;
   try {
     return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
   } catch {
     return code;
   }
 }
-
-/** As nações do Reino Unido no futebol (códigos da api-sports), que o `Intl.DisplayNames` não conhece. */
-const UK_NATIONS: Record<string, { pt: string; es: string; en: string }> = {
-  'GB-ENG': { pt: 'Inglaterra', es: 'Inglaterra', en: 'England' },
-  'GB-SCT': { pt: 'Escócia', es: 'Escocia', en: 'Scotland' },
-  'GB-WLS': { pt: 'País de Gales', es: 'Gales', en: 'Wales' },
-  'GB-NIR': { pt: 'Irlanda do Norte', es: 'Irlanda del Norte', en: 'Northern Ireland' },
-};
 
 /** Subtítulo da confederação ("América do Sul"); o código sozinho quando o dicionário não tem. */
 export function confederationLabel(
@@ -212,16 +204,36 @@ export function sportParent(slug: string, t: Dictionary): TrailVisit | null {
 }
 
 /**
+ * Dia do jogo (`AAAA-MM-DD`) no fuso de quem vê, não no UTC: um jogo às 22h em São Paulo é 01h UTC do dia seguinte e
+ * escolheria a rodada ou a temporada erradas (#2159). Sem fuso, o dia como a API mandou.
+ */
+export function eventDay(startsAt: string, timeZone?: string): string {
+  if (!timeZone) return startsAt.slice(0, 10);
+  const when = new Date(startsAt);
+  if (Number.isNaN(when.getTime())) return startsAt.slice(0, 10);
+  // en-CA formata como AAAA-MM-DD
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(when);
+}
+
+/**
  * Link da competição a partir de um jogo: abre na aba de jogos, na rodada e na temporada do jogo (a
  * data do jogo escolhe a temporada), para "voltar à competição" cair onde o jogo está.
  */
-export function eventCompetitionHref(event: {
-  competition: { slug: string } | null;
-  stage: { name: string | null } | null;
-  starts_at: string;
-}): string | null {
+export function eventCompetitionHref(
+  event: {
+    competition: { slug: string } | null;
+    stage: { name: string | null } | null;
+    starts_at: string;
+  },
+  timeZone?: string,
+): string | null {
   if (!event.competition) return null;
-  const query = new URLSearchParams({ tab: 'matches', date: event.starts_at.slice(0, 10) });
+  const query = new URLSearchParams({ tab: 'matches', date: eventDay(event.starts_at, timeZone) });
   if (event.stage?.name) query.set('round', event.stage.name);
   return `/competitions/${event.competition.slug}?${query}`;
 }
@@ -238,19 +250,24 @@ export function eventParents(
     starts_at: string;
   },
   t: Dictionary,
+  timeZone?: string,
 ): TrailVisit[] {
   const parents: TrailVisit[] = [];
   const sport = sportParent(event.sport, t);
   if (sport) parents.push(sport);
   if (!event.competition) return parents;
-  const season = new URLSearchParams({ date: event.starts_at.slice(0, 10) });
+  const season = new URLSearchParams({ date: eventDay(event.starts_at, timeZone) });
   parents.push({
     path: `/competitions/${event.competition.slug}?${season}`,
     label: event.competition.name,
     kind: 'competição',
   });
   if (event.stage?.name)
-    parents.push({ path: eventCompetitionHref(event)!, label: event.stage.name, kind: 'competição' });
+    parents.push({
+      path: eventCompetitionHref(event, timeZone)!,
+      label: event.stage.name,
+      kind: 'competição',
+    });
   return parents;
 }
 

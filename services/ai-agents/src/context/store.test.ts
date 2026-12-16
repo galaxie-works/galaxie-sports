@@ -6,6 +6,7 @@ import {
   budgetFallbackExpired,
   factsHash,
   fellBackOnLlmError,
+  llmErrorRetryDue,
   localeFactsHashes,
   withoutBudgetDowngrade,
   type StoredContextContent,
@@ -158,5 +159,22 @@ describe('hash dos fatos por locale (só o que mudou é regerado)', () => {
     const before = localeFactsHashes(facts(ALL), 'v1');
     const after = localeFactsHashes({ ...facts(ALL), score: { home: 3, away: 1 } }, 'v1');
     for (const l of ALL) expect(after.isFresh(l, before.hashOf(l)), l).toBe(false);
+  });
+});
+
+describe('espera depois de erro do LLM (#2067)', () => {
+  const now = new Date('2026-12-16T12:00:00Z');
+  const ago = (min: number) => new Date(now.getTime() - min * 60_000);
+  it('sem falha registrada, tenta', () => {
+    expect(llmErrorRetryDue([], now)).toBe(true);
+  });
+  it('1ª falha: espera 15 min; 2ª: 30 min', () => {
+    expect(llmErrorRetryDue([ago(10)], now)).toBe(false);
+    expect(llmErrorRetryDue([ago(16)], now)).toBe(true);
+    expect(llmErrorRetryDue([ago(20), ago(60)], now)).toBe(false);
+    expect(llmErrorRetryDue([ago(31), ago(60)], now)).toBe(true);
+  });
+  it('3 falhas com os mesmos fatos em 24 h: para até os fatos mudarem ou a janela passar', () => {
+    expect(llmErrorRetryDue([ago(600), ago(700), ago(800)], now)).toBe(false);
   });
 });

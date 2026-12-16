@@ -35,13 +35,41 @@ command="touch /var/lib/docker/volumes/galaxie-sports_backups/_data/.nas_last_pu
 As duas do NAS estão descritas em [exercicio-dr.md › Cópia no NAS](exercicio-dr.md) (o `rrsync` vem do pacote
 `rsync`). Com a réplica no NAS ([replica-no-nas.md](replica-no-nas.md)), o `preparar-replica.sh` troca o comando da
 `galaxie-nas-receipt` por `command="/usr/local/bin/galaxie-nas-receipt",restrict` (recibo da cópia e do dump) e acrescenta
-a `galaxie-nas-tunnel`, `command="/bin/false",restrict,port-forwarding,permitopen="127.0.0.1:5432"`. Login só por chave: `PasswordAuthentication no` num arquivo de `/etc/ssh/sshd_config.d/` que seja lido
-**antes** do `50-cloud-init.conf` (o sshd fica com o primeiro valor que lê; ex.: `00-galaxie.conf`), e confira com
-`sshd -T | grep passwordauthentication`.
+a `galaxie-nas-tunnel`, `command="/bin/false",restrict,port-forwarding,permitopen="127.0.0.1:5432"`. Login só por chave, root sem senha, menos tentativas e sem X11: um arquivo em `/etc/ssh/sshd_config.d/` lido
+**antes** do `50-cloud-init.conf` (o sshd fica com o primeiro valor que lê; o da Hostinger traz
+`PasswordAuthentication yes`), e confira com `sshd -T`:
 
-> Em 29/10/2026 a VPS atual responde `passwordauthentication yes` (o `50-cloud-init.conf` ganha do `60-…` que dizia
-> `no`). Corrigir lá também, com o OK do Wagner e com uma segunda sessão SSH aberta durante a troca:
-> `printf 'PasswordAuthentication no\n' > /etc/ssh/sshd_config.d/00-galaxie.conf && sshd -t && systemctl reload ssh`.
+```bash
+install -m 600 /dev/stdin /etc/ssh/sshd_config.d/00-galaxie.conf <<'EOF'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+X11Forwarding no
+MaxAuthTries 3
+EOF
+sshd -t && systemctl reload ssh
+sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin|maxauthtries|x11forwarding) '
+```
+
+Um bloco `Match` em qualquer desses arquivos ainda sobrepõe esses valores para o que ele casar; a VPS não tem nenhum.
+
+Faça a troca com uma segunda sessão SSH aberta e teste uma conexão nova antes de fechar as duas. Se o acesso se
+perder, o caminho de emergência é a Hostinger: o terminal do navegador no hPanel ou o modo de recuperação pela API
+(`vps_recovery_start`, que sobe uma imagem de resgate com o disco original em `/mnt`), além de `vps_ssh-keys_add`
+para pôr uma chave nova no root.
+
+Força bruta: `fail2ban` com a jail `sshd` (pacote do Ubuntu; o `backend = systemd` lê o journal):
+
+```bash
+apt-get install -y fail2ban
+printf '[DEFAULT]\nbantime = 1h\nfindtime = 10m\nmaxretry = 5\n\n[sshd]\nenabled = true\nbackend = systemd\n' > /etc/fail2ban/jail.local
+systemctl enable fail2ban && systemctl restart fail2ban   # restart: o pacote já sobe o serviço, e enable --now não relê o jail.local
+fail2ban-client get sshd bantime && fail2ban-client status sshd
+```
+
+> Aplicado na VPS atual em 16/12/2026 (issue #2266, achado 10-S1 da auditoria de 05/12), com OK do dono: antes
+> o sshd efetivo respondia `passwordauthentication yes`, `permitrootlogin yes`, `maxauthtries 6` e `x11forwarding yes`,
+> e não havia fail2ban. As chaves do deploy (`gha-deploy-galaxie-sports`), do NAS e do operador seguem funcionando.
 
 ## 3. Docker
 
@@ -81,6 +109,9 @@ ufw allow 3478/udp comment 'STUN TURN UDP'
 ufw allow 49160:49200/udp comment 'TURN relay'
 ufw enable
 ```
+
+A porta 22 fica aberta para qualquer origem; quem limita a força bruta é o `fail2ban` da seção 2 (não há `ufw limit`,
+para não disputar com ele).
 
 O Docker não publica porta nenhuma da stack do Galaxie Sports (o Traefik está na rede do host e chega aos contêineres
 pelo gateway da rede de cada stack), então o `ufw` não é contornado pelo Docker aqui.
@@ -170,7 +201,7 @@ api-sports); os logos enviados à mão em Ajustes → Grades e ofertas e os do a
   primeira sincronização inteira de novo. Passo a passo em [replica-no-nas.md](replica-no-nas.md). Enquanto a réplica não volta,
   o deploy com migration nova usa `DUMP_MODE=vps`.
 - Monitor externo e alertas por push: nada muda se os domínios forem os mesmos.
-- Rodar o workflow Deploy com `sha=<o mesmo SHA>` e `force=1` para conferir o caminho do Actions (smoke incluído).
+- Rodar o workflow Deploy com `sha=<o mesmo SHA>`, `force=1` e a [chave de disparo](deploy-pelo-github.md#chave-de-disparo) (`chave`) para conferir o caminho do Actions (smoke incluído).
 
 ## 9. Conferir
 
@@ -182,3 +213,17 @@ api-sports); os logos enviados à mão em Ajustes → Grades e ofertas e os do a
 
 Em 29/10/2026 a VPS também roda `galaxie-remote` (sinalização em `/remote` e coturn) e `openobserve-pwch`, em
 `/docker`, com routers próprios no mesmo Traefik. Elas não estão neste repositório e têm a recuperação delas.
+
+**coturn (`galaxie-remote`)**: imagem `coturn/coturn:4.19.2-r0-alpine` desde 16/12/2026 (issue #2312; antes
+`4.15.0-r0-alpine`, com um aviso HIGH de DoS no DTLS). A troca foi só na VPS, porque o compose dessa stack vive lá: tag
+nova em `docker-compose.yml` e em `verify-turn-relay.sh`, e no `turnserver.conf` saíram `no-dtls` e
+`no-loopback-peers` (a 4.19 as recusa com `Bad configuration format`; a segunda virou `denied-peer-ip` explícito de
+loopback). Sem `no-dtls` nada muda: o `ss -lntup` segue mostrando só a 3478 (tcp e udp), nenhuma porta TLS/DTLS
+(5349) abriu, então o DTLS do aviso HIGH continua sem escutar. Antes de recriar,
+teste o parse da config com a imagem nova num contêiner descartável (`--network none`, IPs trocados por loopback,
+segredo falso): `Bad configuration format` aponta opção removida. Depois `docker compose up -d --no-deps coturn`,
+`turnserver --version`, `ss -lntup | grep 3478` e o log de partida. O `verify-turn-relay.sh` não passa com a política
+atual: o peer de teste fica numa rede do Docker e o relay para faixas privadas e para o próprio endereço da VPS é
+negado de propósito (`denied-peer-ip`), então a prova possível é a alocação autenticada chegar ao channel bind com
+403 do peer, e uma sessão real de suporte remoto. Os arquivos anteriores ficaram como `*.bak-20261216` na pasta da
+stack; voltar é restaurá-los e recriar o coturn.
