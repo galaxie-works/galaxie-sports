@@ -3,7 +3,7 @@
  * LLM propôs (função pura) e persistência versionada em enrich.broadcast_rights. A linha curada
  * de config/broadcast-rights sempre vence a pesquisada (`effectiveRights`).
  */
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   broadcastRights,
   type BroadcasterKind,
@@ -242,6 +242,12 @@ export interface ApplyRightsInput {
   now: Date;
 }
 
+/** Id da próxima versão, gerado antes do insert para a anterior apontar para ela já fora do índice da vigente. */
+async function nextRightsId(tx: Pick<Database, 'execute'>): Promise<string> {
+  const [r] = await tx.execute<{ id: string }>(sql`select public.uuid_generate_v7()::text as id`);
+  return r!.id;
+}
+
 /** Grava a pesquisa validada de um país: nova versão se mudou; senão só renova a verificação. */
 export async function applyRightsResult(
   db: Database,
@@ -272,9 +278,17 @@ export async function applyRightsResult(
         .where(eq(broadcastRights.id, prev.id));
       return { action: 'touched' as const, id: prev.id };
     }
+    // a vigente sai antes de a nova entrar: o índice único da versão vigente (0299, #2040) recusaria duas ao mesmo tempo
+    const id = await nextRightsId(tx);
+    if (prev)
+      await tx
+        .update(broadcastRights)
+        .set({ supersededBy: id, supersededAt: input.now })
+        .where(eq(broadcastRights.id, prev.id));
     const [row] = await tx
       .insert(broadcastRights)
       .values({
+        id,
         competitionSlug: input.competition,
         season: input.season,
         countryCode: r.country,
@@ -290,11 +304,6 @@ export async function applyRightsResult(
         createdAt: input.now,
       })
       .returning({ id: broadcastRights.id });
-    if (prev)
-      await tx
-        .update(broadcastRights)
-        .set({ supersededBy: row!.id, supersededAt: input.now })
-        .where(eq(broadcastRights.id, prev.id));
     return { action: 'inserted' as const, id: row!.id };
   });
 }
@@ -318,28 +327,28 @@ export async function markRightsVerified(
     return 'touched';
   }
   await db.transaction(async (tx) => {
-    const [next] = await tx
-      .insert(broadcastRights)
-      .values({
-        competitionSlug: row.competitionSlug,
-        season: row.season,
-        countryCode: row.countryCode,
-        distribution: row.distribution,
-        holders: check.holders,
-        status: 'pending',
-        confidence: row.confidence,
-        notes: row.notes,
-        flags: [...new Set([...row.flags, 'source_changed'])].sort(),
-        producedBy: row.producedBy,
-        researchId: row.researchId,
-        lastVerifiedAt: now,
-        createdAt: now,
-      })
-      .returning({ id: broadcastRights.id });
+    // a vigente sai antes de a nova entrar (índice único da versão vigente, #2040)
+    const id = await nextRightsId(tx);
     await tx
       .update(broadcastRights)
-      .set({ supersededBy: next!.id, supersededAt: now })
+      .set({ supersededBy: id, supersededAt: now })
       .where(eq(broadcastRights.id, row.id));
+    await tx.insert(broadcastRights).values({
+      id,
+      competitionSlug: row.competitionSlug,
+      season: row.season,
+      countryCode: row.countryCode,
+      distribution: row.distribution,
+      holders: check.holders,
+      status: 'pending',
+      confidence: row.confidence,
+      notes: row.notes,
+      flags: [...new Set([...row.flags, 'source_changed'])].sort(),
+      producedBy: row.producedBy,
+      researchId: row.researchId,
+      lastVerifiedAt: now,
+      createdAt: now,
+    });
   });
   return 'source_changed';
 }
