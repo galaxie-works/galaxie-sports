@@ -127,7 +127,7 @@ describe('UsageMeter', () => {
   it.each([
     ['pt-BR', '1.200 de 5.000 · 24% usado'],
     ['en', '1,200 of 5,000 · 24% used'],
-    ['es-AR', '1.200 de 5.000 · 24% usado'],
+    ['es', '1200 de 5000 · 24% usado'],
   ] as const)('%s: "X de Y", a barra rotulada e o %%', (locale, text) => {
     render(wrap(<UsageMeter label="Créditos" used={1200} total={5000} />, locale));
     const bar = screen.getByRole('progressbar');

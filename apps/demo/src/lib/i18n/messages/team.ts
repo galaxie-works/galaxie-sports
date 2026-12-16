@@ -176,7 +176,7 @@ export default defineMessages(
         number: 'Shirt {number}',
       },
     },
-    'es-AR': {
+    es: {
       founded: 'Fundado en {year}',
       form: {
         title: 'Momento',

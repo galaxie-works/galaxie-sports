@@ -310,7 +310,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Crear cuenta', organization: 'Su organización' },
       shell: {
         title: 'Pruebe con datos de producción.',

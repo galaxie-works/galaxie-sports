@@ -284,7 +284,7 @@ export default defineMessages(
         lower_write_age: 'lowering the age to write below {floor} requires an explicit decision',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Ficha por país · Ajustes' },
       policies: {
         title: 'Fichas por país',

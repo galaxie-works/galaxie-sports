@@ -1018,7 +1018,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       meta: {
         title: '{page} · Documentación',
       },

@@ -505,7 +505,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       competition: {
         officialName: 'Nombre oficial: {name}',
         trophy: 'Trofeo: {name}',

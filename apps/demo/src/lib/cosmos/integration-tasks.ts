@@ -60,7 +60,7 @@ export async function helpMinimum(kind: HelpKind): Promise<number | null> {
 
 const LANGUAGE: Record<Locale, string> = {
   'pt-BR': 'Brazilian Portuguese',
-  'es-AR': 'Spanish',
+  es: 'Spanish',
   en: 'English',
 };
 

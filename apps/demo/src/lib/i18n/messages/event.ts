@@ -489,7 +489,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       scoreboard: {
         dateAtTime: '{date}, {time}',
         halftime: 'Entretiempo {home}–{away}',

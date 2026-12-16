@@ -26,7 +26,7 @@ import { emailLongDate } from '@/lib/i18n/email-date';
 import { fill } from '@/lib/i18n/text';
 import { SITE_URL } from '@/lib/site';
 
-/** Idioma gravado na organização (`pt-BR`, `en`, `es-AR`, ou uma tag solta como `es`) → idioma da demo. */
+/** Idioma gravado na organização (`pt-BR`, `en`, `es`, ou uma tag solta como `es-AR`) → idioma da demo. */
 export function organizationLocale(locale: string | null | undefined): Locale {
   return isLocale(locale) ? locale : negotiateLocale(locale ?? '');
 }

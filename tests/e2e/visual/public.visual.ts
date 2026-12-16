@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import { DEMO_URL } from '../src/env.ts';
 import { freezeClock, shot } from './shot.ts';
 
-const LOCALES = ['pt-BR', 'en', 'es-AR'] as const;
+const LOCALES = ['pt-BR', 'en', 'es'] as const;
 const PAGES = [
   { name: 'home', path: '/' },
   { name: 'exemplo-jogo', path: '/example/match' },

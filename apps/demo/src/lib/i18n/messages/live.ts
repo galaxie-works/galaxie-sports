@@ -562,7 +562,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       nav: {
         label: 'En vivo',
         count: { one: '{count} evento en vivo', other: '{count} eventos en vivo' },

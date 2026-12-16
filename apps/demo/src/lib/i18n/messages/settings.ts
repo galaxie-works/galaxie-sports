@@ -53,7 +53,7 @@ export default defineMessages(
         open: 'Open the menu',
       },
     },
-    'es-AR': {
+    es: {
       option: {
         details: 'Detalles de {name}',
         allows: '¿Qué permite esta opción?',

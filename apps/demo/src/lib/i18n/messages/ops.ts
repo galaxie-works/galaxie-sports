@@ -4729,7 +4729,7 @@ export default defineMessages(
         SMTP_PASSWORD: { label: 'Email: password' },
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Sistema' },
       secretKeys: {
         title: 'Cambiar {name}',

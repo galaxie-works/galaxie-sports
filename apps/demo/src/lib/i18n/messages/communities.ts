@@ -402,7 +402,7 @@ export default defineMessages(
         unavailable: 'The Community app is unavailable right now. Try again in a moment.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Comunidades · Cliente' },
       title: 'Comunidades',
       scope: {

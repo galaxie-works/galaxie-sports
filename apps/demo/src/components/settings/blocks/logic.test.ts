@@ -203,7 +203,7 @@ describe('filtro "Alterados no painel": uma linha por esporte no pós-jogo', () 
 });
 
 describe('esportes em ordem alfabética do idioma', () => {
-  const order = (locale: 'pt-BR' | 'en' | 'es-AR') =>
+  const order = (locale: 'pt-BR' | 'en' | 'es') =>
     sportsByLabel(APISPORTS_APIS, clientDictionary(locale).ops.apis).map((s) => s.label);
 
   it('pt-BR', () => {
@@ -241,7 +241,7 @@ describe('esportes em ordem alfabética do idioma', () => {
   });
 
   it('es', () => {
-    expect(order('es-AR')).toEqual([
+    expect(order('es')).toEqual([
       'Básquet',
       'Béisbol',
       'Fórmula 1',

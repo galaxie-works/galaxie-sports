@@ -658,7 +658,7 @@ export default defineMessages(
         contact: 'Book a demo',
       },
     },
-    'es-AR': {
+    es: {
       hero: {
         eyebrow: 'Capa de experiencia del hincha · América Latina',
         title: 'Cada partido contado con la voz de la hinchada.',

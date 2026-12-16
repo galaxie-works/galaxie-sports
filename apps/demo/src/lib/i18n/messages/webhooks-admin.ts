@@ -117,7 +117,7 @@ export default defineMessages(
         plaintextLeft: 'Some secrets are still unencrypted: encrypt them first.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Webhooks · Ajustes' },
       status: {
         title: 'Estado',

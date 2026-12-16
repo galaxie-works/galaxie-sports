@@ -221,7 +221,7 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Moderación · Ajustes' },
       lists: {
         title: 'Listas de moderación',

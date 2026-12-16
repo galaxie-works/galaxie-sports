@@ -392,7 +392,7 @@ export default defineMessages(
         period_ended: 'This Campaign period has already ended. Choose a period that is not over yet.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Campañas y Premios · Cliente' },
       title: 'Campañas y Premios',
       link: 'Campañas y Premios',

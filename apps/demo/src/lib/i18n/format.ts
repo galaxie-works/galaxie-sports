@@ -58,8 +58,8 @@ const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 
 /**
- * Ciclo de hora de cada idioma, para quem monta um `Intl.DateTimeFormat` próprio (#2170): 24 h no Brasil e na
- * Argentina (o padrão do ICU para es-AR é 12 h, "04:00 p. m."); em inglês, 12 h sem zero à esquerda ("4:00 PM").
+ * Ciclo de hora de cada idioma, para quem monta um `Intl.DateTimeFormat` próprio (#2170): 24 h no Brasil e no
+ * espanhol (o padrão do ICU para es-AR é 12 h, "04:00 p. m."); em inglês, 12 h sem zero à esquerda ("4:00 PM").
  */
 export function hourOptions(locale: Locale): Intl.DateTimeFormatOptions {
   return locale === 'en' ? { hourCycle: 'h12', hour: 'numeric' } : { hourCycle: 'h23' };

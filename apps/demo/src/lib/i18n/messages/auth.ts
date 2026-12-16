@@ -96,7 +96,7 @@ export default defineMessages(
         signInFailed: "We couldn't sign you in right now. Try again.",
       },
     },
-    'es-AR': {
+    es: {
       shell: {
         title: 'Datos que hablan como la hinchada.',
         subtitle: 'Clásicos, apodos y minuto a minuto en 8 mercados.',

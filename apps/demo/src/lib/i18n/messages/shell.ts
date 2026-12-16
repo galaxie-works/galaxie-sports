@@ -120,7 +120,7 @@ export default defineMessages(
         description: 'Galaxie Sports API demo: schedule, live, context and where to watch.',
       },
     },
-    'es-AR': {
+    es: {
       sidebar: {
         sports: 'Deportes',
         countries: 'Países',

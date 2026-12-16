@@ -91,7 +91,7 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Videos relacionados' },
       page: {
         title: 'Videos relacionados',

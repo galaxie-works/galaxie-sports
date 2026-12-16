@@ -281,7 +281,7 @@ export default defineMessages(
         date: 'Enter a date in the future.',
       },
     },
-    'es-AR': {
+    es: {
       title: 'Organizaciones y marcas',
       description:
         'Quién firma y paga por cada marca: país, moneda y entidad, franja de capacidad, revisión del registro y el cliente cero. Cada cambio pide un motivo y queda registrado.',

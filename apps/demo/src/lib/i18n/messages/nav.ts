@@ -276,7 +276,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       sports: {
         football: 'Fútbol',
         basketball: 'Básquet',

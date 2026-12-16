@@ -376,7 +376,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       status: {
         scheduled: 'Programado',
         starting: 'Por empezar',

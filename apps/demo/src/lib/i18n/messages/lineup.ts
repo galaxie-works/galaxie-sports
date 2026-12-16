@@ -681,7 +681,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       meta: { portal: 'Grilla y ofertas', admin: 'Grillas y ofertas' },
       types: {
         platform: 'Operadora',

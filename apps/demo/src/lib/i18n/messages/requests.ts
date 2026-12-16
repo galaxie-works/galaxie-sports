@@ -121,7 +121,7 @@ export default defineMessages(
       timeline:
         'Play by play: incidents weighted as key moments, running score, match milestones and penalty shootout. Instants in UTC.',
     },
-    'es-AR': {
+    es: {
       exploreSummary:
         'La vidriera inicial en una llamada: por deporte y por país, contadores, competencias y clubes destacados, en vivo y el partido de mayor relevancia.',
       exploreSummaryNote:

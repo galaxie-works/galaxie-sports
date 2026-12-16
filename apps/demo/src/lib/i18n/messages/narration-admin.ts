@@ -283,7 +283,7 @@ export default defineMessages(
         broken_placeholder: 'Line {line} has an unmatched brace.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Jugada a jugada · Ajustes' },
       intro: {
         title: 'Frases del jugada a jugada',

@@ -33,7 +33,7 @@ export async function lineupReviewMinimum(): Promise<number | null> {
 
 const LANGUAGE: Record<Locale, string> = {
   'pt-BR': 'Brazilian Portuguese',
-  'es-AR': 'Spanish',
+  es: 'Spanish',
   en: 'English',
 };
 

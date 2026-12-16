@@ -232,7 +232,7 @@ export interface DataStep {
 
 const LANGUAGE: Record<string, string> = {
   'pt-BR': 'Brazilian Portuguese',
-  'es-AR': 'Spanish (Argentina)',
+  es: 'neutral Latin American Spanish (tu form, no voseo)',
   en: 'English',
 };
 

@@ -614,7 +614,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       title: 'Chat en vivo',
       description:
         'Las salas de los partidos, en vivo: saca mensajes, congela la sala, activa el modo lento y sanciona a quien se pase.',

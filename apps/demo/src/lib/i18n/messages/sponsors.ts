@@ -213,7 +213,7 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Patrocinadores · Cliente' },
       title: 'Patrocinadores',
       list: {
