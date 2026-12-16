@@ -229,7 +229,7 @@ export default defineMessages(
       filtersHint: 'Vacío: todo lo que cubre tu plan. Ids separados por coma, como en la API.',
       sports: 'Deportes',
       sportsPlaceholder: 'football, basketball',
-      competitions: 'Competencias (ids)',
+      competitions: 'Competiciones (ids)',
       events: 'Eventos (ids)',
       submit: 'Registrar',
       secretTitle: 'Webhook registrado',

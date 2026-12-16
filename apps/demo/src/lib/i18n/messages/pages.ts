@@ -510,7 +510,7 @@ export default defineMessages(
         noData: {
           title: 'Sin partidos sincronizados',
           description:
-            'Esta competencia está en el catálogo, pero todavía no tiene temporadas con partidos ni tabla.',
+            'Esta competición está en el catálogo, pero todavía no tiene temporadas con partidos ni tabla.',
         },
         season: 'Temporada',
         rounds: 'Fechas',
@@ -540,27 +540,27 @@ export default defineMessages(
         international: 'Internacionales',
         summary: '{competitions} en {groups}',
         catalogedCompetitions: {
-          one: '{count} competencia catalogada',
-          other: '{count} competencias catalogadas',
+          one: '{count} competición catalogada',
+          other: '{count} competiciones catalogadas',
         },
         groups: { one: '{count} grupo', other: '{count} grupos' },
         catalogPending: 'Catálogo en preparación',
         empty: {
-          title: '{sport}: todavía sin competencias',
+          title: '{sport}: todavía sin competiciones',
           description:
-            'Este deporte todavía no tiene competencias catalogadas. Te avisamos cuando haya novedades.',
+            'Este deporte todavía no tiene competiciones catalogadas. Te avisamos cuando haya novedades.',
         },
-        competitions: { one: '{count} competencia', other: '{count} competencias' },
+        competitions: { one: '{count} competición', other: '{count} competiciones' },
         seeCountry: 'Ver país',
       },
       country: {
-        competitions: { one: '{count} competencia', other: '{count} competencias' },
+        competitions: { one: '{count} competición', other: '{count} competiciones' },
         empty: {
-          title: 'Sin competencias catalogadas',
-          description: 'Este país todavía no tiene competencias en el catálogo.',
+          title: 'Sin competiciones catalogadas',
+          description: 'Este país todavía no tiene competiciones en el catálogo.',
         },
         scopes: {
-          domestic: 'Competencias nacionales',
+          domestic: 'Competiciones nacionales',
           continental_clubs: 'Copas continentales de clubes',
           national_teams: 'Selección',
           world_clubs: 'Mundiales de clubes',

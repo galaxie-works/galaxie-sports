@@ -490,7 +490,7 @@ export default defineMessages(
       feedback: {
         failed: 'No se pudo completar.',
         emailNotSent:
-          'No se envió el e-mail: copiamos el link de la invitación para que lo pegues en otro canal.',
+          'No se envió el e-mail: copiamos el enlace de la invitación para que lo pegues en otro canal.',
       },
       fields: {
         name: 'Nombre',
@@ -549,8 +549,8 @@ export default defineMessages(
         description:
           'La persona recibe un e-mail con la invitación y entra con un código de acceso que le llega al e-mail, sin contraseña.',
         notSent:
-          'Creamos la cuenta, pero no se envió el e-mail (SMTP sin configurar o con error). Copia el link de la demo y envíalo por otro canal: la persona entra con el código que le llega al e-mail.',
-        linkCopied: 'Link copiado',
+          'Creamos la cuenta, pero no se envió el e-mail (SMTP sin configurar o con error). Copia el enlace de la demo y envíalo por otro canal: la persona entra con el código que le llega al e-mail.',
+        linkCopied: 'Enlace copiado',
         done: 'Listo',
         access: 'Vigencia del acceso',
         accessHintAdmin: 'Los admins no tienen vencimiento.',
@@ -600,12 +600,12 @@ export default defineMessages(
         title: 'Invitación',
         inviteSent: 'Invitación enviada {when}.',
         inviteGenerated: 'Invitación generada (sin e-mail) {when}.',
-        legacySent: 'Link de contraseña (ingreso anterior) enviado {when}.',
-        legacyGenerated: 'Link de contraseña (ingreso anterior) generado (sin e-mail) {when}.',
+        legacySent: 'Enlace de contraseña (ingreso anterior) enviado {when}.',
+        legacyGenerated: 'Enlace de contraseña (ingreso anterior) generado (sin e-mail) {when}.',
         none: 'No hay invitaciones registradas.',
         resend: 'Reenviar invitación',
         resendHint:
-          'El e-mail trae el link de la demo y la vigencia del acceso. Para entrar, la persona pide un código de acceso a su propio e-mail.',
+          'El e-mail trae el enlace de la demo y la vigencia del acceso. Para entrar, la persona pide un código de acceso a su propio e-mail.',
         resent: 'Invitación reenviada por e-mail',
       },
       sessions: {

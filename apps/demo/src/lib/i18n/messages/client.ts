@@ -3310,7 +3310,7 @@ export default defineMessages(
               hint: 'Los canales del partido en el país del widget. Requiere el módulo Dónde Ver en el plan.',
             },
           },
-          linkTitle: 'Link a tu sitio',
+          linkTitle: 'Enlace a tu sitio',
           link: 'Página del partido',
           linkPlaceholder: 'https://tusitio.com/partido/{eventId}',
           linkHint:

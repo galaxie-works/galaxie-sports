@@ -102,7 +102,7 @@ export default defineMessages(
       invite: {
         subject: 'Te invitaron a la demo de Galaxie Sports',
         intro:
-          'Te invitaron a la demo de Galaxie Sports: metadatos deportivos navegables, desde países y competencias hasta equipos, clásicos y partidos.',
+          'Te invitaron a la demo de Galaxie Sports: metadatos deportivos navegables, desde países y competiciones hasta equipos, clásicos y partidos.',
         how: 'Para ingresar, escribe este e-mail en la pantalla de acceso y pon el código de 6 dígitos que te mandamos en el momento. No hace falta crear contraseña.',
         validUntil: 'Tu acceso vale hasta el {date}.',
         noExpiry: 'Tu acceso no tiene fecha de vencimiento.',

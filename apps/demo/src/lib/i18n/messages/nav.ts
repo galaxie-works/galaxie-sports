@@ -333,7 +333,7 @@ export default defineMessages(
         intro: 'Catálogo, agenda y partidos en curso de toda la cobertura, en una sola llamada a la API.',
         sports: 'Deportes',
         sportsDescription:
-          'Competencias del catálogo, participantes, la agenda de la semana y lo que se juega ahora.',
+          'Competiciones del catálogo, participantes, la agenda de la semana y lo que se juega ahora.',
         countries: 'Países',
         countriesDescription:
           'Liga principal, clubes de más peso y el partido más relevante de cada mercado.',
@@ -345,13 +345,13 @@ export default defineMessages(
           live: 'en vivo ahora',
         },
         units: {
-          competitions: { one: 'competencia', other: 'competencias' },
+          competitions: { one: 'competición', other: 'competiciones' },
           teams: { one: 'equipo', other: 'equipos' },
           participants: { one: 'participante', other: 'participantes' },
           fighters: { one: 'peleador', other: 'peleadores' },
           games: { one: 'partido en 7 días', other: 'partidos en 7 días' },
           events: { one: 'evento en 7 días', other: 'eventos en 7 días' },
-          domestic: { one: 'competencia nacional', other: 'competencias nacionales' },
+          domestic: { one: 'competición nacional', other: 'competiciones nacionales' },
         },
         live: '{count} en vivo',
         featured: 'Destacadas',
@@ -364,7 +364,7 @@ export default defineMessages(
         relevanceHint:
           'Relevancia en el mercado {country}: importancia del partido más el bono del país (0 a 100).',
         noHighlight: 'Sin partidos en los próximos 7 días',
-        domesticCount: { one: '{count} competencia nacional', other: '{count} competencias nacionales' },
+        domesticCount: { one: '{count} competición nacional', other: '{count} competiciones nacionales' },
         countriesCount: { one: '{count} país', other: '{count} países' },
         upcomingCount: { one: '{count} partido en 7 días', other: '{count} partidos en 7 días' },
         index: {

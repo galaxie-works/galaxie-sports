@@ -919,7 +919,7 @@ export default defineMessages(
           logo: {
             title: 'Logo {target}',
             targets: { platform: 'de la operadora', broadcaster: 'del canal (vale en todas las parrillas)' },
-            hint: 'PNG (mínimo {min}×{min} px) o SVG, hasta {kb} KB. El tipo se verifica por el contenido y el SVG se limpia (sin script, eventos ni links externos).',
+            hint: 'PNG (mínimo {min}×{min} px) o SVG, hasta {kb} KB. El tipo se verifica por el contenido y el SVG se limpia (sin script, eventos ni enlaces externos).',
             file: 'Archivo del logo',
             upload: 'Subir logo',
             uploaded: 'Logo subido: ya sale en la API',

@@ -1030,13 +1030,13 @@ export default defineMessages(
       },
       requests: {
         overview:
-          'Ficha del equipo: posición en las competencias, racha, últimos partidos y próximo partido.',
+          'Ficha del equipo: posición en las competiciones, racha, últimos partidos y próximo partido.',
         teamEvents: 'Partidos del equipo a partir de una fecha.',
         event: 'Evento completo.',
         account: 'Plan, módulos, mercados y la clave en uso.',
         usage: 'Solicitudes por día y ruta.',
-        competitionEs: 'La misma competencia con nombres y horarios para Argentina.',
-        competitions: 'Competencias de fútbol de Brasil (primera página).',
+        competitionEs: 'La misma competición con nombres y horarios para Argentina.',
+        competitions: 'Competiciones de fútbol de Brasil (primera página).',
         whereToWatch: 'Dónde ver el partido en Brasil.',
         semantic: 'Tarjeta de identidad del equipo.',
         live: 'Eventos en vivo (polling con ETag).',
@@ -1053,12 +1053,12 @@ export default defineMessages(
         },
         firstCall: {
           title: '1. Primera llamada',
-          body: 'Envía la clave en el header <c>x-galaxie-key</c> (mira <auth>Autenticación</auth>). La ficha de un equipo trae, en una sola llamada, su posición en cada competencia, la racha reciente, los últimos partidos y el próximo — aquí, Palmeiras:',
+          body: 'Envía la clave en el header <c>x-galaxie-key</c> (mira <auth>Autenticación</auth>). La ficha de un equipo trae, en una sola llamada, su posición en cada competición, la racha reciente, los últimos partidos y el próximo — aquí, Palmeiras:',
           response: 'Respuesta (resumida):',
         },
         navigate: {
           title: '2. Navega por los IDs',
-          body: 'Toda entidad tiene un ID canónico (UUID) que conecta las respuestas entre sí: el <c>event_id</c> de la racha abre el evento, el <c>venue.id</c> abre el estadio, el <c>competition.slug</c> abre la competencia. Para listar los partidos del equipo a partir de una fecha:',
+          body: 'Toda entidad tiene un ID canónico (UUID) que conecta las respuestas entre sí: el <c>event_id</c> de la racha abre el evento, el <c>venue.id</c> abre el estadio, el <c>competition.slug</c> abre la competición. Para listar los partidos del equipo a partir de una fecha:',
           openEvent:
             'Y para abrir uno de esos partidos, con resultado, fase, clásico y lo que está en juego:',
           calloutTitle: 'Mira el código de cualquier pantalla',
@@ -1070,7 +1070,7 @@ export default defineMessages(
           headArea: 'Área',
           headRoute: 'Ruta de entrada',
           headWhat: 'Qué tiene',
-          catalog: { area: 'Catálogo', what: 'Deportes, países, competencias, tablas y estadios.' },
+          catalog: { area: 'Catálogo', what: 'Deportes, países, competiciones, tablas y estadios.' },
           navigation: {
             area: 'Navegación',
             what: 'Menú listo: deportes y países con bandera y confederación.',
@@ -1171,21 +1171,21 @@ export default defineMessages(
         lead: 'Lo que vale para todas las rutas: identificadores, idioma y huso horario, caché, paginación, errores y versionado.',
         ids: {
           title: 'IDs canónicos',
-          body: 'Toda entidad (competencia, temporada, equipo, persona, evento, estadio) tiene un ID propio de Galaxie, un UUID estable: no cambia cuando cambia la fuente de datos y es el mismo en todos los locales. Úsalo como clave en tu base.',
-          competitions: 'Las competencias aceptan el UUID o el slug: <c>{path}</c>.',
+          body: 'Toda entidad (competición, temporada, equipo, persona, evento, estadio) tiene un ID propio de Galaxie, un UUID estable: no cambia cuando cambia la fuente de datos y es el mismo en todos los locales. Úsalo como clave en tu base.',
+          competitions: 'Las competiciones aceptan el UUID o el slug: <c>{path}</c>.',
           derbies:
             'Los clásicos usan el slug: <c>{path}</c>. Las rutas de semántica del equipo aceptan el UUID o el slug del perfil (<c>/v1/teams/palmeiras/semantic</c>).',
           externalIds:
-            '<c>external_ids</c> (equipos, competencias, personas) trae los IDs en fuentes abiertas (Wikidata, F1DB, FEI), para cruzarlos con una base que ya tengas.',
+            '<c>external_ids</c> (equipos, competiciones, personas) trae los IDs en fuentes abiertas (Wikidata, F1DB, FEI), para cruzarlos con una base que ya tengas.',
           links:
-            'Las respuestas se conectan por los IDs: el <c>participants[].id</c> del evento abre el equipo, <c>venue.id</c> abre el estadio, <c>competition.slug</c> abre la competencia.',
+            'Las respuestas se conectan por los IDs: el <c>participants[].id</c> del evento abre el equipo, <c>venue.id</c> abre el estadio, <c>competition.slug</c> abre la competición.',
         },
         locales: {
           title: 'Locales y huso horario',
           body: 'Nombres, apodos, fases y textos salen en el idioma del mercado. Indica <c>?locale=</c> (tiene prioridad) o el header <c>Accept-Language</c>; sin ninguno de los dos, vale <c>pt-BR</c>. La respuesta trae <c>Content-Language</c>. Fechas y horas salen en ISO 8601 en el huso de <c>?tz=</c> (cualquier huso IANA; por defecto UTC).',
           headLocale: 'Locale',
           headMarket: 'Mercado',
-          argentina: 'La misma competencia para el público argentino, con horarios de Buenos Aires:',
+          argentina: 'La misma competición para el público argentino, con horarios de Buenos Aires:',
           fallbackTitle: 'Fallback de idioma',
           fallback:
             'Si no hay texto en el locale pedido, la API prueba con el idioma (<c>es-AR → es</c>) y después con el inglés; por último, el nombre oficial. Un locale fuera de la lista responde <c>400 INVALID_PARAMS</c>.',
@@ -1195,7 +1195,7 @@ export default defineMessages(
           body: 'Toda respuesta <c>200</c> trae <c>ETag</c> y <c>Cache-Control</c>. Reenvía el ETag en <c>If-None-Match</c>: si nada cambió, la respuesta es <c>304</c> sin cuerpo. El TTL depende del tipo de dato:',
           headResource: 'Recurso',
           headTtl: 'TTL en la CDN',
-          catalog: { name: 'Países, competencias, equipos, estadios, navegación', ttl: '24 h' },
+          catalog: { name: 'Países, competiciones, equipos, estadios, navegación', ttl: '24 h' },
           squads: { name: 'Planteles y tablas', ttl: '1 h' },
           today: { name: 'Agenda del día', ttl: '5 min' },
           live: { name: 'Evento en vivo', ttl: '5–15 s' },
@@ -1221,7 +1221,7 @@ export default defineMessages(
           title: 'Escudos e imágenes',
           body: 'Toda imagen llega en <c>logo</c>, <c>image</c> o <c>photo</c> como una URL de nuestro CDN. La URL es inmutable: cuando el archivo cambia, cambia la URL, así que puedes guardarla en caché por 30 días.',
           source:
-            '<c>logo_source</c> (detalle del equipo y de la competencia) indica el origen del escudo: <c>provider</c>, la fuente de datos; <c>acervo</c>, los escudos en alta resolución de Galaxie; <c>commons</c>, un archivo de licencia libre, con el crédito en <c>logo_credit</c>.',
+            '<c>logo_source</c> (detalle del equipo y de la competición) indica el origen del escudo: <c>provider</c>, la fuente de datos; <c>acervo</c>, los escudos en alta resolución de Galaxie; <c>commons</c>, un archivo de licencia libre, con el crédito en <c>logo_credit</c>.',
           formats:
             '<c>logo_formats</c> trae el mismo escudo en <c>svg</c>, <c>png</c> y <c>webp</c> cuando <c>logo_source</c> es <c>acervo</c>. Usa el SVG para pantallas y TV en cualquier tamaño, y el PNG o el WebP donde el vector no funcione. El formato que falte llega <c>null</c>, y el campo entero es <c>null</c> en los demás escudos.',
           colors:
@@ -1296,7 +1296,7 @@ export default defineMessages(
           title: 'Módulos y rutas',
           coreData: {
             name: 'Core Data',
-            what: 'Catálogo, agenda, eventos, equipos, personas, estadios, contexto de la competencia, tiempo real de resultado/estado/jugadas.',
+            what: 'Catálogo, agenda, eventos, equipos, personas, estadios, contexto de la competición, tiempo real de resultado/estado/jugadas.',
           },
           whereToWatch: {
             name: 'Dónde ver',
@@ -1394,7 +1394,7 @@ export default defineMessages(
           headParam: 'Parámetro',
           headRule: 'Regla',
           events: 'Hasta 200 IDs de evento, separados por coma. Vacío = todos los eventos del contrato.',
-          filters: 'Filtros adicionales (hasta 50 competencias, 20 deportes).',
+          filters: 'Filtros adicionales (hasta 50 competiciones, 20 deportes).',
           topics: 'Nombres cortos o completos; por defecto: todos los del plan.',
           resume: 'Retoma: reenvía en orden los cambios posteriores a ese id.',
           token:
@@ -1430,7 +1430,7 @@ export default defineMessages(
         },
         webhooks: {
           title: 'Webhooks',
-          body: 'Galaxie hace un <c>POST</c> con el <c>RealtimeChange</c> en el cuerpo a la URL HTTPS que registres en el panel del cliente (<c>/client/webhooks</c>), con los mismos filtros del SSE (tópicos, eventos, competencias, deportes). El secreto de firma (<c>whsec_…</c>) se muestra una sola vez, al registrar o al generar uno nuevo. El botón Enviar prueba manda una entrega firmada con el tópico <c>webhook.test</c>.',
+          body: 'Galaxie hace un <c>POST</c> con el <c>RealtimeChange</c> en el cuerpo a la URL HTTPS que registres en el panel del cliente (<c>/client/webhooks</c>), con los mismos filtros del SSE (tópicos, eventos, competiciones, deportes). El secreto de firma (<c>whsec_…</c>) se muestra una sola vez, al registrar o al generar uno nuevo. El botón Enviar prueba manda una entrega firmada con el tópico <c>webhook.test</c>.',
           headHeader: 'Header',
           headValue: 'Valor',
           signature: 't=<segundos unix>,v1=<hex de HMAC-SHA256(secreto, "<t>.<cuerpo crudo>")>',
@@ -1477,10 +1477,10 @@ export default defineMessages(
         body: 'Cuerpo (JSON):',
         errors: 'Errores en application/problem+json',
         tags: {
-          catalog: { name: 'Catálogo', description: 'Deportes, países, competencias, tablas y estadios.' },
+          catalog: { name: 'Catálogo', description: 'Deportes, países, competiciones, tablas y estadios.' },
           search: {
             name: 'Búsqueda',
-            description: 'Búsqueda global en equipos, competencias, partidos, personas, estadios y países.',
+            description: 'Búsqueda global en equipos, competiciones, partidos, personas, estadios y países.',
           },
           events: {
             name: 'Eventos',
