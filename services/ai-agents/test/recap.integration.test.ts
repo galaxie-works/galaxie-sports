@@ -54,6 +54,9 @@ afterAll(async () => {
   await env.teardown();
 });
 
+/** Relógio depois da espera e da janela de 24 h do erro do LLM (#2067): o próximo dia. */
+const nextDay = () => new Date(Date.now() + 25 * 3_600_000);
+
 describe('Agente Resumo (integração)', () => {
   it('encontra o jogo encerrado na janela e gera o resumo validado em 9 locales (8 mercados + inglês)', async () => {
     const plan = await runRecapAgent(db, { now: NOW, llm: null, plan: true });
@@ -163,7 +166,7 @@ describe('Agente Resumo (integração)', () => {
     expect(fallback!.content.run.errors.length).toBeGreaterThan(0);
 
     const up = new FakeLlmClient(responder(GOOD));
-    const report = await onEventFinished(db, eventId, up, { locales: ['pt-BR'] });
+    const report = await onEventFinished(db, eventId, up, { locales: ['pt-BR'], wallClock: nextDay });
     expect(report.items[0]).toMatchObject({ action: 'generated', origins: { llm: 1, fallback: 0 } });
     // com o texto do LLM gravado e os fatos iguais, a rodada seguinte não chama o LLM
     const again = new FakeLlmClient(responder(GOOD));
@@ -211,9 +214,9 @@ describe('Agente Resumo (integração)', () => {
     await runRecapAgent(db, { now: NOW, llm: down, force: true, locales });
     const [fallback] = await readEventContext(db, eventId, { kinds: ['recap'], locales: ['pt-BR'] });
     expect(fallback!.content).toMatchObject({ origin: 'fallback', fallbackReason: 'llm_error' });
-    // o insumo é o mesmo, mas o texto é para refazer: nada de descarte
+    // o insumo é o mesmo, mas o texto é para refazer (passada a espera, #2067): nada de descarte
     const retry = new FakeLlmClient(responder(GOOD));
-    const report = await runRecapAgent(db, { now: NOW, llm: retry, locales });
+    const report = await runRecapAgent(db, { now: NOW, llm: retry, locales, wallClock: nextDay });
     expect(report.unchanged ?? 0).toBe(0);
     expect(report.items).toEqual([expect.objectContaining({ eventId, action: 'generated' })]);
     expect(retry.calls).toBe(1);
