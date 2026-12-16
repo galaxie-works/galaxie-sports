@@ -26,7 +26,7 @@ Desenho novo ([docs/16](../16-implantacao.md); nomes e valores conforme o PR da 
 | Camada | Onde | O que | Quem mantém |
 |---|---|---|---|
 | 1 | NAS da Galaxie (fora da VPS) | Réplica física em streaming do Postgres (hot standby) e os dumps diários e de pré-deploy feitos a partir dela, com a rotação 7 diários + 4 semanais + 6 mensais e o recibo `.nas_last_dump` na VPS | stack `nas-replica` |
-| 2 | Volume `backups` da VPS | Dump semanal (pior caso: NAS e disco da VPS perdidos na mesma semana) e os prefixos do S3 que o NAS copia | serviço `backup` |
+| 2 | Volume `backups` da VPS | Dump semanal, só o último (`BACKUP_KEEP_DAILY=1` desde 16/12/2026; pior caso: NAS e disco da VPS perdidos na mesma semana) e os prefixos do S3 que o NAS copia. O que ocupa o disco e como liberar: [disco-da-vps.md](disco-da-vps.md) | serviço `backup` |
 | 3 | Provedor da VPS | Backup da VPS inteira | provedor da VPS |
 | opcional | Fora de casa (S3 compatível, por rclone) | Cópia dos dumps do NAS, desligada por padrão (#1310) | stack `nas-replica` |
 
@@ -38,7 +38,7 @@ Três cópias, em dois lugares diferentes, uma fora da VPS, com o dump nascendo 
 |---|---|---|---|---|
 | 1 | Volume `backups` da VPS | Dump diário (`pg_dump -Fc`, zstd; cifrado com age, `.dump.age`, com `BACKUP_AGE_RECIPIENTS`) + `.sha256` | 3 dumps diários (`BACKUP_KEEP_DAILY=3`, por contagem: com o backup parado, nada some) | serviço `backup` |
 | 2 | NAS do dono (fora da VPS) | Cópia dos dumps (cifrados: o NAS nunca tem a chave) e `.sha256` | 7 diários + 4 semanais + 6 mensais | stack `galaxie-sports-backup-nas` no NAS (abaixo) |
-| 1 e 2, com a réplica no NAS ([replica-no-nas.md](replica-no-nas.md)) | O dump diário passa a ser feito **no NAS**, a partir da réplica física (stack `nas-replica`), direto em `daily/` com a mesma rotação; a VPS fica com um dump **semanal** (`BACKUP_DAYS=0`, 3 guardados) para o pior caso, e o NAS deixa o recibo `.nas_last_dump` na VPS | idem | `dump.sh` da stack `nas-replica`; `nas-pull.sh` com `NAS_DUMPS_FROM_REPLICA=1` (ligado junto com a stack) só copia os assets |
+| 1 e 2, com a réplica no NAS ([replica-no-nas.md](replica-no-nas.md)) | O dump diário passa a ser feito **no NAS**, a partir da réplica física (stack `nas-replica`), direto em `daily/` com a mesma rotação; a VPS fica com um dump **semanal** (`BACKUP_DAYS=0`; 3 guardados até 16/12/2026, 1 desde então, `BACKUP_KEEP_DAILY=1`, [disco-da-vps.md](disco-da-vps.md)) para o pior caso, e o NAS deixa o recibo `.nas_last_dump` na VPS | idem | `dump.sh` da stack `nas-replica`; `nas-pull.sh` com `NAS_DUMPS_FROM_REPLICA=1` (ligado junto com a stack) só copia os assets |
 | 3 | Provedor da VPS | Backup semanal da VPS inteira (a API da Hostinger mostrou 2 pontos em 04/11/2026; não há snapshot) | a do provedor | provedor da VPS |
 
 A cópia para um S3 externo (`BACKUP_S3_*`) continua opcional e pode somar uma camada. O bucket remoto guarda tudo: sem regra de
@@ -238,7 +238,7 @@ O serviço `backup` (`infra/backup/entrypoint.sh`) agenda, em UTC:
 
 | Quando | Script | O que faz | Registro (`ops.job_run`) e alerta |
 |---|---|---|---|
-| Diário, `BACKUP_TIME` (03:30) e na partida; só nos dias de `BACKUP_DAYS`, se definida (o semanal da VPS com a réplica no NAS) | `backup.sh` | Dump, `pg_restore --list`, `.sha256`, cópia S3 opcional, mantém os 7 mais recentes | `pg-backup` → `BackupStale` (sem sucesso há 26 h, nem `pg-backup` nem `nas-dump`) |
+| Diário, `BACKUP_TIME` (03:30) e na partida; só nos dias de `BACKUP_DAYS`, se definida (o semanal da VPS com a réplica no NAS) | `backup.sh` | Dump, `pg_restore --list`, `.sha256`, cópia S3 opcional, mantém os `BACKUP_KEEP_DAILY` mais recentes (1 na VPS; 7 é o padrão da imagem) | `pg-backup` → `BackupStale` (sem sucesso há 26 h, nem `pg-backup` nem `nas-dump`) |
 | Diário no NAS, a partir da réplica (`DUMP_CRON`, 03:30) e sob demanda ([replica-no-nas.md](replica-no-nas.md)) | `dump.sh` da stack `nas-replica` | O mesmo dump, em `daily/` do NAS, com recibo `.nas_last_dump` na VPS; o `backup-check.sh` (`BACKUP_DUMP_SOURCE=nas`) registra cada recibo como `nas-dump` | `nas-dump` → `NasDumpStale` (sem recibo novo há 26 h) |
 | Depois de cada dump, com `BACKUP_S3_SYNC_PREFIXES` (às `BACKUP_TIME` nos dias sem dump de `BACKUP_DAYS`, e na partida, se o recibo estiver velho) | `s3-sync.sh` | Assets do RustFS → volume (`s3/`) → bucket remoto (`assets/`), sem apagar | `s3-sync` → `BackupCheckFailed` (recibo velho) e `JobFailingRepeatedly` (3 falhas) |
 | A cada `BACKUP_CHECK_INTERVAL_H` (6 h) e depois de cada dump | `backup-check.sh` | Quando passa, renova `.last_check_ok`, que o healthcheck da imagem cobra. Último dump com no máximo 26 h (com `BACKUP_DUMP_SOURCE=nas`: o recibo `.nas_last_dump` do NAS ou o dump local, o mais novo, com até 26 h, e o dump local com até `BACKUP_LOCAL_MAX_AGE_H`, 8 dias); com `BACKUP_NAS_RECEIPT=true`, recibo do NAS com no máximo 26 h; com o sync dos assets ligado, o recibo `.s3_last_sync` com no máximo 26 h | `backup-check` → `BackupCheckFailed` (1ª falha) |
