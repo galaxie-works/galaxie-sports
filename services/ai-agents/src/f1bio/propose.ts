@@ -130,6 +130,24 @@ const REWRITABLE = new Set([
   'texto reprovado pelo validador da base',
 ]);
 
+/** Limite de cada frase da identidade no schema da base (common.schema.json). */
+const SCHEMA_MAX = 400;
+
+/** Divide o texto em pedaços que cabem no schema: no fim de frase, senão no último espaço; nada se perde. */
+export function splitForSchema(text: string, max = SCHEMA_MAX): string[] {
+  const out: string[] = [];
+  let rest = text.trim();
+  while (rest.length > max) {
+    const head = rest.slice(0, max);
+    const stop = Math.max(head.lastIndexOf('. '), head.lastIndexOf('; '));
+    const cut = stop > max / 3 ? stop + 1 : head.lastIndexOf(' ') > 0 ? head.lastIndexOf(' ') : max;
+    out.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+
 /** Regra do achado no painel, pelo motivo da reprovação. */
 const RULE_OF: Record<string, string> = {
   'sem fonte': 'source_missing',
@@ -314,16 +332,19 @@ export async function proposeBio(llm: LlmClient, facts: DriverFacts): Promise<Bi
       out.dropped.push({ text: p.origin, reason: p.reason });
       continue;
     }
-    const index = out.identity.length;
-    out.identity.push(p.s);
-    findings.push({
-      field: `identity[${index}]`,
-      start: 0,
-      end: p.s.text.length,
-      rule: RULE_OF[p.reason] ?? 'validator',
-      reason: p.reason,
-      severity: REWRITABLE.has(p.reason) ? 'alert' : 'severe',
-    });
+    // acima do limite do schema a frase não cabe num item: vai em pedaços, todos marcados (nada se perde)
+    for (const text of splitForSchema(p.s.text)) {
+      const index = out.identity.length;
+      out.identity.push({ text, source: p.s.source });
+      findings.push({
+        field: `identity[${index}]`,
+        start: 0,
+        end: text.length,
+        rule: RULE_OF[p.reason] ?? 'validator',
+        reason: p.reason,
+        severity: REWRITABLE.has(p.reason) ? 'alert' : 'severe',
+      });
+    }
   }
   if (findings.length) out.findings = findings;
   // nome, cidade e apelidos só entram junto de frases com fonte (vêm da mesma pesquisa)

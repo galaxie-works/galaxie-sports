@@ -9,7 +9,7 @@ import {
 } from '@galaxie/knowledge';
 import { FakeLlmClient } from '../llm/fake.js';
 import { applyBios, DRIVERS_FILE } from './apply.js';
-import { mergeProposals, proposeBio, type DriverFacts } from './propose.js';
+import { mergeProposals, proposeBio, splitForSchema, type DriverFacts } from './propose.js';
 
 const senna: DriverFacts = {
   f1dbId: 'ayrton-senna',
@@ -145,6 +145,31 @@ describe('applyBios', () => {
     });
   });
 
+  it('frase longa que continuou reprovada vai em pedaços marcados e o perfil ainda é gravado', async () => {
+    const kb = await loadKnowledge(DEFAULT_KNOWLEDGE_DIR);
+    const long = `Venceu em Mônaco seis vezes. ${'Liderou a corrida de ponta a ponta naquele domingo '.repeat(8)}fim.`;
+    expect(long.length).toBeGreaterThan(400);
+    const llm = new FakeLlmClient([
+      { ...reply, data: { ...reply.data, identity: [...reply.data.identity, { text: long, source: WIKI }] } },
+      { data: { sentences: [] } },
+      { data: { sentences: [] } },
+    ]);
+    const p = await proposeBio(llm, senna);
+    const changes = await applyBios(kb, [p]);
+    expect(changes.applied).toEqual(['ayrton-senna']);
+    const doc = parse(changes.text!) as { participants: Record<string, unknown>[] };
+    const entry = doc.participants.find((e) => e.slug === 'f1-ayrton-senna') as {
+      identity: string[];
+      findings: { field: string; reason: string }[];
+    };
+    expect(entry.identity.every((x) => x.length <= 400)).toBe(true);
+    // nada se perdeu: os pedaços juntos são a frase inteira
+    const pieces = entry.findings.filter((f) => f.reason === 'frase longa demais');
+    expect(pieces.length).toBeGreaterThan(1);
+    const joined = pieces.map((f) => entry.identity[Number(/\d+/.exec(f.field)![0])]).join(' ');
+    expect(joined.replace(/\s+/g, ' ')).toBe(long.replace(/\s+/g, ' ').trim());
+  });
+
   it('nunca sobrescreve um perfil aprovado', async () => {
     const kb = await loadKnowledge(DEFAULT_KNOWLEDGE_DIR);
     const alonso = await proposeBio(new FakeLlmClient([reply]), { ...senna, f1dbId: 'fernando-alonso' });
@@ -182,5 +207,14 @@ describe('propostas de várias execuções (passo da VPS)', () => {
       ['ayrton-senna', ['Beco']],
       ['alain-prost', ['Magic']],
     ]);
+  });
+});
+
+describe('splitForSchema', () => {
+  it('corta no fim de frase e nunca passa do limite', () => {
+    const t = `${'a'.repeat(200)}. ${'b'.repeat(300)}`;
+    const parts = splitForSchema(t);
+    expect(parts).toEqual([`${'a'.repeat(200)}.`, 'b'.repeat(300)]);
+    expect(splitForSchema('curta')).toEqual(['curta']);
   });
 });
