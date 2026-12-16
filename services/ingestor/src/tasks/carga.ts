@@ -87,7 +87,8 @@ export function cargaLots(p: Pick<CargaParams, 'etapas'>, leagues: readonly numb
 /** O desfecho de um `runJob` para a tarefa: cota e pausa voltam depois; erro do fornecedor que não é de cota, falha. */
 export function lotOutcome(report: JobReport): CargaLotRun {
   const base = { chamadas: report.callsSpent, pendentes: report.totals.pending };
-  if (report.status === 'ok') return { status: 'ok', ...base };
+  // resposta que não normalizou já está em ops.normalize_failure (o normalize tenta de novo): o lote está feito
+  if (report.status === 'ok' || report.stoppedBy === 'normalize') return { status: 'ok', ...base };
   const reason = report.reason ?? '';
   if (report.stoppedBy === 'quota' || /quota_exhausted/.test(reason))
     return { status: 'cota', ...base, detalhe: reason };
@@ -159,7 +160,7 @@ export function cargaEnvDeps(): CargaDeps {
       return lotOutcome(
         await runJob(s, job(), {
           maxCalls: p.maxChamadasPorLote,
-          ...(after ? { afterFetch: after.afterFetch } : {}),
+          ...(after ? { afterFetch: after.afterFetch, afterRun: after.afterRun } : {}),
         }),
       );
     },

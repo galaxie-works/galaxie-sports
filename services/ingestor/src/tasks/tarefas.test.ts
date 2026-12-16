@@ -218,6 +218,7 @@ describe('load.historical', () => {
       pending: 9,
     };
     expect(lotOutcome({ ...base, totals, status: 'ok' }).status).toBe('ok');
+    expect(lotOutcome({ ...base, totals, status: 'partial', stoppedBy: 'normalize' }).status).toBe('ok');
     expect(lotOutcome({ ...base, totals, status: 'partial', stoppedBy: 'quota' }).status).toBe('cota');
     expect(
       lotOutcome({
