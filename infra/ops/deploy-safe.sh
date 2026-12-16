@@ -26,7 +26,7 @@ until mkdir "$LOCK" 2>/dev/null; do
   fi
   sleep 20; waited=$((waited + 20))
 done
-trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
 cd "$ROOT" || exit 1
 git fetch -q origin && { [ "$(git branch --show-current)" = main ] && git merge -q --ff-only origin/main || true; }
 git log --oneline -1 origin/main
