@@ -4,7 +4,7 @@
 # docker save | ssh. Roda no runner, a partir do checkout no SHA:
 #
 #   SHA=<sha> infra/vps-telemetry/deploy-gh.sh                  # apps (compose.yml), o deploy automático
-#   SHA=<sha> infra/vps-telemetry/deploy-gh.sh --project obs    # observabilidade (compose.obs.yml), à mão
+#   SHA=<sha> infra/vps-telemetry/deploy-gh.sh --project obs    # observabilidade (compose.obs.yml); o deploy.yml roda depois de apps
 #
 # A stack é três projetos na mesma rede (docs/runbooks/stack-em-tres-projetos.md). Dados (compose.dados.yml) não passam por
 # aqui, só por runbook (docs/runbooks/stack-dados-e-observabilidade.md). VPS ainda num projeto só: recusa.

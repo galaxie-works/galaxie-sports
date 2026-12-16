@@ -248,7 +248,8 @@ jobs:
       - name: Observabilidade (Prometheus e Grafana)
         if: steps.deploy.outcome == 'success' && (inputs.project || 'apps') == 'apps'
         continue-on-error: true
-        timeout-minutes: 20
+        # o teto do job é 90 min e o deploy de apps tem até 75: o de obs (só duas imagens) cabe nos 10 que sobram
+        timeout-minutes: 10
         env:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -305,6 +306,14 @@ jobs:
             echo '```'
             grep -E '^(PASS|FAIL|WARN|SKIP|plano:)|ok ·|aviso|na VPS:|release ' "$RUNNER_TEMP/deploy.log" 2>/dev/null | tail -n 40 || echo "(sem log)"
             echo '```'
+            if [ -f "$RUNNER_TEMP/deploy-obs.log" ]; then
+              echo
+              echo "### Observabilidade (Prometheus e Grafana)"
+              echo
+              echo '```'
+              grep -E '^(PASS|FAIL|WARN|SKIP|plano:)|ok ·|aviso' "$RUNNER_TEMP/deploy-obs.log" | tail -n 20 || echo "(sem linhas de resumo)"
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f ~/.ssh/id_deploy
 
