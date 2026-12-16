@@ -1,6 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { changeFeed, eventContext, season, standing, type Database } from '@galaxie/db';
+import { changeFeed, eventContext, eventContextReview, season, standing, type Database } from '@galaxie/db';
 import { readEventContext, type StoredContextContent } from '../src/context/store.js';
 import { runScenarioAgent } from '../src/context/run.js';
 import { AGENT_LOCALES } from '../src/guardrails/index.js';
@@ -186,6 +186,25 @@ describe('Agente Cenário (integração)', () => {
     );
     expect(latest.find((r) => r.locale === 'es-CL')!.content.origin).toBe('fallback');
     expect(latest.find((r) => r.locale === 'es-AR')!.content.origin).toBe('llm');
+    // o texto reprovado não se perde: espera a revisão humana, um rascunho por locale (#2062)
+    const reviews = await db
+      .select()
+      .from(eventContextReview)
+      .where(eq(eventContextReview.eventId, secondLeg))
+      .orderBy(asc(eventContextReview.locale));
+    expect(reviews.map((r) => [r.locale, r.status])).toEqual([
+      ['es-CL', 'pending_review'],
+      ['pt-BR', 'pending_review'],
+    ]);
+    expect(reviews.find((r) => r.locale === 'pt-BR')!.sentences).toEqual([
+      'O Corinthians precisa vencer por 3 a 0 para avançar.',
+    ]);
+    expect(reviews[0]!.attempts).toHaveLength(2);
+    // gerar de novo e reprovar de novo troca o rascunho da pendência, sem duplicar
+    await runScenarioAgent(db, { now: NOW, llm, eventId: secondLeg, force: true });
+    expect(
+      await db.select().from(eventContextReview).where(eq(eventContextReview.eventId, secondLeg)),
+    ).toHaveLength(2);
   });
 
   it('fase de grupos: stakes da tabela e texto determinístico sem LLM', async () => {
