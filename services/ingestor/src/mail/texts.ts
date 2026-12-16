@@ -7,14 +7,18 @@
 export const MAIL_LOCALES = ['pt-BR', 'en', 'es'] as const;
 export type MailLocale = (typeof MAIL_LOCALES)[number];
 
-/** `pt-BR`, `en`, `es-AR`, `es-MX`… → um dos três; desconhecido ou nulo → pt-BR. */
+/**
+ * `pt-BR`, `en`, `es-AR`, `es-MX`… → um dos três. Sem idioma, pt-BR (o padrão da organização); idioma que os
+ * e-mails não falam (`fr`, `de`…), inglês, como a demo e os widgets (#2212).
+ */
 export function mailLocale(locale: string | null | undefined): MailLocale {
   const lower = (locale ?? '').trim().toLowerCase();
   if (!lower) return 'pt-BR';
-  const language = lower.split('-')[0];
+  const language = lower.split(/[-_]/)[0];
+  if (language === 'pt') return 'pt-BR';
   if (language === 'en') return 'en';
   if (language === 'es') return 'es';
-  return 'pt-BR';
+  return 'en';
 }
 
 export function fill(template: string, vars: Record<string, string | number> = {}): string {
