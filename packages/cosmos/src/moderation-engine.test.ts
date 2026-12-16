@@ -330,7 +330,7 @@ describe('juntador de lotes', () => {
     );
     const locales = ['es-AR', 'es-MX', 'es-AR', 'pt-BR'];
     locales.forEach((locale, i) => b.submit({ ...item(i), locale, context: `gírias ${locale}` }));
-    // sem contexto, o idioma não separa: vai no lote comum da sala
+    // sem contexto, só o idioma separa (os motivos saem nele, #2073)
     b.submit({ ...item(9), locale: 'es-AR' });
     b.submit({ ...item(10), locale: 'pt-BR' });
     await b.drain();
@@ -340,7 +340,7 @@ describe('juntador de lotes', () => {
         .sort()
         .join(','),
     );
-    expect(groups.sort()).toEqual(['es-AR+ctx,es-AR+ctx', 'es-AR,pt-BR', 'es-MX+ctx', 'pt-BR+ctx']);
+    expect(groups.sort()).toEqual(['es-AR', 'es-AR+ctx,es-AR+ctx', 'es-MX+ctx', 'pt-BR', 'pt-BR+ctx']);
   });
 
   it('lote incompleto sai pela espera; acima do teto, o excedente vai direto para a fila', async () => {
