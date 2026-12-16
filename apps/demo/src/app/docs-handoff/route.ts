@@ -10,6 +10,7 @@ import { docsBaseUrl, docsSsoSecret, safeDocsReturn, signDocsPass } from '@/lib/
 
 export async function GET(request: NextRequest) {
   const secret = docsSsoSecret();
+  // i18n-ignore-next-line: aviso de configuração para a operação, não é tela
   if (!secret) return new NextResponse('Docs login is not configured', { status: 503 });
 
   const session = await auth.api.getSession({ headers: await headers() });

@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import zlib from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  BODY_TOO_LARGE,
   guardedFetch,
   hostIsPublic,
   isNotPublicError,
@@ -86,6 +87,41 @@ describe('guardedFetch', () => {
       } else if (req.url === '/redir-nome') {
         res.writeHead(302, { location: 'http://interno.example/' });
         res.end();
+      } else if (req.url === '/echo') {
+        let body = '';
+        req.on('data', (c) => (body += c));
+        req.on('end', () =>
+          res.end(
+            JSON.stringify({
+              method: req.method,
+              body,
+              authorization: req.headers.authorization ?? null,
+              cookie: req.headers.cookie ?? null,
+              host: req.headers.host,
+            }),
+          ),
+        );
+        return;
+      } else if (req.url === '/redir-cross') {
+        res.writeHead(302, {
+          location: `http://outro.example:${(server.address() as AddressInfo).port}/echo`,
+        });
+        res.end();
+      } else if (req.url === '/redir-same') {
+        res.writeHead(307, { location: '/echo' });
+        res.end();
+      } else if (req.url === '/redir-303') {
+        res.writeHead(303, { location: '/echo' });
+        res.end();
+      } else if (req.url === '/lento') {
+        res.writeHead(200);
+        res.write('a');
+        // nunca termina
+      } else if (req.url === '/grande') {
+        res.end(Buffer.alloc(4096, 'x'));
+      } else if (req.url === '/bomba') {
+        res.setHeader('content-encoding', 'gzip');
+        res.end(zlib.gzipSync(Buffer.alloc(1024 * 1024, 'x')));
       } else if (req.url === '/ua') {
         res.end(req.headers['user-agent'] ?? '');
       } else {
@@ -126,6 +162,51 @@ describe('guardedFetch', () => {
     expect(isNotPublicError(meta)).toBe(true);
     const nome = await f(`${base}/redir-nome`).catch((e: unknown) => e);
     expect(isNotPublicError(nome)).toBe(true);
+  });
+
+  it('redirecionamento para outra origem não leva Authorization nem Cookie', async () => {
+    const headers = { authorization: 'Bearer segredo', cookie: 'sessao=1' };
+    const cross = (await (await f(`${base}/redir-cross`, { headers })).json()) as Record<
+      string,
+      string | null
+    >;
+    expect(cross.host).toMatch(/^outro\.example:/);
+    expect(cross.authorization).toBeNull();
+    expect(cross.cookie).toBeNull();
+    const same = (await (await f(`${base}/redir-same`, { headers })).json()) as Record<string, string | null>;
+    expect(same.authorization).toBe('Bearer segredo');
+    expect(same.cookie).toBe('sessao=1');
+  });
+
+  it('303 de um POST vira GET sem corpo; 307 mantém o POST', async () => {
+    const init = { method: 'POST', body: 'dados', headers: { 'content-type': 'text/plain' } };
+    const after303 = (await (await f(`${base}/redir-303`, init)).json()) as Record<string, string>;
+    expect(after303.method).toBe('GET');
+    expect(after303.body).toBe('');
+    const after307 = (await (await f(`${base}/redir-same`, init)).json()) as Record<string, string>;
+    expect(after307.method).toBe('POST');
+    expect(after307.body).toBe('dados');
+  });
+
+  it('desiste depois de timeoutMs, inclusive no meio do corpo', async () => {
+    const curto = guardedFetch({ allowAddress: allowLocal, resolve, timeoutMs: 200 });
+    const started = Date.now();
+    const err = await curto(`${base}/lento`)
+      .then((r) => r.text())
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  it('corta o corpo acima de maxBytes, comprimido ou não', async () => {
+    const pequeno = guardedFetch({ allowAddress: allowLocal, resolve, maxBytes: 1024 });
+    const declarado = await pequeno(`${base}/grande`).catch((e: unknown) => e);
+    expect((declarado as { code?: string }).code).toBe(BODY_TOO_LARGE);
+    const bomba = await pequeno(`${base}/bomba`)
+      .then((r) => r.arrayBuffer())
+      .catch((e: unknown) => e);
+    expect(bomba).toBeInstanceOf(Error);
+    expect(await (await pequeno(`${base}/ok`)).text()).toBe('olá');
   });
 
   it('no padrão (só públicos) recusa o loopback', async () => {

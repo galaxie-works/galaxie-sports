@@ -5,12 +5,11 @@
  * contra clickjacking no painel de Ajustes; a apresentação abre o exemplo num iframe da mesma origem),
  * `nosniff`, `Referrer-Policy` e, em produção, HSTS.
  *
- * A CSP completa vai como `Content-Security-Policy-Report-Only` (o navegador só avisa no console o que
- * bloquearia): as origens abaixo saíram do código (player do YouTube sem cookies, imagens de escudos,
- * bandeiras e fotos por https, fontes do next/font servidas pela própria demo, Lottie "light" sem eval,
- * shiki no motor de regex em JS, sem WebAssembly), mas as imagens vêm de URLs da API e não dá para listar
- * todas as origens com certeza sem olhar a produção. Quando o console ficar limpo navegando pelas páginas
- * (home, ao vivo, evento com vídeo, docs, Builder, Ajustes), passar a CSP para `Content-Security-Policy`.
+ * Em produção a CSP completa vai como `Content-Security-Policy` (bloqueia de verdade, não só avisa): as
+ * origens abaixo saíram do código (player do YouTube sem cookies, imagens de escudos, bandeiras e fotos por
+ * https, fontes do next/font servidas pela própria demo, Lottie "light" sem eval, shiki no motor de regex em
+ * JS, sem WebAssembly). Origem nova (imagem de outro host, script de terceiro) precisa entrar aqui antes do
+ * deploy, senão some da página. Em dev vai só o `frame-ancestors`.
  * Os scripts inline do Next e do next-themes exigem `'unsafe-inline'` sem nonce, e nonce obrigaria toda
  * página a renderizar por requisição (perde o cache das páginas).
  *

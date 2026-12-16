@@ -11,7 +11,7 @@ import {
   setCatalogStepThreshold,
   updateCatalogText,
 } from '@galaxie/db/game';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { gameDb } from '@/lib/client/gamification';
@@ -48,7 +48,7 @@ async function run(fn: (actor: string) => Promise<{ updatedAt: Date }>): Promise
   const t = getDictionary(await getRequestLocale()).catalogCuration.errors;
   try {
     const r = await fn(`galaxie:${me.id}`);
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true, updatedAt: r.updatedAt.toISOString() };
   } catch (err) {
     if (err instanceof CatalogCurationFailure) return { ok: false, error: t[err.code] };

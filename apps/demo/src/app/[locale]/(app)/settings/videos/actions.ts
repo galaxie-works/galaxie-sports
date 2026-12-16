@@ -6,7 +6,9 @@
  * fez; o change feed avisa os jogos do canal (purga do cache da API).
  */
 import { clearRelatedChannelRefusals, setRelatedChannelRule } from '@galaxie/db/related';
-import { revalidatePath, updateTag } from 'next/cache';
+import { updateTag } from 'next/cache';
+
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { builderDb } from '@/lib/builder/store';
@@ -44,7 +46,7 @@ export async function setChannelMode(
       channelTitle: channelTitle.slice(0, 200) || null,
       by: me.email,
     });
-    revalidatePath('/settings/videos');
+    revalidateRoute('/settings/videos');
     // a vitrine da demo relê a API (que já foi purgada pelo change feed)
     updateTag(RELATED_CACHE_TAG);
     return { ok: true, message: fill(t.saved, { events }) };
@@ -59,7 +61,7 @@ export async function clearChannelRefusals(channelId: string): Promise<ChannelAc
   if (!isChannelId(channelId)) return { ok: false, error: t.errors.invalid };
   try {
     const count = await clearRelatedChannelRefusals(builderDb(), { channelId });
-    revalidatePath('/settings/videos');
+    revalidateRoute('/settings/videos');
     // a vitrine da demo relê a API (que já foi purgada pelo change feed)
     updateTag(RELATED_CACHE_TAG);
     return { ok: true, message: fill(t.cleared, { count }) };
