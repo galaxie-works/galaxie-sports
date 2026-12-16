@@ -47,6 +47,8 @@ import {
   normalizeLocale,
   parseLiveListOptions,
   parseWidgetDisplay,
+  parseWidgetNavigation,
+  WIDGET_ACTION_EVENT,
   parseStandingsOptions,
 } from '../core/model.js';
 import { GalaxieWidgetProvider, useFanSession } from '../core/react.js';
@@ -138,6 +140,8 @@ export const EMBED_ATTRIBUTES = [
   'guardian-request',
   // exibição fora do site (#697, #699): os mesmos nomes da URL da página hospedada (`DISPLAY_PARAMS`)
   ...DISPLAY_PARAMS,
+  // ações (#700): `navigation="app"` faz o widget só avisar (evento `galaxie:action`), sem abrir link
+  'navigation',
 ] as const;
 
 /** Evento do clique em "Entrar" num recurso do torcedor (sobe até o documento, atravessando o Shadow DOM). */
@@ -566,7 +570,7 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
       const { locale, market } = resolveEmbed(config, overrides);
       this.root.render(
         this.provide(
-          { apiBaseUrl: config.apiBaseUrl, theme: config.theme, locale, market },
+          { apiBaseUrl: config.apiBaseUrl, theme: config.theme, locale, market, widgetId: config.id },
           <EmbeddedWidget config={config} overrides={overrides} />,
         ),
       );
@@ -574,7 +578,14 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
 
     /** O provider com a chave, o tema, o idioma e a sessão do torcedor deste elemento, em volta do conteúdo. */
     protected provide(
-      base: { apiBaseUrl: string; theme: WidgetTheme; locale: WidgetLocale; market: string },
+      base: {
+        apiBaseUrl: string;
+        theme: WidgetTheme;
+        locale: WidgetLocale;
+        market: string;
+        /** Id do widget salvo (ou da Screen) que vai nas ações para a página. */
+        widgetId: string;
+      },
       children: ReactNode,
     ) {
       return (
@@ -588,6 +599,13 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
           fanToken={this.fanTokenValue}
           getFanToken={this.currentFanToken}
           display={parseWidgetDisplay((name) => this.getAttribute(name))}
+          widgetId={base.widgetId}
+          navigation={parseWidgetNavigation(this.getAttribute('navigation'))}
+          onAction={(action) =>
+            this.dispatchEvent(
+              new CustomEvent(WIDGET_ACTION_EVENT, { bubbles: true, composed: true, detail: action }),
+            )
+          }
           guardianRequest={
             this.hasAttribute('guardian-request') && this.getAttribute('guardian-request') !== 'false'
           }
@@ -645,7 +663,7 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
       };
       this.root.render(
         this.provide(
-          { apiBaseUrl: config.apiBaseUrl, theme: config.theme, locale, market },
+          { apiBaseUrl: config.apiBaseUrl, theme: config.theme, locale, market, widgetId: config.id },
           <ScreenView
             key={`${eventId ?? ''}|${competitionId ?? ''}|${teamId ?? ''}`}
             screen={config.screen}

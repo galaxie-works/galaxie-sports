@@ -122,6 +122,18 @@ describe('canal do jogo: validador determinístico', () => {
     expect(validateMatchChannels([prop('premiere', [old as never])], ctx()).accepted).toHaveLength(1);
     expect(mentionsDate('jogo em 4/11', new Date('2026-11-04T23:00:00Z'))).toBe(true);
     expect(mentionsDate('jogo em 14/11', new Date('2026-11-04T23:00:00Z'))).toBe(false);
+    // com o fuso do mercado (#2045): 02:00 UTC de 5/11 ainda é 4/11 em São Paulo, mas já é 5/11 em Madri
+    const at = new Date('2026-11-05T02:00:00Z');
+    const dayIn = (tz: string) => (d: Date) =>
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(d);
+    expect(mentionsDate('jogo em 4/11', at, dayIn('America/Sao_Paulo'))).toBe(true);
+    expect(mentionsDate('jogo em 4/11', at, dayIn('Europe/Madrid'))).toBe(false);
+    expect(mentionsDate('jogo em 05/11', at, dayIn('Europe/Madrid'))).toBe(true);
   });
 
   it('página acessível que não cita a emissora derruba a evidência; exigir página conferida', () => {

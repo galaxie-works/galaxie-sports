@@ -179,14 +179,14 @@ export function Combination({
 }
 
 /** Placar: decomposição segura (faltas/tempo) quando existe; senão, o bruto como publicado. */
-export function ScoreCell({ r, t }: { r: EqResult; t: T }) {
+export function ScoreCell({ r, t, f }: { r: EqResult; t: T; f: Formatters }) {
   const s = r.score;
   if (s.penalties !== null || s.time_seconds !== null) {
     return (
       <span className="flex flex-col gap-0.5">
         <span className="tabular-nums">
           {s.penalties !== null ? `${s.penalties} ${t.table.faults.toLowerCase()}` : t.missing}
-          {s.time_seconds !== null ? ` · ${s.time_seconds.toFixed(2)} s` : ''}
+          {s.time_seconds !== null ? ` · ${f.decimal(s.time_seconds, 2)} s` : ''}
         </span>
         {s.penalties_jumping !== null || s.penalties_time !== null ? (
           <span className="text-muted-foreground text-[11px] tabular-nums">{s.raw}</span>

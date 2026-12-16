@@ -118,7 +118,7 @@ describe('provisionamento idempotente', () => {
     expect(first.welcomeSent).toBe(true);
     const welcome = sentMails.filter((m) => m.to.includes('dono@remo.test'));
     expect(welcome).toHaveLength(1);
-    expect(welcome[0]!.subject).toBe('Bem-vindo(a) à Galaxie Sports: Remo está pronta');
+    expect(welcome[0]!.subject).toBe('Boas-vindas à Galaxie Sports: Remo está pronta');
     expect(welcome[0]!.text).toContain('Primeira chamada');
 
     const again = await provision.provisionOrganization(db, input(owner));
@@ -331,8 +331,8 @@ describe('provisionamento idempotente', () => {
     expect(r.ok).toBe(true);
     const welcome = sentMails.filter((m) => m.to.includes('duas@gmail.com'));
     expect(welcome.map((m) => m.subject).sort()).toEqual([
-      'Bem-vindo(a) à Galaxie Sports: Marca Dois está pronta',
-      'Bem-vindo(a) à Galaxie Sports: Marca Um está pronta',
+      'Boas-vindas à Galaxie Sports: Marca Dois está pronta',
+      'Boas-vindas à Galaxie Sports: Marca Um está pronta',
     ]);
     // aprovar de novo não manda de novo
     await staff.updateOrganizationAction({

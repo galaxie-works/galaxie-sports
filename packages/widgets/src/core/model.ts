@@ -1962,6 +1962,9 @@ export const WIDGET_CSS = `
 .gs-row-link{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:var(--gs-gap);padding:calc(var(--gs-gap)*.7) 0;color:inherit;text-decoration:none;border-radius:calc(var(--gs-radius)/2);transition:background-color .15s}
 .gs-row-link:hover,.gs-row-link:focus-visible{background:color-mix(in srgb,var(--gs-foreground) 5%,transparent)}
 .gs-row-button{width:100%;font:inherit;text-align:start;background:none;border:0;cursor:pointer}
+button.gs-link{border:0;font-family:inherit;cursor:pointer}button.gs-tile{background:transparent;font-family:inherit;cursor:pointer}
+button.gs-row-link{width:100%;border:0;font:inherit;text-align:inherit;cursor:pointer;background:transparent}
+button.gs-row-link:hover,button.gs-row-link:focus-visible{background:color-mix(in srgb,var(--gs-foreground) 5%,transparent)}
 .gs-line-pen{font-size:.75em;font-weight:600;color:var(--gs-muted-foreground);margin-left:3px}
 .gs-line-score{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
 .gs-scroll{overflow-x:auto;margin:0 calc(var(--gs-pad)*-1);padding:0 var(--gs-pad)}
@@ -3019,6 +3022,18 @@ export interface WidgetTexts {
     /** Como ganhar: "{step} de {name}: {threshold}". */
     howTo: string;
     close: string;
+    /** Coleções (#922): o que completar destrava, "{kind}: {name}". */
+    reward: string;
+    /** Coleção completa: "Completa em {date}. Destravou {kind}: {name}". */
+    rewardDone: string;
+    /** Coleção com Conquista desligada no programa: não completa até ela voltar. */
+    paused: string;
+    /** Silhueta da Carta cuja Conquista está desligada. */
+    unavailable: string;
+    /** As Cartas que não estão em Coleção nenhuma. */
+    otherCards: string;
+    /** Nome de cada tipo de cosmético do Perfil. */
+    cosmeticKinds: Record<GsCosmeticKind, string>;
     /** Rótulo da Carta para leitor de tela: "{name}, {step}". */
     cardLabel: string;
     /** Nome de cada raridade do Catálogo, lido junto do nome da Carta (a moldura só mostra pela cor). */
@@ -4043,6 +4058,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       earnedOn: 'Ganha em {date}',
       howTo: '{step} de {name}: {threshold}',
       close: 'Fechar',
+      reward: 'Ao completar: {kind} {name}',
+      rewardDone: 'Completa em {date}. Destravou: {kind} {name}',
+      paused:
+        'Uma Conquista desta Coleção está desligada no programa: ela só completa quando a Conquista voltar.',
+      unavailable: 'Indisponível no momento',
+      otherCards: 'Outras Cartas',
+      cosmeticKinds: { frame: 'Moldura', background: 'Fundo', title: 'Título' },
       cardLabel: '{name}, {step}',
       rarities: {
         common: 'Comum',
@@ -5045,6 +5067,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       earnedOn: 'Ganada el {date}',
       howTo: '{step} de {name}: {threshold}',
       close: 'Cerrar',
+      reward: 'Al completarla: {kind} {name}',
+      rewardDone: 'Completada el {date}. Desbloqueaste: {kind} {name}',
+      paused:
+        'Un logro de esta colección está apagado en el programa: solo se completa cuando el logro vuelva.',
+      unavailable: 'No disponible por ahora',
+      otherCards: 'Otras cartas',
+      cosmeticKinds: { frame: 'Marco', background: 'Fondo', title: 'Título' },
       cardLabel: '{name}, {step}',
       rarities: {
         common: 'Común',
@@ -6033,6 +6062,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       earnedOn: 'Earned on {date}',
       howTo: '{step} of {name}: {threshold}',
       close: 'Close',
+      reward: 'Complete it to unlock: {kind} {name}',
+      rewardDone: 'Completed on {date}. Unlocked: {kind} {name}',
+      paused:
+        'An achievement in this collection is off in the program: it only completes once the achievement is back.',
+      unavailable: 'Not available right now',
+      otherCards: 'Other cards',
+      cosmeticKinds: { frame: 'Frame', background: 'Background', title: 'Title' },
       cardLabel: '{name}, {step}',
       rarities: {
         common: 'Common',
@@ -7055,6 +7091,13 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       earnedOn: 'Obtenue le {date}',
       howTo: '{step} de {name} : {threshold}',
       close: 'Fermer',
+      reward: 'À la clé : {kind} {name}',
+      rewardDone: 'Terminée le {date}. Débloqué : {kind} {name}',
+      paused:
+        'Un succès de cette collection est désactivé dans le programme : elle ne se termine qu’à son retour.',
+      unavailable: 'Indisponible pour le moment',
+      otherCards: 'Autres cartes',
+      cosmeticKinds: { frame: 'Cadre', background: 'Fond', title: 'Titre' },
       cardLabel: '{name}, {step}',
       rarities: {
         common: 'Commune',
@@ -9390,6 +9433,95 @@ export function albumTotals(
   return { owned: owned.size, total: keys.size };
 }
 
+// ─── Gamificação: Coleções e cosméticos do Perfil (#922) ─────────────────────────────────────────
+
+export type GsCosmeticKind = 'frame' | 'background' | 'title';
+
+/** Uma Coleção de `GET /v1/fans/me/collections`: as Cartas que a formam e o cosmético que completar destrava. */
+export interface GsFanCollection {
+  collection_id: string;
+  sport: string | null;
+  name: GsGameI18n;
+  description: GsGameI18n;
+  unlock: { kind: GsCosmeticKind; id: string };
+  cards_total: number;
+  cards_owned: number;
+  /** Todas as Conquistas das Cartas estão ligadas no programa; com uma desligada, não completa. */
+  completable: boolean;
+  completed_at: string | null;
+  cards: {
+    card_key: string;
+    rarity: string;
+    owned: boolean;
+    /** false = a Conquista está desligada no programa: a Carta aparece como silhueta. */
+    available: boolean;
+    art?: GsCardArt | null;
+  }[];
+}
+
+/** Um cosmético de `GET /v1/fans/me/cosmetics`: moldura, fundo ou título do Perfil, nunca à venda. */
+export interface GsFanCosmetic {
+  id: string;
+  kind: GsCosmeticKind;
+  name: GsGameI18n;
+  animated: boolean;
+  unlock: { kind: 'level' | 'collection' | 'achievement'; ref: string; step: number | null };
+  owned: boolean;
+  equipped: boolean;
+}
+
+/** Uma Coleção no álbum: as Cartas do Catálogo que estão nela e as que aparecem só como silhueta. */
+export interface GsCollectionGroup {
+  collection: GsFanCollection;
+  cards: GsAlbumCard[];
+  /** Cartas da Coleção cuja Conquista está desligada no programa (ou fora do recorte): só a silhueta. */
+  unavailable: number;
+}
+
+/**
+ * Álbum por Coleção (#922): cada Coleção com as suas Cartas na ordem da API, e as Cartas do Catálogo que não estão
+ * em Coleção nenhuma agrupadas pela família, como antes. O filtro (tenho, faltam) vale dentro de cada grupo; a
+ * silhueta só aparece em "todas" e "faltam", porque ninguém tem Carta de Conquista desligada para mostrar.
+ */
+export function buildCollectionAlbum(
+  collections: readonly GsFanCollection[],
+  catalog: readonly GsAchievementCatalogEntry[],
+  cards: readonly GsFanCard[],
+  options: { show?: 'all' | 'owned' | 'missing'; locale?: WidgetLocale } = {},
+): { collections: GsCollectionGroup[]; loose: GsAlbumGroup[] } {
+  const { show = 'all' } = options;
+  const all = buildAlbum(catalog, cards, { ...options, show: 'all' });
+  const byKey = new Map(all.flatMap((g) => g.cards).map((c) => [c.cardKey, c]));
+  const keep = (c: GsAlbumCard) =>
+    show === 'owned' ? c.copies > 0 : show === 'missing' ? c.copies === 0 : true;
+  const inCollection = new Set<string>();
+  const groups: GsCollectionGroup[] = [];
+  for (const col of collections) {
+    const list: GsAlbumCard[] = [];
+    let unavailable = 0;
+    for (const k of col.cards) {
+      inCollection.add(k.card_key);
+      const card = k.available ? byKey.get(k.card_key) : undefined;
+      if (!card) {
+        if (!k.owned) unavailable += 1;
+        continue;
+      }
+      if (keep(card)) list.push(card);
+    }
+    const silhouettes = show === 'owned' ? 0 : unavailable;
+    if (list.length + silhouettes > 0)
+      groups.push({ collection: col, cards: list, unavailable: silhouettes });
+  }
+  const loose = buildAlbum(catalog, cards, options)
+    .map((g) => {
+      const rest = g.cards.filter((c) => !inCollection.has(c.cardKey));
+      const total = all.find((a) => a.family === g.family)?.cards.filter((c) => !inCollection.has(c.cardKey));
+      return { family: g.family, cards: rest, owned: (total ?? rest).filter((c) => c.copies > 0).length };
+    })
+    .filter((g) => g.cards.length > 0);
+  return { collections: groups, loose };
+}
+
 // ─── Gamificação: Campanhas e Prêmios (#941, #945) ───────────────────────────────────────────────
 
 export type GsPrizeKind = 'physical' | 'coupon' | 'ticket' | 'experience' | 'badge';
@@ -10563,4 +10695,167 @@ export function applyRefresh(widgetMs: number | null, refresh: WidgetRefresh | u
   if (refresh === 'off') return null;
   if (typeof refresh === 'number' && widgetMs !== null) return Math.max(widgetMs, refresh * 1000);
   return widgetMs;
+}
+
+// ─── ações para o app (#700) ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Ações: o widget avisa o app (ou o site) quando a pessoa escolhe algo, para o app decidir o que fazer (ir ao canal do
+ * jogo no guia da operadora, abrir o player dele...). Nomes fixos e em inglês, como o resto da superfície pública.
+ *
+ * Entrega (`deliverWidgetAction`): `postMessage` para a janela pai (iframe e WebView com ponte), a ponte do Android
+ * (`window.GalaxieBridge.postMessage(json)`, `@JavascriptInterface`), a do iOS
+ * (`window.webkit.messageHandlers.galaxie.postMessage(obj)`, `WKScriptMessageHandler`) e a do `react-native-webview`
+ * (`window.ReactNativeWebView.postMessage(json)`, `onMessage`). No embed, sai também como evento DOM
+ * `galaxie:action` no elemento (`detail` = a ação), subindo até o documento.
+ */
+export const WIDGET_ACTIONS = [
+  'game_selected',
+  'channel_selected',
+  'video_selected',
+  'loaded',
+  'error',
+] as const;
+export type WidgetActionType = (typeof WIDGET_ACTIONS)[number];
+
+/** Marca das mensagens (`source`), para o app separar as nossas de outras no `message`. */
+export const WIDGET_ACTION_SOURCE = 'galaxie-sports';
+/** Versão do formato da mensagem; muda só com quebra de formato. */
+export const WIDGET_ACTION_VERSION = 1;
+/** Evento DOM do embed com a ação no `detail`. */
+export const WIDGET_ACTION_EVENT = 'galaxie:action';
+
+/**
+ * Quem navega quando a pessoa escolhe algo: `widget` (padrão, abre o link como hoje e avisa) ou `app` (o widget só
+ * avisa e não abre nada; o app decide tudo, sem navegador dentro da TV).
+ */
+export const WIDGET_NAVIGATIONS = ['widget', 'app'] as const;
+export type WidgetNavigation = (typeof WIDGET_NAVIGATIONS)[number];
+
+export function parseWidgetNavigation(raw: string | null | undefined): WidgetNavigation | undefined {
+  const v = raw?.trim().toLowerCase();
+  return v === 'widget' || v === 'app' ? v : undefined;
+}
+
+export interface WidgetActionTeam {
+  id: string;
+  name: string;
+}
+
+export interface GameSelectedData {
+  event_id: string;
+  sport: string;
+  starts_at: string;
+  status: GsEventStatus;
+  competition: { id: string; name: string } | null;
+  home: WidgetActionTeam | null;
+  away: WidgetActionTeam | null;
+}
+
+export interface ChannelSelectedData {
+  event_id: string | null;
+  /** Id do nosso canal (ou emissora) na biblioteca; null sem id. */
+  channel_id: string | null;
+  channel_name: string;
+  /** O canal na grade da operadora do cliente (id e número), da lista de canais confirmada (#702). */
+  operator_channel: GsOperatorChannel | null;
+  /** Link de assistir, quando há (o app pode ignorar). */
+  url: string | null;
+}
+
+export interface VideoSelectedData {
+  video_id: string;
+  title: string;
+  url: string | null;
+  event_id: string | null;
+}
+
+export interface ErrorActionData {
+  /** Status HTTP (0 = rede ou resposta inválida). */
+  status: number;
+  code: string;
+}
+
+export interface WidgetActionDataMap {
+  game_selected: GameSelectedData;
+  channel_selected: ChannelSelectedData;
+  video_selected: VideoSelectedData;
+  loaded: Record<string, never>;
+  error: ErrorActionData;
+}
+
+export interface WidgetAction<T extends WidgetActionType = WidgetActionType> {
+  source: typeof WIDGET_ACTION_SOURCE;
+  version: typeof WIDGET_ACTION_VERSION;
+  type: T;
+  /** O widget salvo no Builder (id) e o tipo dele. */
+  widget: { id: string | null; kind: WidgetKind | null };
+  data: WidgetActionDataMap[T];
+}
+
+export function widgetAction<T extends WidgetActionType>(
+  type: T,
+  data: WidgetActionDataMap[T],
+  widget: { id?: string | null | undefined; kind?: WidgetKind | null | undefined } = {},
+): WidgetAction<T> {
+  return {
+    source: WIDGET_ACTION_SOURCE,
+    version: WIDGET_ACTION_VERSION,
+    type,
+    widget: { id: widget.id ?? null, kind: widget.kind ?? null },
+    data,
+  };
+}
+
+/** Os dados de `game_selected` a partir do jogo da API. */
+export function gameSelectedData(event: GsEvent): GameSelectedData {
+  const { home, away } = sidesOf(event);
+  const team = (p: GsParticipant | undefined) => (p ? { id: p.id, name: p.name } : null);
+  return {
+    event_id: event.id,
+    sport: event.sport,
+    starts_at: event.starts_at,
+    status: event.status,
+    competition: event.competition ? { id: event.competition.id, name: event.competition.name } : null,
+    home: team(home),
+    away: team(away),
+  };
+}
+
+interface ActionBridges {
+  parent?: { postMessage(message: unknown, targetOrigin: string): void } | null;
+  GalaxieBridge?: { postMessage?: (json: string) => void } | null;
+  webkit?: { messageHandlers?: { galaxie?: { postMessage(message: unknown): void } } } | null;
+  ReactNativeWebView?: { postMessage?: (json: string) => void } | null;
+}
+
+/**
+ * Entrega a ação a todas as pontes presentes e devolve por quais foi. A mensagem não leva segredo (só ids e nomes
+ * públicos), então o `postMessage` vai com `'*'`: a página hospedada abre em iframes de parceiros de qualquer origem.
+ * Ponte que lança não impede as outras.
+ */
+export function deliverWidgetAction(
+  action: WidgetAction,
+  win: ActionBridges & object = globalThis as ActionBridges & object,
+): string[] {
+  const json = JSON.stringify(action);
+  const sent: string[] = [];
+  const attempt = (name: string, send: () => void) => {
+    try {
+      send();
+      sent.push(name);
+    } catch {
+      /* ponte quebrada do app não derruba o widget */
+    }
+  };
+  const parent = win.parent;
+  if (parent && parent !== win) attempt('postMessage', () => parent.postMessage(action, '*'));
+  const android = win.GalaxieBridge;
+  if (android && typeof android.postMessage === 'function')
+    attempt('android', () => android.postMessage!(json));
+  const ios = win.webkit?.messageHandlers?.galaxie;
+  if (ios && typeof ios.postMessage === 'function') attempt('ios', () => ios.postMessage(action));
+  const rn = win.ReactNativeWebView;
+  if (rn && typeof rn.postMessage === 'function') attempt('react-native', () => rn.postMessage!(json));
+  return sent;
 }

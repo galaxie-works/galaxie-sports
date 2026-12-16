@@ -23,11 +23,30 @@ export interface Formatters {
   calendarDate: (ymd: string) => string;
   /** "45.000" / "45,000" */
   number: (n: number) => string;
+  /** Número com casas decimais fixas e o separador do idioma (1,65 / 1.65), no lugar de `toFixed` (#2217). */
+  decimal: (n: number, digits: number) => string;
   /** "há 3 horas", "em 5 dias", "agora" (relativo a `now`). */
   relative: (iso: string, now?: number) => string;
 }
 
 const cache = new Map<string, Formatters>();
+/**
+ * Teto do cache: o fuso vem do cookie de quem visita, e cada variação aceita pelo Intl seria uma entrada a mais para
+ * sempre (#2150). Passou do teto, sai a entrada mais antiga (o Map guarda a ordem de inserção).
+ */
+export const FORMATTERS_CACHE_MAX = 256;
+
+/** Nome canônico do fuso (`america/sao_paulo` → `America/Sao_Paulo`): uma entrada por fuso, não por grafia. */
+function canonicalTimeZone(timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
+  } catch {
+    return timeZone;
+  }
+}
+
+/** Tamanho atual do cache (para teste). */
+export const formattersCacheSize = () => cache.size;
 
 const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 86_400],
@@ -38,19 +57,48 @@ const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['minute', 60],
 ];
 
-export function createFormatters(locale: Locale, timeZone: string): Formatters {
+/**
+ * Ciclo de hora de cada idioma, para quem monta um `Intl.DateTimeFormat` próprio (#2170): 24 h no Brasil e na
+ * Argentina (o padrão do ICU para es-AR é 12 h, "04:00 p. m."); em inglês, 12 h sem zero à esquerda ("4:00 PM").
+ */
+export function hourOptions(locale: Locale): Intl.DateTimeFormatOptions {
+  return locale === 'en' ? { hourCycle: 'h12', hour: 'numeric' } : { hourCycle: 'h23' };
+}
+
+/**
+ * Padrão de data numérica (`dd/MM/yyyy`, `MM/dd/yyyy`) tirado do próprio Intl do idioma, para componentes que pedem
+ * o padrão em texto (seletor de período).
+ */
+export function numericDatePattern(locale: Locale): string {
+  const parts = new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).formatToParts(new Date(Date.UTC(2026, 10, 22)));
+  const token = { day: 'dd', month: 'MM', year: 'yyyy' } as const;
+  return parts
+    .map((p) => (p.type === 'literal' ? p.value : p.type in token ? token[p.type as keyof typeof token] : ''))
+    .join('');
+}
+
+/** Primeiro dia da semana do idioma (0 = domingo, 1 = segunda), pelo `weekInfo` do Intl; sem ele, segunda. */
+export function weekStartsOn(locale: Locale): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
+  const loc = new Intl.Locale(locale) as Intl.Locale & {
+    weekInfo?: { firstDay: number };
+    getWeekInfo?: () => { firstDay: number };
+  };
+  const first = loc.getWeekInfo?.().firstDay ?? loc.weekInfo?.firstDay ?? 1;
+  return (first % 7) as 0 | 1 | 2 | 3 | 4 | 5 | 6;
+}
+
+export function createFormatters(locale: Locale, rawTimeZone: string): Formatters {
+  const timeZone = canonicalTimeZone(rawTimeZone);
   const key = `${locale}|${timeZone}`;
   const hit = cache.get(key);
   if (hit) return hit;
 
-  // Horário de 24 h no Brasil e na Argentina (o padrão do ICU para es-AR é 12 h, "04:00 p. m."); em
-  // inglês, 12 h sem zero à esquerda ("4:00 PM").
   const dtf = (options: Intl.DateTimeFormatOptions) => {
-    const hours: Intl.DateTimeFormatOptions = !options.hour
-      ? {}
-      : locale === 'en'
-        ? { hourCycle: 'h12', hour: 'numeric' }
-        : { hourCycle: 'h23' };
+    const hours: Intl.DateTimeFormatOptions = !options.hour ? {} : hourOptions(locale);
     const f = new Intl.DateTimeFormat(locale, { timeZone, ...options, ...hours });
     return (iso: string) => f.format(new Date(iso));
   };
@@ -61,6 +109,7 @@ export function createFormatters(locale: Locale, timeZone: string): Formatters {
     year: 'numeric',
   });
   const numberFmt = new Intl.NumberFormat(locale);
+  const decimals = new Map<number, Intl.NumberFormat>();
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 
   const formatters: Formatters = {
@@ -82,6 +131,14 @@ export function createFormatters(locale: Locale, timeZone: string): Formatters {
     dayTime: dtf({ day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
     calendarDate: (ymd) => calendar.format(new Date(`${ymd.slice(0, 10)}T12:00:00Z`)),
     number: (n) => numberFmt.format(n),
+    decimal: (n, digits) => {
+      let fmt = decimals.get(digits);
+      if (!fmt) {
+        fmt = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+        decimals.set(digits, fmt);
+      }
+      return fmt.format(n);
+    },
     relative: (iso, now = Date.now()) => {
       const seconds = (new Date(iso).getTime() - now) / 1000;
       for (const [unit, size] of RELATIVE_UNITS) {
@@ -90,6 +147,7 @@ export function createFormatters(locale: Locale, timeZone: string): Formatters {
       return rtf.format(0, 'second');
     },
   };
+  if (cache.size >= FORMATTERS_CACHE_MAX) cache.delete(cache.keys().next().value!);
   cache.set(key, formatters);
   return formatters;
 }

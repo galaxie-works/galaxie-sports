@@ -124,6 +124,19 @@ describe('pruneRawLive', () => {
     expect((await pruneRawLive(db, { now: NOW, pauseMs: 0 })).deleted).toBe(0);
   });
 
+  it('lotes seguem de onde o anterior parou, sem perder vítima entre linhas protegidas (#2037)', async () => {
+    const victims: number[] = [];
+    const kept: number[] = [];
+    for (let r = 0; r < 5; r++) {
+      // mesma hora para todas: o desempate é pelo id
+      victims.push(await raw(`req-${r}`, daysAgo(40), { retention: 'live', body: `v${r}` }));
+      kept.push(await raw(`req-${r}`, daysAgo(40 - r - 1), { retention: 'live', body: `k${r}` }));
+    }
+    const done = await pruneRawLive(db, { now: NOW, batchSize: 2, pauseMs: 0 });
+    expect(done.deleted).toBe(5);
+    expect(await rawIds()).toEqual([...kept].sort((a, b) => a - b));
+  });
+
   it('recusa retenção menor que 1 dia', async () => {
     await expect(pruneRawLive(db, { retentionDays: 0 })).rejects.toThrow('≥ 1 dia');
   });
