@@ -2,7 +2,8 @@ name: Worker de cache de borda
 
 # Testes e typecheck do Worker da Cloudflare (infra/cloudflare/api-edge-cache, #1257). A pasta fica fora do workspace
 # pnpm (não é pacote do monorepo) e, por isso, fora do `turbo` do ci.yml; aqui só roda quando ela muda. O teste confere
-# a lista de locales contra packages/contracts/src/common.ts, por isso a mudança nela também dispara.
+# a lista de locales contra packages/contracts/src/common.ts e as rotas sem fuso (#2177) contra os handlers de
+# apps/api/src, por isso a mudança neles também dispara.
 # Deploy (#2204): só por "Run workflow" na main (workflow_dispatch), no ambiente protegido `producao`, depois dos testes.
 # Publica com EDGE_VERSION = SHA do commit; o Worker devolve esse valor em `x-galaxie-edge-version` em toda resposta,
 # então dá para saber qual versão está no ar. Push e PR nunca publicam.
@@ -11,12 +12,14 @@ on:
     paths:
       - infra/cloudflare/**
       - packages/contracts/src/common.ts
+      - apps/api/src/**
       - .github/workflows/edge-cache.yml
   push:
     branches: [main]
     paths:
       - infra/cloudflare/**
       - packages/contracts/src/common.ts
+      - apps/api/src/**
       - .github/workflows/edge-cache.yml
   workflow_dispatch:
 

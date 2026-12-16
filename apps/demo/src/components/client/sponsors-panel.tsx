@@ -156,7 +156,7 @@ export function SponsorsPanel({
                               size="sm"
                               variant="ghost"
                               onClick={() => setEditing(s)}
-                              aria-label={`${T.list.edit}: ${s.name}`}
+                              aria-label={fill(t.common.labelFor, { label: T.list.edit, name: s.name })}
                             >
                               <Pencil />
                             </Button>
@@ -164,7 +164,7 @@ export function SponsorsPanel({
                               size="sm"
                               variant="ghost"
                               onClick={() => setArchiving(s)}
-                              aria-label={`${T.list.archive}: ${s.name}`}
+                              aria-label={fill(t.common.labelFor, { label: T.list.archive, name: s.name })}
                             >
                               <Archive />
                             </Button>

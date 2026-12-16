@@ -6,6 +6,11 @@
  * Nomes próprios (times, apelidos, jogadores, competições e cidades) ficam em `proper-names.ts`. Os textos de contexto
  * (tags, o que está em jogo, resumo) foram copiados da API em pt-BR e espanhol em 23/10/2026; o inglês aqui é
  * tradução nossa (na época o resumo de IA ainda não era gerado em inglês; hoje a API também gera `en`).
+ *
+ * MASTER EM INGLÊS (#2218): marketing nasce em inglês. Texto novo ou mudança de copy entra primeiro no bloco `en`
+ * (revisado como copy em inglês), e o pt-BR e o espanhol neutro (com tú, #2207) são escritos a partir dele. O pt-BR
+ * continua no primeiro argumento só porque define o tipo do dicionário. Exceção: os exemplos copiados da API acima,
+ * que vieram em pt-BR e espanhol.
  */
 import { defineMessages } from '../define';
 
@@ -610,7 +615,7 @@ export default defineMessages(
       audience: {
         eyebrow: 'Who it is for',
         title: 'Built for businesses that live on sports audiences',
-        lead: 'A B2B service for media, entertainment and sports news companies in Latin America. There are no sales to end consumers.',
+        lead: 'A B2B service for media, entertainment and sports news companies in Latin America. We do not sell to consumers.',
         segments: {
           portals: {
             title: 'Sports news sites',
@@ -634,11 +639,11 @@ export default defineMessages(
         steps: {
           invite: {
             title: 'Invitation',
-            body: 'Galaxie Works enables each person by their corporate email.',
+            body: 'Galaxie Works grants access to each person through their work email.',
           },
           login: {
-            title: 'Code by email',
-            body: 'To sign in to the demo, all you need is your email: a one-time code arrives. No password and no open sign-up.',
+            title: 'One-time code by email',
+            body: 'To sign in to the demo, all you need is your email: we send you a one-time code. No password and no open sign-up.',
           },
           api: {
             title: 'API key',
@@ -752,7 +757,7 @@ export default defineMessages(
           subDetail: 'Entra {in}, sale {out}',
           decisive: 'Penal decisivo',
           decisiveMiss: 'Penal errado decisivo',
-          recapLabel: 'Escenario previo generado por IA',
+          recapLabel: 'Resumen generado por IA',
           recap:
             'Flamengo y Estudiantes L.P. necesitan ganar para avanzar directo en la Copa Libertadores. Si empatan, la clasificación se define por penales.',
         },

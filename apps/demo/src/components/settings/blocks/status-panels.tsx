@@ -76,6 +76,7 @@ const KEY_ICONS: Readonly<Record<string, ReactNode>> = {
   GALAXIE_DEMO_KEY: <KeyRound />,
   QUALITY_API_KEY: <KeyRound />,
   FEEDBACK_GITHUB_TOKEN: 'GH',
+  CURATOR_GITHUB_TOKEN: 'GH',
 };
 
 const GROUP_ICONS = {

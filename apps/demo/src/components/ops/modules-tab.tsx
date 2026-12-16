@@ -449,7 +449,7 @@ function TierRow({
                   checked={on}
                   disabled={pending || fixed}
                   onCheckedChange={(next) => onToggle(def, col, next)}
-                  aria-label={`${name(def.id)} · ${tierLabel}`}
+                  aria-label={fill(t.common.labelWithContext, { label: name(def.id), name: tierLabel })}
                 />
               </li>
             );
@@ -528,7 +528,13 @@ function CapsSection({
                 <span className="text-sm">{t.ops.settings[def.key]?.label ?? def.key}</span>
                 <Tooltip>
                   <TooltipTrigger
-                    render={<Button variant="ghost" size="icon-sm" aria-label={`${def.key}: ${C.title}`} />}
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={fill(t.common.labelFor, { label: def.key, name: C.title })}
+                      />
+                    }
                   >
                     <InfoIcon aria-hidden="true" />
                   </TooltipTrigger>
@@ -547,7 +553,7 @@ function CapsSection({
                     checked={d.unlimited}
                     disabled={pending}
                     onCheckedChange={(unlimited) => set(def.key, { unlimited })}
-                    aria-label={`${def.key}: ${C.unlimited}`}
+                    aria-label={fill(t.common.labelFor, { label: def.key, name: C.unlimited })}
                   />
                 </label>
               </div>
@@ -560,7 +566,7 @@ function CapsSection({
                     max={max}
                     step={step}
                     disabled={pending}
-                    aria-label={`${def.key}: ${valueText}`}
+                    aria-label={fill(t.common.labelFor, { label: def.key, name: valueText })}
                     onValueChange={(v) => set(def.key, { value: Array.isArray(v) ? (v[0] ?? value) : v })}
                   />
                   <span className="text-muted-foreground text-xs tabular-nums">

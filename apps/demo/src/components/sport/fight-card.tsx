@@ -98,7 +98,7 @@ export function FightCardSection({
   })).filter((g) => g.fights.length);
   return (
     <Section
-      title={`${tx.title} · ${card.card.name}`}
+      title={fill(t.common.labelWithContext, { label: tx.title, name: card.card.name })}
       description={`${f.dateLong(card.card.starts_at)} · ${plural(locale, card.fights.length, tx.fights)}`}
       api={eventCardRequest(currentId, locale, content)}
     >

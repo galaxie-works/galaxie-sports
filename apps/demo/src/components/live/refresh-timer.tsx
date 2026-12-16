@@ -120,10 +120,9 @@ export function RefreshTimer({
         <Tooltip>
           <TooltipTrigger render={<span className="flex cursor-help items-center gap-1.5 tabular-nums" />}>
             <Satellite className="size-3.5" aria-hidden />
-            {t.source}
             {sourceAge != null && sourceAge >= 0
-              ? fill(t.sourceLast, { age: fmtAge(sourceAge, locale, t) })
-              : null}
+              ? fill(t.sourceWithLast, { age: fmtAge(sourceAge, locale, t) })
+              : t.source}
           </TooltipTrigger>
           <TooltipContent className="max-w-72">{t.sourceHint}</TooltipContent>
         </Tooltip>

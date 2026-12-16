@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useI18n } from '@/lib/i18n/client';
 import type { TenantOperatorRow } from '@/lib/lineup/server';
+import { fill } from '@/lib/i18n/text';
 
 const NONE = '__none';
 
@@ -66,7 +67,11 @@ function TenantRow({ row, platforms }: { row: TenantOperatorRow; platforms: Plat
       </TableCell>
       <TableCell className="min-w-56">
         <Select items={items} value={platformId} onValueChange={(v) => setPlatformId(String(v ?? NONE))}>
-          <SelectTrigger size="sm" className="w-full" aria-label={`${T.operator}: ${row.tenant.name}`}>
+          <SelectTrigger
+            size="sm"
+            className="w-full"
+            aria-label={fill(t.common.labelFor, { label: T.operator, name: row.tenant.name })}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -82,7 +87,7 @@ function TenantRow({ row, platforms }: { row: TenantOperatorRow; platforms: Plat
         <Input
           className="h-7"
           spellCheck={false}
-          aria-label={`${T.domains}: ${row.tenant.name}`}
+          aria-label={fill(t.common.labelFor, { label: T.domains, name: row.tenant.name })}
           placeholder={T.domainsPlaceholder}
           value={domains}
           onChange={(e) => setDomains(e.target.value)}
@@ -92,7 +97,7 @@ function TenantRow({ row, platforms }: { row: TenantOperatorRow; platforms: Plat
         <Switch
           checked={showOthers}
           onCheckedChange={setShowOthers}
-          aria-label={`${T.showOthers}: ${row.tenant.name}`}
+          aria-label={fill(t.common.labelFor, { label: T.showOthers, name: row.tenant.name })}
         />
       </TableCell>
       <TableCell>

@@ -103,7 +103,7 @@ condições do `up` e do `migrate`. Configuração, transição e plano B:
 
 ```bash
 gh workflow run deploy.yml                          # o commit mais novo da main (espera o CI dele, até 30 min)
-gh workflow run deploy.yml -f sha=<sha> -f force=1  # um SHA específico, mesmo já no ar
+gh workflow run deploy.yml -f sha=<sha> -f force=1 -f chave="$(cat <arquivo da chave>)"  # um SHA específico, mesmo já no ar
 ```
 
 **Plano B**, da máquina de desenvolvimento (constrói, envia, sobe, pós-deploy e smoke test):
