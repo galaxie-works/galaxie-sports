@@ -38,10 +38,14 @@ function apiGetRoutes() {
     const s = readFileSync(file, 'utf8');
     return [...s.matchAll(/app\.get(?:<[^>]*>)?\(\s*['`]([^'`]+)['`]/g)].map((m) => {
       const open = s.indexOf('(', m.index);
+      const handler = s.slice(open, closeParen(s, open));
+      const cached = handler.indexOf('sendCached(');
       return {
         path: m[1]!,
         where: `${relative(API_SRC, file)}:${s.slice(0, m.index).split('\n').length}`,
-        readsTz: /\btz\b/.test(s.slice(open, closeParen(s, open))),
+        readsTz: /\btz\b|time_?zone/i.test(handler),
+        // texto do `vary` do `sendCached` (vazio sem cache): a origem só separa a cópia pelo que está nele
+        vary: cached < 0 ? undefined : (/vary:\s*\[([^\]]*)\]/.exec(handler.slice(cached))?.[1] ?? ''),
       };
     });
   });
@@ -57,6 +61,12 @@ describe('rotas sem fuso da borda contra a API (#2177)', () => {
   it('cada rota da lista existe na API', () => {
     const paths = new Set(routes.map((r) => r.path));
     expect(TZ_FREE_ROUTES.filter((r) => !paths.has(r))).toEqual([]);
+  });
+
+  it('as rotas da lista com cache na origem não separam a cópia pelo fuso (o mesmo que a chave da API faz)', () => {
+    const listed = routes.filter((r) => TZ_FREE_ROUTES.includes(r.path) && r.vary !== undefined);
+    expect(listed.length).toBeGreaterThan(20);
+    expect(listed.filter((r) => /\btz\b|time_?zone/i.test(r.vary!)).map((r) => r.where)).toEqual([]);
   });
 
   it('nenhuma rota da API que cai num padrão da lista lê o tz (nem uma rota fixa no lugar do :param)', () => {

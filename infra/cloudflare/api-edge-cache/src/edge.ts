@@ -165,6 +165,7 @@ export const TZ_FREE_ROUTES: readonly string[] = [
   '/v1/teams/:id/statistics',
   '/v1/teams/:id/traits',
   '/v1/teams/:id/transfers',
+  // não passa pela borda hoje (resposta `private`, sem a marca da origem); fica para a lista seguir a dos widgets
   '/v1/widgets/:id/shop',
 ];
 
@@ -184,12 +185,33 @@ export function ignoresTimeZone(pathname: string): boolean {
   return TZ_FREE.some((re) => re.test(pathname));
 }
 
+const validTimeZones = new Set<string>();
+const VALID_TIME_ZONES_MAX = 2_000;
+
+/**
+ * Fuso que a API aceita (`isTimeZone` de packages/contracts/src/common.ts): nome IANA que o Intl conhece, sem offset
+ * fixo (`+01`, `-03:00`). Os válidos ficam guardados (com teto), porque criar o formatador custa caro.
+ */
+export function isTimeZone(tz: string): boolean {
+  if (validTimeZones.has(tz)) return true;
+  if (/^[+-]/.test(tz)) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+  } catch {
+    return false;
+  }
+  if (validTimeZones.size < VALID_TIME_ZONES_MAX) validTimeZones.add(tz);
+  return true;
+}
+
 /**
  * Query da chave, em ordem de nome (a ordem não muda a resposta da API; valores repetidos mantêm a ordem entre si).
- * Nas rotas que ignoram o fuso, o `tz` sai da chave.
+ * Nas rotas que ignoram o fuso, um `tz` válido sai da chave. O inválido (vazio, offset, repetido) fica: a API
+ * responde 400 a ele, e a borda não pode servir a cópia 200 de quem mandou um fuso válido.
  */
 export function sortedQuery(url: URL): string {
-  const dropTz = ignoresTimeZone(url.pathname);
+  const tzs = url.searchParams.getAll('tz');
+  const dropTz = tzs.length === 1 && isTimeZone(tzs[0]!) && ignoresTimeZone(url.pathname);
   const params = [...url.searchParams.entries()]
     .filter(([k]) => !(dropTz && k === 'tz'))
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
