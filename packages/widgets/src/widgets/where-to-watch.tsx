@@ -321,6 +321,8 @@ function PlatformCard({
   logoOf: (o: LogoPair) => string | null;
 }) {
   const { texts, locale } = useGalaxieWidget();
+  // streaming do próprio jogo: o "assistir" também é `channel_selected` e, com navigation=app, não abre o link
+  const { choose } = useChooseChannel();
   const t = texts.watchGroups;
   const { platform, plans } = entry;
   const addons = entry.addons ?? [];
@@ -342,7 +344,13 @@ function PlatformCard({
           </span>
         ) : null}
         {href ? (
-          <a className="gs-link" href={href} target="_blank" rel="noopener noreferrer">
+          <a
+            className="gs-link"
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={choose({ id: platform.broadcaster_id ?? platform.id, name: platform.name, url: href })}
+          >
             {texts.watch}
           </a>
         ) : null}

@@ -30,12 +30,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const headers = { 'cache-control': 'no-store' };
   if (!ACTIONS.has(action)) return NextResponse.json({ title: 'Not found' }, { status: 404, headers });
   if (!allow(clientAddress(request.headers) ?? 'local'))
+    // i18n-ignore-next-line: título de problema da API (protocolo), não é tela
     return NextResponse.json({ title: 'Too many requests' }, { status: 429, headers });
   let body: string;
   try {
     body = await readBodyWithLimit(request, MAX_BODY);
   } catch (err) {
     if (err instanceof BodyTooLargeError)
+      // i18n-ignore-next-line: título de problema da API (protocolo), não é tela
       return NextResponse.json({ title: 'Payload too large' }, { status: 413, headers });
     throw err;
   }

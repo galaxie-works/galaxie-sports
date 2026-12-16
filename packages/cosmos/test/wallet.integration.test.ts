@@ -1,5 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { ledger, reservation, tenant, wallet, writeRuntimeSetting, type Database } from '@galaxie/db';
+import {
+  ledger,
+  reservation,
+  staffUsage,
+  tenant,
+  wallet,
+  writeRuntimeSetting,
+  type Database,
+} from '@galaxie/db';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -12,9 +20,11 @@ import {
   release,
   releaseExpired,
   reserve,
+  safetyCeilingReached,
   setWalletMultiplier,
   setWalletStatus,
   settle,
+  spentTodayUsd,
   upsertFunctionDef,
   usageBreakdown,
   usageByDay,
@@ -197,6 +207,29 @@ describe('carteira da Cosmos', () => {
     await expect(
       reserve(db, { tenantId: t, functionName: 'moderation.batch' }, { settings: capped, now: next }),
     ).resolves.toBeDefined();
+  });
+
+  it('o uso da equipe entra no teto de segurança do dia (#2063)', async () => {
+    const day = new Date('2030-02-02T12:00:00Z');
+    const t = await newTenant();
+    await addEntry(db, { tenantId: t, kind: 'purchase', idempotencyKey: key(), credits: 100 });
+    await db.insert(staffUsage).values({
+      tenantId: t,
+      userId: 'staff-1',
+      route: '/',
+      provider: 'anthropic',
+      model: 'm',
+      costUsd: '0.05',
+      outcome: 'ok',
+      createdAt: new Date('2030-02-02T01:00:00Z'),
+    });
+    expect(await spentTodayUsd(db, day)).toBeCloseTo(0.05);
+    const capped: CosmosSettings = { dailyUsdCeiling: 0.05, creditUsd: 0.01 };
+    expect(await safetyCeilingReached(db, day, capped)).toBe(true);
+    await expectCode(
+      reserve(db, { tenantId: t, functionName: 'moderation.batch' }, { settings: capped, now: day }),
+      'safety_ceiling',
+    );
   });
 
   it('teste marca a carteira; reservas vencidas voltam ao saldo', async () => {

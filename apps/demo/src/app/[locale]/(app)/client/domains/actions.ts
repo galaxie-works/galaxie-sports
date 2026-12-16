@@ -5,7 +5,7 @@
  * navegador: cada função de `lib/client/domains` filtra pela marca, então um id de outra marca não acha nada. Quem
  * integra (`domains.manage`: Dono, Admin e Desenvolvedor) cadastra, pede a conferência e remove.
  */
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { isStaffRole } from '@/lib/auth/roles';
 import { addDomain, DomainError, removeDomain, requestDomainVerification } from '@/lib/client/domains';
@@ -60,7 +60,7 @@ export const addDomainAction = withStaffAudit(
     } catch (err) {
       return failure(err, r.d);
     }
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );
@@ -73,7 +73,7 @@ export const verifyDomainAction = withStaffAudit(
     if ('error' in r) return { ok: false, error: r.error };
     const res = await requestDomainVerification(r.tenant.id, String(input?.id ?? ''), r.actor);
     if (!res) return { ok: false, error: r.d.errors.notFound };
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true, queued: !res.created };
   },
 );
@@ -86,7 +86,7 @@ export const removeDomainAction = withStaffAudit(
     if ('error' in r) return { ok: false, error: r.error };
     if (!(await removeDomain(r.tenant.id, String(input?.id ?? ''))))
       return { ok: false, error: r.d.errors.notFound };
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );
