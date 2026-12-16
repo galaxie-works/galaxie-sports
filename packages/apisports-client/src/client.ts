@@ -266,6 +266,8 @@ export class ApiSportsClient {
         results: envelope?.results ?? null,
         errors: envelope?.errors ?? { http: `HTTP ${response.status}` },
         body: envelope ?? { raw: text.slice(0, 10_000) },
+        // o envelope saiu do texto inteiro: o banco converte o próprio texto (#2034)
+        ...(envelope ? { bodyText: text } : {}),
         bodyHash: createHash('sha256').update(text).digest('hex'),
         quotaRemaining: quotaRemaining ?? null,
         jobId: req.jobId ?? null,
