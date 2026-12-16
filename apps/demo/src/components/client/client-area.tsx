@@ -11,7 +11,7 @@ import { fill } from '@/lib/i18n/text';
 import { can, canSomewhere } from '@/lib/client/permissions';
 import { isStaffRole } from '@/lib/auth/roles';
 
-import { ClientNavSheet, ClientSideNav } from './client-nav';
+import { ClientNavSheet } from './client-nav';
 import {
   CLIENT_NAV,
   navRequirement,
@@ -85,8 +85,9 @@ export async function ClientArea({
   const noticeOnly = tenant && !staff ? STATES_WITH_NOTICE_ONLY.includes(tenant.state) : false;
   const banner = tenant && STATES_WITH_BANNER.includes(tenant.state) ? (tenant.state as NoticeState) : null;
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
-      <ClientSideNav active={section} visible={visible} className="hidden lg:sticky lg:top-18 lg:block" />
+    // no computador as áreas já estão no menu lateral do app (grupo Cliente): sem segunda coluna de menu, o conteúdo
+    // ocupa a largura toda (#2672); no celular a gaveta do topo continua
+    <div className="flex flex-col gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ClientNavSheet active={section} visible={visible} className="lg:hidden" />

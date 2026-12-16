@@ -44,7 +44,7 @@ export function BrandThemesPanel({ themes }: { themes: BrandThemeItem[] }) {
           </Button>
         </div>
         {themes.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 min-[1920px]:grid-cols-5">
             {themes.map((x) => (
               <Link
                 key={x.id}
