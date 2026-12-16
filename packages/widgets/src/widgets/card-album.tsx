@@ -8,6 +8,7 @@ import {
   fillText,
   gameText,
   isCardRarity,
+  isBackKey,
   stepName,
   type GsAchievementCatalogEntry,
   type GsAlbumCard,
@@ -222,7 +223,11 @@ function CardDetail({ card, onClose }: { card: GsAlbumCard; onClose: () => void 
       aria-label={name}
       style={{ ['--gs-ach-color' as string]: cardColor(card.step) }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
+        // voltar do controle fecha o detalhe, sem chegar ao app (#698)
+        if (isBackKey(e)) {
+          e.preventDefault();
+          onClose();
+        }
       }}
     >
       <div className="gs-header">

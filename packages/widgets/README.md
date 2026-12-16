@@ -182,7 +182,9 @@ Com `display="tv"` o widget anda pelo controle remoto sem código do app:
   widget ou voltar de tela. O widget não fecha sozinho.
 - O primeiro item recebe o foco quando aparece, e o item com foco ganha contorno de 4 px na cor principal e cresce 4%.
 
-Com vários widgets na mesma tela, as teclas valem para o que tem o foco. No site e no celular nada muda: o widget não
+Com vários widgets na mesma tela, as teclas valem para o que tem o foco; se o item com foco some (a lista ao vivo
+atualizou), a próxima seta volta para perto de onde ele estava. App com navegação própria (setas e foco dele) desliga com
+`remote-control="off"` (atributo) ou `remoteControl={false}` (prop). No site e no celular nada muda: o widget não
 pega foco nem trata as teclas. As funções `nextFocusIndex` e `isBackKey` são exportadas para o app reaproveitar a mesma
 regra fora do widget.
 

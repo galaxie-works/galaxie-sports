@@ -1876,7 +1876,7 @@ export const WIDGET_CSS = `
 .gs-root[data-gs-zoom]{zoom:var(--gs-screen-zoom,1)}
 .gs-root[data-gs-transparent] .gs-card{background:transparent;border-color:transparent}
 /* foco do controle remoto (#698): borda grossa na cor principal e leve aumento, visível a 3 metros */
-.gs-root[data-gs-screen=tv] :is(a,button,input,select,textarea,[tabindex]):focus-visible{outline:4px solid var(--gs-primary);outline-offset:3px;transform:scale(1.04);transition:transform .12s;position:relative;z-index:1}
+.gs-root[data-gs-screen=tv] a:focus,.gs-root[data-gs-screen=tv] button:focus,.gs-root[data-gs-screen=tv] input:focus,.gs-root[data-gs-screen=tv] select:focus,.gs-root[data-gs-screen=tv] textarea:focus,.gs-root[data-gs-screen=tv] [tabindex]:focus{outline:4px solid var(--gs-primary);outline-offset:3px;transform:scale(1.04);transition:transform .12s;position:relative;z-index:1}
 .gs-root *,.gs-root *::before,.gs-root *::after{box-sizing:border-box}
 .gs-card{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-pad);background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-radius);min-width:0}
 .gs-header{display:flex;align-items:center;gap:8px;min-width:0;color:var(--gs-muted-foreground);font-size:.85em}

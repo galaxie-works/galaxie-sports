@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -85,5 +86,141 @@ describe('controle remoto no provider', () => {
     document.dispatchEvent(key);
     expect(key.defaultPrevented).toBe(false);
     expect(actions.some((a) => a.type === 'back')).toBe(false);
+  });
+});
+
+describe('controle remoto: setas, foco perdido e tecla já tratada', () => {
+  // happy-dom não faz layout: cada botão ganha uma caixa numa coluna (y = 50 * posição)
+  const placeColumn = () => {
+    screen.getAllByRole('button').forEach((el, i) => {
+      el.getBoundingClientRect = () => ({ left: 0, top: i * 50, right: 100, bottom: i * 50 + 40 }) as DOMRect;
+    });
+  };
+  const press = (el: Element | Document, key: string) => {
+    const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    return ev;
+  };
+  const tv = (
+    children: ReactNode,
+    opts: { remoteControl?: boolean; onAction?: (a: WidgetAction) => void } = {},
+  ) =>
+    render(
+      <GalaxieWidgetProvider
+        baseUrl="https://api.x"
+        theme={DEFAULT_THEMES.dark}
+        locale="pt-BR"
+        fetch={vi.fn()}
+        display={{ screen: 'tv' }}
+        remoteControl={opts.remoteControl}
+        onAction={opts.onAction}
+      >
+        {children}
+      </GalaxieWidgetProvider>,
+    );
+
+  it('seta para baixo leva ao item de baixo; sem item, a tecla segue', () => {
+    tv(
+      <>
+        <button key="a" type="button">
+          a
+        </button>
+        <button key="b" type="button">
+          b
+        </button>
+      </>,
+    );
+    placeColumn();
+    expect(press(screen.getByText('a'), 'ArrowDown').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(screen.getByText('b'));
+    expect(press(screen.getByText('b'), 'ArrowDown').defaultPrevented).toBe(false);
+  });
+
+  it('item com foco que some: a próxima seta volta para a mesma posição', () => {
+    const { rerender } = tv(
+      <>
+        <button key="a" type="button">
+          a
+        </button>
+        <button key="b" type="button">
+          b
+        </button>
+        <button key="c" type="button">
+          c
+        </button>
+      </>,
+    );
+    placeColumn();
+    screen.getByText('b').focus();
+    rerender(
+      <GalaxieWidgetProvider
+        baseUrl="https://api.x"
+        theme={DEFAULT_THEMES.dark}
+        locale="pt-BR"
+        fetch={vi.fn()}
+        display={{ screen: 'tv' }}
+      >
+        <button key="a" type="button">
+          a
+        </button>
+        <button key="c" type="button">
+          c
+        </button>
+      </GalaxieWidgetProvider>,
+    );
+    expect(document.activeElement).toBe(document.body);
+    press(document, 'ArrowDown');
+    expect(document.activeElement).toBe(screen.getByText('c'));
+  });
+
+  it('voltar já tratado dentro do widget (detalhe da carta) não chega ao app', () => {
+    const actions: WidgetAction[] = [];
+    tv(
+      <button
+        type="button"
+        onKeyDown={(e) => {
+          if (isBackKey(e)) e.preventDefault();
+        }}
+      >
+        detalhe
+      </button>,
+      { onAction: (a) => actions.push(a) },
+    );
+    press(screen.getByText('detalhe'), 'GoBack');
+    expect(actions.some((a) => a.type === 'back')).toBe(false);
+  });
+
+  it('remoteControl={false} deixa as teclas e o foco com o app', () => {
+    const actions: WidgetAction[] = [];
+    tv(<button type="button">a</button>, { remoteControl: false, onAction: (a) => actions.push(a) });
+    expect(document.activeElement).toBe(document.body);
+    expect(press(document, 'Escape').defaultPrevented).toBe(false);
+    expect(actions.some((a) => a.type === 'back')).toBe(false);
+  });
+
+  it('a primeira raiz sem itens não segura o controle: o foco vai para a de baixo', () => {
+    render(
+      <>
+        <GalaxieWidgetProvider
+          baseUrl="https://api.x"
+          theme={DEFAULT_THEMES.dark}
+          locale="pt-BR"
+          fetch={vi.fn()}
+          display={{ screen: 'tv' }}
+        >
+          <p>contagem</p>
+        </GalaxieWidgetProvider>
+        <GalaxieWidgetProvider
+          baseUrl="https://api.x"
+          theme={DEFAULT_THEMES.dark}
+          locale="pt-BR"
+          fetch={vi.fn()}
+          display={{ screen: 'tv' }}
+        >
+          <button type="button">lista</button>
+        </GalaxieWidgetProvider>
+      </>,
+    );
+    expect(document.activeElement).toBe(screen.getByText('lista'));
   });
 });
