@@ -58,7 +58,7 @@ export default defineMessages(
         details: 'Detalles de {name}',
         allows: '¿Qué permite esta opción?',
         locks: 'Trabas',
-        lockedByParent: 'Activá la opción principal para cambiar las trabas.',
+        lockedByParent: 'Activa la opción principal para cambiar las trabas.',
       },
       safety: { label: 'Nota de seguridad' },
       notice: { info: 'Información', warning: 'Atención', error: 'Error' },

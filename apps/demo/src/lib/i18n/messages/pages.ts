@@ -701,7 +701,7 @@ export default defineMessages(
         emptyStats: {
           title: 'Sin números en {season}',
           description:
-            'No hay partidos con estadísticas de esta persona en la temporada. Elegí otro año en el selector.',
+            'No hay partidos con estadísticas de esta persona en la temporada. Elige otro año en el selector.',
         },
         emptyProfile: {
           title: 'Perfil en construcción',

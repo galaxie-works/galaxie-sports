@@ -408,7 +408,7 @@ export default defineMessages(
       scope: {
         title: 'Alcance',
         description:
-          'Elegí deportes, torneos, equipos o atletas. Nace una Comunidad para cada uno, con el nombre de la entidad; el hincha nunca crea. Sacar del alcance archiva la Comunidad, sin borrar nada.',
+          'Elige deportes, torneos, equipos o atletas. Nace una Comunidad para cada uno, con el nombre de la entidad; el hincha nunca crea. Sacar del alcance archiva la Comunidad, sin borrar nada.',
         kind: 'Tipo',
         target: 'Elección',
         add: 'Agregar al alcance',
@@ -422,7 +422,7 @@ export default defineMessages(
           participant: 'Equipo o atleta',
           person: 'Jugador',
         },
-        sportPlaceholder: 'Elegí el deporte',
+        sportPlaceholder: 'Elige el deporte',
         synced:
           '{created} {created|creada|creadas}, {reactivated} {reactivated|reactivada|reactivadas}, {archived} {archived|archivada|archivadas}.',
         overLimit: '{count} {count|quedó|quedaron} afuera por el tope del plan.',
@@ -436,7 +436,7 @@ export default defineMessages(
         joinMode: 'Ingreso',
         members: 'Miembros',
         state: 'Estado',
-        empty: 'Activá un alcance para crear las Comunidades.',
+        empty: 'Activa un alcance para crear las Comunidades.',
         unnamed: 'Sin nombre en el catálogo',
         edit: 'Configurar',
         terms: 'Términos',
@@ -585,23 +585,23 @@ export default defineMessages(
       saved: 'Guardado.',
       errors: {
         module: 'El módulo Comunidades no está en el plan de este cliente.',
-        invalid: 'Revisá los campos.',
-        terms: 'Completá los términos en los tres idiomas.',
-        invalid_target: 'Elegí un ítem que exista en el catálogo.',
+        invalid: 'Revisa los campos.',
+        terms: 'Completa los términos en los tres idiomas.',
+        invalid_target: 'Elige un ítem que exista en el catálogo.',
         not_found: 'Comunidad no encontrada.',
         post_not_found: 'Post no encontrado.',
         legal_hold:
           'Este post está bajo resguardo legal y no puede volver a publicarse hasta que venza el resguardo.',
-        stale: 'Otra persona cambió esta Comunidad. Recargá la página.',
+        stale: 'Otra persona cambió esta Comunidad. Recarga la página.',
         duplicate: 'Ya existe.',
-        generic: 'No funcionó. Probá de nuevo.',
+        generic: 'No funcionó. Prueba de nuevo.',
       },
       /** Entrada no App da Comunidade pelo painel (`/community-handoff`), quando não dá para seguir. */
       handoff: {
         not_configured: 'La app de la Comunidad todavía no está configurada en esta demo.',
         under_min_age:
-          'Los perfiles de menos de 13 años no pueden usar la app de la Comunidad. Cambiá la franja de edad en tu perfil de hincha.',
-        unavailable: 'La app de la Comunidad no está disponible ahora. Probá de nuevo en un momento.',
+          'Los perfiles de menos de 13 años no pueden usar la app de la Comunidad. Cambia la franja de edad en tu perfil de hincha.',
+        unavailable: 'La app de la Comunidad no está disponible ahora. Prueba de nuevo en un momento.',
       },
     },
   },

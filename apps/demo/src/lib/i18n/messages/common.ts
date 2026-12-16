@@ -138,7 +138,7 @@ export default defineMessages(
       notFound: 'No encontrado',
       notFoundPage: {
         title: 'Página no encontrada',
-        description: 'La dirección puede estar mal, o lo que buscás salió del catálogo.',
+        description: 'La dirección puede estar mal, o lo que buscas salió del catálogo.',
         home: 'Volver al inicio',
       },
       scrollPrevious: 'Desplazar a la izquierda',
@@ -147,9 +147,9 @@ export default defineMessages(
       labelWithContext: '{label} · {name}',
       labelWithNumber: '{label} {name}',
       routeNotAllowed: 'Ruta no permitida',
-      fanTokenRequired: 'Entrá con tu perfil de hincha para participar.',
+      fanTokenRequired: 'Entra con tu perfil de hincha para participar.',
       bodyTooLarge: 'Mensaje demasiado grande.',
-      tooManyRequests: 'Demasiados pedidos en poco tiempo. Esperá un momento.',
+      tooManyRequests: 'Demasiados pedidos en poco tiempo. Espera un momento.',
       apiUnavailable: 'API no disponible',
       apiUnavailableDetail: 'No pudimos comunicarnos con la API de Galaxie Sports.',
       colorPicker: {

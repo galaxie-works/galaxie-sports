@@ -388,7 +388,7 @@ export default defineMessages(
             'Los países de la navegación, con las competiciones locales, la liga principal y los partidos de los próximos 7 días.',
           agendaTitle: 'Agenda',
           agendaIntro:
-            'Los partidos de los próximos 7 días, los mismos que cuenta la portada. Filtrá por deporte, país y competición.',
+            'Los partidos de los próximos 7 días, los mismos que cuenta la portada. Filtra por deporte, país y competición.',
           sport: 'Deporte',
           country: 'País',
           competition: 'Competición',
