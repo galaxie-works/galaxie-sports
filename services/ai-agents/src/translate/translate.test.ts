@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_KNOWLEDGE_DIR, loadKnowledge } from '@galaxie/knowledge';
 import { FakeLlmClient } from '../llm/fake.js';
 import {
+  appendItems,
   applyTranslations,
   missingTranslations,
   translateItem,
@@ -77,5 +78,20 @@ describe('tradutor da base (#2082)', () => {
     expect(changes.files['i18n/en.yaml']).toContain(`slug: ${first.source.slug}`);
     expect(changes.files['i18n/en.yaml']).toContain('review_status: draft');
     expect(changes.files['i18n/en.yaml']).toContain('locale: en');
+  });
+
+  it('acrescentar num i18n existente não reformata nenhuma linha original', async () => {
+    const kb = await loadKnowledge(DEFAULT_KNOWLEDGE_DIR);
+    const es = kb.files.find((f) => f.rel === 'i18n/es.yaml')!.source;
+    const next = appendItems(es, 'teams', [
+      { slug: 'clube-teste', mascot: 'Prueba', review_status: 'draft' },
+    ]);
+    const before = es.split('\n');
+    const after = next.split('\n');
+    // todas as linhas originais continuam, na mesma ordem; só entram as do item novo
+    let i = 0;
+    for (const line of after) if (i < before.length && line === before[i]) i++;
+    expect(i).toBe(before.length);
+    expect(after.length - before.length).toBeLessThanOrEqual(4);
   });
 });

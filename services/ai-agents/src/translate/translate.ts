@@ -11,7 +11,7 @@
  * - cada arquivo alterado passa pelo validador da base (`validateKnowledge`) antes de ser aceito.
  */
 import { join } from 'node:path';
-import { isSeq, parseDocument, YAMLSeq } from 'yaml';
+import { isMap, isSeq, parseDocument, stringify, YAMLSeq } from 'yaml';
 import {
   buildKnowledgeBase,
   guessLanguage,
@@ -201,6 +201,44 @@ function i18nItem(r: TranslationResult): Record<string, unknown> {
   };
 }
 
+/**
+ * Acrescenta itens no fim da lista `listKey` **sem reformatar o resto do arquivo** (o diff mostra só o que entrou):
+ * insere o texto logo depois do último item da lista; sem a lista, cria no fim. Se o resultado não ficar como o
+ * esperado, cai na reescrita pelo documento.
+ */
+export function appendItems(
+  source: string,
+  listKey: 'teams' | 'derbies',
+  items: Record<string, unknown>[],
+): string {
+  const doc = parseDocument(source);
+  const list = doc.get(listKey, true);
+  const indent = /^([ \t]*)- slug:/m.exec(source)?.[1] ?? '  ';
+  const snippet = stringify(items, { lineWidth: 0, indent: 2, flowCollectionPadding: false })
+    .trimEnd()
+    .split('\n')
+    .map((l) => indent + l)
+    .join('\n');
+  let next: string;
+  if (isSeq(list) && list.items.length && list.range) {
+    const end = list.range[2];
+    const before = source.slice(0, end).replace(/\s*$/, '');
+    next = `${before}\n${snippet}\n${source.slice(before.length).replace(/^[ \t]*\n?/, '')}`;
+  } else if (!list) next = `${source.replace(/\s*$/, '')}\n\n${listKey}:\n${snippet}\n`;
+  else next = '';
+  const check = next ? parseDocument(next) : null;
+  const got = check?.get(listKey);
+  const slugs = isSeq(got) ? got.items.map((i) => (isMap(i) ? i.get('slug') : null)) : [];
+  const want = items.map((i) => i.slug);
+  if (check && !check.errors.length && JSON.stringify(slugs.slice(-want.length)) === JSON.stringify(want))
+    return next;
+  // fallback: reescrita pelo documento (formatação pode mudar)
+  const seq = isSeq(list) ? list : new YAMLSeq();
+  if (!isSeq(list)) doc.set(listKey, seq);
+  for (const item of items) seq.items.push(doc.createNode(item));
+  return doc.toString({ lineWidth: 0, flowCollectionPadding: false });
+}
+
 const HEADER: Record<string, string> = {
   en: [
     '# yaml-language-server: $schema=../schemas/i18n.schema.json',
@@ -233,19 +271,12 @@ export async function applyTranslations(
     const rel = `i18n/${target}.yaml`;
     const current = files.find((f) => f.rel === rel);
     const original = current?.source ?? `${HEADER[target] ?? ''}schema_version: 1\nlocale: ${target}\n`;
-    const doc = parseDocument(original);
     const mine = results.filter((r) => r.status === 'accepted' && r.target === target);
+    let text = original;
     for (const listKey of ['teams', 'derbies'] as const) {
       const items = mine.filter((r) => (r.source.kind === 'team' ? 'teams' : 'derbies') === listKey);
-      if (!items.length) continue;
-      let list = doc.get(listKey);
-      if (!isSeq(list)) {
-        list = new YAMLSeq();
-        doc.set(listKey, list);
-      }
-      for (const r of items) (list as YAMLSeq).items.push(doc.createNode(i18nItem(r)));
+      if (items.length) text = appendItems(text, listKey, items.map(i18nItem));
     }
-    const text = doc.toString({ lineWidth: 0 });
     const parsed = parseKnowledgeFile(join(kb.dir, rel), rel, text);
     const candidate = buildKnowledgeBase(
       kb.dir,
