@@ -11,7 +11,7 @@ import { EMBED_SCRIPT, EMBED_VERSION } from '@galaxie/widgets/embed-script';
 import { EMBED_INTEGRITY } from '@galaxie/widgets/embed-meta';
 
 import { builderDb } from '@/lib/builder/store';
-import { ensurePublished } from '@/lib/embed/versions';
+import { ensurePublished, hasEmbedDb } from '@/lib/embed/versions';
 
 const ETAG = `"${EMBED_VERSION}"`;
 
@@ -29,7 +29,7 @@ const HEADERS = {
 };
 
 export function GET(request: Request) {
-  if (process.env.DEMO_DATABASE_URL || process.env.DATABASE_URL)
+  if (hasEmbedDb())
     void ensurePublished(builderDb, {
       version: EMBED_VERSION,
       script: EMBED_SCRIPT,

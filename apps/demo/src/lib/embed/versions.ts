@@ -1,7 +1,8 @@
 /**
  * Versões fixas do `embed.js` (#2185). A URL padrão (`/embed.js`) segue mutável, com cache curto, para uma correção
  * chegar aos portais no mesmo dia. Quem exige SRI usa `/embed/v/<versão>/embed.js` com `integrity`: os bytes daquela
- * URL nunca mudam. O app grava a versão que serve em `ops.embed_script_version` na primeira requisição e mantém só
+ * URL nunca mudam. O app grava a versão que serve em `ops.embed_script_version` ao subir (`instrumentation.ts`) e,
+ * se o banco estava fora nessa hora, de novo na primeira requisição às rotas do embed; mantém só
  * as últimas `EMBED_KEEP_VERSIONS` (padrão 10), para quem fixou uma versão anterior continuar carregando enquanto
  * atualiza o snippet.
  */
@@ -9,6 +10,9 @@ import { embedScriptVersion } from '@galaxie/db/schema';
 import { desc, eq, notInArray } from 'drizzle-orm';
 
 import type { Database } from '@galaxie/db/client';
+
+/** Há banco configurado? Sem ele (dev sem Postgres, testes unitários), as rotas servem só a versão atual. */
+export const hasEmbedDb = (): boolean => Boolean(process.env.DEMO_DATABASE_URL || process.env.DATABASE_URL);
 
 /** Versão como sai do build: 12 hex (o hash curto do script). */
 export const EMBED_VERSION_RE = /^[0-9a-f]{12}$/;

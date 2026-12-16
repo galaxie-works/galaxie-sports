@@ -1,12 +1,18 @@
 import { randomBytes } from 'node:crypto';
 import { Client } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runMigrations } from '@galaxie/db';
 
 /*
  * Versões fixas do embed.js (#2185) contra um Postgres descartável: a gravação idempotente, o limite de versões
  * guardadas (a atual nunca sai) e a rota /embed/v/<versão>/embed.js servindo a atual, uma anterior e 404.
  */
+
+// fora de uma requisição do Next, connection() lança: aqui a rota é chamada direto
+vi.mock('next/server', async (orig) => ({
+  ...(await orig<typeof import('next/server')>()),
+  connection: async () => {},
+}));
 
 const adminUrl = process.env.DATABASE_URL;
 if (!adminUrl) throw new Error('DATABASE_URL é obrigatória para os testes de integração.');

@@ -3,7 +3,7 @@ import { EMBED_VERSION } from '@galaxie/widgets/embed-script';
 import { describe, expect, it, vi } from 'vitest';
 
 // a gravação da versão (#2185) tem teste de integração próprio; aqui o banco fica de fora
-vi.mock('@/lib/embed/versions', () => ({ ensurePublished: vi.fn() }));
+vi.mock('@/lib/embed/versions', () => ({ ensurePublished: vi.fn(), hasEmbedDb: () => false }));
 
 import { GET } from './route';
 

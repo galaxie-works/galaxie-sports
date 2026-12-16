@@ -4,11 +4,12 @@
  * A versão atual sai da memória; as anteriores, de `ops.embed_script_version` (as últimas `EMBED_KEEP_VERSIONS`).
  * Versão que não existe ou já saiu da lista: 404, e o snippet com `integrity` não roda nada no lugar.
  */
+import { connection } from 'next/server';
 import { EMBED_SCRIPT, EMBED_VERSION } from '@galaxie/widgets/embed-script';
 import { EMBED_INTEGRITY } from '@galaxie/widgets/embed-meta';
 
 import { builderDb } from '@/lib/builder/store';
-import { ensurePublished, findRelease, EMBED_VERSION_RE } from '@/lib/embed/versions';
+import { ensurePublished, findRelease, hasEmbedDb, EMBED_VERSION_RE } from '@/lib/embed/versions';
 
 const BASE_HEADERS = {
   'access-control-allow-origin': '*',
@@ -40,13 +41,14 @@ const notFound = () =>
   });
 
 export async function GET(request: Request, ctx: RouteContext<'/embed/v/[version]/embed.js'>) {
+  await connection();
   const { version } = await ctx.params;
   const current = { version: EMBED_VERSION, script: EMBED_SCRIPT, integrity: EMBED_INTEGRITY };
   if (version === EMBED_VERSION) {
-    if (process.env.DEMO_DATABASE_URL || process.env.DATABASE_URL) void ensurePublished(builderDb, current);
+    if (hasEmbedDb()) void ensurePublished(builderDb, current);
     return script(EMBED_SCRIPT, EMBED_VERSION, EMBED_INTEGRITY, request);
   }
-  if (!EMBED_VERSION_RE.test(version)) return notFound();
+  if (!EMBED_VERSION_RE.test(version) || !hasEmbedDb()) return notFound();
   const release = await findRelease(builderDb(), version).catch(() => null);
   return release ? script(release.script, release.version, release.integrity, request) : notFound();
 }
