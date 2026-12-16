@@ -40,7 +40,9 @@ describe('rota pública /r/[id].json', () => {
     const body = await res.text();
     const item = JSON.parse(body);
     expect(item.$schema).toContain('registry-item');
-    expect(item.name).toBe('placar-operadora-exemplo');
+    // nome neutro: o nome dado no Builder (com a marca do cliente) não sai na rota pública (#2155)
+    expect(item.name).toBe('galaxie-match-card-336b2dbc');
+    expect(body).not.toContain('Operadora Exemplo');
     expect(body).toContain(DEFAULT_THEMES.sunset.primary);
     expect(body).toContain(EVENT);
     expect(body).not.toMatch(/gs_pk_live_[A-Za-z0-9_-]{8}/);

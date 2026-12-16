@@ -4,6 +4,7 @@ import {
   OfflineMissError,
   PlanViolationError,
   QuotaExceededError,
+  RequestInFlightError,
   requestHash,
   ttlFor,
   type ApiSport,
@@ -351,6 +352,10 @@ export async function runJob(spec: JobSpec, deps: RunDeps, opts: RunOptions = {}
         } catch (err) {
           if (err instanceof QuotaExceededError) {
             stop('quota', err.message);
+            countInto(steps, item.step, 'pending');
+          } else if (err instanceof RequestInFlightError) {
+            // outro processo busca o mesmo pedido e não gravou a tempo: fica para a próxima execução,
+            // sem tentativa marcada no cursor e sem parar o job
             countInto(steps, item.step, 'pending');
           } else if (err instanceof PlanViolationError || err instanceof OfflineMissError) {
             countInto(steps, item.step, 'blocked');

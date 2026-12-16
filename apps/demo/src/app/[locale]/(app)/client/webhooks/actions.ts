@@ -15,7 +15,7 @@ import {
   setTenantWebhookActive,
   WebhookPortalError,
 } from '@galaxie/db/webhooks';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { builderDb } from '@/lib/builder/store';
 import { tenantLimitOf } from '@/lib/client/entitlements';
@@ -103,7 +103,7 @@ export const createWebhook = withStaffAudit(
     const max = await tenantLimitOf(r.tenant.id, 'webhooks');
     try {
       const { secret } = await createTenantWebhook(builderDb(), r.tenant.id, parsed, secrets, max);
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true, secret };
     } catch (err) {
       return { ok: false, error: portalError(err, t, max) };
@@ -123,7 +123,7 @@ export const rotateWebhookSecret = withStaffAudit(
       const secret = await rotateTenantWebhookSecret(builderDb(), r.tenant.id, id, secrets);
       if (!secret) return { ok: false, error: r.t.errors.notFound };
       // a lista mostra quando o segredo mudou: a página não fica com o estado antigo (#2130)
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true, secret };
     } catch (err) {
       return { ok: false, error: portalError(err, r.t) };
@@ -139,7 +139,7 @@ export const setWebhookActive = withStaffAudit(
     if (!isUuid(id)) return { ok: false, error: r.t.errors.notFound };
     const ok = await setTenantWebhookActive(builderDb(), r.tenant.id, id, active === true);
     if (!ok) return { ok: false, error: r.t.errors.notFound };
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );
@@ -152,7 +152,7 @@ export const deleteWebhook = withStaffAudit(
     if (!isUuid(id)) return { ok: false, error: r.t.errors.notFound };
     const ok = await deleteTenantWebhook(builderDb(), r.tenant.id, id);
     if (!ok) return { ok: false, error: r.t.errors.notFound };
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );
@@ -167,7 +167,7 @@ export const sendWebhookTest = withStaffAudit(
     const queued = await sendTenantWebhookTest(builderDb(), r.tenant.id, id);
     // null: não é do tenant ou está desativado (o painel só oferece o teste com o webhook ativo)
     if (queued == null) return { ok: false, error: r.t.errors.inactive };
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );
@@ -180,7 +180,7 @@ export const replayWebhookDead = withStaffAudit(
     if (!isUuid(id)) return { ok: false, error: r.t.errors.notFound };
     if (!limiter.take(r.tenant.id, id, 'replay')) return { ok: false, error: r.t.errors.tooMany };
     const count = await replayTenantWebhookDead(builderDb(), r.tenant.id, id);
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true, count };
   },
 );

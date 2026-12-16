@@ -131,7 +131,8 @@ export async function playwrightRenderer(opts: PlaywrightRendererOptions = {}): 
         headless: true,
         ...(opts.executablePath ? { executablePath: opts.executablePath } : {}),
       });
-  const fetchImpl = opts.fetch ?? guardedFetch();
+  // cada pedido do proxy já leva o próprio prazo (AbortSignal.timeout): sem o teto padrão de 15 s por cima
+  const fetchImpl = opts.fetch ?? guardedFetch({ timeoutMs: 0 });
   return {
     async render(url, { expand, userAgent, timeoutMs }): Promise<RenderResult> {
       if (!isPublicHttpUrl(url)) return { finalUrl: url, status: 0, text: '', sections: [], blocked: true };

@@ -7,7 +7,7 @@
  */
 import { buildRegistryItem, publicWidgetOptions } from '@galaxie/widgets/registry';
 
-import { isWidgetLocale, parseRegistryParam } from '@/lib/builder/config';
+import { isWidgetLocale, parseRegistryParam, registryFileName } from '@/lib/builder/config';
 import { builderDb, getWidget } from '@/lib/builder/store';
 import { PUBLIC_API_URL } from '@/lib/galaxie/request';
 
@@ -29,7 +29,8 @@ export async function GET(_request: Request, ctx: RouteContext<'/r/[id]'>) {
   try {
     const item = buildRegistryItem({
       kind: widget.kind,
-      name: widget.name,
+      // nome neutro: o nome dado no Builder pode trazer a marca do cliente e esta rota é pública (#2155)
+      name: registryFileName(widget),
       theme,
       apiBaseUrl: PUBLIC_API_URL,
       locale: isWidgetLocale(locale) ? locale : undefined,

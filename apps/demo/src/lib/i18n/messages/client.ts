@@ -124,7 +124,10 @@ export default defineMessages(
       trialDays: 'Teste de {days} dias',
       trialHint: 'uma vez por módulo e organização; no fim o módulo desliga e o resto continua',
       startTrial: 'Ativar teste de {days} dias',
-      trialStarted: 'Teste ativado até {date}.',
+      trialStarted: 'Teste ativado até {date}. A API libera o módulo em até 1 minuto.',
+      focusNotice: 'Uma requisição pediu o módulo {module}, que o plano atual não inclui.',
+      focusIncluded: 'O módulo {module} já está liberado para esta marca.',
+      focusLink: 'Ver o módulo',
       trialEnds: 'Teste até {date}',
       contractBeforeEnd: 'Contratar antes do fim',
       contractSubject: 'Contratar {module} para {tenant}',
@@ -317,7 +320,7 @@ export default defineMessages(
       usageNote:
         'Uso consolidado pela API em lotes: as últimas requisições podem levar alguns minutos para aparecer.',
       noUsage: 'Nenhum uso registrado nos últimos 30 dias.',
-      dayUsage: '{day}: {n} requisições',
+      dayUsage: '{day}: {n} {n|requisição|requisições}',
       tiers: {
         title: 'Faixas do mês',
         description:
@@ -369,7 +372,7 @@ export default defineMessages(
         peakNear:
           'O pico do mês já passou de {pct}% da faixa contratada. Acima dela, a sala vira só leitura para quem entra.',
         peakOverflow:
-          'A faixa estourou em {rooms} sala(s) este mês: {n} entrada(s) ficaram só leitura. Para aumentar a faixa, fale com a Galaxie.',
+          'A faixa estourou em {rooms} {rooms|sala|salas} este mês: {n} {n|entrada ficou|entradas ficaram} só leitura. Para aumentar a faixa, fale com a Galaxie.',
         ageVerificationUnavailable:
           'Indisponível para torcedores destes países: {countries}. Lá, comprove a idade no seu sistema e mande o resultado no token (ageAssurance).',
         ageVerificationUnavailableAbroad:
@@ -467,7 +470,7 @@ export default defineMessages(
       empty: 'Nenhum tema da marca ainda',
       emptyHint:
         'Monte o tema com as cores, a fonte e os cantos da sua marca e use em quantos widgets quiser.',
-      widgets: '{n} widgets usam este tema',
+      widgets: '{n} {n|widget usa|widgets usam} este tema',
       widgetsOne: '1 widget usa este tema',
       widgetsNone: 'Nenhum widget usa este tema ainda',
       edit: 'Editar',
@@ -477,11 +480,12 @@ export default defineMessages(
       save: 'Salvar tema',
       saveNew: 'Criar tema',
       saved: 'Tema salvo',
-      savedWidgets: 'Tema salvo. {n} widgets já estão com o visual novo.',
+      savedWidgets: 'Tema salvo. {n} {n|widget já está|widgets já estão} com o visual novo.',
       created: 'Tema criado',
       preview: 'Prévia',
       previewNote: 'Assim o tema aparece nos widgets (dados de exemplo).',
-      linkedNote: 'Ao salvar, os {n} widgets que usam este tema mudam juntos.',
+      linkedNote:
+        'Ao salvar, {n|o|os} {n} {n|widget que usa|widgets que usam} este tema {n|muda junto|mudam juntos}.',
       delete: 'Apagar tema',
       deleteTitle: 'Apagar o tema "{name}"?',
       deleteBody: 'Os widgets que usam este tema continuam com o visual de hoje e passam a ter tema próprio.',
@@ -500,22 +504,22 @@ export default defineMessages(
         sitePlaceholder: 'www.suamarca.com.br',
         sitePrivacy:
           'A Cosmos lê só as cores, fontes e cantos do site (o CSS público), nunca o conteúdo das páginas. Endereços internos ou privados são recusados.',
-        costSite: 'Isto deve gastar cerca de {credits} créditos (site: {host}).',
+        costSite: 'Isto deve gastar cerca de {credits} {credits|crédito|créditos} (site: {host}).',
         staffCostSite:
-          'Equipe Galaxie: a leitura sai da conta da Galaxie, não dos créditos do cliente (equivale a cerca de {credits} créditos; site: {host}).',
+          'Equipe Galaxie: a leitura sai da conta da Galaxie, não dos créditos do cliente (equivale a cerca de {credits} {credits|crédito|créditos}; site: {host}).',
         creatingSite: 'A Cosmos está lendo o site. Pode levar um minuto.',
         file: 'PDF do brandbook (até 20 MB)',
         privacy:
           'A Galaxie não guarda o PDF: ele é lido na hora e descartado. O provedor de IA pode mantê-lo por um tempo curto, conforme a política dele.',
         estimate: 'Ver custo',
         estimating: 'Calculando',
-        cost: 'Isto deve gastar cerca de {credits} créditos (páginas: {pages}).',
+        cost: 'Isto deve gastar cerca de {credits} {credits|crédito|créditos} (páginas: {pages}).',
         confirm: 'Criar tema',
         cancel: 'Cancelar',
         creating: 'A Cosmos está lendo o brandbook. Pode levar alguns minutos.',
-        charged: 'Tema montado. Foram usados {credits} créditos.',
+        charged: 'Tema montado. {credits|Foi usado|Foram usados} {credits} {credits|crédito|créditos}.',
         staffCost:
-          'Equipe Galaxie: a leitura sai da conta da Galaxie, não dos créditos do cliente (equivale a cerca de {credits} créditos; páginas: {pages}).',
+          'Equipe Galaxie: a leitura sai da conta da Galaxie, não dos créditos do cliente (equivale a cerca de {credits} {credits|crédito|créditos}; páginas: {pages}).',
         staffCharged: 'Tema montado. A leitura foi lançada na conta da Galaxie; o cliente não pagou nada.',
         pick: 'Versão',
         light: 'Clara',
@@ -1052,7 +1056,7 @@ export default defineMessages(
       role: 'Cargo',
       scope: 'Onde vale',
       scopeAll: 'Tenant inteiro',
-      scopeSome: '{n} comunidades e salas',
+      scopeSome: '{n} {n|comunidade|comunidades} e salas',
       since: 'Desde',
       actions: 'Ações',
       send: 'Enviar convite',
@@ -1409,7 +1413,10 @@ export default defineMessages(
         trialDays: '{days}-day trial',
         trialHint: 'once per module and organization; at the end the module turns off and the rest continues',
         startTrial: 'Start {days}-day trial',
-        trialStarted: 'Trial started until {date}.',
+        trialStarted: 'Trial started until {date}. The API unlocks the module within 1 minute.',
+        focusNotice: 'A request asked for the {module} module, which your current plan does not include.',
+        focusIncluded: 'The {module} module is already unlocked for this brand.',
+        focusLink: 'See the module',
         trialEnds: 'Trial until {date}',
         contractBeforeEnd: 'Subscribe before it ends',
         contractSubject: 'Subscribe to {module} for {tenant}',
@@ -1608,7 +1615,7 @@ export default defineMessages(
         usageNote:
           'Usage is consolidated by the API in batches: the latest requests can take a few minutes to show up.',
         noUsage: 'No usage recorded in the last 30 days.',
-        dayUsage: '{day}: {n} requests',
+        dayUsage: '{day}: {n} {n|request|requests}',
         tiers: {
           title: 'Monthly tiers',
           description:
@@ -1660,7 +1667,7 @@ export default defineMessages(
           peakNear:
             'This month’s peak is already past {pct}% of the contracted tier. Above it, the room turns read-only for people who join.',
           peakOverflow:
-            'The tier was exceeded in {rooms} room(s) this month: {n} connection(s) joined read-only. To raise the tier, talk to Galaxie.',
+            'The tier was exceeded in {rooms} {rooms|room|rooms} this month: {n} {n|connection|connections} joined read-only. To raise the tier, talk to Galaxie.',
           ageVerificationUnavailable:
             'Unavailable for fans from these countries: {countries}. There, check age in your own system and send the result in the token (ageAssurance).',
           ageVerificationUnavailableAbroad:
@@ -1759,7 +1766,7 @@ export default defineMessages(
         empty: 'No brand themes yet',
         emptyHint:
           'Build a theme with your brand colors, font and corners and use it in as many widgets as you like.',
-        widgets: '{n} widgets use this theme',
+        widgets: '{n} {n|widget uses|widgets use} this theme',
         widgetsOne: '1 widget uses this theme',
         widgetsNone: 'No widget uses this theme yet',
         edit: 'Edit',
@@ -1769,11 +1776,11 @@ export default defineMessages(
         save: 'Save theme',
         saveNew: 'Create theme',
         saved: 'Theme saved',
-        savedWidgets: 'Theme saved. {n} widgets already have the new look.',
+        savedWidgets: 'Theme saved. {n} {n|widget already has|widgets already have} the new look.',
         created: 'Theme created',
         preview: 'Preview',
         previewNote: 'How the theme looks in the widgets (sample data).',
-        linkedNote: 'When you save, the {n} widgets using this theme change too.',
+        linkedNote: 'When you save, the {n} {n|widget|widgets} using this theme {n|changes|change} too.',
         delete: 'Delete theme',
         deleteTitle: 'Delete the theme "{name}"?',
         deleteBody: 'Widgets using this theme keep their current look and get their own theme.',
@@ -1792,22 +1799,22 @@ export default defineMessages(
           sitePlaceholder: 'www.yourbrand.com',
           sitePrivacy:
             'Cosmos reads only the colors, fonts and corners of the site (its public CSS), never the page content. Internal or private addresses are refused.',
-          costSite: 'This should use about {credits} credits (site: {host}).',
+          costSite: 'This should use about {credits} {credits|credit|credits} (site: {host}).',
           staffCostSite:
-            "Galaxie team: this reading is billed to Galaxie's account, not to the client's credits (worth about {credits} credits; site: {host}).",
+            "Galaxie team: this reading is billed to Galaxie's account, not to the client's credits (worth about {credits} {credits|credit|credits}; site: {host}).",
           creatingSite: 'Cosmos is reading the site. This can take a minute.',
           file: 'Brandbook PDF (up to 20 MB)',
           privacy:
             'Galaxie does not keep the PDF: it is read on the spot and discarded. The AI provider may keep it for a short time, under its own policy.',
           estimate: 'See cost',
           estimating: 'Calculating',
-          cost: 'This should use about {credits} credits (pages: {pages}).',
+          cost: 'This should use about {credits} {credits|credit|credits} (pages: {pages}).',
           confirm: 'Create theme',
           cancel: 'Cancel',
           creating: 'Cosmos is reading the brandbook. This can take a few minutes.',
-          charged: 'Theme ready. {credits} credits were used.',
+          charged: 'Theme ready. {credits} {credits|credit was|credits were} used.',
           staffCost:
-            "Galaxie team: this reading is billed to Galaxie's account, not to the client's credits (worth about {credits} credits; pages: {pages}).",
+            "Galaxie team: this reading is billed to Galaxie's account, not to the client's credits (worth about {credits} {credits|credit|credits}; pages: {pages}).",
           staffCharged: "Theme ready. The reading was billed to Galaxie's account; the client paid nothing.",
           pick: 'Version',
           light: 'Light',
@@ -2348,7 +2355,7 @@ export default defineMessages(
         role: 'Role',
         scope: 'Applies to',
         scopeAll: 'Whole tenant',
-        scopeSome: '{n} communities and rooms',
+        scopeSome: '{n} {n|community|communities} and rooms',
         since: 'Since',
         actions: 'Actions',
         send: 'Send invite',
@@ -2706,7 +2713,10 @@ export default defineMessages(
         trialDays: 'Prueba de {days} días',
         trialHint: 'una vez por módulo y organización; al final el módulo se apaga y el resto sigue',
         startTrial: 'Activar prueba de {days} días',
-        trialStarted: 'Prueba activada hasta el {date}.',
+        trialStarted: 'Prueba activada hasta el {date}. La API habilita el módulo en hasta 1 minuto.',
+        focusNotice: 'Una solicitud pidió el módulo {module}, que tu plan actual no incluye.',
+        focusIncluded: 'El módulo {module} ya está habilitado para esta marca.',
+        focusLink: 'Ver el módulo',
         trialEnds: 'Prueba hasta el {date}',
         contractBeforeEnd: 'Contratar antes del fin',
         contractSubject: 'Contratar {module} para {tenant}',
@@ -2904,7 +2914,7 @@ export default defineMessages(
         usageNote:
           'La API consolida el uso por lotes: las últimas solicitudes pueden tardar unos minutos en aparecer.',
         noUsage: 'Sin uso registrado en los últimos 30 días.',
-        dayUsage: '{day}: {n} solicitudes',
+        dayUsage: '{day}: {n} {n|solicitud|solicitudes}',
         tiers: {
           title: 'Franjas del mes',
           description:
@@ -2961,7 +2971,7 @@ export default defineMessages(
           peakNear:
             'El pico del mes ya pasó el {pct}% del rango contratado. Por encima, la sala queda solo lectura para quien entra.',
           peakOverflow:
-            'El rango se superó en {rooms} sala(s) este mes: {n} conexión(es) entraron solo lectura. Para ampliar el rango, habla con Galaxie.',
+            'El rango se superó en {rooms} {rooms|sala|salas} este mes: {n} {n|conexión entró|conexiones entraron} solo lectura. Para ampliar el rango, habla con Galaxie.',
           ageVerificationUnavailable:
             'No disponible para hinchas de estos países: {countries}. Allí, comprueba la edad en tu sistema y envía el resultado en el token (ageAssurance).',
           ageVerificationUnavailableAbroad:
@@ -3060,7 +3070,7 @@ export default defineMessages(
         empty: 'Todavía no hay temas de marca',
         emptyHint:
           'Armá el tema con los colores, la fuente y las esquinas de tu marca y usalo en todos los widgets que quieras.',
-        widgets: '{n} widgets usan este tema',
+        widgets: '{n} {n|widget usa|widgets usan} este tema',
         widgetsOne: '1 widget usa este tema',
         widgetsNone: 'Ningún widget usa este tema todavía',
         edit: 'Editar',
@@ -3070,11 +3080,12 @@ export default defineMessages(
         save: 'Guardar tema',
         saveNew: 'Crear tema',
         saved: 'Tema guardado',
-        savedWidgets: 'Tema guardado. {n} widgets ya tienen el nuevo aspecto.',
+        savedWidgets: 'Tema guardado. {n} {n|widget ya tiene|widgets ya tienen} el nuevo aspecto.',
         created: 'Tema creado',
         preview: 'Vista previa',
         previewNote: 'Así se ve el tema en los widgets (datos de ejemplo).',
-        linkedNote: 'Al guardar, los {n} widgets que usan este tema cambian juntos.',
+        linkedNote:
+          'Al guardar, {n|el|los} {n} {n|widget que usa|widgets que usan} este tema {n|cambia junto|cambian juntos}.',
         delete: 'Borrar tema',
         deleteTitle: '¿Borrar el tema "{name}"?',
         deleteBody: 'Los widgets que usan este tema mantienen su aspecto actual y pasan a tener tema propio.',
@@ -3093,22 +3104,22 @@ export default defineMessages(
           sitePlaceholder: 'www.tumarca.com',
           sitePrivacy:
             'Cosmos lee solo los colores, fuentes y esquinas del sitio (el CSS público), nunca el contenido de las páginas. Las direcciones internas o privadas se rechazan.',
-          costSite: 'Esto debería gastar cerca de {credits} créditos (sitio: {host}).',
+          costSite: 'Esto debería gastar cerca de {credits} {credits|crédito|créditos} (sitio: {host}).',
           staffCostSite:
-            'Equipo Galaxie: la lectura sale de la cuenta de Galaxie, no de los créditos del cliente (equivale a cerca de {credits} créditos; sitio: {host}).',
+            'Equipo Galaxie: la lectura sale de la cuenta de Galaxie, no de los créditos del cliente (equivale a cerca de {credits} {credits|crédito|créditos}; sitio: {host}).',
           creatingSite: 'Cosmos está leyendo el sitio. Puede tardar un minuto.',
           file: 'PDF del brandbook (hasta 20 MB)',
           privacy:
             'Galaxie no guarda el PDF: se lee en el momento y se descarta. El proveedor de IA puede conservarlo por poco tiempo, según su política.',
           estimate: 'Ver costo',
           estimating: 'Calculando',
-          cost: 'Esto debería usar unos {credits} créditos (páginas: {pages}).',
+          cost: 'Esto debería usar unos {credits} {credits|crédito|créditos} (páginas: {pages}).',
           confirm: 'Crear tema',
           cancel: 'Cancelar',
           creating: 'Cosmos está leyendo el brandbook. Puede tardar unos minutos.',
-          charged: 'Tema listo. Se usaron {credits} créditos.',
+          charged: 'Tema listo. {credits|Se usó|Se usaron} {credits} {credits|crédito|créditos}.',
           staffCost:
-            'Equipo Galaxie: la lectura se carga a la cuenta de Galaxie, no a los créditos del cliente (equivale a unos {credits} créditos; páginas: {pages}).',
+            'Equipo Galaxie: la lectura se carga a la cuenta de Galaxie, no a los créditos del cliente (equivale a unos {credits} {credits|crédito|créditos}; páginas: {pages}).',
           staffCharged: 'Tema listo. La lectura se cargó a la cuenta de Galaxie; el cliente no pagó nada.',
           pick: 'Versión',
           light: 'Clara',
@@ -3662,7 +3673,7 @@ export default defineMessages(
         role: 'Rol',
         scope: 'Dónde aplica',
         scopeAll: 'Todo el tenant',
-        scopeSome: '{n} comunidades y salas',
+        scopeSome: '{n} {n|comunidad|comunidades} y salas',
         since: 'Desde',
         actions: 'Acciones',
         send: 'Enviar invitación',

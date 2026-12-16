@@ -37,7 +37,7 @@ Convenções dos comandos: a VPS é `root@<vps>` (endereço no [runbook do deplo
 | `api` | `ApiDown`, `SloBurnRateFast` (`api-disponibilidade`, `api-latencia`), monitor externo | Ver se a API responde e se houve deploy; voltar a versão se o deploy for a causa |
 | `ao-vivo` | `LiveEventStale`, `LiveTickGap` | Ver se o `live-run` está rodando e se a cota LIVE acabou. No painel "SLOs e orçamento de erro", a linha "Ritmo do ao vivo" mostra a idade do último tick, o intervalo através do deploy e quem é a líder |
 | `ia` | `AiCreditExhausted`, `AiSpendNearDailyBudget` | Crédito: recarregar e "verificar agora". Gasto: ver o agente que mais gastou |
-| `backup-disco` | `BackupStale`, `BackupCheckFailed`, `RestoreDrillFailed`, `DiskAlmostFull` | Logs do contêiner `backup`; para disco, `df -h` (sem `prune`) |
+| `backup-disco` | `BackupStale`, `BackupCheckFailed`, `RestoreDrillFailed`, `DiskFilling`, `DiskAlmostFull` | Logs do contêiner `backup`; para disco, `df -h` (sem `prune`) |
 | `deploy` | "Aviso por push" do `deploy.yml` | Abrir o run: ver se o deploy voltou sozinho para a versão anterior |
 | (alertador cego) | `DatasourceError` do Grafana | Ver se o Prometheus está de pé |
 
@@ -115,7 +115,9 @@ A queima do SLO `ao-vivo` não manda push: ela chega no resumo diário e diz se 
   [replica-no-nas.md › Paradas](replica-no-nas.md#paradas). O semanal da VPS continua existindo enquanto isso, e a produção segue no ar nos dois casos.
 - **`RestoreDrillFailed`**: o dump mais recente não restaurou. É sério, mas não urgente de madrugada: siga o
   [runbook de DR](exercicio-dr.md) no dia seguinte e confira se o dump de antes restaura.
-- **`DiskAlmostFull`** (acima de 85%):
+- **`DiskFilling`** (aviso, acima de 80% por 30 min) e **`DiskAlmostFull`** (crítico, acima de 85%). Com o disco cheio o
+  Postgres para em PANIC; o dump antes do migrate também recusa rodar sem deixar max(10% do disco, 5 GB) livres depois
+  dele (#2232):
 
   ```bash
   ssh root@<vps> 'df -h && docker system df'
