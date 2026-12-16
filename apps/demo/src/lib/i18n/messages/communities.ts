@@ -23,8 +23,9 @@ export default defineMessages(
         person: 'Jogador',
       },
       sportPlaceholder: 'Escolha o esporte',
-      synced: '{created} criadas, {reactivated} reativadas, {archived} arquivadas.',
-      overLimit: '{count} ficaram de fora pelo teto do plano.',
+      synced:
+        '{created} {created|criada|criadas}, {reactivated} {reactivated|reativada|reativadas}, {archived} {archived|arquivada|arquivadas}.',
+      overLimit: '{count} {count|ficou|ficaram} de fora pelo teto do plano.',
     },
     list: {
       title: 'Comunidades',
@@ -42,7 +43,7 @@ export default defineMessages(
       invite: 'Convite',
       suspend: 'Suspender',
       reactivate: 'Reativar',
-      pending: '{count} pedidos',
+      pending: '{count} {count|pedido|pedidos}',
       anchors: {
         sport: 'Esporte',
         competition: 'Campeonato',
@@ -120,7 +121,7 @@ export default defineMessages(
       pinned: 'Fixado',
       authors: { member: 'Membro', staff: 'Equipe', system: 'Automático' },
       visibility: { public: 'No ar', shadow: 'Retido', hidden: 'Fora do ar' },
-      counts: '{likes} curtidas · {comments} comentários',
+      counts: '{likes} {likes|curtida|curtidas} · {comments} {comments|comentário|comentários}',
       photoStatus: {
         pending: 'Foto esperando a moderação',
         held: 'Foto na fila da moderação',
@@ -151,7 +152,7 @@ export default defineMessages(
       ban: 'Banir (todas as Comunidades e salas)',
       hours: '{count} h',
       day: '1 dia',
-      days: '{count} dias',
+      days: '{count} {count|dia|dias}',
       confirmBan: 'Banir {name}? O banimento não tem prazo; só a apelação desfaz.',
       shadowNotAllowed: 'A ficha do país deste torcedor exige avisar a punição: use o silêncio comum.',
       expel: 'Expulsar',
@@ -235,7 +236,7 @@ export default defineMessages(
         invite: 'Invite',
         suspend: 'Suspend',
         reactivate: 'Reactivate',
-        pending: '{count} requests',
+        pending: '{count} {count|request|requests}',
         anchors: {
           sport: 'Sport',
           competition: 'Competition',
@@ -313,7 +314,7 @@ export default defineMessages(
         pinned: 'Pinned',
         authors: { member: 'Member', staff: 'Team', system: 'Automatic' },
         visibility: { public: 'Live', shadow: 'Held', hidden: 'Taken down' },
-        counts: '{likes} likes · {comments} comments',
+        counts: '{likes} {likes|like|likes} · {comments} {comments|comment|comments}',
         photoStatus: {
           pending: 'Photo waiting for moderation',
           held: 'Photo in the moderation queue',
@@ -344,7 +345,7 @@ export default defineMessages(
         ban: 'Ban (all Communities and rooms)',
         hours: '{count} h',
         day: '1 day',
-        days: '{count} days',
+        days: '{count} {count|day|days}',
         confirmBan: 'Ban {name}? A ban has no end date; only an appeal undoes it.',
         shadowNotAllowed: "This fan's country requires telling them about penalties: use a regular mute.",
         expel: 'Expel',
@@ -408,8 +409,9 @@ export default defineMessages(
           person: 'Jugador',
         },
         sportPlaceholder: 'Elegí el deporte',
-        synced: '{created} creadas, {reactivated} reactivadas, {archived} archivadas.',
-        overLimit: '{count} quedaron afuera por el tope del plan.',
+        synced:
+          '{created} {created|creada|creadas}, {reactivated} {reactivated|reactivada|reactivadas}, {archived} {archived|archivada|archivadas}.',
+        overLimit: '{count} {count|quedó|quedaron} afuera por el tope del plan.',
       },
       list: {
         title: 'Comunidades',
@@ -427,7 +429,7 @@ export default defineMessages(
         invite: 'Invitación',
         suspend: 'Suspender',
         reactivate: 'Reactivar',
-        pending: '{count} solicitudes',
+        pending: '{count} {count|solicitud|solicitudes}',
         anchors: {
           sport: 'Deporte',
           competition: 'Torneo',
@@ -505,7 +507,7 @@ export default defineMessages(
         pinned: 'Fijado',
         authors: { member: 'Miembro', staff: 'Equipo', system: 'Automático' },
         visibility: { public: 'Visible', shadow: 'Retenido', hidden: 'Retirado' },
-        counts: '{likes} me gusta · {comments} comentarios',
+        counts: '{likes} me gusta · {comments} {comments|comentario|comentarios}',
         photoStatus: {
           pending: 'Foto esperando la moderación',
           held: 'Foto en la cola de moderación',
@@ -536,7 +538,7 @@ export default defineMessages(
         ban: 'Banear (todas las Comunidades y salas)',
         hours: '{count} h',
         day: '1 día',
-        days: '{count} días',
+        days: '{count} {count|día|días}',
         confirmBan: '¿Banear a {name}? El baneo no tiene plazo; solo la apelación lo deshace.',
         shadowNotAllowed:
           'La ficha del país de este aficionado exige avisar la sanción: usa el silencio común.',
