@@ -11,6 +11,8 @@ import type {
   GsFanCollection,
   GsFanCosmetic,
   GsFanMe,
+  GsShowcase,
+  GsShowcaseItem,
   GsMyRanking,
   GsRanking,
 } from './core/model.js';
@@ -313,6 +315,78 @@ export const PREVIEW_FAN_COSMETICS: GsFanCosmetic[] = [
   },
 ];
 
+/** Peças que o torcedor de exemplo pode expor: as Conquistas com Degrau e a Coleção completa. */
+const PREVIEW_PIECES: GsShowcaseItem[] = [
+  {
+    kind: 'achievement',
+    id: 'loyalty.watched',
+    ref: 'achievement:loyalty.watched',
+    name: { pt: 'Fiel', es: 'Fiel', en: 'Faithful' },
+    step: 3,
+    at: '2026-10-30T23:40:00Z',
+  },
+  {
+    kind: 'collection',
+    id: 'preview.last_minute',
+    ref: 'collection:preview.last_minute',
+    name: { pt: 'No último minuto', es: 'En el último minuto', en: 'At the death' },
+    step: null,
+    at: '2026-11-08T21:52:00Z',
+  },
+  {
+    kind: 'achievement',
+    id: 'football.moments.stoppage_time_goal',
+    ref: 'achievement:football.moments.stoppage_time_goal',
+    name: { pt: 'Gol nos acréscimos', es: 'Gol en el descuento', en: 'Stoppage-time goal' },
+    step: 1,
+    at: '2026-11-08T21:52:00Z',
+  },
+  {
+    kind: 'achievement',
+    id: 'predictions.correct',
+    ref: 'achievement:predictions.correct',
+    name: { pt: 'Palpiteiro', es: 'Pronosticador', en: 'Forecaster' },
+    step: 1,
+    at: '2026-09-20T20:00:00Z',
+  },
+];
+
+/** Vitrine de exemplo (#922): Nível 3 (4 espaços), ainda arrumada sozinha com as três peças mais recentes. */
+export const PREVIEW_FAN_SHOWCASE: GsShowcase = {
+  level: 3,
+  slots: 4,
+  custom: false,
+  items: [...PREVIEW_PIECES].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 3),
+};
+
+/** A prévia não guarda nada: o `PUT` devolve a Vitrine com as peças pedidas, como a API faria. */
+function previewShowcase(body: unknown): GsShowcase {
+  const refs = (body as { showcase?: string[] | null } | null)?.showcase;
+  if (!refs) return PREVIEW_FAN_SHOWCASE;
+  const items = refs
+    .map((ref) => PREVIEW_PIECES.find((p) => p.ref === ref))
+    .filter((p): p is GsShowcaseItem => !!p);
+  return { ...PREVIEW_FAN_SHOWCASE, custom: true, items };
+}
+
+const equippedOf = (kind: GsFanCosmetic['kind']) =>
+  PREVIEW_FAN_COSMETICS.find((c) => c.kind === kind && c.equipped)?.id ?? null;
+
+/** O `PUT` dos cosméticos na prévia: o equipado de exemplo com o que o pedido troca. */
+function previewEquip(body: unknown) {
+  const change = (body ?? {}) as Partial<Record<GsFanCosmetic['kind'], string | null>>;
+  const pick = (kind: GsFanCosmetic['kind']) => (kind in change ? (change[kind] ?? null) : equippedOf(kind));
+  return { frame: pick('frame'), background: pick('background'), title: pick('title') };
+}
+
+const jsonBody = (init?: RequestInit): unknown => {
+  try {
+    return typeof init?.body === 'string' ? JSON.parse(init.body) : null;
+  } catch {
+    return null;
+  }
+};
+
 const NAMES = [
   'Ana_FC',
   'Joao10',
@@ -483,17 +557,16 @@ export function gamePreviewBody(url: URL, init?: RequestInit): unknown {
     const list = PREVIEW_FAN_COLLECTIONS.filter((c) => !sport || c.sport === null || c.sport === sport);
     return { data: { program_country: 'BR', collections: list } };
   }
-  if (path.endsWith('/v1/fans/me/cosmetics')) {
-    const equipped = (kind: GsFanCosmetic['kind']) =>
-      PREVIEW_FAN_COSMETICS.find((c) => c.kind === kind && c.equipped)?.id ?? null;
+  if (path.endsWith('/v1/fans/me/cosmetics'))
     return {
-      data: {
-        program_country: 'BR',
-        equipped: { frame: equipped('frame'), background: equipped('background'), title: equipped('title') },
-        cosmetics: PREVIEW_FAN_COSMETICS,
-      },
+      data: { program_country: 'BR', equipped: previewEquip(null), cosmetics: PREVIEW_FAN_COSMETICS },
     };
-  }
+  if (path.endsWith('/v1/fans/me/profile/cosmetics'))
+    return { data: { program_country: 'BR', equipped: previewEquip(jsonBody(init)) } };
+  if (path.endsWith('/v1/fans/me/showcase'))
+    return { data: { program_country: 'BR', ...PREVIEW_FAN_SHOWCASE } };
+  if (path.endsWith('/v1/fans/me/profile/showcase'))
+    return { data: { program_country: 'BR', ...previewShowcase(jsonBody(init)) } };
   if (path.endsWith('/v1/fans/me/achievements'))
     return { data: { program_country: 'BR', achievements: PREVIEW_FAN_ACHIEVEMENTS } };
   if (path.endsWith('/v1/achievements')) {
