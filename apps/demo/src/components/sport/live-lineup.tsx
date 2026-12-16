@@ -36,7 +36,7 @@ export function LiveLineup({
   t: LineupDictionary;
 }) {
   const q = useQuery({
-    queryKey: timelineKey(eventId),
+    queryKey: timelineKey(eventId, content),
     // igual ao do MatchTimeline, que é quem busca: aqui a query só é lida
     queryFn: () => fetchTimeline(eventId, content),
     enabled: false,

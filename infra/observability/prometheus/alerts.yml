@@ -279,6 +279,20 @@ groups:
           summary: 'Disco {{ $labels.device }} com {{ $value | humanizePercentage }} ocupado'
           description: 'Acima de 85%. O ensaio de restauração precisa de 2x o tamanho do banco livre; veja docker system df (sem prune) e os dumps em /backups.'
 
+      # Aviso antes do crítico (#2232): com o disco ainda do mesmo tamanho, 80% já é a hora de liberar espaço, antes
+      # que o WAL do slot do NAS e um dump na VPS empurrem o Postgres para o PANIC por falta de disco.
+      - alert: DiskFilling
+        expr: >-
+          1 - node_filesystem_avail_bytes{job="node",fstype!~"tmpfs|overlay"}
+          / node_filesystem_size_bytes{job="node",fstype!~"tmpfs|overlay"} > 0.80
+        for: 30m
+        labels:
+          severity: warning
+          sinal: backup-disco
+        annotations:
+          summary: 'Disco {{ $labels.device }} com {{ $value | humanizePercentage }} ocupado'
+          description: 'Acima de 80%. Libere espaço antes dos 85% (crítico): dumps antigos em /backups, imagens paradas (docker system df, sem prune).'
+
       - alert: NodeExporterDown
         expr: up{job="node"} == 0
         for: 10m

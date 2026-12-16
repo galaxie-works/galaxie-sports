@@ -132,6 +132,17 @@ export const AGENT_JOBS: readonly ScheduledJob[] = [
     timeoutMs: 30 * MINUTE,
   },
   {
+    name: 'curator-run',
+    description:
+      'Curador semântico: lacunas da base (clubes ausentes, estádios divergentes, IDs sem par) viram YAML em draft com fontes, num PR em rascunho para revisão editorial; sem CURATOR_GITHUB_TOKEN não pesquisa nada',
+    // uma vez por semana (segunda), até 10 lacunas pesquisadas (padrão do --limite). O PR nunca altera entrada
+    // approved e não é mergeado sozinho: nasce em rascunho, e a revisão é humana (docs/06 §2)
+    cron: cronOf('curator-run'),
+    script: 'dist/cli/curator-run.js',
+    args: ['--pr-api'],
+    timeoutMs: 30 * MINUTE,
+  },
+  {
     name: 'channel-lists',
     description:
       'Lista de canais do cliente: a IA confere só as sobras do casamento por código (índices e enums, com validador depois); falha volta na próxima rodada',

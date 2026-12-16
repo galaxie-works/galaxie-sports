@@ -14,6 +14,43 @@ const DEBOUNCE_MS = 750;
 
 const TOPICS = ['event.score_changed', 'event.status_changed', 'event.incident_added'] as const;
 
+interface StreamListener {
+  change: () => void;
+  open: (open: boolean) => void;
+}
+
+/** Uma conexão SSE por conjunto de eventos, dividida entre os componentes da página (placar do topo e linha do tempo). */
+const streams = new Map<string, { es: EventSource; open: boolean; listeners: Set<StreamListener> }>();
+
+/** Assina o SSE dos eventos `ids`; a conexão abre no primeiro assinante e fecha quando sai o último (#2146). */
+export function subscribeStream(ids: string, listener: StreamListener): () => void {
+  let entry = streams.get(ids);
+  if (!entry) {
+    const params = new URLSearchParams({ events: ids, topics: 'score,status,incidents' });
+    const es = new EventSource(`/api/galaxie/v1/stream?${params}`);
+    const created = { es, open: false, listeners: new Set<StreamListener>() };
+    const setOpen = (open: boolean) => {
+      created.open = open;
+      for (const l of created.listeners) l.open(open);
+    };
+    es.onopen = () => setOpen(true);
+    es.onerror = () => setOpen(es.readyState === EventSource.OPEN);
+    es.addEventListener('ready', () => setOpen(true));
+    for (const t of TOPICS) es.addEventListener(t, () => created.listeners.forEach((l) => l.change()));
+    streams.set(ids, created);
+    entry = created;
+  }
+  const current = entry;
+  current.listeners.add(listener);
+  if (current.open) listener.open(true);
+  return () => {
+    current.listeners.delete(listener);
+    if (current.listeners.size) return;
+    current.es.close();
+    if (streams.get(ids) === current) streams.delete(ids);
+  };
+}
+
 export type RefreshMechanism = 'sse' | 'polling' | 'idle' | 'static';
 
 export interface LiveRefreshState {
@@ -57,24 +94,21 @@ export function useLiveRefresh(opts: {
       setSseOpen(false);
       return;
     }
-    const params = new URLSearchParams({ events: ids, topics: 'score,status,incidents' });
-    const es = new EventSource(`/api/galaxie/v1/stream?${params}`);
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const onChange = () => {
-      setLastSignalAt(Date.now());
-      if (timer) return;
-      timer = setTimeout(() => {
-        timer = null;
-        void queryClient.invalidateQueries({ queryKey: keyRef.current });
-      }, DEBOUNCE_MS);
-    };
-    es.onopen = () => setSseOpen(true);
-    es.onerror = () => setSseOpen(es.readyState === EventSource.OPEN);
-    es.addEventListener('ready', () => setSseOpen(true));
-    for (const t of TOPICS) es.addEventListener(t, onChange);
+    const unsubscribe = subscribeStream(ids, {
+      change: () => {
+        setLastSignalAt(Date.now());
+        if (timer) return;
+        timer = setTimeout(() => {
+          timer = null;
+          void queryClient.invalidateQueries({ queryKey: keyRef.current });
+        }, DEBOUNCE_MS);
+      },
+      open: setSseOpen,
+    });
     return () => {
       if (timer) clearTimeout(timer);
-      es.close();
+      unsubscribe();
       setSseOpen(false);
     };
   }, [enabled, ids, queryClient]);

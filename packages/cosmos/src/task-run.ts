@@ -26,7 +26,7 @@ import { isCosmosError } from './errors.js';
 import { cosmosApiKey } from './models.js';
 import { cosmosLimits, type CosmosSettings } from './settings.js';
 import { BRANDBOOK_PROVIDERS } from './brandbook.js';
-import { activeFunction, getWallet, release, reserve, settle } from './wallet.js';
+import { activeFunction, getWallet, release, reserve, safetyCeilingReached, settle } from './wallet.js';
 
 /**
  * Limites das tarefas de uma chamada. Os pedidos por pessoa por minuto, em cada função, vêm de Ajustes → Cosmos
@@ -290,6 +290,9 @@ export async function runCosmosTask<T>(
     });
   };
 
+  // a equipe não reserva na carteira: o teto de segurança do dia é checado aqui, antes do provedor (#2063)
+  if (input.staff && (await safetyCeilingReached(db, now(), deps.settings)))
+    return { ok: false, error: 'unavailable' };
   if (input.staff) return runAsStaff(db, input, fn, call);
 
   const wallet = await getWallet(db, input.tenantId);

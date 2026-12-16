@@ -5,7 +5,7 @@
  * os produtos em cada loja e os produtos âncora (incluir, corrigir, ligar/desligar, ordenar, aprovar sugestão). A
  * sessão de admin é conferida de novo no servidor e cada gravação leva quem fez.
  */
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { getDictionary } from '@/lib/i18n/dictionary';
@@ -73,9 +73,9 @@ async function run(ref: EntityRef | null, fn: (actor: string) => Promise<void>):
     );
     return { ok: false, error: t.generic };
   }
-  revalidatePath(PATH);
-  revalidatePath(`${PATH}/connectors`);
-  if (ref) revalidatePath(`${PATH}/${ref.kind}/${ref.id}`);
+  revalidateRoute(PATH);
+  revalidateRoute(`${PATH}/connectors`);
+  if (ref) revalidateRoute(`${PATH}/${ref.kind}/${ref.id}`);
   return { ok: true };
 }
 
