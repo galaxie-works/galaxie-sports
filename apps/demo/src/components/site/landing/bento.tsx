@@ -18,7 +18,7 @@ import { buttonVariants } from '@/components/ui/button';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import { fill, plural } from '@/lib/i18n/text';
-import { showcase, ZONES, type TimelineEntry } from '@/lib/showcase';
+import { showcase, ZONES, zoneCity, type TimelineEntry } from '@/lib/showcase';
 import { cn } from '@/lib/utils';
 
 import { ExampleDialog } from './example-dialog';
@@ -450,7 +450,7 @@ function ScheduleWidget({ locale }: { locale: Locale }) {
           >
             <Flag code={z.market} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{z.city}</span>
+              <span className="block truncate text-sm font-medium">{zoneCity(z, locale)}</span>
               <span className="text-muted-foreground block text-xs">{day}</span>
             </span>
             <span className="text-lg font-semibold tabular-nums">{time}</span>
