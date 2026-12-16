@@ -1,8 +1,9 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { CopyQuery, type CopySuggestion } from '@galaxie/contracts';
 import { copyTemplate, participant, type Database } from '@galaxie/db';
 import {
+  copyLocaleChain,
   copyPermission,
   selectCopy,
   type CopyPlaceholder,
@@ -23,7 +24,8 @@ const MODULE = { module: 'semantic' } as const;
 /**
  * GET /v1/copy (docs/06 §4 e §5, issue #43): microcopy do mercado escolhida por `selectCopy`, com o
  * copy_permission aplicado — afinidade inferida só recebe copy informativa; rivalidade só com rival
- * declarado. Os templates vêm de semantic.copy_template (seed da base); não há fallback entre locales.
+ * declarado. Os templates vêm de semantic.copy_template (seed da base); sem copy no locale, vale a biblioteca do
+ * idioma (`es-PY` → `es`, `en` → `en`), nunca outro idioma (#2219).
  */
 export async function copyRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   app.get('/v1/copy', { config: MODULE }, async (request, reply) => {
@@ -56,7 +58,9 @@ export async function copyRoutes(app: FastifyInstance, ctx: AppContext): Promise
         const rows = await db
           .select()
           .from(copyTemplate)
-          .where(and(eq(copyTemplate.locale, locale), eq(copyTemplate.sport, query.sport)));
+          .where(
+            and(inArray(copyTemplate.locale, copyLocaleChain(locale)), eq(copyTemplate.sport, query.sport)),
+          );
         const templates: CopyTemplate[] = rows.map((r) => ({
           key: r.key,
           locale: r.locale,

@@ -4,12 +4,14 @@ import {
   AFFINITY_TYPES,
   COMPETITION_CONTEXTS,
   COPY_INTENTS,
+  COPY_LIBRARY_LOCALES,
   COPY_LOCALES,
   MOMENTUMS,
   type ToneIntensity,
 } from '../types.js';
 import { copyTemplatesFromKnowledge } from './library.js';
 import {
+  copyLocaleChain,
   copyPermission,
   renderCopy,
   selectCopy,
@@ -48,7 +50,7 @@ describe('copyPermission', () => {
 describe('selectCopy — copy_permission (critério de aceite da #43)', () => {
   it('rival inferido NUNCA recebe copy de rivalidade, em nenhum locale/tom/momento/contexto', () => {
     let checked = 0;
-    for (const locale of COPY_LOCALES)
+    for (const locale of [...COPY_LIBRARY_LOCALES, 'es-PY', 'en-US'])
       for (const intent of COPY_INTENTS)
         for (const tone of TONES)
           for (const momentum of [null, ...MOMENTUMS])
@@ -168,8 +170,9 @@ describe('selectCopy — copy_permission (critério de aceite da #43)', () => {
     expect(sel?.text).toBe('Vai, Bahia!');
   });
 
-  it('não há fallback entre locales', () => {
-    expect(selectCopy({ ...base, locale: 'es-VE' }, library)).toBeNull();
+  it('não há fallback entre idiomas nem entre esportes (#2219: só do país para o idioma)', () => {
+    expect(selectCopy({ ...base, locale: 'fr-CA' }, library)).toBeNull();
+    expect(selectCopy({ ...base, locale: 'pt-PT' }, library)).toBeNull();
     expect(selectCopy({ ...base, sport: 'basketball' }, library)).toBeNull();
   });
 
@@ -199,8 +202,8 @@ describe('selectCopy — copy_permission (critério de aceite da #43)', () => {
     expect(new Set(['1', '2', '3', '4', '5', '6', '7', '8'].map(pick)).size).toBeGreaterThan(1);
   });
 
-  it('cada um dos 8 mercados cobre todas as intenções para quem declarou o time', () => {
-    for (const locale of COPY_LOCALES)
+  it('os 8 mercados, as bases en/es e quem cai nelas cobrem todas as intenções para quem declarou o time', () => {
+    for (const locale of [...COPY_LIBRARY_LOCALES, 'es-PY', 'en-US'])
       for (const intent of COPY_INTENTS) {
         const affinity = intent === 'rivalry' ? ('rival' as const) : ('heart' as const);
         // antecipação e urgência dependem do momento do jogo
@@ -219,6 +222,43 @@ describe('selectCopy — copy_permission (critério de aceite da #43)', () => {
         );
         expect(sel?.intent, `${locale}/${intent}`).toBe(intent);
       }
+  });
+});
+
+describe('reserva de locale (#2219)', () => {
+  it('cai do país para o idioma, nunca para outro idioma', () => {
+    expect(copyLocaleChain('es-PY')).toEqual(['es-PY', 'es']);
+    expect(copyLocaleChain('en-US')).toEqual(['en-US', 'en']);
+    expect(copyLocaleChain('en')).toEqual(['en']);
+    expect(copyLocaleChain('pt-BR')).toEqual(['pt-BR', 'pt']);
+  });
+
+  it('inglês e espanhol sem biblioteca do país recebem copy da base', () => {
+    const en = selectCopy(
+      { ...base, locale: 'en', affinityType: 'heart', affinitySource: 'explicit' },
+      library,
+    );
+    expect(en?.template.key).toMatch(/^en\./);
+    const py = selectCopy(
+      { ...base, locale: 'es-PY', affinityType: 'heart', affinitySource: 'explicit' },
+      library,
+    );
+    expect(py?.template.key).toMatch(/^es\./);
+  });
+
+  it('mercado com biblioteca própria usa a dela, não a base', () => {
+    const ar = selectCopy(
+      { ...base, locale: 'es-AR', affinityType: 'heart', affinitySource: 'explicit' },
+      library,
+    );
+    expect(ar?.template.key).toMatch(/^es-AR\./);
+  });
+
+  it('a base em espanhol é neutra, com tú: sem voseo nem regionalismo do país', () => {
+    const es = library.filter((t) => t.locale === 'es').map((t) => t.template);
+    expect(es.length).toBeGreaterThan(0);
+    for (const text of es)
+      expect(text, text).not.toMatch(/\b(seguilo|dale|hinchar|hinchamos|se viene|vos)\b/i);
   });
 });
 
