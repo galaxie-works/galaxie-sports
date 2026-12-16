@@ -33,6 +33,7 @@ import {
   type StageKind,
 } from '../../model.js';
 import { mergeKnown } from '../football/normalize.js';
+import { normalizeNbaGameBoxScore } from './box-score.js';
 import { parseRound } from '../football/round.js';
 import {
   mapSportStatus,
@@ -1897,7 +1898,7 @@ export const NORMALIZABLE_SPORT_ENDPOINTS: Readonly<Record<ApiSportsOtherSport, 
   rugby: GAME_SPORTS,
   volleyball: GAME_SPORTS,
   'american-football': GAME_SPORTS,
-  nba: ['/games', '/standings', '/teams', '/players'],
+  nba: ['/games', '/standings', '/teams', '/players', '/players/statistics'],
   'formula-1': [
     '/races',
     '/rankings/races',
@@ -1917,6 +1918,8 @@ export const SPORT_SUPPLEMENT_ENDPOINTS: ReadonlySet<string> = new Set([
   '/rankings/startinggrid',
   '/fights/results',
   '/games/quarters',
+  // NBA: box score do jogo (`players/statistics?game=`, #2705)
+  '/players/statistics',
 ]);
 
 /**
@@ -1960,6 +1963,11 @@ export function normalizeSportEnvelope(
       return { batch: normalizeMmaResults(response, observedAt), items };
     case '/games/quarters':
       return { batch: normalizeAflQuarters(response, observedAt), items };
+    case '/players/statistics': {
+      const c = new SportCollector(sport, observedAt);
+      if (sport === 'nba') normalizeNbaGameBoxScore(response, (g) => c.supplement(g), params);
+      return { batch: c.done(), items };
+    }
     default:
       return null;
   }
