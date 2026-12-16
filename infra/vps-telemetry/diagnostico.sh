@@ -326,14 +326,23 @@ except Exception: print("?")' 2>/dev/null)"
 DIAG_DIR="${DIAGNOSTICO_DIR:-/root/diag}" # a variável só serve ao teste (diagnostico.test.sh): o ssh forçado não a repassa
 umask 077
 ARQ="$DIAG_DIR/$(date -u +%Y%m%dT%H%M%SZ).txt"
-if mkdir -p "$DIAG_DIR" 2>/dev/null && chmod 700 "$DIAG_DIR" 2>/dev/null; then
+# Grava num temporário da mesma pasta e só então faz o mv (atômico): com o disco sem espaço ou sem inodes (justo o caso
+# dos alertas de disco), a escrita falha ou trunca, e aí o resumo diz arquivo=nao_gravado em vez de apontar para um
+# arquivo pela metade. A última linha do relatório é um marcador; se ele não estiver lá, a gravação não terminou.
+FIM='== fim do diagnóstico'
+gravado=
+if mkdir -p "$DIAG_DIR" 2>/dev/null && chmod 700 "$DIAG_DIR" 2>/dev/null &&
+  TMP="$(mktemp "$DIAG_DIR/.gravando.XXXXXX" 2>/dev/null)"; then
   # dois diagnósticos no mesmo segundo (alertas diferentes): o segundo ganha o PID no nome
   [ ! -e "$ARQ" ] || ARQ="${ARQ%.txt}-$$.txt"
-  relatorio >"$ARQ" 2>&1 </dev/null
-  chmod 600 "$ARQ"
+  if { relatorio; printf '\n%s\n' "$FIM"; } >"$TMP" 2>&1 </dev/null &&
+    [ -s "$TMP" ] && [ "$(tail -n 1 "$TMP" 2>/dev/null)" = "$FIM" ] &&
+    chmod 600 "$TMP" && mv -f "$TMP" "$ARQ" && [ -s "$ARQ" ]; then
+    gravado=1
+  fi
+  rm -f "$TMP"
   # shellcheck disable=SC2012 # nomes só com dígitos, T, Z e hífen
-  ls -1t "$DIAG_DIR"/*.txt 2>/dev/null | tail -n +31 | xargs -r rm -f --
-else
-  ARQ=nao_gravado
+  [ -z "$gravado" ] || ls -1t "$DIAG_DIR"/*.txt 2>/dev/null | tail -n +31 | xargs -r rm -f --
 fi
+[ -n "$gravado" ] || ARQ=nao_gravado
 resumo "$ARQ"

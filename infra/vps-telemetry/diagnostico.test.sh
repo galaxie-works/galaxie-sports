@@ -61,7 +61,7 @@ arq="$(sed -n 's/^arquivo=//p' <<<"$out")"
 [[ "$arq" =~ ^$T/diag/[0-9]{8}T[0-9]{6}Z(-[0-9]+)?\.txt$ ]] || fail "arquivo fora do padrão: $arq"
 [ -f "$arq" ] || fail "arquivo não gravado: $arq"
 # o relatório completo está no arquivo
-grep -q "versão abcdef12" "$arq" && grep -q "SEGREDO-dump" "$arq" && grep -q "SEGREDO-log" "$arq" || { cat "$arq" >&2; fail "relatório incompleto"; }
+grep -q "== fim do diagnóstico" "$arq" && grep -q "versão abcdef12" "$arq" && grep -q "SEGREDO-dump" "$arq" && grep -q "SEGREDO-log" "$arq" || { cat "$arq" >&2; fail "relatório incompleto"; }
 [ "$(find "$T/diag" -name '*.txt' | wc -l | tr -d ' ')" = 30 ] || fail "retenção: $(ls "$T/diag" | wc -l) arquivos"
 if [ "$(uname -s)" = Linux ]; then
   [ "$(stat -c %a "$arq")" = 600 ] || fail "permissão do arquivo: $(stat -c %a "$arq")"
@@ -83,5 +83,21 @@ touch "$T/arquivo-no-lugar"
 out="$(PATH="$T/bin:$PATH" DIAGNOSTICO_DIR="$T/arquivo-no-lugar/diag" SSH_ORIGINAL_COMMAND='geral' bash "$T/stack/diagnostico.sh")"
 grep -qx 'arquivo=nao_gravado' <<<"$out" || fail "sem pasta: $out"
 grep -q 'SEGREDO' <<<"$out" && fail "sem pasta, o relatório saiu na saída: $out"
+
+# escrita que falha no meio (disco sem espaço, simulado com limite de tamanho de arquivo = 0, só no Linux) e mv que
+# falha: resumo com arquivo=nao_gravado, nenhum arquivo novo nem temporário largado na pasta
+before="$(ls -A "$T/diag" | wc -l)"
+if [ "$(uname -s)" = Linux ]; then
+  out="$(trap '' XFSZ; ulimit -f 0; PATH="$T/bin:$PATH" DIAGNOSTICO_DIR="$T/diag" SSH_ORIGINAL_COMMAND='DiskAlmostFull' \
+    bash "$T/stack/diagnostico.sh")"
+  grep -qx 'arquivo=nao_gravado' <<<"$out" || fail "disco cheio: $out"
+  [ "$(ls -A "$T/diag" | wc -l)" = "$before" ] || fail "disco cheio deixou arquivo: $(ls -A "$T/diag")"
+fi
+mkdir -p "$T/bin-mv"
+printf '#!/bin/sh\nexit 1\n' > "$T/bin-mv/mv"
+chmod +x "$T/bin-mv/mv"
+out="$(PATH="$T/bin-mv:$T/bin:$PATH" DIAGNOSTICO_DIR="$T/diag" SSH_ORIGINAL_COMMAND='geral' bash "$T/stack/diagnostico.sh")"
+grep -qx 'arquivo=nao_gravado' <<<"$out" || fail "mv falhou: $out"
+[ "$(ls -A "$T/diag" | wc -l)" = "$before" ] || fail "mv falho deixou arquivo: $(ls -A "$T/diag")"
 
 echo "ok: diagnostico.sh"
