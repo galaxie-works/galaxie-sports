@@ -202,6 +202,18 @@ for (const locale of LOCALES) {
       expect(errors).toEqual([]);
     });
 
+    test('onde assistir sem pesquisa de direitos para o jogo não oferece aba de país (#2148)', async ({
+      page,
+    }) => {
+      const errors = watchErrors(page);
+      const seed = sports();
+      // o jogo do seed não tem direitos em mercado nenhum: antes saíam as abas de todos os países
+      await page.goto(`/events/${seed.eventId}`);
+      await expect(page.locator('main').getByText(t.scheduled).first()).toBeVisible();
+      await expect(page.locator(`main a[href^="/events/${seed.eventId}?"][href*="country="]`)).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+
     test('a home e a agenda abrem e listam o jogo do seed', async ({ page }) => {
       const errors = watchErrors(page);
       const seed = sports();

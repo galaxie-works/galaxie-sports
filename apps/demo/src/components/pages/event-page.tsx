@@ -68,7 +68,7 @@ import { versusColors } from '@/lib/team-colors';
 import { countryName, eventCompetitionHref, eventParents, participantHref } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { EventChatSlot } from '@/components/chat/event-chat-slot';
-import { groupWhereToWatch, hasGroups } from '@/lib/where-to-watch';
+import { groupWhereToWatch, hasGroups, tabMarkets } from '@/lib/where-to-watch';
 
 /** Título da aba do navegador (e do histórico): o nome da página, não só "Galaxie Sports". */
 export async function eventMetadata(id: string, source: DataSource): Promise<Metadata> {
@@ -358,9 +358,12 @@ function WhereToWatchCard({
   t,
   relatedHref,
   query,
+  markets,
 }: {
   eventId: string;
   wtw: WhereToWatch | null;
+  /** Países com aba (#2148): os que têm pesquisa de direitos para o jogo, mais o aberto. */
+  markets: string[];
   country: string;
   /** Parâmetros atuais da página, mantidos ao trocar o mercado (#2158). */
   query: Record<string, string>;
@@ -384,14 +387,16 @@ function WhereToWatchCard({
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
-        <MarketTabs
-          eventId={eventId}
-          active={country}
-          query={query}
-          // os mercados do onde assistir (`wtw_markets` de config/geo, os que têm pesquisa de direitos), não os países
-          // da navegação: Europa e os países novos do menu não têm aba sem a tabela de direitos deles
-          markets={WTW_MARKET_CODES.map((code) => ({ code, flag: code, name: countryName(t, locale, code) }))}
-        />
+        {markets.length > 0 ? (
+          <MarketTabs
+            eventId={eventId}
+            active={country}
+            query={query}
+            // os mercados do onde assistir (`wtw_markets` de config/geo), e só os que têm pesquisa de direitos para
+            // este jogo (#2148, decisão de 16/12): um nacional brasileiro não oferece a aba da Argentina
+            markets={markets.map((code) => ({ code, flag: code, name: countryName(t, locale, code) }))}
+          />
+        ) : null}
         {groups && hasGroups(groups) ? (
           <WhereToWatchGroups groups={groups} t={tx} listLocale={content} relatedHref={relatedHref} />
         ) : wtw?.to_confirm?.length ? (
@@ -555,6 +560,18 @@ export async function EventContent({ params, searchParams, source }: PageContent
   // mercados atendidos: país fora da lista cai no do idioma (#2147).
   const country = watchMarket(query.country, locale);
 
+  // os mercados com pesquisa de direitos para este jogo (#2148): resposta diferente de `unknown`. Cada leitura fica
+  // no cache da rota, e a do país aberto é a mesma do card
+  const rightsMarkets = async (content: ContentLocale) =>
+    source.showcase
+      ? []
+      : Promise.all(
+          WTW_MARKET_CODES.map((code) =>
+            (code === country ? Promise.resolve(null) : source.getWhereToWatch(id, code, content)).then(
+              (w) => [code, w] as const,
+            ),
+          ),
+        );
   // tags do torcedor, gritos e contexto na voz do país do mandante (um jogo no Chile sai em es-CL), com a
   // interface no idioma escolhido; em pt-BR e en a voz não depende do país, e tudo sai de uma vez (#2145)
   const details = (content: ContentLocale) =>
@@ -562,6 +579,7 @@ export async function EventContent({ params, searchParams, source }: PageContent
       source.getEventContext(id, content),
       source.getH2h(id, content),
       source.getWhereToWatch(id, country, content),
+      rightsMarkets(content),
       source.getLineups(id, content),
       source.getRelated(id, content, country),
       source.getTimeline(id, content),
@@ -593,7 +611,7 @@ export async function EventContent({ params, searchParams, source }: PageContent
       details(voice),
     ]);
   }
-  const [context, h2h, wtw, lineups, related, timeline, stats] = fetched;
+  const [context, h2h, wtw, others, lineups, related, timeline, stats] = fetched;
   // minuto a minuto: a partir do apito (ou quando já há lance registrado); os marcos sem lance (início,
   // intervalo, 2º tempo) são do futebol: nos outros esportes, só com lances do fornecedor
   const showTimeline =
@@ -722,6 +740,10 @@ export async function EventContent({ params, searchParams, source }: PageContent
               <WhereToWatchCard
                 eventId={event.id}
                 wtw={wtw}
+                markets={tabMarkets(
+                  others.map(([code, w]) => [code, code === country ? wtw : w] as const),
+                  country,
+                )}
                 country={country}
                 query={textParams(query)}
                 locale={locale}
