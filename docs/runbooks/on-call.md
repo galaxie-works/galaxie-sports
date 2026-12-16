@@ -30,10 +30,10 @@ Convenções dos comandos: a VPS é `root@<vps>` (endereço no [runbook do deplo
    rápido que achar o bug. O conserto vem depois, com calma.
 5. **Anote a hora (UTC) de cada passo.** Vira a linha do tempo do postmortem.
 
-## Push de diagnóstico (`Galaxie Sports: diagnóstico #<issue>`)
+## Push de diagnóstico (`Galaxie Sports: diagnostico #<issue>`)
 
 Todo alerta que abre ou reabre issue dispara um diagnóstico só leitura da produção. Ele chega como um segundo push, logo
-depois do alerta, com o resumo: uso do disco, alertas disparando, serviços com erro (reiniciando, mortos ou com
+depois do alerta, com o resumo: uso do disco, alertas disparando, serviços com erro (reiniciando ou com
 healthcheck reprovado; parado de propósito não conta), trava do deploy (`livre`/`ocupada`), backup (`ok`/`falha`) e o
 arquivo. `?` é valor que o script não conseguiu ler.
 

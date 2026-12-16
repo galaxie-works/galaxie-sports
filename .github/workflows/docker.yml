@@ -476,7 +476,7 @@ jobs:
             infra/ops/migrate-dev.sh infra/ops/migrate-dev.test.sh infra/ops/image-pins.test.sh infra/ops/sem-ip-publico.test.sh \
             infra/vps-telemetry/ensure-secrets.sh infra/vps-telemetry/ensure-secrets.test.sh \
             infra/healthcheck/selfheal.sh infra/healthcheck/selfheal.test.sh \
-            infra/ops/diagnostico-resumo.sh infra/ops/diagnostico-resumo.test.sh infra/vps-telemetry/diagnostico.test.sh
+            infra/ops/diagnostico-resumo.sh infra/ops/diagnostico-resumo.test.sh infra/vps-telemetry/diagnostico.sh infra/vps-telemetry/diagnostico.test.sh
 
       - name: Diagnóstico de alerta (relatório só no arquivo da VPS, resumo chave=valor filtrado; docker falso, #2227)
         run: bash infra/vps-telemetry/diagnostico.test.sh && bash infra/ops/diagnostico-resumo.test.sh

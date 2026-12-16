@@ -78,10 +78,21 @@ jobs:
           mkdir -p ~/.ssh
           (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/id_diag && printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
           # o comando é ignorado pelo servidor (o authorized_keys força o script); vai só como o pedido. A saída padrão
-          # é só o resumo chave=valor; o stderr (aviso do ssh, que pode trazer o endereço) vai para o lixo
+          # é só o resumo chave=valor. O stderr (aviso do ssh, que pode trazer o endereço) vai para um temporário e só
+          # vira uma categoria fixa no log, nunca o texto. timeout de 240 s: sobra tempo, nos 5 min do job, para o push
+          # e o comentário saírem mesmo com o ssh pendurado
           rc=0
-          ssh -i ~/.ssh/id_diag -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
-            "$VPS" "$ALERTA" > "$RUNNER_TEMP/saida.txt" 2>/dev/null || rc=$?
+          timeout -k 10 240 ssh -i ~/.ssh/id_diag -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "$VPS" "$ALERTA" > "$RUNNER_TEMP/saida.txt" 2> "$RUNNER_TEMP/ssh-erro.txt" || rc=$?
+          if [ "$rc" != 0 ]; then
+            if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then categoria="tempo esgotado (240 s)"
+            elif grep -q 'Permission denied' "$RUNNER_TEMP/ssh-erro.txt"; then categoria="chave recusada"
+            elif grep -q 'Host key verification' "$RUNNER_TEMP/ssh-erro.txt"; then categoria="host key"
+            elif grep -Eq 'timed out|refused|Could not resolve' "$RUNNER_TEMP/ssh-erro.txt"; then categoria="sem conexão"
+            else categoria="erro de ssh (rc=$rc)"; fi
+            echo "::warning::ssh do diagnóstico: $categoria"
+          fi
+          rm -f "$RUNNER_TEMP/ssh-erro.txt"
           rm -f ~/.ssh/id_diag
           # nada da saída vai ao log (o repositório é público, #2227): só as linhas conhecidas passam para o resumo
           if bash infra/ops/diagnostico-resumo.sh filtrar < "$RUNNER_TEMP/saida.txt" > "$RUNNER_TEMP/resumo.txt"; then
@@ -121,10 +132,11 @@ jobs:
           else
             corpo="$(printf 'Alerta: %s\nO diagnóstico não rodou: o SSH não chegou à VPS, o pedido foi recusado ou o arquivo não foi gravado. Veja o log do job.\n%s' "$ALERTA" "$RUN_URL")"
           fi
-          if curl -fsS -m 15 "${auth[@]}" \
-            -H "Title: Galaxie Sports: diagnóstico $alvo" \
+          # título em ASCII, como os do deploy.yml; o corpo vai pelo stdin (@-), então nunca é lido como @arquivo
+          if printf '%s' "$corpo" | curl -fsS -m 15 "${auth[@]}" \
+            -H "Title: Galaxie Sports: diagnostico $alvo" \
             -H 'Tags: mag' -H "Click: $click" \
-            --data-binary "$corpo" "${NTFY_URL%/}" >/dev/null; then
+            --data-binary @- "${NTFY_URL%/}" >/dev/null; then
             echo "enviado=1" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::push do resumo do diagnóstico não saiu"

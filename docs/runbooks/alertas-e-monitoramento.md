@@ -268,13 +268,15 @@ disco, erros dos serviços, linhas do backup e dono e SHA da trava de deploy, um
 | Onde               | O que aparece                                                                                       |
 | ------------------ | --------------------------------------------------------------------------------------------------- |
 | VPS, `/root/diag/` | O relatório completo, em `<AAAAMMDDTHHMMSSZ>.txt` (UTC). Pasta `700`, arquivo `600`: só o root lê    |
-| Push (ntfy)        | Título `Galaxie Sports: diagnóstico #<issue>` (ou `manual`) e o resumo em linhas legíveis           |
+| Push (ntfy)        | Título `Galaxie Sports: diagnostico #<issue>` (ou `manual`; ASCII, como o do deploy) e o resumo em linhas legíveis           |
 | Issue (pública)    | Só o ponteiro: `Diagnóstico gravado na VPS em /root/diag/<ts>.txt (leitura só por SSH). Resumo enviado por push.` |
-| Log do job         | Só se o arquivo foi gravado e o código de saída do ssh; nem o resumo                                |
+| Log do job         | Só se o arquivo foi gravado e, se o ssh falhou, uma categoria fixa (chave recusada, host key, sem conexão, tempo esgotado); nunca o texto do erro nem o resumo |
 
-- **Retenção:** o próprio `diagnostico.sh` cria a pasta na primeira execução e guarda os **30** arquivos mais recentes;
-  o mais velho sai a cada diagnóstico novo. A pasta antiga `diagnosticos/` na pasta da stack (o formato anterior) não
-  é mais escrita e pode ser apagada à mão.
+- **Retenção:** o próprio `diagnostico.sh` cria a pasta na primeira execução e guarda os **30** diagnósticos mais
+  recentes (só os `<data>.txt`; outro arquivo na pasta fica); o mais velho sai a cada diagnóstico novo. Dois
+  diagnósticos no mesmo segundo não se sobrescrevem: o segundo ganha o PID no nome. A gravação é atômica (temporário
+  e link): disco cheio ou escrita truncada dão `arquivo=nao_gravado`, nunca um arquivo pela metade. A pasta antiga
+  `diagnosticos/` na pasta da stack (o formato anterior) não é mais escrita e pode ser apagada à mão.
 - **O resumo** é o único texto que o script imprime: linhas `chave=valor` estáveis, que o workflow ainda passa pelo
   filtro `infra/ops/diagnostico-resumo.sh` (chave fora da lista ou valor fora do formato não passa). Valor que o script
   não conseguiu ler sai como `?`.
@@ -283,7 +285,7 @@ disco, erros dos serviços, linhas do backup e dono e SHA da trava de deploy, um
   | ------------------------- | ------------------------------------------------------------------------------------- |
   | `disco_pct`               | uso do disco `/`, em %                                                                |
   | `alertas_ativos`          | alertas disparando no Prometheus                                                      |
-  | `servicos_com_erro`       | serviços reiniciando, mortos ou com healthcheck reprovado (parado de propósito não conta) |
+  | `servicos_com_erro`       | serviços reiniciando ou com healthcheck reprovado; `?` se algum dos três projetos não respondeu (parado de propósito não conta) |
   | `servicos_com_erro_nomes` | os nomes deles, separados por vírgula (vazio se nenhum)                               |
   | `trava_deploy`            | `livre` ou `ocupada` (sem dono nem SHA)                                               |
   | `backup`                  | `ok` (pg-backup ou dump do NAS com sucesso em 26 h, a conta do `BackupStale`) ou `falha` |
