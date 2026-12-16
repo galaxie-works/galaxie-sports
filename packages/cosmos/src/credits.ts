@@ -24,7 +24,7 @@ export interface CreditsInput {
   costUsd: number | null;
   /** Multiplicador da carteira do tenant (padrão 1). */
   multiplier: number;
-  /** US$ de custo que valem 1 crédito (COSMOS_CREDIT_USD); null = não configurado (cobra o mínimo). */
+  /** US$ de custo que valem 1 crédito (COSMOS_CREDIT_USD, ou COSMOS_CREDIT_BRL ÷ COSMOS_USD_BRL); null = não configurado (cobra o mínimo). */
   creditUsd: number | null;
   /** Mínimo da função (cosmos.function_def.min_credits). */
   minCredits: number;
