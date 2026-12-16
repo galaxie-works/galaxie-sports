@@ -218,13 +218,28 @@ describe('runJob', () => {
     const items = () => teams(1);
     for (let i = 0; i < 4; i++) {
       vi.spyOn(h.deps.client, 'get').mockRejectedValueOnce(
-        new ApiSportsError(i % 2 ? 'http_error' : 'timeout', 'passageiro', 'h'.repeat(64)),
+        i % 2
+          ? new ApiSportsError('http_error', 'HTTP 503', 'h'.repeat(64), 503)
+          : new ApiSportsError('timeout', 'passageiro', 'h'.repeat(64)),
       );
       const r = await runJob(spec(items), h.deps);
       expect(r.totals.failed).toBe(1);
     }
     expect(h.cursors.rows.size).toBe(0);
     expect((await planJob(spec(items), h.deps)).totals).toMatchObject({ failed: 0, network: 1 });
+  });
+
+  it('http_error com resposta 200 ou 4xx (erro do pedido) conta tentativa', async () => {
+    const h = harness();
+    await h.dayWithoutLive();
+    vi.spyOn(h.deps.client, 'get').mockRejectedValueOnce(
+      new ApiSportsError('http_error', { season: 'inválida' }, 'h'.repeat(64), 200),
+    );
+    await runJob(
+      spec(() => teams(1)),
+      h.deps,
+    );
+    expect(h.cursors.rows.size).toBe(1);
   });
 
   it('fases seguintes não são montadas depois que a cota acaba', async () => {

@@ -292,7 +292,7 @@ export class ApiSportsClient {
       if (rules.learnFromPlanError(message)) this.options.onPlanChange?.(rules, req.sport);
     }
     if (outcome !== 'ok' || !envelope) {
-      throw new ApiSportsError(outcome, envelope?.errors ?? text.slice(0, 500), hash);
+      throw new ApiSportsError(outcome, envelope?.errors ?? text.slice(0, 500), hash, response.status);
     }
 
     return { envelope, source: 'network', requestHash: hash, fetchedAt, quotaRemaining };
