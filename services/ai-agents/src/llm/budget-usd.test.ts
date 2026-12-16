@@ -599,6 +599,23 @@ describe('o teto em US$ segura', () => {
     expect(String(error.mock.calls[0]![0])).toMatch(/falha ao gravar o uso no ledger.*conexão perdida/);
   });
 
+  it('chamada que falhou e ledger fora: relança o erro do LLM, não o do banco (#2075)', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const store = new MemoryTokenBudgetStore();
+    store.record = async () => {
+      throw new Error('conexão perdida');
+    };
+    const budget = new TokenBudget(store, { dailyLimit: null }, () => NOW);
+    const failing = {
+      generateJson: async () => {
+        throw new LlmError('provedor fora do ar', 'provider', true);
+      },
+    } as unknown as FakeLlmClient;
+    const client = new BudgetedLlmClient(failing, budget);
+    await expect(client.generateJson(req())).rejects.toThrow('provedor fora do ar');
+    expect(String(error.mock.calls[0]![0])).toMatch(/chamada que falhou.*conexão perdida/);
+  });
+
   it('teto por agente não depende da versão do prompt (`channels@v2` cai no teto de `channels`)', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const budget = new TokenBudget(

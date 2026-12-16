@@ -68,6 +68,8 @@ export interface TeamEntry {
   stadium?: StadiumEntry;
   rivals?: TeamRivalEntry[];
   identity?: string[];
+  /** Achados do validador do agente nas frases da identidade (`identity[2]`), para o painel (#2068); não vão à API. */
+  findings?: EditorialFinding[];
   copy_hints?: Record<string, { cheer?: string[]; nicknames?: string[] }>;
   world_cup_titles?: number;
   sources: string[];

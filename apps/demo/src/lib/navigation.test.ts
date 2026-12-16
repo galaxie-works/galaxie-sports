@@ -9,6 +9,7 @@ import {
   countryHref,
   countryName,
   eventCompetitionHref,
+  eventDay,
   idFromSlug,
   participantHref,
   sportParent,
@@ -30,6 +31,17 @@ describe('links de navegação', () => {
     });
     expect(href).toBe('/competitions/brasileirao-serie-a?tab=matches&date=2026-10-23&round=Rodada+32');
     expect(eventCompetitionHref({ competition: null, stage: null, starts_at: '2026-10-23' })).toBeNull();
+  });
+
+  it('o dia do jogo sai no fuso de quem vê, não no UTC (#2159)', () => {
+    // 22h em São Paulo do dia 23 = 01h UTC do dia 24
+    const late = '2026-10-24T01:00:00Z';
+    expect(eventDay(late)).toBe('2026-10-24');
+    expect(eventDay(late, 'America/Sao_Paulo')).toBe('2026-10-23');
+    expect(eventDay(late, 'Europe/Lisbon')).toBe('2026-10-24');
+    expect(
+      eventCompetitionHref({ competition: { slug: 'c' }, stage: null, starts_at: late }, 'America/Sao_Paulo'),
+    ).toBe('/competitions/c?tab=matches&date=2026-10-23');
   });
 
   it('esporte pai é a família do menu, com o rótulo dela', () => {

@@ -50,7 +50,7 @@ Convenções dos comandos: a VPS é `root@<vps>` (endereço no [runbook do deplo
   ```
 
   - Contêiner reiniciando em laço: os logs dizem o porquê (banco, variável faltando). Se começou com um deploy,
-    volte a versão: `gh workflow run deploy.yml -f sha=<sha anterior> -f force=1` (o SHA anterior está na release
+    volte a versão: `gh workflow run deploy.yml -f sha=<sha anterior> -f force=1 -f chave="$(cat <arquivo da chave>)"` (o SHA anterior está na release
     anterior).
   - Contêiner `healthy` e `curl` de fora com `200`: o problema é entre o Prometheus e a API (rede da stack,
     `METRICS_TOKEN`). O cliente não está sentindo; siga sem pressa.
@@ -123,8 +123,10 @@ A queima do SLO `ao-vivo` não manda push: ela chega no resumo diário e diz se 
   ssh root@<vps> 'df -h && docker system df'
   ```
 
-  Não rode `docker system prune` nem apague volume: os dumps e o banco estão lá. Imagens antigas saem com
-  `docker image prune` (só imagens sem contêiner); dumps antigos, pela rotação do serviço `backup`.
+  Não rode `docker system prune` nem apague volume: os dumps e o banco estão lá. Imagens antigas dos serviços saem com o
+  [`prune-images.sh`](../../infra/vps-telemetry/prune-images.sh) (fica a no ar e a anterior de cada um); as de terceiros,
+  à mão, com `docker image rm`, só as sem contêiner; dumps antigos, pela rotação do serviço `backup`. O roteiro
+  completo, com o que pode sair e em que ordem: [disco-da-vps.md](disco-da-vps.md).
 
 ### `deploy`: deploy falhou, foi cancelado ou travou
 

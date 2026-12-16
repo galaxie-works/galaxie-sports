@@ -5,13 +5,20 @@ import {
   DEFAULT_THEMES,
   albumTotals,
   buildAlbum,
+  buildCollectionAlbum,
   textsFor,
   type GsAchievementCatalogEntry,
   type GsFanCard,
+  type GsFanCollection,
 } from './core/model.js';
 import { GalaxieWidgetProvider } from './core/react.js';
 import { createPreviewFetch } from './fixtures.js';
-import { PREVIEW_FAN_TOKEN } from './fixtures-game.js';
+import {
+  PREVIEW_ACHIEVEMENT_CATALOG,
+  PREVIEW_FAN_CARDS,
+  PREVIEW_FAN_COLLECTIONS,
+  PREVIEW_FAN_TOKEN,
+} from './fixtures-game.js';
 import { CardAlbum } from './widgets/card-album.js';
 
 afterEach(cleanup);
@@ -99,6 +106,65 @@ function renderAlbum(props: Parameters<typeof CardAlbum>[0] = {}, fetch = create
   );
 }
 
+describe('álbum por Coleção (#922)', () => {
+  const keys = (cards: { cardKey: string }[]) => cards.map((c) => c.cardKey);
+
+  it('cada Coleção com as suas Cartas; as de fora vão por família, sem repetir', () => {
+    const { collections, loose } = buildCollectionAlbum(
+      PREVIEW_FAN_COLLECTIONS,
+      PREVIEW_ACHIEVEMENT_CATALOG,
+      PREVIEW_FAN_CARDS,
+    );
+    expect(collections.map((g) => g.collection.collection_id)).toEqual([
+      'preview.loyal',
+      'preview.last_minute',
+      'preview.oracle',
+    ]);
+    expect(keys(collections[0]!.cards)).toEqual([1, 2, 3, 4, 5].map((n) => `loyalty.watched.${n}`));
+    // a Carta de Conquista desligada vira silhueta
+    expect(keys(collections[2]!.cards)).toEqual(['predictions.correct.1', 'predictions.correct.2']);
+    expect(collections[2]!.unavailable).toBe(1);
+    const looseKeys = loose.flatMap((g) => keys(g.cards));
+    expect(looseKeys).toContain('predictions.correct.3');
+    expect(looseKeys).not.toContain('loyalty.watched.1');
+    expect(looseKeys).not.toContain('predictions.correct.1');
+  });
+
+  it('o filtro vale dentro da Coleção; a silhueta não entra em "tenho"', () => {
+    const owned = buildCollectionAlbum(
+      PREVIEW_FAN_COLLECTIONS,
+      PREVIEW_ACHIEVEMENT_CATALOG,
+      PREVIEW_FAN_CARDS,
+      {
+        show: 'owned',
+      },
+    );
+    expect(owned.collections.map((g) => [g.collection.collection_id, keys(g.cards), g.unavailable])).toEqual([
+      ['preview.loyal', ['loyalty.watched.1', 'loyalty.watched.2', 'loyalty.watched.3'], 0],
+      ['preview.last_minute', ['football.moments.stoppage_time_goal.1'], 0],
+    ]);
+    const missing = buildCollectionAlbum(
+      PREVIEW_FAN_COLLECTIONS,
+      PREVIEW_ACHIEVEMENT_CATALOG,
+      PREVIEW_FAN_CARDS,
+      { show: 'missing' },
+    );
+    expect(missing.collections.map((g) => g.collection.collection_id)).toEqual([
+      'preview.loyal',
+      'preview.oracle',
+    ]);
+    expect(missing.collections[1]!.unavailable).toBe(1);
+  });
+
+  it('Carta que o torcedor tem de Conquista desligada não vira silhueta', () => {
+    const col: GsFanCollection = {
+      ...PREVIEW_FAN_COLLECTIONS[2]!,
+      cards: [{ card_key: 'x.off.1', rarity: 'common', owned: true, available: false }],
+    };
+    expect(buildCollectionAlbum([col], [], []).collections).toEqual([]);
+  });
+});
+
 describe('<CardAlbum>', () => {
   it('sem torcedor, pede para entrar', async () => {
     render(
@@ -181,5 +247,32 @@ describe('<CardAlbum>', () => {
     const detail = await screen.findByRole('region', { name: 'Fiel' });
     expect(detail.querySelector('img.gs-album-detail-art')).toBeTruthy();
     expect(detail.querySelector('.gs-album-detail-card[data-frame="rare"] svg.gs-card-frame')).toBeTruthy();
+  });
+
+  it('agrupa por Coleção, com o progresso e o cosmético que destrava (#922)', async () => {
+    renderAlbum();
+    const loyal = await screen.findByRole('region', { name: 'Fiel de carteirinha' });
+    expect(loyal.textContent).toContain('3 de 5');
+    expect(loyal.textContent).toContain(`Ao completar: ${T.cosmeticKinds.frame} Arquibancada`);
+    const done = screen.getByRole('region', { name: 'No último minuto' });
+    expect(done.textContent).toContain(`Destravou: ${T.cosmeticKinds.title} Coração forte`);
+    const oracle = screen.getByRole('region', { name: 'Vidente' });
+    expect(oracle.textContent).toContain(T.paused);
+    expect(screen.getAllByRole('img', { name: T.unavailable })).toHaveLength(1);
+    // as Cartas fora de Coleção ficam juntas no fim
+    const others = screen.getByRole('region', { name: T.otherCards });
+    expect(others.textContent).toContain('Palpiteiro');
+  });
+
+  it('sem Coleções (API antiga ou falha), o álbum segue por família', async () => {
+    const preview = createPreviewFetch();
+    const noCollections: typeof preview = async (input, init) =>
+      String(input).includes('/v1/fans/me/collections')
+        ? new Response('{}', { status: 404 })
+        : preview(input, init);
+    renderAlbum({}, noCollections);
+    await screen.findByText('4 de 16 Cartas');
+    expect(screen.queryByRole('region', { name: 'Fiel de carteirinha' })).toBeNull();
+    expect(screen.getByRole('region', { name: A.families.loyalty })).toBeTruthy();
   });
 });
