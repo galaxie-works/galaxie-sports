@@ -124,6 +124,19 @@ export async function latestSuccessfulResponses(
     order by fetched_at asc, id asc`);
 }
 
+/**
+ * Próximo cursor da normalização: antes da primeira resposta que falhou (será tentada de novo) e nunca além da última
+ * assentada (#2031), mesmo com erro numa resposta recente. `null` = não anda.
+ */
+export function nextNormalizeCursor(
+  afterId: number,
+  lastSettled: number | null,
+  blockingIds: readonly number[],
+): number | null {
+  if (!blockingIds.length) return lastSettled;
+  return Math.min(Math.min(...blockingIds) - 1, lastSettled ?? afterId);
+}
+
 /** Margem para uma transação de gravação no raw terminar antes de o cursor passar dos ids dela (#2031). */
 export const CURSOR_SETTLE_MS = 2 * 60_000;
 
@@ -506,7 +519,11 @@ async function runNormalizeJob(
     // com erro, o cursor para antes da primeira resposta que falhou (será tentada de novo; o upsert é idempotente);
     // a que já falhou NORMALIZE_POISON_ATTEMPTS vezes não segura mais o cursor
     const blocking = errors.filter((e) => !poisoned.has(e.id));
-    const next = blocking.length ? Math.min(...blocking.map((e) => e.id)) - 1 : result.lastRawId;
+    const next = nextNormalizeCursor(
+      afterId,
+      result.lastRawId,
+      blocking.map((e) => e.id),
+    );
     if (afterRun) await afterRun(result);
     // com filtro de endpoints o cursor não anda: pularia respostas dos outros endpoints
     if (next != null && !options.endpoints)
