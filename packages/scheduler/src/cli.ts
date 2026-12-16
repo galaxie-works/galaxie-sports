@@ -170,7 +170,11 @@ export async function runScheduler(options: SchedulerCliOptions): Promise<void> 
   if (manual !== undefined) {
     const result = await service.execute(manual, 'manual');
     if (result.status === 'skipped')
-      console.error(`"${manual}" já está rodando em outro processo; nada feito.`);
+      console.error(
+        result.skipReason === 'lock_error'
+          ? `"${manual}": não deu para obter a trava no banco; nada feito.`
+          : `"${manual}" já está rodando em outro processo; nada feito.`,
+      );
     if (db) await closeDb(db);
     process.exit(runExitCode(result.status));
   }

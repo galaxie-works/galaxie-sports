@@ -21,8 +21,9 @@ permissions:
   contents: read
 
 concurrency:
+  # o mesmo grupo do deploy, em fila (#2235): o backup espera a vez e não é trocado pelo deploy automático seguinte
   group: deploy-producao
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   backup:

@@ -488,6 +488,35 @@ tests:
         alertname: RestoreDrillStale
         exp_alerts: []
 
+  - name: disco acima de 80% por 30 minutos avisa antes do crítico
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{job="node",instance="node-exporter:9100",device="/dev/sda1",fstype="ext4",mountpoint="/data/promdata"}'
+        values: '1000x60'
+      - series: 'node_filesystem_avail_bytes{job="node",instance="node-exporter:9100",device="/dev/sda1",fstype="ext4",mountpoint="/data/promdata"}'
+        values: '200x5 180x55'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DiskFilling
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: DiskFilling
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              sinal: backup-disco
+              job: node
+              instance: node-exporter:9100
+              device: /dev/sda1
+              fstype: ext4
+              mountpoint: /data/promdata
+            exp_annotations:
+              summary: 'Disco /dev/sda1 com 82% ocupado'
+              description: 'Acima de 80%. Libere espaço antes dos 85% (crítico): dumps antigos em /backups, imagens paradas (docker system df, sem prune).'
+      - eval_time: 40m
+        alertname: DiskAlmostFull
+        exp_alerts: []
+
   - name: disco acima de 85% por 15 minutos
     interval: 1m
     input_series:

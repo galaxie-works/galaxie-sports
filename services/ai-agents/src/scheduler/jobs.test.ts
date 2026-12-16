@@ -22,8 +22,14 @@ describe('agenda dos agentes de IA', () => {
       'review-suggestions',
       'lineups-revisit',
       'lineups-pages',
+      'curator-run',
       'channel-lists',
     ]);
+  });
+
+  it('curador semântico uma vez por semana, abrindo o PR pela API (#59)', () => {
+    const job = scheduleFromEnv({}).find((j) => j.name === 'curator-run')!;
+    expect(job).toMatchObject({ cron: '0 6 * * 1', script: 'dist/cli/curator-run.js', args: ['--pr-api'] });
   });
 
   it('revisita a grade de canais e ofertas uma vez por semana, com teto de pesquisas por execução', () => {

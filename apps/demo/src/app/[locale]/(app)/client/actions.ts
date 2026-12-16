@@ -5,7 +5,7 @@
  * tenant nunca vem do navegador, e toda escrita leva o tenant da sessão (um cliente não toca em widget ou
  * chave de outro tenant, nem com um id conhecido).
  */
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 import { cookies } from 'next/headers';
 import { isSupportedLocale } from '@galaxie/contracts';
 
@@ -80,7 +80,7 @@ async function tenantOrError(action: 'keys.manage' | 'builder.manage') {
   return { ctx, tenant: ctx.tenant } as const;
 }
 
-const revalidateClient = () => revalidatePath('/client', 'layout');
+const revalidateClient = () => revalidateRoute('/client', 'layout');
 
 /**
  * Qual tenant acompanhar: a equipe, qualquer um; o cliente, entre os em que tem cargo (cookie conferido a cada

@@ -10,7 +10,7 @@ import {
   EventOverrideError,
   revokeEventOverride,
 } from '@galaxie/core-writer/event-overrides';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import {
@@ -65,7 +65,7 @@ export async function createCorrection(input: {
     console.error('[ajustes] falha ao gravar a correção do jogo', err);
     return { ok: false, error: t.generic };
   }
-  revalidatePath('/settings/corrections');
+  revalidateRoute('/settings/corrections');
   return { ok: true };
 }
 
@@ -95,6 +95,6 @@ export async function revokeCorrection(input: {
     console.error('[ajustes] falha ao desfazer a correção do jogo', err);
     return { ok: false, error: t.generic };
   }
-  revalidatePath('/settings/corrections');
+  revalidateRoute('/settings/corrections');
   return { ok: true };
 }

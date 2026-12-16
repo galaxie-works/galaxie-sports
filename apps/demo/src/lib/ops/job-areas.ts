@@ -34,6 +34,7 @@ const AREA_OF: Readonly<Record<string, JobArea>> = {
   'review-suggestions': 'ai',
   'channel-lists': 'ai',
   'lineups-revisit': 'ai',
+  'curator-run': 'ai',
   // conteúdo: páginas, escudos e a Cosmos
   'lineups-pages': 'content',
   'assets-mirror': 'content',

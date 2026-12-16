@@ -253,16 +253,21 @@ export async function runSportCatalogJob(
       }
     }
 
+    const deferred = calls.filter((c) => c.source === 'deferred').length;
+    const failed = calls.filter((c) => c.source === 'error').length;
     await db
       .update(jobRun)
       .set({
-        status: 'ok',
+        // chamada adiada pela cota ou com erro do fornecedor: o catálogo ficou incompleto, e o painel e os alertas
+        // precisam enxergar isso (antes saía ok com o que faltou só em stats.deferred)
+        status: deferred > 0 || failed > 0 ? 'partial' : 'ok',
         finishedAt: new Date(),
         callsSpent: spent(),
         stats: {
           ...stats,
           catalog: summarizeSport(check),
-          deferred: calls.filter((c) => c.source === 'deferred').length,
+          deferred,
+          failed,
         },
       })
       .where(eq(jobRun.id, run!.id));
