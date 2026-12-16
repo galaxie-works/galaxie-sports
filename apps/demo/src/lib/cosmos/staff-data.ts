@@ -20,6 +20,7 @@ import {
   type LedgerEntry,
   type WalletOverviewRow,
   type WalletView,
+  readCosmosSettings,
 } from '@galaxie/cosmos';
 import { readRuntimeOverrides } from '@galaxie/db/runtime-settings';
 import { resolveSetting, settingDef } from '@galaxie/runtime-config';
@@ -49,13 +50,8 @@ export async function readUsdBrl(): Promise<number | null> {
  * a tela das carteiras avisa a equipe. O número fica só no banco (tabela comercial interna), nunca no código.
  */
 export async function creditUsdConfigured(): Promise<boolean> {
-  const overrides = await readRuntimeOverrides(builderDb());
-  const value = resolveSetting(settingDef('COSMOS_CREDIT_USD')!, {
-    overrides,
-    env: (k) => process.env[k],
-  }).value;
-  const n = value === null ? NaN : Number(value);
-  return Number.isFinite(n) && n > 0;
+  // a mesma leitura da cobrança (env validado e normalizado como o painel grava): o aviso nunca discorda dela
+  return (await readCosmosSettings(builderDb())).creditUsd !== null;
 }
 
 export interface StaffWalletRow extends WalletOverviewRow {
