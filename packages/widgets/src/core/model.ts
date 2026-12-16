@@ -2237,7 +2237,7 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-profile-row:last-child{border-bottom:0}
 .gs-profile-opts{display:flex;flex-wrap:wrap;gap:6px}
 .gs-profile-opts button[aria-checked=true]{border-color:var(--gs-primary);color:var(--gs-primary)}
-.gs-profile-opts button:disabled{opacity:.5;cursor:not-allowed}
+.gs-profile-opts button:disabled,.gs-profile-opts button[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
 .gs-ach-family{margin:calc(var(--gs-gap)*.6) 0 6px;font-size:.78em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--gs-muted-foreground)}
 .gs-ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0;padding:0;list-style:none}
 .gs-ach-item{appearance:none;display:flex;flex-direction:column;gap:6px;width:100%;min-height:100%;padding:10px;border:1px solid var(--gs-border);border-radius:calc(var(--gs-radius)*.75);background:var(--gs-surface);color:var(--gs-foreground);font:inherit;text-align:left;cursor:pointer;transition:border-color .2s cubic-bezier(.22,1,.36,1)}

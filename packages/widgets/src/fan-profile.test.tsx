@@ -83,7 +83,9 @@ describe('<AchievementShelf> aba Perfil (#922)', () => {
     const frames = await screen.findByRole('radiogroup', { name: K.frame });
     expect(within(frames).getByRole('radio', { name: 'Prata' }).getAttribute('aria-checked')).toBe('true');
     const locked = within(frames).getByRole('radio', { name: 'Arquibancada' });
-    expect((locked as HTMLButtonElement).disabled).toBe(true);
+    expect(locked.getAttribute('aria-disabled')).toBe('true');
+    expect((locked as HTMLButtonElement).disabled).toBe(false); // focável: a dica chega ao teclado
+    fireEvent.click(locked);
     expect(locked.getAttribute('title')).toBe('Destrava ao completar a Coleção Fiel de carteirinha');
 
     const titles = screen.getByRole('radiogroup', { name: K.title });

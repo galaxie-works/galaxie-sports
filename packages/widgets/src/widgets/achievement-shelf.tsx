@@ -503,7 +503,7 @@ type Equipped = Record<GsCosmeticKind, string | null>;
  * Equipar e arrumar não publicam nada novo, então 13 a 17 anos também mexem (D1 do #904).
  */
 function FanProfilePanel({ sport }: { sport: string | undefined }) {
-  const { texts } = useGalaxieWidget();
+  const { texts, locale } = useGalaxieWidget();
   const T = texts.achievements.profile;
   const cosmetics = useFanJson<{ equipped: Equipped; cosmetics: GsFanCosmetic[] }>('/v1/fans/me/cosmetics');
   const showcase = useFanJson<GsShowcase>('/v1/fans/me/showcase');
@@ -545,6 +545,7 @@ function FanProfilePanel({ sport }: { sport: string | undefined }) {
             mine.data?.achievements ?? [],
             collections.data?.collections ?? [],
             taken,
+            locale,
           )
         }
         onNotice={setNotice}
@@ -643,8 +644,12 @@ function Cosmetics({
                       aria-checked={equipped[kind] === c.id}
                       aria-description={c.owned ? (c.animated ? T.animated : undefined) : howTo(c)}
                       title={c.owned ? undefined : howTo(c)}
-                      disabled={busy || !c.owned}
-                      onClick={() => void equip(kind, c.id)}
+                      // travado fica focável (aria-disabled), para o teclado e o leitor de tela chegarem ao "como destravar"
+                      aria-disabled={c.owned ? undefined : true}
+                      disabled={busy}
+                      onClick={() => {
+                        if (c.owned) void equip(kind, c.id);
+                      }}
                     >
                       {name}
                     </button>
