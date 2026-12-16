@@ -130,9 +130,6 @@ export default defineMessages(
         },
       },
     },
-    multisportPage: {
-      description: 'Quadro de medalhas, agenda e atletas por país.',
-    },
   },
   {
     en: {
@@ -265,9 +262,6 @@ export default defineMessages(
           },
         },
       },
-      multisportPage: {
-        description: 'Medal table, schedule and athletes by country.',
-      },
     },
     'es-AR': {
       sports: {
@@ -398,9 +392,6 @@ export default defineMessages(
             other: '{count} partidos en los próximos 7 días',
           },
         },
-      },
-      multisportPage: {
-        description: 'Medallero, agenda y atletas por país.',
       },
     },
   },
