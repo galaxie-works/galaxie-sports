@@ -122,7 +122,7 @@ describe('runChannelLists', () => {
     expect(flaky.calls.map((c) => c.purpose)).toEqual([`channels@v1:${id}:MX:0`, `channels@v1:${id}:CO:1`]);
     const row = (await getChannelList(db, id))!;
     expect(row.aiStatus).toBe('failed');
-    expect(row.aiNote).toMatch(/^IA indisponível: provedor fora do ar/);
+    expect(row.aiNote).toMatch(/^AI unavailable: provedor fora do ar/);
     // a decisão do lote que respondeu ficou gravada; o outro direito segue com o casamento por código
     const byKey = new Map(row.proposed.map((m) => [rightKey(m), m]));
     expect(byKey.get('MX:paramount_plus')).toMatchObject({ origin: 'ai' });

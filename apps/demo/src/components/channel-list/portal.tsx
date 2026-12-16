@@ -332,6 +332,12 @@ function KindBadge({ kind }: { kind: MatchKind }) {
   );
 }
 
+/** Nota traduzida pelo código (#2042); sem código conhecido (texto livre da IA, gravações antigas), o texto gravado. */
+function noteText(r: RightView, notes: Record<string, string>): string {
+  const template = r.noteCode ? notes[r.noteCode] : undefined;
+  return template ? fill(template, r.noteParams ?? {}) : (r.note ?? '');
+}
+
 function CountryTable({ rights, view }: { rights: RightView[]; view: ChannelListView }) {
   const { t, locale } = useI18n();
   const T = t.channels.table;
@@ -377,7 +383,9 @@ function CountryTable({ rights, view }: { rights: RightView[]; view: ChannelList
                         </Badge>
                       ))}
                     </div>
-                    {r.note ? <span className="text-muted-foreground text-xs">{r.note}</span> : null}
+                    {r.note ? (
+                      <span className="text-muted-foreground text-xs">{noteText(r, t.channels.notes)}</span>
+                    ) : null}
                   </div>
                 </TableCell>
                 <TableCell className="text-right align-top">

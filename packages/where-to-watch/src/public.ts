@@ -33,14 +33,15 @@ export const UNKNOWN_MESSAGES: Record<string, string> = {
   en: "We don't have the broadcast details yet.",
 };
 
+/** Locale fora da lista: a família (es, pt); sem família conhecida, inglês (#2042), nunca português. */
 export function unknownMessage(locale: string): string {
   return (
     UNKNOWN_MESSAGES[locale] ??
     (locale.startsWith('es')
       ? UNKNOWN_MESSAGES['es-AR']!
-      : locale.startsWith('en')
-        ? UNKNOWN_MESSAGES.en!
-        : UNKNOWN_MESSAGES['pt-BR']!)
+      : locale.startsWith('pt')
+        ? UNKNOWN_MESSAGES['pt-BR']!
+        : UNKNOWN_MESSAGES.en!)
   );
 }
 

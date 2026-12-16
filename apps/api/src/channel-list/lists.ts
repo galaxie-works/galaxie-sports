@@ -69,6 +69,7 @@ const matchDto = (m: StoredChannelMatch, channels: StoredClientChannel[]): Chann
   ),
   origin: m.origin,
   note: m.note,
+  note_code: (m.noteCode as ChannelListMatch['note_code'] | undefined) ?? null,
 });
 
 export function channelListDto(row: TenantChannelList, format: (d: Date) => string): ChannelList {
