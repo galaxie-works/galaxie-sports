@@ -57,7 +57,10 @@ export function paletteKinds(context: ScreenContext): readonly WidgetKind[] {
 export type ScreenBindChoice = 'event' | 'competition' | 'home' | 'away' | 'team';
 
 /** Vínculo inicial de um widget novo, conforme o que o tipo aceita e o tipo de Screen. */
-export function defaultBinding(kind: WidgetKind, context: ScreenContext = 'event'): ScreenBinding | undefined {
+export function defaultBinding(
+  kind: WidgetKind,
+  context: ScreenContext = 'event',
+): ScreenBinding | undefined {
   const first = bindingChoices(kind, context)[0];
   // o primeiro vínculo de uma Screen de jogo é o próprio jogo, que é o padrão sem `bind`
   if (!first || (context === 'event' && first === 'event')) return undefined;
@@ -82,6 +85,15 @@ export function newBlockId(prefix = 'b'): string {
     globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 10) ??
     Math.random().toString(36).slice(2, 12);
   return `${prefix}${rand}`;
+}
+
+/** Tipos de Screen que o Builder cria (#2545). */
+export const SCREEN_KINDS = ['event', 'competition', 'team'] as const satisfies readonly ScreenContext[];
+
+/** Tipo de uma Screen pelo rascunho (o rascunho velho, sem o campo, é de jogo). */
+export function screenContextOf(draft: unknown): ScreenContext {
+  const c = (draft as { context?: unknown } | null)?.context;
+  return (SCREEN_KINDS as readonly unknown[]).includes(c) ? (c as ScreenContext) : 'event';
 }
 
 export function emptyScreen(

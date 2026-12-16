@@ -127,3 +127,25 @@ describe('editor de Screens (#2535)', () => {
     expect(checkDraft(dup)).toEqual({ ok: false, code: 'duplicate_id' });
   });
 });
+
+describe('Screens de campeonato e de time (#2545)', () => {
+  it('paleta, vínculo e snippet seguem o tipo da Screen', async () => {
+    const m = await import('./screens');
+    expect(m.paletteKinds('competition')).toContain('competition_fixtures');
+    expect(m.paletteKinds('competition')).toContain('standings');
+    expect(m.paletteKinds('competition')).not.toContain('match_card');
+    expect(m.paletteKinds('team')).toContain('team_card');
+    expect(m.paletteKinds('team')).not.toContain('match_card');
+    expect(m.widgetBlock('standings', 'competition').bind).toEqual({ from: 'competition' });
+    expect(m.widgetBlock('team_card', 'team').bind).toEqual({ from: 'team' });
+    expect(m.widgetBlock('match_card').bind).toBeUndefined();
+    expect(m.bindingChoices('team_card', 'event')).toEqual(['home', 'away']);
+    expect(m.screenSnippet('s1', 'https://x.test', 'competition')).toContain(
+      'competition-id="ID_DO_CAMPEONATO"',
+    );
+    expect(m.screenSnippet('s1', 'https://x.test')).toContain('event-id="ID_DO_JOGO"');
+    expect(m.emptyScreen('pt-BR', 'BR', 'team').context).toBe('team');
+    expect(m.screenContextOf({ context: 'competition' })).toBe('competition');
+    expect(m.screenContextOf({})).toBe('event');
+  });
+});

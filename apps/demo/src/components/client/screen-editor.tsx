@@ -80,14 +80,14 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { NAME_MAX, REGISTRY_BASE_URL, WIDGET_LOCALES, type WidgetLocale } from '@/lib/builder/config';
 import {
   ROOT,
-  SCREEN_PALETTE_KINDS,
+  paletteKinds,
   addTab,
   bindingChoices,
   columnContainer,
@@ -133,6 +133,8 @@ export interface ScreenEditorProps {
   versions: ScreenVersionItem[];
   markets: string[];
   savedWidgets: SavedWidgetChoice[];
+  /** Screens de jogo publicadas da marca, para a de campeonato ou de time abrir os jogos nelas (#2545). */
+  eventScreens: { id: string; name: string; document: unknown }[];
   timeZone: string;
 }
 
@@ -158,7 +160,7 @@ const innermost: CollisionDetection = (args) => {
 const previewFetch = createPreviewFetch();
 
 export function ScreenEditor(props: ScreenEditorProps) {
-  const { id, revision, published, versions, markets, savedWidgets, timeZone } = props;
+  const { id, revision, published, versions, markets, savedWidgets, eventScreens, timeZone } = props;
   const router = useRouter();
   const { t, locale: uiLocale } = useI18n();
   const s = t.screens;
@@ -236,6 +238,18 @@ export function ScreenEditor(props: ScreenEditorProps) {
     });
   }
 
+  const context = draft.context;
+  const palette = paletteKinds(context);
+  const openItems = [
+    { value: '', label: e.openEvents.none },
+    ...eventScreens.map((sc) => ({ value: sc.id, label: sc.name })),
+  ];
+  // Screen de jogo escolhida, na versão publicada, para a prévia abrir o jogo como no portal
+  const eventTarget = useMemo(() => {
+    const doc = eventScreens.find((sc) => sc.id === draft.eventScreenId)?.document;
+    const r = doc ? parseScreen(doc) : null;
+    return r?.ok && r.screen.context === 'event' ? { screen: r.screen, refKinds } : null;
+  }, [eventScreens, draft.eventScreenId, refKinds]);
   const marketItems = markets.map((m) => ({ value: m, label: countryName(t, uiLocale, m) }));
   const localeItems = WIDGET_LOCALES.map((l) => ({ value: l, label: l }));
 
@@ -293,7 +307,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
                   <FrameDescription>{e.paletteHint}</FrameDescription>
                 </FrameHeader>
                 <div className="flex max-h-[28rem] flex-col gap-1 overflow-y-auto pr-1">
-                  {SCREEN_PALETTE_KINDS.map((kind) => {
+                  {palette.map((kind) => {
                     const Icon = KIND_ICONS[kind];
                     return (
                       <PaletteItem
@@ -302,7 +316,7 @@ export function ScreenEditor(props: ScreenEditorProps) {
                         icon={<Icon className="size-4" aria-hidden />}
                         label={kindTexts(kind).name}
                         addLabel={kindTexts(kind).name}
-                        make={() => widgetBlock(kind)}
+                        make={() => widgetBlock(kind, context)}
                         onAdd={add}
                       />
                     );
@@ -391,6 +405,33 @@ export function ScreenEditor(props: ScreenEditorProps) {
                       </SelectContent>
                     </Select>
                   </Field>
+                  {context !== 'event' ? (
+                    <Field className="sm:col-span-2">
+                      <FieldLabel htmlFor="screen-open-events">{e.openEvents.label}</FieldLabel>
+                      <Select
+                        items={openItems}
+                        value={draft.eventScreenId ?? ''}
+                        onValueChange={(v) =>
+                          setDraft((d) => {
+                            const { eventScreenId: _old, ...rest } = d;
+                            return v ? { ...rest, eventScreenId: String(v) } : rest;
+                          })
+                        }
+                      >
+                        <SelectTrigger id="screen-open-events" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {openItems.map((o) => (
+                            <SelectItem key={o.value || 'none'} value={o.value}>
+                              {o.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FieldDescription>{e.openEvents.hint}</FieldDescription>
+                    </Field>
+                  ) : null}
                 </FieldGroup>
               </FramePanel>
             </Frame>
@@ -429,7 +470,9 @@ export function ScreenEditor(props: ScreenEditorProps) {
           <FramePanel className="flex flex-col gap-3">
             <FrameHeader className="p-0">
               <FrameTitle>{e.preview}</FrameTitle>
-              <FrameDescription>{e.previewHint}</FrameDescription>
+              <FrameDescription>
+                {context === 'event' ? e.previewHint : e.previewHints[context]}
+              </FrameDescription>
             </FrameHeader>
             {parsed.ok ? (
               <div className="rounded-lg border p-4" style={{ background: DEFAULT_THEMES.light.background }}>
@@ -444,7 +487,10 @@ export function ScreenEditor(props: ScreenEditorProps) {
                   <ScreenView
                     key={JSON.stringify(parsed.screen)}
                     screen={parsed.screen}
-                    eventId={PREVIEW_IDS.finishedEvent}
+                    eventId={context === 'event' ? PREVIEW_IDS.finishedEvent : null}
+                    competitionId={context === 'competition' ? PREVIEW_IDS.competition : null}
+                    teamId={context === 'team' ? PREVIEW_IDS.team : null}
+                    eventScreen={eventTarget}
                     refKinds={refKinds}
                   />
                 </GalaxieWidgetProvider>
@@ -520,10 +566,14 @@ export function ScreenEditor(props: ScreenEditorProps) {
               <FrameHeader className="p-0">
                 <FrameTitle>{e.install.title}</FrameTitle>
                 <FrameDescription>
-                  {published ? e.install.description : e.install.needPublish}
+                  {!published
+                    ? e.install.needPublish
+                    : context === 'event'
+                      ? e.install.description
+                      : e.install.descriptions[context]}
                 </FrameDescription>
               </FrameHeader>
-              {published ? <CodeSnippet code={screenSnippet(id, REGISTRY_BASE_URL)} /> : null}
+              {published ? <CodeSnippet code={screenSnippet(id, REGISTRY_BASE_URL, context)} /> : null}
             </FramePanel>
           </Frame>
         </div>
@@ -675,9 +725,12 @@ function BlockCard({
       block.type === 'widget'
         ? kindTexts(block.kind).name
         : (savedWidgets.find((w) => w.id === block.widgetId)?.name ?? block.widgetId);
-    const choices = block.type === 'widget' ? bindingChoices(block.kind) : [];
+    const choices = block.type === 'widget' ? bindingChoices(block.kind, draft.context) : [];
     const current = block.bind && block.bind.from !== 'fixed' ? block.bind.from : (choices[0] ?? 'event');
-    const bindItems = choices.map((c) => ({ value: c, label: e.binds[c] }));
+    const bindItems = choices.map((c) => ({
+      value: c,
+      label: c === 'competition' && draft.context === 'competition' ? e.binds.competitionSelf : e.binds[c],
+    }));
     body = header(
       title,
       <Icon className="text-muted-foreground size-4" aria-hidden />,
@@ -693,7 +746,9 @@ function BlockCard({
               const { bind: _old, ...rest } = found;
               return replaceBlock(
                 d,
-                from === choices[0] && from === 'event' ? rest : { ...rest, bind: { from } },
+                from === choices[0] && from === 'event' && draft.context === 'event'
+                  ? rest
+                  : { ...rest, bind: { from } },
               );
             });
           }}

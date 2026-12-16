@@ -24,7 +24,7 @@ import {
   ScreenVersionNotFoundError,
   type ScreenDocumentJson,
 } from '@/lib/builder/store';
-import { checkDraft, emptyScreen } from '@/lib/builder/screens';
+import { SCREEN_KINDS, checkDraft, emptyScreen, screenContextOf } from '@/lib/builder/screens';
 import { can } from '@/lib/client/permissions';
 import { readClientContext } from '@/lib/client/session';
 import { withStaffAudit } from '@/lib/client/staff';
@@ -65,7 +65,12 @@ function cleanName(raw: unknown): string | null {
 /** Cria uma Screen vazia no idioma e no mercado padrão da marca; devolve o id para abrir o editor. */
 export const createScreenAction = withStaffAudit(
   'builder.screen.create',
-  async (input: { name: unknown; locale: string; market: string }): Promise<ScreenActionResult> => {
+  async (input: {
+    name: unknown;
+    locale: string;
+    market: string;
+    context?: string;
+  }): Promise<ScreenActionResult> => {
     const t = (await texts()).screens;
     const r = await tenantOrError();
     if ('error' in r) return { ok: false, error: r.error };
@@ -74,7 +79,8 @@ export const createScreenAction = withStaffAudit(
     const locale = (WIDGET_LOCALES as readonly string[]).includes(input.locale)
       ? (input.locale as WidgetLocale)
       : 'pt-BR';
-    const doc = emptyScreen(locale, /^[A-Z]{2}$/.test(input.market) ? input.market : 'BR');
+    const context = SCREEN_KINDS.find((k) => k === input.context) ?? 'event';
+    const doc = emptyScreen(locale, /^[A-Z]{2}$/.test(input.market) ? input.market : 'BR', context);
     try {
       const screen = await createScreen(builderDb(), {
         tenantId: r.tenant.id,
@@ -151,6 +157,20 @@ export const publishScreenAction = withStaffAudit(
     const parsed = parseScreen(current.draft);
     if (!parsed.ok)
       return { ok: false, error: fill(t.errors.publishInvalid, { reason: t.editor.problems[parsed.code] }) };
+    // a Screen que abre os jogos (#2545): de jogo, da mesma marca e publicada
+    const target = parsed.screen.eventScreenId;
+    if (target) {
+      const other = await getScreen(builderDb(), target);
+      if (
+        !other ||
+        other.tenantId !== r.tenant.id ||
+        other.archivedAt ||
+        !other.publishedVersion ||
+        other.id === current.id ||
+        screenContextOf(other.draft) !== 'event'
+      )
+        return { ok: false, error: t.errors.eventScreen };
+    }
     try {
       const { screen, version } = await publishScreen(builderDb(), {
         tenantId: r.tenant.id,

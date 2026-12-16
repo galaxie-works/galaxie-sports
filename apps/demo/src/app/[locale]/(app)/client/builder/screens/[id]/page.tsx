@@ -10,8 +10,15 @@ import { ClientArea } from '@/components/client/client-area';
 import { ScreenEditor } from '@/components/client/screen-editor';
 import { Skeleton } from '@/components/ui/skeleton';
 import { marketsFor } from '@/lib/builder/config';
-import { SCREEN_REF_WIDGET_KINDS } from '@/lib/builder/screens';
-import { builderDb, getScreen, getScreenVersion, listScreenVersions, listWidgets } from '@/lib/builder/store';
+import { SCREEN_REF_WIDGET_KINDS, screenContextOf } from '@/lib/builder/screens';
+import {
+  builderDb,
+  getScreen,
+  getScreenVersion,
+  listScreens,
+  listScreenVersions,
+  listWidgets,
+} from '@/lib/builder/store';
 import { requireClientContext } from '@/lib/client/session';
 import { isUuid } from '@/lib/client/tenants';
 import { getT, getTimeZone } from '@/lib/i18n/server';
@@ -34,13 +41,30 @@ async function Editor({ params }: { params: Params }) {
   const screen = isUuid(id) ? await getScreen(db, id) : null;
   // Screen de outro tenant (ou arquivada) não existe para quem está vendo.
   if (!screen || !ctx.tenant || screen.tenantId !== ctx.tenant.id || screen.archivedAt) notFound();
-  const [versions, published, widgets] = await Promise.all([
+  const [versions, published, widgets, all] = await Promise.all([
     listScreenVersions(db, screen.tenantId, screen.id),
     screen.publishedVersion
       ? getScreenVersion(db, screen.tenantId, screen.id, screen.publishedVersion)
       : null,
     listWidgets(db, screen.tenantId),
+    listScreens(db, screen.tenantId),
   ]);
+  // Screens de jogo publicadas da marca, para a de campeonato ou de time abrir os jogos nelas (#2545)
+  const eventScreens =
+    screenContextOf(screen.draft) === 'event'
+      ? []
+      : (
+          await Promise.all(
+            all
+              .filter((o) => o.id !== screen.id && !o.archivedAt && o.publishedVersion)
+              .map(async (o) => {
+                const v = await getScreenVersion(db, o.tenantId, o.id, o.publishedVersion!);
+                return v && screenContextOf(v.document) === 'event'
+                  ? { id: o.id, name: o.name, document: v.document as unknown }
+                  : null;
+              }),
+          )
+        ).filter((o) => o !== null);
   return (
     <>
       <PageHeader
@@ -77,6 +101,7 @@ async function Editor({ params }: { params: Params }) {
                 restoredFrom: v.restoredFrom,
               }))}
               markets={marketsFor(tenant.markets)}
+              eventScreens={eventScreens}
               savedWidgets={widgets
                 .filter((w) => (SCREEN_REF_WIDGET_KINDS as readonly string[]).includes(w.kind))
                 .map((w) => ({ id: w.id, kind: w.kind, name: w.name }))}

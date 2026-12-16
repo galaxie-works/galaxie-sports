@@ -15,6 +15,8 @@ export default defineMessages(
       namePlaceholder: 'Nome da Screen (ex.: Painel do jogo)',
       published: 'Publicada (v{version})',
       draftOnly: 'Só rascunho',
+      kind: 'Tipo',
+      kinds: { event: 'De jogo', competition: 'De campeonato', team: 'De time' },
       changed: 'Rascunho com mudanças',
       updated: 'Atualizada em {date}',
       archive: 'Arquivar',
@@ -52,6 +54,8 @@ export default defineMessages(
         home: 'Mandante',
         away: 'Visitante',
         competition: 'Campeonato do jogo',
+        team: 'O time',
+        competitionSelf: 'O campeonato',
       },
       widgets: '{n} de {max} widgets',
       save: 'Salvar rascunho',
@@ -60,6 +64,15 @@ export default defineMessages(
       unsaved: 'Mudanças não salvas',
       preview: 'Prévia',
       previewHint: 'Com um jogo de exemplo. No portal, a Screen usa o jogo do event-id.',
+      previewHints: {
+        competition: 'Com um campeonato de exemplo. No portal, a Screen usa o campeonato do competition-id.',
+        team: 'Com um time de exemplo. No portal, a Screen usa o time do team-id.',
+      },
+      openEvents: {
+        label: 'Ao tocar num jogo',
+        none: 'O jogo não abre',
+        hint: 'Escolha uma Screen de jogo publicada: o jogo abre dentro desta Screen, com Voltar.',
+      },
       previewInvalid: 'A prévia aparece quando a Screen estiver completa: {reason}',
       publish: {
         title: 'Publicação',
@@ -87,6 +100,11 @@ export default defineMessages(
         description:
           'Cole no portal e troque ID_DO_JOGO pelo id do jogo que a página mostra. A chave publicável é a do seu site, em Chaves.',
         needPublish: 'Publique a Screen para usar no portal.',
+        descriptions: {
+          competition:
+            'Cole no portal e troque ID_DO_CAMPEONATO pelo id do campeonato que a página mostra. A chave publicável é a do seu site, em Chaves.',
+          team: 'Cole no portal e troque ID_DO_TIME pelo id do time que a página mostra. A chave publicável é a do seu site, em Chaves.',
+        },
       },
       problems: {
         invalid: 'há um bloco com formato inválido.',
@@ -108,6 +126,7 @@ export default defineMessages(
       limit: 'Limite de {max} Screens por marca.',
       invalid: 'O rascunho não pôde ser salvo: {reason}',
       publishInvalid: 'Não dá para publicar ainda: {reason}',
+      eventScreen: 'A Screen que abre os jogos precisa ser de jogo, desta marca e estar publicada.',
       generic: 'Não deu certo. Tente de novo.',
     },
   },
@@ -125,6 +144,8 @@ export default defineMessages(
         namePlaceholder: 'Screen name (e.g. Match panel)',
         published: 'Published (v{version})',
         draftOnly: 'Draft only',
+        kind: 'Type',
+        kinds: { event: 'Game', competition: 'Competition', team: 'Team' },
         changed: 'Draft has changes',
         updated: 'Updated {date}',
         archive: 'Archive',
@@ -162,6 +183,8 @@ export default defineMessages(
           home: 'Home team',
           away: 'Away team',
           competition: 'Game’s competition',
+          team: 'The team',
+          competitionSelf: 'The competition',
         },
         widgets: '{n} of {max} widgets',
         save: 'Save draft',
@@ -170,6 +193,16 @@ export default defineMessages(
         unsaved: 'Unsaved changes',
         preview: 'Preview',
         previewHint: 'With a sample game. On the site, the Screen uses the game in event-id.',
+        previewHints: {
+          competition:
+            'With a sample competition. On the site, the Screen uses the competition in competition-id.',
+          team: 'With a sample team. On the site, the Screen uses the team in team-id.',
+        },
+        openEvents: {
+          label: 'When a game is tapped',
+          none: 'The game does not open',
+          hint: 'Pick a published game Screen: the game opens inside this Screen, with Back.',
+        },
         previewInvalid: 'The preview shows up once the Screen is complete: {reason}',
         publish: {
           title: 'Publishing',
@@ -197,6 +230,11 @@ export default defineMessages(
           description:
             'Paste it on your site and replace ID_DO_JOGO with the id of the game the page shows. The publishable key is your site’s, under Keys.',
           needPublish: 'Publish the Screen to use it on your site.',
+          descriptions: {
+            competition:
+              'Paste it on your site and replace ID_DO_CAMPEONATO with the id of the competition the page shows. The publishable key is your site’s, under Keys.',
+            team: 'Paste it on your site and replace ID_DO_TIME with the id of the team the page shows. The publishable key is your site’s, under Keys.',
+          },
         },
         problems: {
           invalid: 'a block has an invalid format.',
@@ -218,6 +256,7 @@ export default defineMessages(
         limit: 'Up to {max} Screens per brand.',
         invalid: 'The draft could not be saved: {reason}',
         publishInvalid: 'It cannot be published yet: {reason}',
+        eventScreen: 'The Screen that opens games must be a game Screen, from this brand, and published.',
         generic: 'That did not work. Try again.',
       },
     },
@@ -234,6 +273,8 @@ export default defineMessages(
         namePlaceholder: 'Nombre de la Screen (ej.: Panel del partido)',
         published: 'Publicada (v{version})',
         draftOnly: 'Solo borrador',
+        kind: 'Tipo',
+        kinds: { event: 'De partido', competition: 'De torneo', team: 'De equipo' },
         changed: 'Borrador con cambios',
         updated: 'Actualizada el {date}',
         archive: 'Archivar',
@@ -271,6 +312,8 @@ export default defineMessages(
           home: 'Local',
           away: 'Visitante',
           competition: 'Torneo del partido',
+          team: 'El equipo',
+          competitionSelf: 'El torneo',
         },
         widgets: '{n} de {max} widgets',
         save: 'Guardar borrador',
@@ -279,6 +322,15 @@ export default defineMessages(
         unsaved: 'Cambios sin guardar',
         preview: 'Vista previa',
         previewHint: 'Con un partido de ejemplo. En el portal, la Screen usa el partido del event-id.',
+        previewHints: {
+          competition: 'Con un torneo de ejemplo. En el portal, la Screen usa el torneo del competition-id.',
+          team: 'Con un equipo de ejemplo. En el portal, la Screen usa el equipo del team-id.',
+        },
+        openEvents: {
+          label: 'Al tocar un partido',
+          none: 'El partido no se abre',
+          hint: 'Elige una Screen de partido publicada: el partido se abre dentro de esta Screen, con Volver.',
+        },
         previewInvalid: 'La vista previa aparece cuando la Screen esté completa: {reason}',
         publish: {
           title: 'Publicación',
@@ -306,6 +358,11 @@ export default defineMessages(
           description:
             'Pegalo en el portal y cambiá ID_DO_JOGO por el id del partido que muestra la página. La clave publicable es la de tu sitio, en Claves.',
           needPublish: 'Publicá la Screen para usarla en el portal.',
+          descriptions: {
+            competition:
+              'Pega el código en el portal y cambia ID_DO_CAMPEONATO por el id del torneo que muestra la página. La clave publicable es la de tu sitio, en Claves.',
+            team: 'Pega el código en el portal y cambia ID_DO_TIME por el id del equipo que muestra la página. La clave publicable es la de tu sitio, en Claves.',
+          },
         },
         problems: {
           invalid: 'hay un bloque con formato inválido.',
@@ -327,6 +384,7 @@ export default defineMessages(
         limit: 'Hasta {max} Screens por marca.',
         invalid: 'No se pudo guardar el borrador: {reason}',
         publishInvalid: 'Todavía no se puede publicar: {reason}',
+        eventScreen: 'La Screen que abre los partidos debe ser de partido, de esta marca y estar publicada.',
         generic: 'No funcionó. Probá de nuevo.',
       },
     },

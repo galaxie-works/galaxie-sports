@@ -429,7 +429,6 @@ export function ScreenView({
       return screenCompetitionContext(ids.competition ?? '', (data as GsCompetition | null) ?? null);
     if (screen.context === 'team') return screenTeamContext(ids.team ?? '', (data as GsTeam | null) ?? null);
     return screenEventContext(ids.event ?? '', (data as GsEvent | null) ?? null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen.context, ids.event, ids.competition, ids.team, data]);
   const skipped = useMemo(() => {
     const out = new Set<string>();
