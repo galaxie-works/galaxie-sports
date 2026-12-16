@@ -257,9 +257,22 @@ export interface RunOptions {
   /** Ignora os cursores (refaz tudo; o cache do raw continua valendo). */
   force?: boolean | undefined;
   afterFetch?: AfterFetch | undefined;
+  /** Lido no fim: estatísticas a somar ao `ops.job_run` e, com `degraded`, a execução sai `partial`. */
+  afterRun?: (() => RunOutcome) | undefined;
 }
 
-export type StopReason = 'quota' | 'max_calls' | 'provider';
+/** O que o gancho (ex.: normalização) tem a dizer sobre a execução. */
+export interface RunOutcome {
+  stats?: Record<string, unknown>;
+  /** Motivo para a execução sair `partial` mesmo sem parar (ex.: respostas que não normalizaram). */
+  degraded?: string;
+}
+
+/**
+ * `normalize`: o job terminou, mas alguma resposta não normalizou (vai para `ops.normalize_failure` e o normalize
+ * do esporte tenta de novo); não há o que retomar no job.
+ */
+export type StopReason = 'quota' | 'max_calls' | 'provider' | 'normalize';
 
 export interface JobReport {
   job: string;
@@ -392,6 +405,8 @@ export async function runJob(spec: JobSpec, deps: RunDeps, opts: RunOptions = {}
   }
 
   const totals = sumCounts(phases);
+  const outcome = opts.afterRun?.() ?? {};
+  if (outcome.degraded) stop('normalize', outcome.degraded);
   const report: JobReport = {
     job: spec.job,
     runId,
@@ -406,7 +421,13 @@ export async function runJob(spec: JobSpec, deps: RunDeps, opts: RunOptions = {}
   await deps.runs.finish(runId, {
     status: report.status,
     callsSpent,
-    stats: { phases, skippedPhases, totals, ...(stoppedBy ? { stoppedBy, reason } : {}) },
+    stats: {
+      phases,
+      skippedPhases,
+      totals,
+      ...(outcome.stats ?? {}),
+      ...(stoppedBy ? { stoppedBy, reason } : {}),
+    },
   });
   return report;
 }

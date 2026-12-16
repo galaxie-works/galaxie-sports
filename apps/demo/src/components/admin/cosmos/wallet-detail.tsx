@@ -277,7 +277,7 @@ export function WalletDetail({ data, timeZone }: { data: StaffWalletDetail; time
   return (
     <div className="flex flex-col gap-6">
       <SettingsSection
-        title={`${T.detail.summaryTitle} · ${data.tenant.name}`}
+        title={fill(t.common.labelWithContext, { label: T.detail.summaryTitle, name: data.tenant.name })}
         description={data.tenant.slug}
         action={<Badge variant="secondary">{T.status[state]}</Badge>}
       >

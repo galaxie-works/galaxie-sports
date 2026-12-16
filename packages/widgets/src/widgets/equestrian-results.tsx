@@ -144,7 +144,9 @@ export function EquestrianResults({
         {c.venue ? (
           <span className="gs-truncate">{[c.venue, c.country?.name].filter(Boolean).join(', ')}</span>
         ) : null}
-        {c.height_cm ? <span>{`${(c.height_cm / 100).toFixed(2)} m`}</span> : null}
+        {c.height_cm ? (
+          <span>{`${new Intl.NumberFormat(fmt.intl, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c.height_cm / 100)} m`}</span>
+        ) : null}
       </footer>
     </WidgetFrame>
   );

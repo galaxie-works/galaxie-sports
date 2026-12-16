@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useI18n } from '@/lib/i18n/client';
+import { fill } from '@/lib/i18n/text';
 
 import { ReasonDialog } from './reason-dialog';
 
@@ -85,7 +86,11 @@ function FunctionDialog({
     <ReasonDialog
       trigger={
         fn ? (
-          <Button variant="ghost" size="icon-sm" aria-label={`${T.edit}: ${fn.name}`}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={fill(t.common.labelFor, { label: T.edit, name: fn.name })}
+          >
             <Pencil aria-hidden />
           </Button>
         ) : (
