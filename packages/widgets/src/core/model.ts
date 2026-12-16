@@ -1859,6 +1859,10 @@ export function themeToCssVars(theme: WidgetTheme): GsCssVars {
     '--gs-muted-foreground': theme.mutedForeground,
     '--gs-border': theme.border,
     '--gs-live': theme.mode === 'dark' ? '#ff6b6b' : '#e5383b',
+    // cores de estado com contraste AA (#2190): aviso como texto sobre o fundo; vitória e derrota como fundo de texto branco
+    '--gs-warn': theme.mode === 'dark' ? '#f59e0b' : '#b45309',
+    '--gs-win': '#15803d',
+    '--gs-loss': '#c62828',
     '--gs-radius': `${radius}px`,
     '--gs-font-family': theme.fontFamily,
     '--gs-font-size': compact ? '13px' : '14px',
@@ -1905,7 +1909,7 @@ export const WIDGET_CSS = `
 .gs-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid var(--gs-border);border-radius:999px;font-size:.78em;font-weight:700;white-space:nowrap;color:var(--gs-muted-foreground)}
 .gs-badge[data-tone=live]{color:var(--gs-live);border-color:color-mix(in srgb,var(--gs-live) 45%,transparent);background:color-mix(in srgb,var(--gs-live) 12%,transparent)}
 .gs-badge[data-tone=done]{color:var(--gs-foreground);background:color-mix(in srgb,var(--gs-foreground) 7%,transparent);border-color:transparent}
-.gs-badge[data-tone=warn]{color:#d97706;border-color:color-mix(in srgb,#d97706 45%,transparent)}
+.gs-badge[data-tone=warn]{color:var(--gs-warn);border-color:color-mix(in srgb,var(--gs-warn) 45%,transparent)}
 .gs-badge[data-tone=primary]{color:var(--gs-primary-foreground);background:var(--gs-primary);border-color:transparent}
 .gs-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:gs-pulse 1.4s ease-in-out infinite}
 @keyframes gs-pulse{50%{opacity:.3}}
@@ -1976,7 +1980,7 @@ export const WIDGET_CSS = `
 .gs-legend-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--gs-zone,var(--gs-primary))}
 .gs-form{display:inline-flex;gap:2px}
 .gs-form span{width:6px;height:6px;border-radius:50%;background:var(--gs-muted-foreground)}
-.gs-form span[data-r=W]{background:#16a34a}.gs-form span[data-r=L]{background:var(--gs-live)}
+.gs-form span[data-r=W]{background:var(--gs-win)}.gs-form span[data-r=L]{background:var(--gs-loss)}
 .gs-watch{display:flex;align-items:center;gap:var(--gs-gap);padding:calc(var(--gs-gap)*.7) 0;border-top:1px solid var(--gs-border)}
 .gs-watch:first-child{border-top:0}
 .gs-logo{flex:none;width:72px;height:32px;object-fit:contain;object-position:left center}
@@ -2056,8 +2060,8 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-bout:last-child{border-bottom:0}
 .gs-bout>.gs-meta{text-align:center}
 .gs-fixture-date{flex:none;width:6.5em;font-size:.8em;color:var(--gs-muted-foreground);font-variant-numeric:tabular-nums}
-.gs-result{display:inline-grid;place-items:center;flex:none;min-width:22px;height:22px;padding:0 4px;border-radius:6px;font-size:.75em;font-weight:800;color:#fff;background:var(--gs-muted-foreground)}
-.gs-result[data-r=W]{background:#16a34a}.gs-result[data-r=L]{background:var(--gs-live)}
+.gs-result{display:inline-grid;place-items:center;flex:none;min-width:22px;height:22px;padding:0 4px;border-radius:6px;font-size:.75em;font-weight:800;color:var(--gs-background);background:var(--gs-muted-foreground)}
+.gs-result[data-r=W]{color:#fff;background:var(--gs-win)}.gs-result[data-r=L]{color:#fff;background:var(--gs-loss)}
 .gs-extras{display:flex;flex-direction:column;gap:6px;font-size:.85em}
 .gs-incidents{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:0;padding:0;list-style:none;font-size:.85em}
 .gs-incidents li{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2100,7 +2104,7 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-mstats-teams{display:flex;justify-content:space-between;gap:var(--gs-gap);font-weight:700;font-size:.9em;min-width:0}
 .gs-mstats-team{display:flex;align-items:center;gap:6px;min-width:0}
 .gs-form{display:inline-flex;gap:2px}
-.gs-form .gs-result{min-width:16px;height:16px;font-size:.65em}
+.gs-form .gs-result{min-width:18px;height:18px;font-size:.75em}
 .gs-highlight td{background:color-mix(in srgb,var(--gs-primary) 12%,transparent)}
 .gs-gap td{text-align:center;color:var(--gs-muted-foreground);padding-block:0;line-height:1.2}
 .gs-table abbr{text-decoration:none;cursor:help}
@@ -2142,7 +2146,7 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-mbar[data-zero]>span:first-child{opacity:.25}
 .gs-kv{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--gs-border);font-size:.85em}
 .gs-kv:first-child{border-top:0}.gs-kv>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
-.gs-transfer-dir{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:6px;font-size:.8em;font-weight:800;color:#fff;background:#16a34a}
+.gs-transfer-dir{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:6px;font-size:.8em;font-weight:800;color:#fff;background:var(--gs-win)}
 .gs-transfer-dir[data-dir=out]{background:var(--gs-live)}
 .gs-bracket{display:flex;align-items:stretch;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 calc(var(--gs-pad)*-1);padding:0 var(--gs-pad) 4px;-webkit-overflow-scrolling:touch}
 .gs-bracket-round{display:flex;flex-direction:column;gap:6px;flex:0 0 min(210px,82%);min-width:0;scroll-snap-align:start}
