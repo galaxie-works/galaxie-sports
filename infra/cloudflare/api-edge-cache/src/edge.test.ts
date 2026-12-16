@@ -13,6 +13,7 @@ import {
   resolveLocale,
   servedHeaders,
   ignoresTimeZone,
+  isTimeZone,
   routePattern,
   sortedQuery,
   TZ_FREE_ROUTES,
@@ -150,6 +151,18 @@ describe('cacheKeyUrl', () => {
     const jogosSp = await cacheKeyUrl(req('/v1/events?date=2026-12-16&tz=America/Sao_Paulo', base));
     const jogosTokyo = await cacheKeyUrl(req('/v1/events?date=2026-12-16&tz=Asia/Tokyo', base));
     expect(jogosSp).not.toBe(jogosTokyo);
+  });
+
+  it('fuso inválido ou repetido fica na chave: a API responde 400 a ele (#2177)', async () => {
+    const valido = await cacheKeyUrl(req('/v1/teams/t1/squad?tz=Asia/Tokyo', base));
+    for (const q of ['tz=Bogus', 'tz=', 'tz=%2B03', 'tz=Asia/Tokyo&tz=UTC']) {
+      const k = await cacheKeyUrl(req(`/v1/teams/t1/squad?${q}`, base));
+      expect(k).not.toBe(valido);
+      expect(k).toContain('tz=');
+    }
+    expect(isTimeZone('America/Sao_Paulo')).toBe(true);
+    expect(isTimeZone('-03:00')).toBe(false);
+    expect(isTimeZone('Mars/Olympus')).toBe(false);
   });
 
   it('padrões das rotas sem fuso: um :param é um segmento, o resto é literal', () => {
