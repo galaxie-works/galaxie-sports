@@ -6,7 +6,7 @@
  * chegam aqui (o navegador já cortou as URLs do M3U); EPG nunca é pedido nem guardado.
  */
 import { ChannelListError } from '@galaxie/where-to-watch/channel-list';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import {
   isWtwCountry,
@@ -68,7 +68,7 @@ export const uploadChannels = withStaffAudit(
         ...(format ? { format } : {}),
         defaultCountry: input.defaultCountry ?? null,
       });
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true, duplicates: res.duplicates, truncated: res.truncated };
     } catch (err) {
       if (err instanceof ChannelListError)
@@ -97,7 +97,7 @@ export const reprocessChannels = withStaffAudit(
     try {
       const row = await reprocessChannelList(r.tenant, r.ctx.userId);
       if (!row) return { ok: false, error: t.noList };
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true };
     } catch (err) {
       console.error('[cliente] falha ao reprocessar a lista de canais', err);
@@ -135,7 +135,7 @@ export const correctChannels = withStaffAudit(
         channels,
       });
       if (!row) return { ok: false, error: t.notFound };
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true };
     } catch (err) {
       console.error('[cliente] falha ao corrigir a lista de canais', err);
@@ -154,7 +154,7 @@ export const confirmChannels = withStaffAudit(
     try {
       const row = await confirmChannelList(channelListDb(), r.tenant.id, r.ctx.userId);
       if (!row) return { ok: false, error: t.noList };
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true };
     } catch (err) {
       console.error('[cliente] falha ao confirmar a lista de canais', err);
