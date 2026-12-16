@@ -43,12 +43,30 @@ const reply = {
 };
 
 describe('proposeBio', () => {
-  it('só ficam frases com fonte vinda da busca; o resto é descartado com o motivo', async () => {
+  it('nada é cortado: frase com problema de fonte entra marcada para o painel (#2068)', async () => {
     const llm = new FakeLlmClient([reply]);
     const p = await proposeBio(llm, senna);
     expect(p.status).toBe('accepted');
-    expect(p.identity.map((s) => s.source)).toEqual([WIKI, F1]);
-    expect(p.dropped.map((d) => d.reason)).toEqual(['sem fonte', 'fonte não veio da busca']);
+    expect(p.identity.map((s) => s.text)).toEqual(reply.data.identity.map((s) => s.text));
+    expect(p.dropped).toEqual([]);
+    expect(p.findings).toEqual([
+      {
+        field: 'identity[2]',
+        start: 0,
+        end: 16,
+        rule: 'source_missing',
+        reason: 'sem fonte',
+        severity: 'severe',
+      },
+      {
+        field: 'identity[3]',
+        start: 0,
+        end: 28,
+        rule: 'source_not_grounded',
+        reason: 'fonte não veio da busca',
+        severity: 'severe',
+      },
+    ]);
     expect(p.nicknames).toEqual(['Magic']);
     expect(llm.calls[0]).toMatchObject({ tier: 'research', webSearch: true });
   });
@@ -71,8 +89,8 @@ describe('proposeBio', () => {
     expect(p.rewritten).toEqual([
       { from: long, reason: 'frase longa demais', to: 'Estreou na Fórmula 1 em 1984, pela Toleman.' },
     ]);
-    // sem fonte e fonte fora da busca não vão para a reescrita
-    expect(p.dropped.map((d) => d.reason)).toEqual(['sem fonte', 'fonte não veio da busca']);
+    // sem fonte e fonte fora da busca não vão para a reescrita: entram marcadas
+    expect(p.findings?.map((f) => f.reason)).toEqual(['sem fonte', 'fonte não veio da busca']);
     expect(llm.calls).toHaveLength(2);
     expect(llm.calls[1]).toMatchObject({ purpose: 'f1bio:rewrite:ayrton-senna' });
     expect(llm.calls[1]).not.toHaveProperty('webSearch');
@@ -88,6 +106,17 @@ describe('proposeBio', () => {
     const p = await proposeBio(llm, senna);
     expect(llm.calls).toHaveLength(1);
     expect(p.dropped.map((d) => d.reason)).toContain('padrão de prompt injection');
+    // texto com cara de ataque nunca é gravado
+    expect(p.identity.map((s) => s.text)).not.toContain(bad);
+  });
+
+  it('o prompt já traz as regras do validador, para a frase reprovável nem ser escrita (#2068)', async () => {
+    const llm = new FakeLlmClient([reply]);
+    await proposeBio(llm, senna);
+    const prompt = String(llm.calls[0]!.messages[0]!.content);
+    expect(prompt).toContain('validador');
+    expect(prompt).toContain('220 caracteres');
+    expect(prompt).toMatch(/rivalidade/);
   });
 
   it('sem nenhuma frase com fonte, não há proposta (nada inventado)', async () => {

@@ -13,7 +13,11 @@ export function bioReport(proposals: BioProposal[], changes: BioChanges | null):
         `## ${p.facts.name} (\`${p.facts.f1dbId}\`) — ${p.status}`,
         ...p.identity.map((s) => `- ${s.text} — ${s.source}`),
         ...(p.rewritten ?? []).map((r) => `- reescrita (${r.reason}): ~~${r.from}~~ → ${r.to}`),
-        ...p.dropped.map((d) => `- ~~${d.text}~~ (${d.reason}; continuou reprovada depois das reescritas)`),
+        ...(p.findings ?? []).map(
+          (f) =>
+            `- marcada para o painel (${f.reason}): ${p.identity[Number(/\d+/.exec(f.field)?.[0])]?.text ?? f.field}`,
+        ),
+        ...p.dropped.map((d) => `- ~~${d.text}~~ (${d.reason}; nunca é gravada)`),
         ...p.reasons.map((r) => `> ${r}`),
       ].join('\n'),
     ),

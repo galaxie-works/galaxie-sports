@@ -77,6 +77,8 @@ teams:
       - { team: sao-paulo, derby: choque-rei, intensity: 4 }
     identity:                                    # fatos curtos de identidade para cards/IA
       - "Fundado por imigrantes italianos como Palestra Itália."
+    # findings: só quando um agente gera a identidade (f1:bio, #2068): frase que continuou reprovada entra marcada
+    # (campo identity[N], trecho, regra, motivo, gravidade) e o painel de revisão mostra; não vai para a API
     copy_hints:                                  # sugestões de microcopy por locale (tom torcedor, sem ofensa)
       pt-BR:
         cheer: ["Avanti, Palestra!", "Vai, Verdão!"]

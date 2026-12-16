@@ -6,16 +6,22 @@
  * - frase sem fonte, ou com fonte que não veio da busca (`groundedUrls` do Gemini) ou de domínio não
  *   permitido, **não entra** — não se inventa nada;
  * - termo proibido, padrão de prompt injection ou letra de música reprovam a frase;
- * - frase reprovada só pela forma (longa, termo proibido, validador da base) não é cortada de cara (#2068): a IA a
- *   reescreve até `REWRITE_ROUNDS` vezes, com a **mesma fonte**; só o que continuar reprovado fica de fora, listado no
- *   relatório com o motivo. Problema de fonte e padrão de prompt injection não se reescrevem (nada se inventa);
- * - sem nenhuma frase com fonte, não há proposta.
+ * - o prompt já traz as regras que o validador confere (tamanho, linguagem segura, fonte da busca), para a frase
+ *   reprovável nem ser escrita (#2068);
+ * - frase reprovada só pela forma (longa, termo proibido, validador da base) é reescrita até `REWRITE_ROUNDS` vezes,
+ *   com a **mesma fonte**; problema de fonte não se reescreve (nada se inventa);
+ * - **nada é cortado** (#2068, decisão do Wagner): o que continuar reprovado entra na bio marcado em `findings`, com o
+ *   trecho, a regra e o motivo, e o painel de revisão mostra. Só texto com padrão de prompt injection fica de fora
+ *   (nunca é gravado), listado no relatório;
+ * - sem nenhuma frase com fonte verificável, não há proposta.
  */
 import { checkProse } from '@galaxie/knowledge';
+import type { EditorialFinding } from '@galaxie/knowledge';
 import {
   detectPromptInjection,
   findForbiddenTerms,
   isAllowedUrl,
+  safeLanguageRules,
   UNTRUSTED_DATA_RULE,
 } from '../guardrails/index.js';
 import type { LlmClient, LlmUsage } from '../llm/types.js';
@@ -47,8 +53,10 @@ export interface BioProposal {
   region: string | null;
   nicknames: string[];
   identity: BioSentence[];
-  /** Frases que continuaram reprovadas depois das reescritas, e o motivo (para o relatório e a revisão). */
+  /** Só o texto com padrão de prompt injection, que nunca é gravado (para o relatório). */
   dropped: { text: string; reason: string }[];
+  /** Achados das frases que continuaram reprovadas: elas entram na bio marcadas, para o painel (#2068). */
+  findings?: EditorialFinding[];
   /** Frases que passaram só depois de reescritas: o texto original, o motivo e a versão aceita. */
   rewritten?: { from: string; reason: string; to: string }[];
   model?: string;
@@ -97,8 +105,20 @@ export function bioPrompt(f: DriverFacts): string {
     '- nicknames: apelidos conhecidos e verificáveis (vazio se não houver);',
     '- identity: de 3 a 6 frases curtas em português do Brasil, cada uma com UM fato marcante e verificável da carreira ou da vida (origem, estreia, títulos, momentos históricos, legado), cada uma com a URL da fonte que a sustenta.',
     'Regras: só fatos com fonte; nada de opinião, adjetivo exagerado ou especulação; não copie texto literal das páginas; prefira fontes de referência (enciclopédias, imprensa esportiva, sites oficiais).',
+    // as mesmas regras que o validador confere depois (#2068): a frase reprovável não deve nem ser escrita
+    [
+      'Cada frase será conferida por um validador; escreva já dentro destas regras:',
+      `- no máximo ${MAX_SENTENCE} caracteres, uma ideia por frase;`,
+      '- a URL da fonte tem de ser uma página que você abriu nesta pesquisa (nada de URL de memória);',
+      ...safeLanguageRules().map((r) => `- ${r}`),
+      '- se um fato só puder ser contado com termo de violência, ofensa, tragédia ou rivalidade, reescreva-o em tom neutro ou não o use.',
+    ].join('\n'),
   ].join('\n\n');
 }
+
+/** Tamanho que o prompt pede; o validador só reprova acima de `MAX_LENGTH` (folga para a pontuação). */
+const MAX_SENTENCE = 220;
+const MAX_LENGTH = 260;
 
 /** Rodadas de reescrita das frases reprovadas (#2068). */
 export const REWRITE_ROUNDS = 2;
@@ -109,6 +129,16 @@ const REWRITABLE = new Set([
   'termo proibido',
   'texto reprovado pelo validador da base',
 ]);
+
+/** Regra do achado no painel, pelo motivo da reprovação. */
+const RULE_OF: Record<string, string> = {
+  'sem fonte': 'source_missing',
+  'fonte não veio da busca': 'source_not_grounded',
+  'domínio da fonte não permitido': 'source_domain',
+  'frase longa demais': 'too_long',
+  'termo proibido': 'forbidden_term',
+  'texto reprovado pelo validador da base': 'knowledge_validator',
+};
 
 interface SentenceCheck {
   grounded: Set<string> | null;
@@ -124,7 +154,7 @@ export function sentenceProblem(s: BioSentence, ctx: SentenceCheck): string | nu
   if (ctx.grounded ? !ctx.grounded.has(s.source) : !ctx.cited.has(s.source)) return 'fonte não veio da busca';
   if (!isAllowedUrl(s.source)) return 'domínio da fonte não permitido';
   // forma depois da fonte: frase sem fonte válida não gasta chamada de reescrita
-  if (text.length > 260) return 'frase longa demais';
+  if (text.length > MAX_LENGTH) return 'frase longa demais';
   if (findForbiddenTerms(text, 'pt-BR').length) return 'termo proibido';
   if (checkProse(text)?.level === 'error') return 'texto reprovado pelo validador da base';
   return null;
@@ -272,11 +302,30 @@ export async function proposeBio(llm: LlmClient, facts: DriverFacts): Promise<Bi
     });
     pending = next;
   }
-  for (const p of pending) out.dropped.push({ text: p.origin, reason: p.reason });
   if (!out.identity.length) {
+    for (const p of pending) out.dropped.push({ text: p.origin, reason: p.reason });
     out.reasons.push('nenhuma frase com fonte verificável');
     return out;
   }
+  // nada se corta (#2068): o que continuou reprovado entra marcado; só injeção nunca é gravada
+  const findings: EditorialFinding[] = [];
+  for (const p of pending) {
+    if (p.reason === INJECTION) {
+      out.dropped.push({ text: p.origin, reason: p.reason });
+      continue;
+    }
+    const index = out.identity.length;
+    out.identity.push(p.s);
+    findings.push({
+      field: `identity[${index}]`,
+      start: 0,
+      end: p.s.text.length,
+      rule: RULE_OF[p.reason] ?? 'validator',
+      reason: p.reason,
+      severity: REWRITABLE.has(p.reason) ? 'alert' : 'severe',
+    });
+  }
+  if (findings.length) out.findings = findings;
   // nome, cidade e apelidos só entram junto de frases com fonte (vêm da mesma pesquisa)
   out.status = 'accepted';
   out.officialName = result.data.official_name?.trim() || null;

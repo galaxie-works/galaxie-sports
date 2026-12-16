@@ -93,6 +93,7 @@ export default defineMessages(
         strengths: 'Ponto forte',
         moments: 'Momento',
         rivalries: 'Rivalidade',
+        identity: 'Frase de identidade',
       } as Record<string, string>,
     },
     detail: {
@@ -286,6 +287,7 @@ export default defineMessages(
           strengths: 'Strength',
           moments: 'Moment',
           rivalries: 'Rivalry',
+          identity: 'Identity sentence',
         },
       },
       detail: {
@@ -480,6 +482,7 @@ export default defineMessages(
           strengths: 'Punto fuerte',
           moments: 'Momento',
           rivalries: 'Rivalidad',
+          identity: 'Frase de identidad',
         },
       },
       detail: {
