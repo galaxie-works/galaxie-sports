@@ -752,7 +752,7 @@ export default defineMessages(
           subDetail: 'Entra {in}, sale {out}',
           decisive: 'Penal decisivo',
           decisiveMiss: 'Penal errado decisivo',
-          recapLabel: 'Escenario previo generado por IA',
+          recapLabel: 'Resumen generado por IA',
           recap:
             'Flamengo y Estudiantes L.P. necesitan ganar para avanzar directo en la Copa Libertadores. Si empatan, la clasificación se define por penales.',
         },

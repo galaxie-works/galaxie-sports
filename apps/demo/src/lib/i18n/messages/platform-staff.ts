@@ -344,7 +344,7 @@ export default defineMessages(
         button: 'Nueva organización',
         title: 'Nueva organización',
         description:
-          'Crea la organización, la primera marca y el Dueño con el mismo aprovisionamiento del registro, ya aprobada, y envía la invitación al Dueño. Así el equipo crea clientes mientras el registro público está apagado.',
+          'Crea la organización, la primera marca y al Dueño con el mismo aprovisionamiento del registro, ya aprobada, y envía la invitación al Dueño. Así el equipo crea clientes mientras el registro público está apagado.',
         ownerEmail: 'E-mail del Dueño',
         ownerName: 'Nombre del Dueño',
         organizationName: 'Nombre de la organización',
