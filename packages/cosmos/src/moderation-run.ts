@@ -196,7 +196,8 @@ export const batchKey = (item: ModerationItem) => {
   // Sem contexto, o prompt só usa o idioma (os motivos saem nele): o idioma separa, senão o lote inteiro sairia no
   // idioma do primeiro item (#2073)
   const full = item.locale ?? 'pt-BR';
-  const locale = item.context ? full : full.slice(0, 2);
+  // o marcador separa locale com contexto de idioma sem contexto, mesmo se o locale vier só com o idioma (`es`)
+  const locale = item.context ? `ctx:${full}` : full.slice(0, 2);
   return `${item.tenantId}|${scope.kind}|${scope.id}|${item.module}|${locale}`;
 };
 

@@ -24,5 +24,6 @@ describe('lote da moderação por idioma (#2073)', () => {
     expect(batchKey(item({ locale: 'es-AR', context: 'x' }))).not.toBe(
       batchKey(item({ locale: 'es-MX', context: 'x' })),
     );
+    expect(batchKey(item({ locale: 'es', context: 'x' }))).not.toBe(batchKey(item({ locale: 'es-AR' })));
   });
 });
