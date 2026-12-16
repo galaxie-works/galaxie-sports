@@ -790,6 +790,11 @@ export default defineMessages(
           description:
             'Uma vez por semana, relê a página oficial de planos das operadoras vistas há mais de 30 dias; a IA (sem busca na web) só extrai de novo se a página mudou (até 4 chamadas por execução).',
         },
+        'curator-run': {
+          label: 'Curador semântico',
+          description:
+            'Uma vez por semana, procura lacunas na base (clube ausente, estádio divergente) e abre um PR em rascunho com as propostas e as fontes, para revisão editorial. Não roda sem o token do GitHub do curador.',
+        },
         'lineups-pages': {
           label: 'Grade de canais: página oficial',
           description:
@@ -3124,6 +3129,11 @@ export default defineMessages(
             label: 'Channel lineups: revisit',
             description:
               'Once a week, re-reads the official plans page of operators seen more than 30 days ago; the AI (no web search) only extracts again when the page changed (up to 4 calls per run).',
+          },
+          'curator-run': {
+            label: 'Semantic curator',
+            description:
+              "Once a week, looks for gaps in the knowledge base (missing club, mismatched stadium) and opens a draft PR with the proposals and their sources for editorial review. Does not run without the curator's GitHub token.",
           },
           'lineups-pages': {
             label: 'Channel lineup: official page',
@@ -5479,6 +5489,11 @@ export default defineMessages(
             label: 'Grilla de canales: revisión',
             description:
               'Una vez por semana, vuelve a leer la página oficial de planes de los operadores vistos hace más de 30 días; la IA (sin búsqueda web) solo extrae de nuevo si la página cambió (hasta 4 llamadas por ejecución).',
+          },
+          'curator-run': {
+            label: 'Curador semántico',
+            description:
+              'Una vez por semana, busca huecos en la base (club ausente, estadio distinto) y abre un PR en borrador con las propuestas y sus fuentes, para revisión editorial. No corre sin el token de GitHub del curador.',
           },
           'lineups-pages': {
             label: 'Grilla de canales: página oficial',
