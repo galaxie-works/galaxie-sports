@@ -5,6 +5,8 @@
  * remarcadas em jan/2026 (23/07–08/08). Edições canceladas (1916, 1940, 1944) não entram.
  */
 
+import { hostCityName } from '@galaxie/db';
+
 export type GamesType = 'OG' | 'PAN';
 export type GamesSeason = 'summer' | 'winter';
 
@@ -193,14 +195,14 @@ export function gamesName(g: Pick<GamesSeed, 'type' | 'season' | 'year' | 'hostC
 } {
   if (g.type === 'PAN')
     return {
-      'pt-BR': `Jogos Pan-Americanos ${g.hostCity} ${g.year}`,
-      es: `Juegos Panamericanos ${g.hostCity} ${g.year}`,
+      'pt-BR': `Jogos Pan-Americanos ${hostCityName(g.hostCity, 'pt-BR')} ${g.year}`,
+      es: `Juegos Panamericanos ${hostCityName(g.hostCity, 'es')} ${g.year}`,
       en: `${g.year} Pan American Games`,
     };
   const l = SEASON_LABEL[g.season];
   return {
-    'pt-BR': `${l['pt-BR']} ${g.hostCity} ${g.year}`,
-    es: `${l.es} ${g.hostCity} ${g.year}`,
+    'pt-BR': `${l['pt-BR']} ${hostCityName(g.hostCity, 'pt-BR')} ${g.year}`,
+    es: `${l.es} ${hostCityName(g.hostCity, 'es')} ${g.year}`,
     en: `${g.year} ${l.en}`,
   };
 }
