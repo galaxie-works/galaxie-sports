@@ -13,6 +13,7 @@ import {
   isoDate,
   liveListGroups,
   liveListRequest,
+  sliceGroups,
   localTimeZone,
   sidesOf,
   stakeTags,
@@ -29,6 +30,7 @@ import {
   type GalaxieWidgetError,
   LoadingState,
   StatusBadge,
+  TvPaged,
   WidgetFrame,
   useFormatters,
   useGalaxieQuery,
@@ -174,40 +176,45 @@ export function LiveList({
       {events.length === 0 ? (
         <EmptyState>{liveOnly ? texts.emptyLive : texts.emptyDay}</EmptyState>
       ) : (
-        groups.map((group) => {
-          const { sharedRound } = group;
-          // vários campeonatos: cabeçalho por grupo; um só: o cabeçalho aparece para levar o logo (ou a rodada)
-          const header = Boolean(
-            group.name && (single ? showCompetitionLogo || (showRound && sharedRound) : groupByCompetition),
-          );
-          return (
-            <div key={group.key} className="gs-group">
-              {header ? (
-                <div className="gs-group-title">
-                  {showCompetitionLogo ? (
-                    <Crest decorative src={group.logo} name={group.name} size="xs" />
+        <TvPaged total={groups.reduce((n, g) => n + g.events.length, 0)}>
+          {(start, end) =>
+            sliceGroups(groups, (g) => g.events, start, end).map(({ group, items }) => {
+              const { sharedRound } = group;
+              // vários campeonatos: cabeçalho por grupo; um só: o cabeçalho aparece para levar o logo (ou a rodada)
+              const header = Boolean(
+                group.name &&
+                (single ? showCompetitionLogo || (showRound && sharedRound) : groupByCompetition),
+              );
+              return (
+                <div key={group.key} className="gs-group">
+                  {header ? (
+                    <div className="gs-group-title">
+                      {showCompetitionLogo ? (
+                        <Crest decorative src={group.logo} name={group.name} size="xs" />
+                      ) : null}
+                      <span className="gs-truncate">
+                        {showRound && sharedRound ? `${group.name} · ${sharedRound}` : group.name}
+                      </span>
+                    </div>
                   ) : null}
-                  <span className="gs-truncate">
-                    {showRound && sharedRound ? `${group.name} · ${sharedRound}` : group.name}
-                  </span>
+                  <ul className="gs-list">
+                    {items.map((event) => (
+                      <EventRow
+                        key={event.id}
+                        event={event}
+                        time={fmt.time(event.starts_at)}
+                        competition={!groupByCompetition && !single}
+                        round={showRound && !(header && sharedRound)}
+                        refereeLabel={texts.referee}
+                        {...row}
+                      />
+                    ))}
+                  </ul>
                 </div>
-              ) : null}
-              <ul className="gs-list">
-                {group.events.map((event) => (
-                  <EventRow
-                    key={event.id}
-                    event={event}
-                    time={fmt.time(event.starts_at)}
-                    competition={!groupByCompetition && !single}
-                    round={showRound && !(header && sharedRound)}
-                    refereeLabel={texts.referee}
-                    {...row}
-                  />
-                ))}
-              </ul>
-            </div>
-          );
-        })
+              );
+            })
+          }
+        </TvPaged>
       )}
     </WidgetFrame>
   );

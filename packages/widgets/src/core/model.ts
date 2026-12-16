@@ -1961,6 +1961,7 @@ export const WIDGET_CSS = `
 .gs-row-link{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:var(--gs-gap);padding:calc(var(--gs-gap)*.7) 0;color:inherit;text-decoration:none;border-radius:calc(var(--gs-radius)/2);transition:background-color .15s}
 .gs-row-link:hover,.gs-row-link:focus-visible{background:color-mix(in srgb,var(--gs-foreground) 5%,transparent)}
 button.gs-link{border:0;font-family:inherit;cursor:pointer}button.gs-tile{background:transparent;font-family:inherit;cursor:pointer}
+.gs-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:8px;font-size:.85em;color:var(--gs-muted-foreground)}.gs-pager button{border:1px solid var(--gs-border);border-radius:var(--gs-radius);background:transparent;color:var(--gs-foreground);font:inherit;padding:4px 14px;cursor:pointer}.gs-pager button[aria-disabled=true]{opacity:.4;cursor:default}
 button.gs-row-link{width:100%;border:0;font:inherit;text-align:inherit;cursor:pointer;background:transparent}
 button.gs-row-link:hover,button.gs-row-link:focus-visible{background:color-mix(in srgb,var(--gs-foreground) 5%,transparent)}
 .gs-line-pen{font-size:.75em;font-weight:600;color:var(--gs-muted-foreground);margin-left:3px}
@@ -2378,6 +2379,9 @@ export interface WidgetTexts {
     };
   };
   retry: string;
+  /** Páginas da lista na TV (#697). */
+  previousPage: string;
+  nextPage: string;
   versus: string;
   penalties: string;
   emptyLive: string;
@@ -3352,6 +3356,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     },
     forbidden: 'Esta chave não libera este conteúdo. Confira o widget e o plano no portal Galaxie.',
     retry: 'Tentar de novo',
+    previousPage: 'Página anterior',
+    nextPage: 'Próxima página',
     versus: 'x',
     penalties: 'pên.',
     emptyLive: 'Nenhum jogo ao vivo agora.',
@@ -4338,6 +4344,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     },
     forbidden: 'Esta clave no habilita este contenido. Revisa el widget y el plan en el portal Galaxie.',
     retry: 'Reintentar',
+    previousPage: 'Página anterior',
+    nextPage: 'Página siguiente',
     versus: 'vs',
     penalties: 'pen.',
     emptyLive: 'No hay partidos en vivo ahora.',
@@ -5328,6 +5336,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     },
     forbidden: "This key doesn't unlock this content. Check the widget and plan in the Galaxie portal.",
     retry: 'Try again',
+    previousPage: 'Previous page',
+    nextPage: 'Next page',
     versus: 'vs',
     penalties: 'pens',
     emptyLive: 'No live games right now.',
@@ -6317,6 +6327,8 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     forbidden:
       'Cette clé ne donne pas accès à ce contenu. Vérifiez le widget et le forfait dans le portail Galaxie.',
     retry: 'Réessayer',
+    previousPage: 'Page précédente',
+    nextPage: 'Page suivante',
     versus: 'c.',
     penalties: 't.a.b.',
     emptyLive: 'Aucun match en direct pour le moment.',
@@ -10399,6 +10411,40 @@ export function applyRefresh(widgetMs: number | null, refresh: WidgetRefresh | u
   if (refresh === 'off') return null;
   if (typeof refresh === 'number' && widgetMs !== null) return Math.max(widgetMs, refresh * 1000);
   return widgetMs;
+}
+
+// ─── páginas na TV (#697) ─────────────────────────────────────────────────────────────────────────
+
+/** Itens por página das listas na TV (jogos do dia, agenda); a tabela usa `TV_TABLE_PAGE_SIZE`. */
+export const TV_PAGE_SIZE = 6;
+export const TV_TABLE_PAGE_SIZE = 10;
+
+/** Quantas páginas cabem `total` itens (sempre ao menos uma). */
+export function tvPageCount(total: number, size: number): number {
+  return Math.max(1, Math.ceil(Math.max(0, total) / Math.max(1, size)));
+}
+
+/**
+ * Corta grupos (campeonatos, "próximos"/"últimos") na janela `[start, end)` contada sobre todos os itens, na ordem: na
+ * TV a lista vira páginas em vez de rolar (#697). Grupo sem item na janela sai; `offset` é a posição do primeiro item
+ * do grupo dentro dele.
+ */
+export function sliceGroups<G, T>(
+  groups: readonly G[],
+  itemsOf: (group: G) => readonly T[],
+  start: number,
+  end: number,
+): { group: G; items: T[]; offset: number }[] {
+  const out: { group: G; items: T[]; offset: number }[] = [];
+  let at = 0;
+  for (const group of groups) {
+    const items = itemsOf(group);
+    const from = Math.max(start - at, 0);
+    const to = Math.min(end - at, items.length);
+    if (to > from) out.push({ group, items: items.slice(from, to), offset: from });
+    at += items.length;
+  }
+  return out;
 }
 
 // ─── ações para o app (#700) ─────────────────────────────────────────────────────────────────────

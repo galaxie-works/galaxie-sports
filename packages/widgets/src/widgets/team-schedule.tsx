@@ -6,6 +6,7 @@ import {
   TEAM_SCHEDULE_REFRESH_MS,
   fillText,
   localTimeZone,
+  sliceGroups,
   teamFixture,
   teamScheduleRequest,
   teamScheduleView,
@@ -21,6 +22,7 @@ import {
   ErrorState,
   LoadingState,
   StatusBadge,
+  TvPaged,
   WidgetFrame,
   useFormatters,
   useGalaxieQuery,
@@ -117,39 +119,45 @@ export function TeamSchedule({
         ) : null}
       </header>
       {upcoming.length === 0 && results.length === 0 ? <EmptyState>{t.empty}</EmptyState> : null}
-      {upcoming.length ? (
-        <div className="gs-group">
-          <div className="gs-group-title">{t.next}</div>
-          <ul className="gs-list">
-            {upcoming.map((e) => (
-              <Fixture
-                key={e.id}
-                event={e}
-                teamId={teamId}
-                date={fmt.dayMonth(e.starts_at)}
-                time={fmt.time(e.starts_at)}
-                meta={meta}
-              />
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {results.length ? (
-        <div className="gs-group">
-          <div className="gs-group-title">{t.recent}</div>
-          <ul className="gs-list">
-            {results.map((e) => (
-              <Fixture
-                key={e.id}
-                event={e}
-                teamId={teamId}
-                date={fmt.date(e.starts_at)}
-                meta={{ ...meta, calendar: false }}
-              />
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <TvPaged total={upcoming.length + results.length}>
+        {(start, end) =>
+          sliceGroups(
+            [
+              { key: 'next', title: t.next, events: upcoming },
+              { key: 'recent', title: t.recent, events: results },
+            ],
+            (g) => g.events,
+            start,
+            end,
+          ).map(({ group, items }) => (
+            <div key={group.key} className="gs-group">
+              <div className="gs-group-title">{group.title}</div>
+              <ul className="gs-list">
+                {items.map((e) =>
+                  group.key === 'next' ? (
+                    <Fixture
+                      key={e.id}
+                      event={e}
+                      teamId={teamId}
+                      date={fmt.dayMonth(e.starts_at)}
+                      time={fmt.time(e.starts_at)}
+                      meta={meta}
+                    />
+                  ) : (
+                    <Fixture
+                      key={e.id}
+                      event={e}
+                      teamId={teamId}
+                      date={fmt.date(e.starts_at)}
+                      meta={{ ...meta, calendar: false }}
+                    />
+                  ),
+                )}
+              </ul>
+            </div>
+          ))
+        }
+      </TvPaged>
     </WidgetFrame>
   );
 }

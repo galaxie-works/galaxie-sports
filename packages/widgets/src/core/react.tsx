@@ -70,6 +70,8 @@ import {
   FOCUS_KEYS,
   FOCUSABLE_SELECTOR,
   isBackKey,
+  TV_PAGE_SIZE,
+  tvPageCount,
   nextFocusIndex,
 } from './model.js';
 
@@ -433,6 +435,56 @@ function useRemoteControl(
       if (lastFocus.root === root) lastFocus.root = null;
     };
   }, [rootRef, enabled, emitAction]);
+}
+
+// ─── páginas na TV (#697) ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * Na TV a lista longa vira páginas em vez de rolar (#697): `children(start, end)` desenha só a janela de itens, e embaixo
+ * vêm "‹ 1/3 ›", que o controle remoto alcança pelas setas e troca com o OK. No site e no celular, desenha a lista
+ * inteira e nada mais. Os botões nunca ficam `disabled` (o foco sumiria com eles no fim da lista).
+ */
+export function TvPaged({
+  total,
+  size = TV_PAGE_SIZE,
+  children,
+}: {
+  total: number;
+  size?: number;
+  children: (start: number, end: number) => ReactNode;
+}) {
+  const { display, texts } = useGalaxieWidget();
+  const [page, setPage] = useState(0);
+  const pages = tvPageCount(total, size);
+  if (display.screen !== 'tv' || pages <= 1) return <>{children(0, total)}</>;
+  const current = Math.min(page, pages - 1);
+  const go = (to: number) => setPage(Math.min(Math.max(to, 0), pages - 1));
+  return (
+    <>
+      {children(current * size, Math.min(total, (current + 1) * size))}
+      <nav className="gs-pager">
+        <button
+          type="button"
+          aria-label={texts.previousPage}
+          aria-disabled={current === 0}
+          onClick={() => go(current - 1)}
+        >
+          ‹
+        </button>
+        <span aria-live="polite">
+          {current + 1}/{pages}
+        </span>
+        <button
+          type="button"
+          aria-label={texts.nextPage}
+          aria-disabled={current === pages - 1}
+          onClick={() => go(current + 1)}
+        >
+          ›
+        </button>
+      </nav>
+    </>
+  );
 }
 
 // ─── torcedor ────────────────────────────────────────────────────────────────────────────────────

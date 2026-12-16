@@ -171,6 +171,13 @@ imitar.
 dentro do widget, e jogos e canais sem link viram botões que dá para escolher. O padrão, `widget`, abre o link como hoje e
 avisa também.
 
+## Listas em páginas na TV (#697)
+
+Com `display="tv"`, as listas longas viram páginas em vez de rolar: jogos do dia (6 por página), agenda do time (6) e
+tabela de classificação (10 linhas). Embaixo aparecem "‹ 1/3 ›", que o controle alcança pelas setas e troca com o OK.
+No site e no celular a lista continua inteira. Para listas próprias, use `<TvPaged total={n}>{(start, end) => …}</TvPaged>`
+e `sliceGroups` quando a lista tem grupos.
+
 ## Controle remoto (#698)
 
 Com `display="tv"` o widget anda pelo controle remoto sem código do app:

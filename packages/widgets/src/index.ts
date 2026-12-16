@@ -127,6 +127,10 @@ export {
   FOCUSABLE_SELECTOR,
   isBackKey,
   nextFocusIndex,
+  TV_PAGE_SIZE,
+  TV_TABLE_PAGE_SIZE,
+  sliceGroups,
+  tvPageCount,
   type FocusDirection,
   type FocusRect,
 } from './core/model.js';
@@ -140,6 +144,7 @@ export {
   useFanSession,
   useGalaxieWidget,
   useWidgetAction,
+  TvPaged,
   errorActionCode,
   type FanTokenResult,
   type GalaxieFanSession,
