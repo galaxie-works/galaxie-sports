@@ -235,6 +235,12 @@ jobs:
         run: |
           # execuções da main correm em paralelo, uma por SHA (concurrency acima): se a branch já estiver à frente deste SHA
           # (commit seguinte publicado antes), não há o que fazer: avançar para trás seria voltar o dev
+          # só a ponta da main anda (#2237): as tags main só se movem por ela, e o dev sobe com as imagens `:main`
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$(git rev-parse HEAD)" ]; then
+            echo "::notice::a main já está em ${head:0:7}: a nas-dev anda com a execução dele"
+            exit 0
+          fi
           if git fetch origin nas-dev 2>/dev/null && git merge-base --is-ancestor HEAD FETCH_HEAD; then
             echo "::notice::nas-dev já está em $(git rev-parse --short FETCH_HEAD), à frente de $(git rev-parse --short HEAD); nada a fazer"
             exit 0
