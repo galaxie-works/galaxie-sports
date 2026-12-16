@@ -507,7 +507,10 @@ function CurationDialog({ item }: { item: CurationItemView }) {
                           type="number"
                           min={1}
                           className="w-24"
-                          aria-label={`${T.edit.threshold} ${s.step}`}
+                          aria-label={fill(t.common.labelWithNumber, {
+                            label: T.edit.threshold,
+                            name: s.step,
+                          })}
                           value={thresholds[s.step] ?? ''}
                           disabled={locked}
                           title={locked ? T.edit.lockedStep : undefined}

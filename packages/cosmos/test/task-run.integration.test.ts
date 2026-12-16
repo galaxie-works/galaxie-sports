@@ -12,6 +12,9 @@ import {
   getWallet,
   parseModelJson,
   runCosmosTask,
+  TASK_RESERVATION_TTL_SECONDS,
+  TaskRoundsExceededError,
+  taskReservationTtlSeconds,
   upsertFunctionDef,
   type CosmosSettings,
   type TaskInput,
@@ -253,6 +256,36 @@ describe('tarefa de uma chamada da Cosmos (#1005)', () => {
     // duas chamadas de 1200 + 300 tokens no mesmo lançamento
     expect(u).toMatchObject({ tokensIn: 2400, tokensOut: 600 });
     expect((await getWallet(db, t))!.reserved).toBe(0);
+  });
+
+  it('não passa das rodadas que a reserva cobre e estica o prazo da reserva por rodada (#2083)', async () => {
+    const t = await newTenant();
+    const client = fakeClient('{"x":1}');
+    let thrown: unknown = null;
+    const r = await runCosmosTask(
+      db,
+      input(t, {
+        rounds: 2,
+        execute: async (ask) => {
+          await ask({ system: 's', message: 'm', maxOutputTokens: 100 });
+          await ask({ system: 's', message: 'm', maxOutputTokens: 100 });
+          try {
+            await ask({ system: 's', message: 'm', maxOutputTokens: 100 });
+          } catch (err) {
+            thrown = err;
+            throw err;
+          }
+          return { usable: true, value: ['três'] };
+        },
+      }),
+      { client, env, settings },
+    );
+    expect(thrown).toBeInstanceOf(TaskRoundsExceededError);
+    // duas chamadas já cobradas: vira resposta que não serve, com o custo no extrato e a reserva fechada
+    expect(r.ok).toBe(false);
+    expect((await getWallet(db, t))!.reserved).toBe(0);
+    expect(taskReservationTtlSeconds(1)).toBe(TASK_RESERVATION_TTL_SECONDS);
+    expect(taskReservationTtlSeconds(5, 45_000)).toBe(5 * 45 + 60);
   });
 
   it('keepUnusable: a resposta que não serve volta para a tela, sem débito', async () => {
