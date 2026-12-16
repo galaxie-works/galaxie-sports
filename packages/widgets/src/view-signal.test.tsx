@@ -106,7 +106,9 @@ describe('sinal de visualização do widget (#1138)', () => {
         <ScreenView screen={parsed.screen} eventId={PREVIEW_IDS.finishedEvent} />
       </GalaxieWidgetProvider>,
     );
+    // espera um envio inteiro (VIEW_FLUSH_MS = 2 s) para ter certeza de que o rerender não contou de novo
     await new Promise((r) => setTimeout(r, 2_500));
     expect(views()).toHaveLength(1);
-  });
+    // o envio leva 2 s e a conferência mais 2,5 s: no CI isso passa dos 5 s padrão do vitest
+  }, 15_000);
 });
