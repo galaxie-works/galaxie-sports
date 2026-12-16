@@ -107,7 +107,7 @@ describe('jogos do campeonato (#2552)', () => {
     expect(rounds).toHaveLength(20);
     expect(rounds[0]!.label).toBe('Rodada 1');
     expect(rounds[9]!.events.map((e) => e.status)).toEqual(['finished', 'scheduled', 'scheduled']);
-    expect(currentRoundIndex(rounds)).toBe(9);
+    expect(currentRoundIndex(rounds, NOW)).toBe(9);
   });
 
   it('a rodada com jogo ao vivo é a atual; adiado numa rodada velha não a prende; tudo encerrado fica na última', () => {
@@ -120,8 +120,23 @@ describe('jogos do campeonato (#2552)', () => {
     );
     expect(fixtureRounds(live, 'UTC')[currentRoundIndex(fixtureRounds(live, 'UTC'))]!.label).toBe('Rodada 9');
     const done = season().map((e) => ({ ...e, status: 'finished' }) as GsEvent);
-    expect(currentRoundIndex(fixtureRounds(done, 'UTC'))).toBe(19);
+    expect(currentRoundIndex(fixtureRounds(done, 'UTC'), NOW)).toBe(19);
     expect(currentRoundIndex([])).toBe(-1);
+  });
+
+  it('jogo remarcado de rodada antiga não prende a rodada; "rodada" de semanas cai para dia (#2683)', () => {
+    const moved = season().map((e) =>
+      e.id === 'r8g2'
+        ? ({ ...e, status: 'scheduled', starts_at: new Date(NOW + 5 * DAY).toISOString() } as GsEvent)
+        : e,
+    );
+    expect(fixtureRounds(moved, 'UTC')[currentRoundIndex(fixtureRounds(moved, 'UTC'), NOW)]!.label).toBe(
+      'Rodada 10',
+    );
+    const regular = season().map(
+      (e) => ({ ...e, stage: { kind: 'regular_season', leg: null, name: 'Fase regular' } }) as GsEvent,
+    );
+    expect(fixtureRounds(regular, 'UTC').every((r) => r.label === null)).toBe(true);
   });
 
   it('sem rodada (ou agrupado por dia) junta os jogos por dia no fuso do torcedor; cancelado sai', () => {

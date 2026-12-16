@@ -541,7 +541,8 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     optionalProps: ['groupBy', 'shortNames', 'eventLink', 'eventLinkNewTab'],
     exampleProps: { competitionId: PREVIEW_IDS.competition },
     polling: true,
-    sports: TEAM_SPORTS,
+    // só os esportes com rodada de verdade e poucos jogos por semana (nos outros a janela passa de 200 jogos)
+    sports: ['football', 'american-football'],
   },
   season_calendar: {
     kind: 'season_calendar',
