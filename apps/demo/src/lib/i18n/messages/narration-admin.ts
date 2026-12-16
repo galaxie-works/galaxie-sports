@@ -100,7 +100,7 @@ export default defineMessages(
       status: 'Situação',
       edited: 'Editada',
       default: 'Padrão',
-      variants: '+{count} variações',
+      variants: '+{count} {count|variação|variações}',
       edit: 'Editar',
     },
     form: {
@@ -241,7 +241,7 @@ export default defineMessages(
         status: 'Status',
         edited: 'Edited',
         default: 'Default',
-        variants: '+{count} variants',
+        variants: '+{count} {count|variant|variants}',
         edit: 'Edit',
       },
       form: {
@@ -381,7 +381,7 @@ export default defineMessages(
         status: 'Estado',
         edited: 'Editada',
         default: 'Predeterminada',
-        variants: '+{count} variaciones',
+        variants: '+{count} {count|variación|variaciones}',
         edit: 'Editar',
       },
       form: {

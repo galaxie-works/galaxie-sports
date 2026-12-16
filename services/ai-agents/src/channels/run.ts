@@ -125,7 +125,7 @@ export async function runChannelLists(opts: ChannelListRunOptions): Promise<Chan
     // lista): valem, e só os lotes com direito ainda sem decisão vão ao modelo
     const fromAi = new Map(
       row.proposed
-        .filter((m) => m.origin === 'ia' && leftover.has(rightKey(m)))
+        .filter((m) => m.origin === 'ai' && leftover.has(rightKey(m)))
         .map((m) => [rightKey(m), m as RightMatch]),
     );
     const todo = plan.batches.filter((b) => b.rights.some((r) => !fromAi.has(rightKey(r))));
@@ -158,7 +158,7 @@ export async function runChannelLists(opts: ChannelListRunOptions): Promise<Chan
         aiStatus: deferred ? 'pending' : 'done',
         aiNote: note || null,
       });
-      const matchedByAi = matches.filter((m) => m.origin === 'ia' && m.channels.length).length;
+      const matchedByAi = matches.filter((m) => m.origin === 'ai' && m.channels.length).length;
       outcomes.push({
         tenantId: row.tenantId,
         outcome: saved ? (deferred ? 'partial' : 'done') : 'stale',

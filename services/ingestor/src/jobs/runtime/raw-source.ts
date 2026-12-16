@@ -154,12 +154,19 @@ export class PgRawSource implements RawSource {
 
   async *latest(query: RawQuery): AsyncIterable<RawEntry> {
     const { where, values } = this.filter(query);
-    const text = `select distinct on (request_hash)
-        params, body->'response' as response, body->'paging' as paging,
-        (extract(epoch from coalesce(last_seen_at, fetched_at)) * 1000)::float8 as fetched_ms
-      from raw.api_response
-      where ${where}
-      order by request_hash, fetched_at desc`;
+    // primeiro o id da versão mais recente de cada requisição, sem o corpo; só então o corpo dessas linhas (#2023).
+    // Com o corpo no `distinct on`, o Postgres descomprimia o JSON de todas as versões antes de ficar com uma.
+    const text = `with latest as (
+        select distinct on (request_hash) id
+        from raw.api_response
+        where ${where}
+        order by request_hash, fetched_at desc
+      )
+      select r.params, r.body->'response' as response, r.body->'paging' as paging,
+        (extract(epoch from coalesce(r.last_seen_at, r.fetched_at)) * 1000)::float8 as fetched_ms
+      from latest l
+      join raw.api_response r on r.id = l.id
+      order by r.request_hash`;
     const cursor = this.db.$client.unsafe(text, values as never[]).cursor(this.batchSize);
     for await (const rows of cursor) {
       for (const row of rows as unknown as {
@@ -190,14 +197,17 @@ export class PgRawSource implements RawSource {
     const int = (path: string) => `case when ${isInt(path)} then (${path})::text::int end`;
     // a ordem de saída repete a do `latest` (por request_hash, e na ordem do array): o collectFixtures desempata
     // fetchedAt iguais pela ordem de chegada
-    const text = `with latest as (
-        select distinct on (request_hash)
-          request_hash,
-          body->'response' as response,
-          (extract(epoch from coalesce(last_seen_at, fetched_at)) * 1000)::float8 as fetched_ms
+    const text = `with latest_id as (
+        select distinct on (request_hash) id
         from raw.api_response
         where ${where}
         order by request_hash, fetched_at desc
+      ), latest as (
+        select r.request_hash,
+          r.body->'response' as response,
+          (extract(epoch from coalesce(r.last_seen_at, r.fetched_at)) * 1000)::float8 as fetched_ms
+        from latest_id i
+        join raw.api_response r on r.id = i.id
       )
       select ${int(`e.f->'fixture'->'id'`)} as id,
         coalesce(e.f->'fixture'->'status'->>'short', 'NS') as status,

@@ -8,6 +8,8 @@ import {
   negotiateLocale,
   relevanceMarket,
   resolveLocale,
+  contentLocaleNeedsCountry,
+  watchMarket,
 } from './config';
 import {
   createFormatters,
@@ -163,5 +165,23 @@ describe('formatos tirados do Intl (#2170)', () => {
   it('ciclo de hora: 12 h em inglês, 24 h nos outros', () => {
     expect(hourOptions('en').hourCycle).toBe('h12');
     expect(hourOptions('es-AR').hourCycle).toBe('h23');
+  });
+});
+
+describe('página do evento (#2145, #2147)', () => {
+  it('só o espanhol busca o país do time para a voz do conteúdo', () => {
+    expect(contentLocaleNeedsCountry('pt-BR')).toBe(false);
+    expect(contentLocaleNeedsCountry('en')).toBe(false);
+    expect(contentLocaleNeedsCountry('es-AR')).toBe(true);
+  });
+
+  it('?country= só aceita os mercados atendidos; o resto cai no do idioma', () => {
+    expect(watchMarket('mx', 'pt-BR')).toBe('MX');
+    expect(watchMarket(' ar ', 'pt-BR')).toBe('AR');
+    expect(watchMarket('ZZ', 'pt-BR')).toBe('BR');
+    expect(watchMarket('ZZ', 'es-AR')).toBe('AR');
+    expect(watchMarket('x'.repeat(500), 'en')).toBe('BR');
+    expect(watchMarket(['MX'], 'pt-BR')).toBe('BR');
+    expect(watchMarket(undefined, 'es-AR')).toBe('AR');
   });
 });

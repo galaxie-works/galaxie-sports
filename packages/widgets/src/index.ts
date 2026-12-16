@@ -92,6 +92,22 @@ export {
   gameText,
 } from './core/model.js';
 
+// exibição fora do site: TV, celular e site (#697, #699)
+export {
+  DISPLAY_PARAMS,
+  MAX_SCALE,
+  MIN_REFRESH_SECONDS,
+  MIN_SCALE,
+  SCREEN_SCALE,
+  WIDGET_SCREENS,
+  displayFromSearchParams,
+  displayScale,
+  parseWidgetDisplay,
+  type WidgetDisplay,
+  type WidgetRefresh,
+  type WidgetScreen,
+} from './core/model.js';
+
 // componentes (client components)
 export {
   GalaxieWidgetError,

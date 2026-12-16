@@ -15,7 +15,7 @@ import {
   staffSetMultiplier,
   STAFF_REASON_MIN,
 } from '@galaxie/cosmos';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { builderDb } from '@/lib/builder/store';
@@ -51,8 +51,8 @@ async function run(tenantId: string | null, reason: string, fn: (userId: string)
     console.error('[cosmos] ação da equipe falhou', err);
     return { ok: false, error: e.generic };
   }
-  revalidatePath(PATH);
-  if (tenantId) revalidatePath(`${PATH}/${tenantId}`);
+  revalidateRoute(PATH);
+  if (tenantId) revalidateRoute(`${PATH}/${tenantId}`);
   return { ok: true };
 }
 

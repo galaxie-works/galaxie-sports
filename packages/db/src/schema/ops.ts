@@ -2,6 +2,7 @@ import {
   bigint,
   bigserial,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -41,7 +42,15 @@ export const quotaLedger = ops.table(
     jobId: text('job_id'),
     sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('quota_ledger_day_idx').on(t.provider, t.api, t.dayUtc)],
+  (t) => [
+    index('quota_ledger_day_idx').on(t.provider, t.api, t.dayUtc),
+    // a reserva (#2022) busca a janela do minuto e o último envio pelo sent_at dentro do dia, sob a trava por API e dia
+    index('quota_ledger_day_sent_idx').on(t.provider, t.api, t.dayUtc, t.sentAt),
+    // checagem em voo: a mesma requisição já reservada e ainda não enviada
+    index('quota_ledger_pending_idx')
+      .on(t.provider, t.api, t.requestHash)
+      .where(sql`${t.outcome} = 'pending'`),
+  ],
 );
 
 /** Contador do fornecedor lido via /status (gratuito) — usado como piso na reconciliação, pois é eventualmente consistente. */
@@ -138,6 +147,11 @@ export const jobRun = ops.table(
     index('job_run_request_idx')
       .on(t.requestId, t.startedAt)
       .where(sql`${t.requestId} is not null`),
+    // estados que o código grava e as podas leem (#2102); CHECK nasce NOT VALID na 0291 e é validado na 0293
+    check(
+      'job_run_status',
+      sql`${t.status} in ('running', 'ok', 'error', 'partial', 'budget_skipped', 'interrupted')`,
+    ),
   ],
 );
 
@@ -224,7 +238,14 @@ export const changeFeed = ops.table(
     payload: jsonb('payload'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('change_feed_created_idx').on(t.createdAt)],
+  (t) => [
+    index('change_feed_created_idx').on(t.createdAt),
+    // dedupe do publish_change (#2088): na transação o now() é fixo, e só o created_at fazia cada gatilho do lote
+    // reler todas as linhas que o lote já gravou (O(N²)); com a entidade no índice, a busca acha a linha direto
+    index('change_feed_dedupe_idx').on(t.createdAt, t.topic, t.entityType, t.entityId),
+    // poda (#2036): a última linha de cada entidade fica; o `exists` acha a linha mais nova direto pelo índice
+    index('change_feed_entity_idx').on(t.entityType, t.entityId, t.id),
+  ],
 );
 
 /**
@@ -373,6 +394,10 @@ export const jobRequest = ops.table(
     uniqueIndex('job_request_dedupe_idx')
       .on(t.type, t.dedupeKey)
       .where(sql`${t.dedupeKey} is not null and ${t.status} in ('pending', 'running')`),
+    check(
+      'job_request_status',
+      sql`${t.status} in ('pending', 'running', 'done', 'error', 'skipped', 'expired', 'canceled')`,
+    ),
   ],
 );
 

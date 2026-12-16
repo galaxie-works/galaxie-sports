@@ -58,7 +58,7 @@ interface ProfileGateFacts {
 /** Perfil excluído ou inexistente: o hook responde como token inválido. */
 export class AgeGateProfileGone extends Error {
   constructor() {
-    super('Perfil excluído.');
+    super('Profile deleted.');
     this.name = 'AgeGateProfileGone';
   }
 }

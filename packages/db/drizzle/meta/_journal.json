@@ -1422,6 +1422,55 @@
       "when": 1797005926839,
       "tag": "0288_canal_ids_externos",
       "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1797363236315,
+      "tag": "0290_change_feed_dedupe",
+      "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1797364196399,
+      "tag": "0291_checks_estado",
+      "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1797364201907,
+      "tag": "0292_punicao_por_caso",
+      "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1797364207615,
+      "tag": "0293_validar_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1797376736427,
+      "tag": "0295_quota_ledger_indices",
+      "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1797376837828,
+      "tag": "0296_asset_ref_indices",
+      "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1797380223776,
+      "tag": "0297_change_feed_entity_idx",
+      "breakpoints": true
     }
   ]
 }

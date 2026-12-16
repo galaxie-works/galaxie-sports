@@ -2,7 +2,7 @@
  * A IA (Gemini, na VPS) só nas sobras do casamento determinístico: recebe direitos numerados e canais
  * numerados e devolve só índices e enums. Nada de nome de plataforma ou plano em texto livre; o
  * validador determinístico (`validateAiMatches`) confere tudo, e qualquer violação vira
- * `sem_canal_na_lista` com nota.
+ * `not_in_list` com nota.
  */
 import type { WtwCountry } from '../config/types.js';
 import type { ChannelDictionary, ResolvedChannel } from './match.js';
@@ -150,12 +150,12 @@ export function channelMatchSchema(batch: AiBatch): Record<string, unknown> {
             canal_cliente_idx: {
               type: ['integer', 'null'],
               enum: [...batch.channels.map((c) => c.facts.idx), null],
-              description: 'Índice do canal na lista do cliente; null quando casamento = sem_canal_na_lista.',
+              description: 'Índice do canal na lista do cliente; null quando casamento = not_in_list.',
             },
             casamento: { type: 'string', enum: [...CHANNEL_MATCH_KINDS] },
             nota_auditoria: {
               type: ['string', 'null'],
-              description: 'Só para feed_generico ou nome_divergente (até 200 caracteres); senão, null.',
+              description: 'Só para generic_feed ou name_mismatch (até 200 caracteres); senão, null.',
             },
           },
         },
@@ -175,20 +175,20 @@ export interface ChannelMatchOutput {
 
 /**
  * System instruction validado no teste do AI Studio (deu o resultado esperado no exemplo de
- * referência), com os ajustes: direitos numerados, marca de praça casa como `exato` e a regra do VOD.
+ * referência), com os ajustes: direitos numerados, marca de praça casa como `exact` e a regra do VOD.
  */
 export const CHANNEL_MATCH_SYSTEM = [
   'Você é o motor analítico de classificação do Galaxie Sports. Sua função é mapear e julgar o cruzamento de canais de IPTV com a matriz de direitos, operando estritamente através de índices e identificadores lógicos.',
   '',
   'Regras de Decisão Críticas:',
-  "1. MAPEAMENTO DE ÍNDICES: O campo 'direito_idx' deve conter o índice do direito na matriz fornecida no prompt, e cada direito volta exatamente uma vez. O campo 'canal_cliente_idx' deve conter estritamente o índice numérico (inteiro baseado em 0) do canal correspondente localizado na lista fornecida no prompt. Se o direito não possuir nenhum canal equivalente, mapeie obrigatoriamente como null e defina o casamento como 'sem_canal_na_lista'.",
+  "1. MAPEAMENTO DE ÍNDICES: O campo 'direito_idx' deve conter o índice do direito na matriz fornecida no prompt, e cada direito volta exatamente uma vez. O campo 'canal_cliente_idx' deve conter estritamente o índice numérico (inteiro baseado em 0) do canal correspondente localizado na lista fornecida no prompt. Se o direito não possuir nenhum canal equivalente, mapeie obrigatoriamente como null e defina o casamento como 'not_in_list'.",
   '2. CRITÉRIO DE CASAMENTO:',
-  "   - 'exato': O canal é a emissora do direito no mesmo país e no mesmo tipo de transmissão. Marca de praça ou afiliada (ex.: |SP|, RJ) não é divergência: a emissora casa como exato.",
-  "   - 'feed_generico': Sinais pan-regionais (ex: ESPN 2 LATAM) mapeados para países sem sinal dedicado.",
-  "   - 'nome_divergente': Quando houver correspondência de marca, mas o sufixo ou tipo de grade sugerir divergência (ex: Matriz dita TV Aberta e a lista possui canal com sufixo 'SPORTS').",
-  "3. VALIDAÇÃO DE JANELA (STREAMING VS LINEAR): Se o direito for exclusivo de streaming nativo, canais lineares de TV por assinatura tradicionais não devem ser computados como casamento exato. Se não houver o canal de streaming na lista, marque como 'sem_canal_na_lista'.",
-  "4. VOD NÃO É TRANSMISSÃO AO VIVO: canal marcado como VOD nunca casa com um direito; use 'sem_canal_na_lista'.",
-  '5. PROIBIÇÃO DE ESCRITA LIVRE: Você está terminantemente proibido de gerar textos para plataformas ou planos. Utilize apenas os índices fornecidos na matriz de entrada e os Enums do Schema. nota_auditoria só para feed_generico ou nome_divergente.',
+  "   - 'exact': O canal é a emissora do direito no mesmo país e no mesmo tipo de transmissão. Marca de praça ou afiliada (ex.: |SP|, RJ) não é divergência: a emissora casa como exato.",
+  "   - 'generic_feed': Sinais pan-regionais (ex: ESPN 2 LATAM) mapeados para países sem sinal dedicado.",
+  "   - 'name_mismatch': Quando houver correspondência de marca, mas o sufixo ou tipo de grade sugerir divergência (ex: Matriz dita TV Aberta e a lista possui canal com sufixo 'SPORTS').",
+  "3. VALIDAÇÃO DE JANELA (STREAMING VS LINEAR): Se o direito for exclusivo de streaming nativo, canais lineares de TV por assinatura tradicionais não devem ser computados como casamento exato. Se não houver o canal de streaming na lista, marque como 'not_in_list'.",
+  "4. VOD NÃO É TRANSMISSÃO AO VIVO: canal marcado como VOD nunca casa com um direito; use 'not_in_list'.",
+  '5. PROIBIÇÃO DE ESCRITA LIVRE: Você está terminantemente proibido de gerar textos para plataformas ou planos. Utilize apenas os índices fornecidos na matriz de entrada e os Enums do Schema. nota_auditoria só para generic_feed ou name_mismatch.',
 ].join('\n');
 
 /** Mensagem do usuário no molde validado: direitos numerados (país, plataforma e acesso do dicionário) e canais indexados. */
@@ -209,8 +209,8 @@ export function channelMatchInput(batch: AiBatch): string {
 
 /**
  * Validador depois da IA: todo direito volta exatamente uma vez, índice dentro da lista, canal de
- * outro país só como `feed_generico`, streaming nunca `exato` com canal linear, VOD nunca casa e o
- * canal não pode ser, pelo dicionário, de outra emissora. Violação → `sem_canal_na_lista` com nota.
+ * outro país só como `generic_feed`, streaming nunca `exact` com canal linear, VOD nunca casa e o
+ * canal não pode ser, pelo dicionário, de outra emissora. Violação → `not_in_list` com nota.
  */
 export function validateAiMatches(
   batch: AiBatch,
@@ -238,9 +238,9 @@ export function validateAiMatches(
       violations.push(`direito ${i} (${r.country} ${r.broadcasterId}): ${why}`);
       return {
         ...matchBase(r),
-        match: 'sem_canal_na_lista',
+        match: 'not_in_list',
         channels: [],
-        origin: 'ia',
+        origin: 'ai',
         note: `Validador: ${why}.`,
       };
     };
@@ -249,34 +249,34 @@ export function validateAiMatches(
     const it = got[0]!;
     if (!(CHANNEL_MATCH_KINDS as readonly string[]).includes(it.casamento))
       return fail(`casamento fora do enum (${JSON.stringify(it.casamento).slice(0, 40)})`);
-    if (it.casamento === 'sem_canal_na_lista') {
+    if (it.casamento === 'not_in_list') {
       if (it.canal_cliente_idx !== null && it.canal_cliente_idx !== undefined)
-        return fail('sem_canal_na_lista com canal');
-      return { ...matchBase(r), match: it.casamento, channels: [], origin: 'ia', note: null };
+        return fail('not_in_list com canal');
+      return { ...matchBase(r), match: it.casamento, channels: [], origin: 'ai', note: null };
     }
     const idx = it.canal_cliente_idx;
     const ch = typeof idx === 'number' ? channels.get(idx) : undefined;
     if (!ch) return fail(`canal_cliente_idx fora da lista (${JSON.stringify(idx)})`);
     if (ch.facts.vod) return fail(`canal ${idx} é VOD, não é transmissão ao vivo`);
-    if (ch.country !== null && ch.country !== r.country && it.casamento !== 'feed_generico')
-      return fail(`canal ${idx} é de ${ch.country}: só casaria como feed_generico`);
-    if (r.access === 'streaming' && it.casamento === 'exato')
+    if (ch.country !== null && ch.country !== r.country && it.casamento !== 'generic_feed')
+      return fail(`canal ${idx} é de ${ch.country}: só casaria como generic_feed`);
+    if (r.access === 'streaming' && it.casamento === 'exact')
       return fail(`direito só de streaming não casa exato com o canal linear ${idx}`);
     const other =
       dict.resolve(r.country, ch.facts) ?? (ch.country ? dict.resolve(ch.country, ch.facts) : null);
     if (other && other !== r.broadcasterId) return fail(`canal ${idx} é de outra emissora (${other})`);
-    // nota só em feed_generico e nome_divergente (como no schema validado); na divergência, obrigatória
+    // nota só em generic_feed e name_mismatch (como no schema validado); na divergência, obrigatória
     const given =
       typeof it.nota_auditoria === 'string' && it.nota_auditoria.trim()
         ? it.nota_auditoria.replace(/\s+/g, ' ').trim().slice(0, AI_NOTE_MAX)
         : null;
     const note =
-      it.casamento === 'nome_divergente'
+      it.casamento === 'name_mismatch'
         ? (given ?? 'Nome divergente (IA).')
-        : it.casamento === 'feed_generico'
+        : it.casamento === 'generic_feed'
           ? given
           : null;
-    return { ...matchBase(r), match: it.casamento, channels: [idx!], origin: 'ia', note };
+    return { ...matchBase(r), match: it.casamento, channels: [idx!], origin: 'ai', note };
   });
   return { matches, violations };
 }

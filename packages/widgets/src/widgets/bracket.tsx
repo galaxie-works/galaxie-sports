@@ -85,7 +85,8 @@ function useWidth(): [(el: HTMLDivElement | null) => void, number | null] {
   const [width, setWidth] = useState<number | null>(null);
   useEffect(() => {
     if (!el) return;
-    setWidth(el.getBoundingClientRect().width || null);
+    // clientWidth, como o ResizeObserver: sem o zoom do modo TV (#697), que o getBoundingClientRect já aplica
+    setWidth(el.clientWidth || null);
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver((entries) => setWidth(entries[0]?.contentRect.width || null));
     ro.observe(el);
