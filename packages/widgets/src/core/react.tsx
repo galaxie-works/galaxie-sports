@@ -58,6 +58,10 @@ import {
   type WidgetLocale,
   type WidgetTexts,
   type WidgetTheme,
+  applyRefresh,
+  displayScale,
+  normalizeWidgetDisplay,
+  type WidgetDisplay,
 } from './model.js';
 
 // ─── provider ────────────────────────────────────────────────────────────────────────────────────
@@ -100,6 +104,11 @@ export interface GalaxieWidgetProviderProps {
    * site não tiver o próprio fluxo de autorização.
    */
   guardianRequest?: boolean | undefined;
+  /**
+   * Exibição fora do site (#697, #699): preset de tela (`tv` para leitura a 3 m), escala, fundo transparente,
+   * atualização e cor principal. Os mesmos nomes da URL da página hospedada e dos atributos do embed.
+   */
+  display?: WidgetDisplay | undefined;
   children?: ReactNode;
 }
 
@@ -135,6 +144,8 @@ export interface GalaxieWidgetContextValue {
   texts: WidgetTexts;
   fan: GalaxieFanSession;
   guardianRequest: boolean;
+  /** Parâmetros de exibição já conferidos (vazio = o padrão, como no site). */
+  display: WidgetDisplay;
 }
 
 const GalaxieWidgetContext = createContext<GalaxieWidgetContextValue | null>(null);
@@ -187,6 +198,7 @@ export function GalaxieWidgetProvider({
   getFanToken,
   onFanSignIn,
   guardianRequest = false,
+  display: rawDisplay,
   children,
 }: GalaxieWidgetProviderProps) {
   const fan = useFanSessionState({
@@ -200,6 +212,13 @@ export function GalaxieWidgetProvider({
   // tema passado inline (objeto novo a cada render do pai) não re-renderiza a árvore toda: vale o conteúdo (#2199)
   const themeKey = JSON.stringify(theme);
   const stableTheme = useMemo(() => theme, [themeKey]);
+  const displayKey = JSON.stringify(rawDisplay ?? null);
+  const display = useMemo(() => normalizeWidgetDisplay(rawDisplay), [displayKey]);
+  // `primary-color` troca só a cor principal; o resto do tema salvo fica
+  const shownTheme = useMemo(
+    () => (display.primaryColor ? { ...stableTheme, primary: display.primaryColor } : stableTheme),
+    [stableTheme, display.primaryColor],
+  );
   const value = useMemo<GalaxieWidgetContextValue>(
     () => ({
       baseUrl: baseUrl.replace(/\/+$/, ''),
@@ -212,15 +231,39 @@ export function GalaxieWidgetProvider({
       texts: textsFor(locale),
       fan,
       guardianRequest,
+      display,
     }),
-    [baseUrl, publishableKey, stableTheme, locale, market, timeZone, fetchImpl, fan, guardianRequest],
+    [
+      baseUrl,
+      publishableKey,
+      stableTheme,
+      locale,
+      market,
+      timeZone,
+      fetchImpl,
+      fan,
+      guardianRequest,
+      display,
+    ],
+  );
+  const scale = displayScale(display);
+  const rootStyle = useMemo(
+    () =>
+      ({
+        ...themeToCssVars(shownTheme),
+        ...(scale !== 1 ? { '--gs-screen-zoom': String(scale) } : {}),
+      }) as CSSProperties,
+    [shownTheme, scale],
   );
   return (
     <GalaxieWidgetContext.Provider value={value}>
       <div
         className={className ? `gs-root ${className}` : 'gs-root'}
         data-gs-mode={stableTheme.mode}
-        style={themeToCssVars(stableTheme) as CSSProperties}
+        data-gs-screen={display.screen && display.screen !== 'web' ? display.screen : undefined}
+        data-gs-zoom={scale !== 1 ? '' : undefined}
+        data-gs-transparent={display.transparent ? '' : undefined}
+        style={rootStyle}
       >
         {/* uma cópia por documento (ou shadow root): o React 19 junta os <style> com o mesmo href (#2199) */}
         <style href="galaxie-widgets" precedence="default">
@@ -1480,7 +1523,8 @@ export function useGalaxieQuery<T>(
   params: QueryParams = {},
   refreshMs?: (data: T) => number | null,
 ): GalaxieQueryState<T> {
-  const { baseUrl, publishableKey, fetchImpl, locale, market, timeZone } = useGalaxieWidget();
+  const { baseUrl, publishableKey, fetchImpl, locale, market, timeZone, display } = useGalaxieWidget();
+  const refreshParam = display.refresh;
   // aba fechada da Screen: carrega uma vez e espera a aba abrir para atualizar (como a aba escondida do navegador)
   const inactive = useContext(ScreenSlotContext)?.inactive ?? false;
   const inactiveRef = useRef(inactive);
@@ -1559,7 +1603,8 @@ export function useGalaxieQuery<T>(
         failures = 0;
         hasData.current = true;
         setState({ data, error: null, loading: false });
-        schedule(pollDelayMs(refreshRef.current?.(data) ?? null, res.maxAgeMs));
+        // `refresh` da exibição: desligado para tudo; um número vira piso (#699)
+        schedule(applyRefresh(pollDelayMs(refreshRef.current?.(data) ?? null, res.maxAgeMs), refreshParam));
       } catch (err) {
         if (cancelled) return;
         const error =
@@ -1575,7 +1620,9 @@ export function useGalaxieQuery<T>(
           error.status === 401 || error.status === 403 || error.status === 404 || error.status === 410;
         if (permanent && !hasData.current) return;
         failures += 1;
-        schedule(queryRetryMs(failures, error.retryAfter));
+        // `refresh` em segundos também é piso da nova tentativa (#699); `off` não desliga a recuperação de erro
+        const retry = queryRetryMs(failures, error.retryAfter);
+        schedule(typeof refreshParam === 'number' ? Math.max(retry, refreshParam * 1000) : retry);
       }
     };
 
@@ -1596,7 +1643,7 @@ export function useGalaxieQuery<T>(
       if (resumeRef.current === resume) resumeRef.current = null;
       doc?.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [url, baseUrl, publishableKey, fetchImpl, attempt]);
+  }, [url, baseUrl, publishableKey, fetchImpl, attempt, refreshParam]);
 
   // a aba da Screen abriu: a atualização que esperava roda agora
   useEffect(() => {

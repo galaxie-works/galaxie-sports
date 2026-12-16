@@ -85,6 +85,8 @@ export interface RunResult {
    * job gravou a saída determinística porque o orçamento de IA recusou (saída EXIT_BUDGET_SKIPPED).
    */
   status: 'ok' | 'error' | 'skipped' | 'budget_skipped';
+  /** Por que pulou: `already_running` (trava ocupada) ou `lock_error` (não deu para obter a trava). */
+  skipReason?: 'already_running' | 'lock_error';
   exitCode: number | null;
   signal: NodeJS.Signals | null;
   timedOut: boolean;
@@ -128,27 +130,34 @@ export async function runJob(job: ScheduledJob, options: RunOptions): Promise<Ru
   const startedAt = Date.now();
   const instance = options.instance ?? schedulerInstance();
   let lock: JobLock | null | undefined;
+  const skipped = (skipReason: NonNullable<RunResult['skipReason']>): RunResult => ({
+    job: job.name,
+    runId: undefined,
+    status: 'skipped',
+    skipReason,
+    exitCode: null,
+    signal: null,
+    timedOut: false,
+    durationMs: Date.now() - startedAt,
+  });
   if (options.lock) {
     try {
       lock = await options.lock(jobLockName(job, instance));
     } catch (err) {
-      // banco fora: segue sem a trava (o job também depende do banco e falha por conta própria)
-      options.logger.warn({ err, job: job.name }, 'não foi possível obter a trava do job; seguindo sem ela');
+      // sem saber se outro processo roda o job, não roda: duas cópias ao mesmo tempo gastam cota em dobro
+      // e escrevem por cima uma da outra. O próximo horário tenta de novo.
+      options.logger.warn(
+        { err, job: job.name, trigger: options.trigger },
+        'não foi possível obter a trava do job; pulando esta execução',
+      );
+      return skipped('lock_error');
     }
     if (lock === null) {
       options.logger.warn(
         { job: job.name, trigger: options.trigger },
         'job já em execução em outro processo; pulando',
       );
-      return {
-        job: job.name,
-        runId: undefined,
-        status: 'skipped',
-        exitCode: null,
-        signal: null,
-        timedOut: false,
-        durationMs: Date.now() - startedAt,
-      };
+      return skipped('already_running');
     }
   }
   try {

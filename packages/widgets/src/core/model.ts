@@ -1874,6 +1874,9 @@ export function themeToCssVars(theme: WidgetTheme): GsCssVars {
 export const WIDGET_CSS = `
 .gs-root{font-family:var(--gs-font-family);font-size:var(--gs-font-size);line-height:1.4;color:var(--gs-foreground);-webkit-font-smoothing:antialiased}
 .gs-root[data-gs-mode=dark]{color-scheme:dark}.gs-root[data-gs-mode=light]{color-scheme:light}
+/* exibição fora do site (#697, #699): a escala inteira pelo zoom (vale também para as medidas em px) e o cartão transparente */
+.gs-root[data-gs-zoom]{zoom:var(--gs-screen-zoom,1)}
+.gs-root[data-gs-transparent] .gs-card{background:transparent;border-color:transparent}
 .gs-root *,.gs-root *::before,.gs-root *::after{box-sizing:border-box}
 .gs-card{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-pad);background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-radius);min-width:0}
 .gs-header{display:flex;align-items:center;gap:8px;min-width:0;color:var(--gs-muted-foreground);font-size:.85em}
@@ -10246,4 +10249,151 @@ export function qrPath(matrix: QrMatrix, quiet = 4): string {
     }
   });
   return parts.join('');
+}
+
+// ─── exibição fora do site (#697, #699) ─────────────────────────────────────────────────────────────
+
+/**
+ * Exibição dos widgets fora do site (#697, #699): o mesmo widget numa smart TV, num app de celular ou num site,
+ * com os mesmos nomes de parâmetro em três lugares: na URL da página hospedada (`/w/<id>?display=tv`), nos atributos
+ * do `<galaxie-widget>` e na prop `display` do `<GalaxieWidgetProvider>` (e depois no pacote React Native).
+ *
+ * | Parâmetro       | Valores                         | O que faz                                                  |
+ * | --------------- | ------------------------------- | ---------------------------------------------------------- |
+ * | `display`       | `web` (padrão), `mobile`, `tv`  | Preset de tela. `tv` aumenta tudo para leitura a 3 metros. |
+ * | `scale`         | 0.5 a 4                         | Ajuste fino do tamanho (vale mais que o do preset).        |
+ * | `transparent`   | `true` / `false`                | Cartão sem fundo nem borda, sobre o fundo ou vídeo do app. |
+ * | `refresh`       | `auto`, `off` ou segundos (≥ 10) | Atualização automática: a do widget, desligada ou um piso. |
+ * | `primary-color` | `#rrggbb`                       | Só a cor principal, por cima do tema salvo no Builder.     |
+ *
+ * O modo de tela se chama `display` (e não `screen`, que é o id da Screen em `<galaxie-screen screen>`, docs/17).
+ * Parâmetro inválido é ignorado: vale o salvo no Builder (ou o padrão). Puro, sem React: serve ao embed, à página
+ * hospedada e aos testes.
+ */
+
+export const WIDGET_SCREENS = ['web', 'mobile', 'tv'] as const;
+export type WidgetScreen = (typeof WIDGET_SCREENS)[number];
+
+/** Escala de cada preset. Na TV Full HD, o corpo de 14 px vira cerca de 24 px (#697). */
+export const SCREEN_SCALE: Record<WidgetScreen, number> = { web: 1, mobile: 1, tv: 1.7 };
+
+export const MIN_SCALE = 0.5;
+export const MAX_SCALE = 4;
+/** Piso do intervalo de atualização pedido por parâmetro (segundos): menos que isso só gasta a cota do cliente. */
+export const MIN_REFRESH_SECONDS = 10;
+/** Teto: um intervalo maior que um dia é, na prática, "desligado". */
+export const MAX_REFRESH_SECONDS = 86_400;
+
+/** `auto` = o intervalo de cada widget; `off` = sem atualização; número = segundos entre as atualizações. */
+export type WidgetRefresh = 'auto' | 'off' | number;
+
+export interface WidgetDisplay {
+  screen?: WidgetScreen | undefined;
+  /** Multiplica o tamanho do widget inteiro (letra, espaço, escudos). Padrão: o do preset de tela. */
+  scale?: number | undefined;
+  transparent?: boolean | undefined;
+  refresh?: WidgetRefresh | undefined;
+  /** Cor principal por cima do tema (`#rrggbb`). */
+  primaryColor?: string | undefined;
+}
+
+/** Nomes dos parâmetros, iguais na URL e nos atributos do elemento. */
+export const DISPLAY_PARAMS = ['display', 'scale', 'transparent', 'refresh', 'primary-color'] as const;
+export type DisplayParam = (typeof DISPLAY_PARAMS)[number];
+
+const isScreen = (v: string): v is WidgetScreen => (WIDGET_SCREENS as readonly string[]).includes(v);
+
+function parseScale(raw: string): number | undefined {
+  if (!/^\d+(\.\d+)?$/.test(raw)) return undefined;
+  const n = Number(raw);
+  return n >= MIN_SCALE && n <= MAX_SCALE ? n : undefined;
+}
+
+function parseBool(raw: string): boolean | undefined {
+  if (raw === '' || raw === 'true' || raw === '1') return true;
+  if (raw === 'false' || raw === '0') return false;
+  return undefined;
+}
+
+function parseRefresh(raw: string): WidgetRefresh | undefined {
+  if (raw === 'auto' || raw === 'off') return raw;
+  if (!/^\d+$/.test(raw)) return undefined;
+  const n = Number(raw);
+  return n >= MIN_REFRESH_SECONDS && n <= MAX_REFRESH_SECONDS ? n : undefined;
+}
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Lê os parâmetros de exibição de uma fonte de texto (URL ou atributos). `get` devolve null quando o parâmetro não
+ * veio; o que vier inválido fica de fora. `transparent` presente sem valor (`<galaxie-widget transparent>`) liga.
+ */
+export function parseWidgetDisplay(get: (name: DisplayParam) => string | null | undefined): WidgetDisplay {
+  const read = (name: DisplayParam) => {
+    const v = get(name);
+    return typeof v === 'string' ? v.trim().toLowerCase() : null;
+  };
+  const display: WidgetDisplay = {};
+  const screen = read('display');
+  if (screen && isScreen(screen)) display.screen = screen;
+  const scale = read('scale');
+  if (scale) {
+    const n = parseScale(scale);
+    if (n !== undefined) display.scale = n;
+  }
+  const transparent = read('transparent');
+  if (transparent !== null) {
+    const b = parseBool(transparent);
+    if (b !== undefined) display.transparent = b;
+  }
+  const refresh = read('refresh');
+  if (refresh) {
+    const r = parseRefresh(refresh);
+    if (r !== undefined) display.refresh = r;
+  }
+  const primary = read('primary-color');
+  if (primary && HEX_COLOR.test(primary)) display.primaryColor = primary;
+  return display;
+}
+
+/** Parâmetros da URL (`?display=tv&scale=2`). */
+export function displayFromSearchParams(params: URLSearchParams): WidgetDisplay {
+  return parseWidgetDisplay((name) => params.get(name));
+}
+
+/** Confere uma `display` vinda de código (prop do provider): o que estiver fora da faixa fica de fora. */
+export function normalizeWidgetDisplay(display: WidgetDisplay | undefined): WidgetDisplay {
+  if (!display) return {};
+  return parseWidgetDisplay((name) => {
+    switch (name) {
+      case 'display':
+        return display.screen;
+      case 'scale':
+        return display.scale === undefined ? null : String(display.scale);
+      case 'transparent':
+        return display.transparent === undefined ? null : String(display.transparent);
+      case 'refresh':
+        // segundos fracionários vindos de código (30.5) arredondam em vez de sumir
+        return display.refresh === undefined
+          ? null
+          : String(typeof display.refresh === 'number' ? Math.round(display.refresh) : display.refresh);
+      case 'primary-color':
+        return display.primaryColor;
+    }
+  });
+}
+
+/** Escala final: a pedida, senão a do preset de tela. */
+export function displayScale(display: WidgetDisplay): number {
+  return display.scale ?? SCREEN_SCALE[display.screen ?? 'web'];
+}
+
+/**
+ * Próximo intervalo de atualização com o parâmetro `refresh`: `off` para tudo; um número vira piso (o widget nunca
+ * atualiza mais rápido que isso, mas um widget parado continua parado). `auto` deixa o do widget.
+ */
+export function applyRefresh(widgetMs: number | null, refresh: WidgetRefresh | undefined): number | null {
+  if (refresh === 'off') return null;
+  if (typeof refresh === 'number' && widgetMs !== null) return Math.max(widgetMs, refresh * 1000);
+  return widgetMs;
 }

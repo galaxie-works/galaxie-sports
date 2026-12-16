@@ -11,7 +11,7 @@
  * O motivo aqui vem do diálogo da própria tela, não do cookie do painel do cliente (`withStaffAudit`, que embrulha as
  * ações de `/client/**` com o tenant em foco): o registro em `billing.staff_action` é o mesmo.
  */
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import {
   extendTenantTrial,
@@ -275,8 +275,8 @@ export async function updateOrganizationAction(input: {
     console.error('[organizações] ação da equipe falhou', err);
     return { ok: false, error: e.generic };
   }
-  revalidatePath(PATH);
-  revalidatePath(`${PATH}/${input.id}`);
+  revalidateRoute(PATH);
+  revalidateRoute(`${PATH}/${input.id}`);
   return { ok: true, issued };
 }
 
@@ -364,8 +364,8 @@ export async function brandStateAction(input: BrandStateActionInput): Promise<Or
     console.error('[organizações] ação sobre o estado da marca falhou', err);
     return { ok: false, error: e.generic };
   }
-  revalidatePath(PATH);
-  if (brand.organization_id) revalidatePath(`${PATH}/${brand.organization_id}`);
+  revalidateRoute(PATH);
+  if (brand.organization_id) revalidateRoute(`${PATH}/${brand.organization_id}`);
   return { ok: true, issued };
 }
 
@@ -477,7 +477,7 @@ export async function createOrganizationByStaff(
     },
   });
   const sent = await sendInvite(userId);
-  revalidatePath(PATH);
+  revalidateRoute(PATH);
   return {
     ok: true,
     organizationId: result.organizationId,

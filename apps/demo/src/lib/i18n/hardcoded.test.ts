@@ -1,8 +1,9 @@
 /**
  * Nenhum texto de interface escrito direto no código: tudo passa pelos dicionários (`lib/i18n/messages`).
  * Varredura do fonte (os comentários saem pelo parser do TypeScript): texto entre tags JSX, atributos de texto visível com
- * valor literal e strings com letras do português (ã, ç, é…) fora de comentários. Os componentes gerados
- * pelo shadcn/ReUI ficam de fora.
+ * valor literal, strings com letras do português ou do espanhol (ã, ç, é, ñ, ¿…) e frases em inglês sem acento
+ * (maiúscula e três palavras ou mais, #2172) fora de comentários. Os componentes gerados pelo shadcn/ReUI ficam
+ * de fora.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -21,6 +22,7 @@ const ALLOWED = new Set([
   'Galactical Sports XP',
   // nome de cada idioma no próprio idioma (seletor de idioma)
   'Português (Brasil)',
+  'Español',
   // francês só no widget (#1113): o seletor do Builder mostra o nome no próprio idioma
   'Français (Canada)',
   // formato da chave, código de país e domínio reservado para exemplos (RFC 2606): iguais em todos os idiomas
@@ -41,7 +43,9 @@ const IGNORED_LINE = /console\.(info|warn|error|log)|new Error\(|\bkind[=:]\s*['
 const USER_FACING_ATTR =
   /\b(title|placeholder|aria-label|alt|label|description|tooltip|subtitle)="([^"]*[A-Za-zÀ-ú]{2,}[^"]*)"/g;
 const JSX_TEXT = /(?<![=-])>([^<>{}=;()&|?:]*[A-Za-zÀ-ú]{3,}[^<>{}=;()&|?:]*)</g;
-const PORTUGUESE_STRING = /(['"`])((?:(?!\1)[^\\\n]|\\.)*[ãõçâêôáéíóúÃÕÇÁÉÍÓÚ](?:(?!\1)[^\\\n]|\\.)*)\1/g;
+/** Frase em inglês sem acento (#2172): maiúscula, três palavras ou mais só de letras, pontuação final opcional. */
+const ENGLISH_SENTENCE = /(['"`])([A-Z][a-z]+(?: [A-Za-z][a-z']*){2,}[.!?]?)\1/g;
+const PORTUGUESE_STRING = /(['"`])((?:(?!\1)[^\\\n]|\\.)*[ãõçâêôáéíóúñ¿¡ÃÕÇÁÉÍÓÚÑ](?:(?!\1)[^\\\n]|\\.)*)\1/g;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -109,6 +113,7 @@ function findHardcoded(path: string): string[] {
       ...(tsx ? [...line.matchAll(JSX_TEXT)].map((m) => m[1]!.trim()) : []),
       ...(tsx ? [...line.matchAll(USER_FACING_ATTR)].map((m) => m[2]!) : []),
       ...[...line.matchAll(PORTUGUESE_STRING)].map((m) => m[2]!),
+      ...[...line.matchAll(ENGLISH_SENTENCE)].map((m) => m[2]!),
     ];
     for (const text of new Set(texts))
       if (!ALLOWED.has(text) && !HTTP_STATUS.test(text) && !PENDING.has(`${rel}:${text}`))
