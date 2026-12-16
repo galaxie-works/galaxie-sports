@@ -30,6 +30,11 @@ filtrar() {
     linha="${linha%$'\r'}"
     [[ "$linha" == *=* ]] || continue
     k="${linha%%=*}"
+    # chave vazia ou desconhecida sai antes de tocar no array (linha "=x" derrubava o filtro com o set -e)
+    case "$k" in
+      disco_pct | alertas_ativos | servicos_com_erro | servicos_com_erro_nomes | trava_deploy | backup | arquivo) ;;
+      *) continue ;;
+    esac
     # a primeira ocorrência vale; chave repetida ou desconhecida é ignorada
     [ -z "${v[$k]+x}" ] || continue
     if valido "$k" "${linha#*=}"; then v[$k]="${linha#*=}"; fi

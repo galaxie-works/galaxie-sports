@@ -289,14 +289,23 @@ resumo() {
 try: print(sum(1 for x in json.load(sys.stdin)["data"]["alerts"] if x.get("state") == "firing"))
 except Exception: print("?")' 2>/dev/null)"
   [[ "$alertas" =~ ^[0-9]{1,4}$ ]] || alertas='?'
-  # serviço com erro = reiniciando, morto ou com healthcheck reprovado, nos três projetos (apps, dados, obs). Serviço
-  # parado de propósito (docker compose stop) não aparece no `ps` sem -a, então não conta
-  if ps_out="$({
-    dc ps --format "$fmt"
-    [ ! -f compose.dados.yml ] || dc -f compose.dados.yml ps --format "$fmt"
-    [ ! -f compose.obs.yml ] || dc -f compose.obs.yml ps --format "$fmt"
-  } 2>/dev/null)"; then
-    nomes="$(awk -F'|' '$2 == "restarting" || $2 == "dead" || $3 == "unhealthy" { print $1 }' <<<"$ps_out" |
+  # serviço com erro = reiniciando ou com healthcheck reprovado, nos três projetos (apps, dados, obs). O `ps` vai sem -a:
+  # serviço parado de propósito (docker compose stop) não aparece, então não conta (e por isso não há critério para
+  # `exited`/`dead`). Se qualquer um dos três `ps` falhar, a contagem fica `?`: um projeto sem leitura não é "sem erro"
+  local ok=1 out
+  ps_out=''
+  out="$(dc ps --format "$fmt" 2>/dev/null)" || ok=0
+  ps_out+="$out"$'\n'
+  if [ -f compose.dados.yml ]; then
+    out="$(dc -f compose.dados.yml ps --format "$fmt" 2>/dev/null)" || ok=0
+    ps_out+="$out"$'\n'
+  fi
+  if [ -f compose.obs.yml ]; then
+    out="$(dc -f compose.obs.yml ps --format "$fmt" 2>/dev/null)" || ok=0
+    ps_out+="$out"$'\n'
+  fi
+  if [ "$ok" = 1 ]; then
+    nomes="$(awk -F'|' '$2 == "restarting" || $3 == "unhealthy" { print $1 }' <<<"$ps_out" |
       grep -E '^[a-z0-9_-]{1,40}$' | sort -u | paste -sd, -)"
     n=0
     [ -z "$nomes" ] || n="$(tr ',' '\n' <<<"$nomes" | wc -l | tr -d ' ')"
@@ -323,26 +332,30 @@ except Exception: print("?")' 2>/dev/null)"
 # O texto completo fica em /root/diag/<AAAAMMDDTHHMMSSZ>.txt (pasta 700, arquivo 600: só o root lê, por SSH), com os 30
 # mais recentes; a saída padrão leva só o resumo. A cópia antiga em diagnosticos/ na pasta da stack (antes da decisão
 # de 16/12 na #2227) não é mais escrita.
-DIAG_DIR="${DIAGNOSTICO_DIR:-/root/diag}" # a variável só serve ao teste (diagnostico.test.sh): o ssh forçado não a repassa
+# DIAGNOSTICO_DIR só serve ao teste (diagnostico.test.sh), que passa o pedido como argumento; chamado pelo ssh (com
+# SSH_ORIGINAL_COMMAND), é sempre /root/diag
+if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then DIAG_DIR=/root/diag; else DIAG_DIR="${DIAGNOSTICO_DIR:-/root/diag}"; fi
 umask 077
 ARQ="$DIAG_DIR/$(date -u +%Y%m%dT%H%M%SZ).txt"
-# Grava num temporário da mesma pasta e só então faz o mv (atômico): com o disco sem espaço ou sem inodes (justo o caso
-# dos alertas de disco), a escrita falha ou trunca, e aí o resumo diz arquivo=nao_gravado em vez de apontar para um
-# arquivo pela metade. A última linha do relatório é um marcador; se ele não estiver lá, a gravação não terminou.
+# Grava num temporário da mesma pasta e só então cria o arquivo final (atômico): com o disco sem espaço ou sem inodes
+# (justo o caso dos alertas de disco), a escrita falha ou trunca, e aí o resumo diz arquivo=nao_gravado em vez de apontar
+# para um arquivo pela metade. A última linha do relatório é um marcador; sem ele, a gravação não terminou.
 FIM='== fim do diagnóstico'
 gravado=
 if mkdir -p "$DIAG_DIR" 2>/dev/null && chmod 700 "$DIAG_DIR" 2>/dev/null &&
   TMP="$(mktemp "$DIAG_DIR/.gravando.XXXXXX" 2>/dev/null)"; then
-  # dois diagnósticos no mesmo segundo (alertas diferentes): o segundo ganha o PID no nome
-  [ ! -e "$ARQ" ] || ARQ="${ARQ%.txt}-$$.txt"
+  # o arquivo final nasce por hard link do temporário (ln falha se o nome já existe, sem sobrescrever): dois diagnósticos
+  # no mesmo segundo (alertas diferentes) não se atropelam, e o segundo ganha o PID no nome
   if { relatorio; printf '\n%s\n' "$FIM"; } >"$TMP" 2>&1 </dev/null &&
-    [ -s "$TMP" ] && [ "$(tail -n 1 "$TMP" 2>/dev/null)" = "$FIM" ] &&
-    chmod 600 "$TMP" && mv -f "$TMP" "$ARQ" && [ -s "$ARQ" ]; then
-    gravado=1
+    [ -s "$TMP" ] && [ "$(tail -n 1 "$TMP" 2>/dev/null)" = "$FIM" ] && chmod 600 "$TMP"; then
+    if ln "$TMP" "$ARQ" 2>/dev/null || { ARQ="${ARQ%.txt}-$$.txt" && ln "$TMP" "$ARQ" 2>/dev/null; }; then
+      [ -s "$ARQ" ] && gravado=1
+    fi
   fi
   rm -f "$TMP"
+  # retenção: só os arquivos do diagnóstico (<AAAAMMDD>T<HHMMSS>Z[-pid].txt); o resto da pasta fica
   # shellcheck disable=SC2012 # nomes só com dígitos, T, Z e hífen
-  [ -z "$gravado" ] || ls -1t "$DIAG_DIR"/*.txt 2>/dev/null | tail -n +31 | xargs -r rm -f --
+  [ -z "$gravado" ] || ls -1t "$DIAG_DIR"/[0-9]*T[0-9]*Z*.txt 2>/dev/null | tail -n +31 | xargs -r rm -f --
 fi
 [ -n "$gravado" ] || ARQ=nao_gravado
 resumo "$ARQ"

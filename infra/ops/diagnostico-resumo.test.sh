@@ -19,6 +19,8 @@ out="$(printf '%s\n' \
   'backup=ok' \
   'backup=falha' \
   'sha=abcdef1234' \
+  '=sem-chave' \
+  '=arquivo=/root/diag/20261216T000000Z.txt' \
   'erro=password authentication failed' \
   'arquivo=/root/diag/20261216T210000Z.txt' | bash "$S" filtrar)"
 want='disco_pct=71
