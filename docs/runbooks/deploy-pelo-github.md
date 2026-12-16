@@ -96,7 +96,9 @@ o que faltar.
    - sem `force`, o automático só pula (o CI e as imagens disparam o deploy duas vezes no mesmo commit), e o disparo
      manual **falha** dizendo para usar `force=1`.
 4. Faz login no GHCR na VPS com o token do próprio job, num `DOCKER_CONFIG` temporário. O token vai pelo stdin e o
-   diretório sai no fim; o token expira com o job. A VPS não guarda credencial do GitHub.
+   diretório sai no fim; o token expira com o job. A VPS não guarda credencial do GitHub. Esse token só lê
+   (`contents: read`, `packages: read`): quem tivesse acesso à VPS durante o deploy não conseguiria empurrar código nem
+   criar tag com ele (#2229).
 5. Valida o `compose.yml` do SHA e o `.env` com as tags novas. O `docker compose pull` baixa só os serviços com imagem
    nossa; postgres, valkey e rustfs ficam na imagem que já está na VPS.
 6. **Plano** (`deploy-plan.sh`): compara, serviço a serviço, o digest da imagem `in-<hash>` com o da imagem do contêiner
@@ -172,7 +174,9 @@ o que faltar.
       vem do GHCR). Depois roda o seed semântico com a base da versão anterior e limpa o cache de novo. Com migration
       nova, imprime o rollback manual, porque o código antigo pode não aguentar o schema novo.
 11. lineup-render: baixa a imagem da versão do Playwright quando a pasta mudou (nunca falha o deploy).
-12. Publica as notas de versão (`release-notes.mjs`), só quando publicou: a seção "Serviços publicados" (cada imagem com os
+12. Publica as notas de versão (`release-notes.mjs`), só quando publicou, no job **notas de versão**, separado do job
+    do deploy: é o único do workflow com `contents: write`, não fala com a VPS e não vê os segredos do ambiente
+    `producao`. Falha nele só avisa (`::warning::`), como antes; a release seguinte conclui tag sem release. A seção "Serviços publicados" (cada imagem com os
     serviços que a rodam, a tag anterior → nova e "trocada" ou "sem troca") e, no fim, um marcador `galaxie-versions` com as
     tags inteiras, de onde a release seguinte lê a tag anterior e o alerta `ProducaoAtrasada` lê a do ingestor.
 
@@ -315,6 +319,9 @@ quem já baixou o script. Hoje a zona tem *Browser Cache TTL* de 4 h, que se sob
 
 - Nenhum segredo nos workflows nem nos logs. A chave SSH e o `known_hosts` ficam no ambiente `producao` (o GitHub
   mascara os valores no log). O token do GHCR é o do job e chega à VPS pelo stdin.
+- **O token que vai à VPS só lê.** O job `deploy` roda com `contents: read` e `packages: read`; a escrita (tag e
+  release das notas de versão) fica no job `release-notes`, que não fala com a VPS (#2229). Antes, o mesmo token
+  tinha `contents: write` e, enquanto o job rodava, servia para empurrar código; sem proteção na `main`, direto nela.
 - O alvo SSH (`root@<ip>`) precisa ser **secret** do ambiente `producao`, não variável: o runner imprime o `env:` do
   job e do passo no cabeçalho de cada passo, em todo run (com sucesso ou não), e só secret sai como `***`. Os
   workflows que falam com a VPS (`deploy.yml`, `dados-backup.yml`, `diagnostico.yml`, `alertas-sobras.yml`) leem
