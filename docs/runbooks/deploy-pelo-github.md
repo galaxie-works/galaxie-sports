@@ -407,6 +407,52 @@ Os dois combinam com o deploy automático: o merge vira push na main, e o deploy
 
 ## Proteção da main
 
+**Aplicado em 16/12/2026, com OK do dono:** ruleset `main` (id 29739604), ativo e sem bypass (nem para admin: tudo
+roda como a mesma conta, então bypass anularia a regra). Regras: pull request obrigatório (0 aprovações; merge,
+squash e rebase permitidos), push direto bloqueado, force push bloqueado, exclusão bloqueada. Sem checks
+obrigatórios por ora (quem mergeia já exige CI verde no head, e nome de check muda) e sem histórico linear (a pilha
+entra com merge commit). Hotfix também vai por PR. Não muda `gh pr merge`, as tags e releases do deploy nem o push
+do `docker.yml` no `nas-dev`.
+
+```bash
+# conferir o que vale na main
+gh api repos/galaxie-works/galaxie-sports/rules/branches/main --jq '[.[].type]'
+# → ["deletion","non_fast_forward","pull_request"]
+
+# emergência: desligar (e religar com enforcement=active)
+gh api -X PUT repos/galaxie-works/galaxie-sports/rulesets/29739604 -f enforcement=disabled
+```
+
+Para recriar do zero (`gh api -X POST repos/galaxie-works/galaxie-sports/rulesets --input -`):
+
+```json
+{
+  "name": "main",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["refs/heads/main"], "exclude": [] } },
+  "bypass_actors": [],
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false,
+        "allowed_merge_methods": ["merge", "squash", "rebase"]
+      }
+    }
+  ]
+}
+```
+
+O que segue é a etapa seguinte, se os checks virarem obrigatórios ou a fila nativa entrar. Atenção: o Caminho B
+traz `required_linear_history: true`, que impede o merge commit das pilhas; só serve com squash para tudo.
+
 Checks obrigatórios (nomes exatos dos jobs; app do GitHub Actions, id 15368):
 
 - `checks (Postgres 17, Valkey 8)` e `checks (Postgres 18, Valkey 9)`
