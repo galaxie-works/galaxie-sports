@@ -55,7 +55,7 @@ function value(key: string, overrides: ReadonlyMap<string, string>, env: Env): s
   return resolved.value;
 }
 
-/** Interpreta as flags já resolvidas (texto). */
+/** Número positivo do texto da flag; vazio ou inválido = null. */
 const positive = (raw: string | null | undefined): number | null => {
   const n = raw == null ? NaN : Number(raw);
   return Number.isFinite(n) && n > 0 ? n : null;

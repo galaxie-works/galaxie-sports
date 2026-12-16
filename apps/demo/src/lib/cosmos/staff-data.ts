@@ -46,7 +46,7 @@ export async function readUsdBrl(): Promise<number | null> {
 }
 
 /**
- * O valor de 1 crédito (COSMOS_CREDIT_USD) está preenchido? Vazio, cada chamada cobra só o mínimo da função (#2069):
+ * O valor de 1 crédito está configurado (COSMOS_CREDIT_USD, ou COSMOS_CREDIT_BRL com a cotação)? Vazio, cada chamada cobra só o mínimo da função (#2069):
  * a tela das carteiras avisa a equipe. O número fica só no banco (tabela comercial interna), nunca no código.
  */
 export async function creditUsdConfigured(): Promise<boolean> {
@@ -67,7 +67,7 @@ export async function loadStaffWallets(): Promise<{
   /** Funções sem dado pessoal, as únicas que oferecem a DeepSeek (#1854). */
   deepSeekFunctions: readonly string[];
   usdBrl: number | null;
-  /** COSMOS_CREDIT_USD preenchido (#2069). */
+  /** Valor do crédito configurado, em dólar ou em reais com a cotação (#2069). */
   creditUsdSet: boolean;
 }> {
   const db = builderDb();

@@ -991,6 +991,8 @@ export const SETTINGS: readonly SettingDef[] = [
     services: ['demo', 'api'],
     apply: 'refresh',
     default: null,
+    // entra na cobrança (#2069): trocar a cotação muda o que todos pagam, então o painel pede confirmação
+    critical: true,
   },
   // créditos de teste ao ligar a Cosmos pela primeira vez (uma vez por tenant) e a validade deles; comprados não vencem
   {
