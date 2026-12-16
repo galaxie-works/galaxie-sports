@@ -222,8 +222,12 @@ export class SchedulerService {
       const hash = JSON.stringify(report);
       const now = Date.now();
       const action = envReportAction(this.lastEnvReport, hash, now);
-      if (action === 'write') await reportRuntimeEnv(db, this.options.profile, report);
-      else if (action === 'touch') await touchRuntimeEnv(db, this.options.profile);
+      // toque sem linha nenhuma: o relatório foi apagado com o scheduler no ar; reescreve tudo
+      if (
+        action === 'write' ||
+        (action === 'touch' && (await touchRuntimeEnv(db, this.options.profile)) === 0)
+      )
+        await reportRuntimeEnv(db, this.options.profile, report);
       if (action !== 'skip') this.lastEnvReport = { hash, at: now };
     } catch (err) {
       // a próxima releitura reescreve tudo
