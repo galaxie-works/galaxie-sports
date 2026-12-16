@@ -496,6 +496,42 @@ describe('equipe Galaxie no assistente', () => {
     expect(events).toEqual([{ type: 'error', code: 'rate_limited' }]);
   });
 
+  it('pedidos em paralelo não furam o limite por minuto (#2077)', async () => {
+    const t = await newTenant(1);
+    await db.insert(staffUsage).values(
+      Array.from({ length: 8 }, () => ({
+        tenantId: t,
+        userId: 'staff-paralelo',
+        route: '/',
+        provider: 'anthropic',
+        model: ASSISTANT_MODEL,
+      })),
+    );
+    const firstEvent = async () => {
+      const gen = askAssistantAsStaff(
+        db,
+        {
+          tenantId: t,
+          userId: 'staff-paralelo',
+          route: '/',
+          prompt,
+          provider: 'anthropic',
+          model: ASSISTANT_MODEL,
+        },
+        { stream: fakeStream(['x']) },
+      );
+      const events: AssistantEvent[] = [];
+      for await (const e of gen) events.push(e);
+      return events[0]!.type;
+    };
+    const firsts = await Promise.all(Array.from({ length: 6 }, firstEvent));
+    expect(firsts.filter((f) => f === 'start')).toHaveLength(2);
+    expect(firsts.filter((f) => f === 'error')).toHaveLength(4);
+    expect((await db.select().from(staffUsage).where(eq(staffUsage.userId, 'staff-paralelo'))).length).toBe(
+      10,
+    );
+  });
+
   it('cortada antes do uso final, estima a entrada pelo prompt e grava o erro', async () => {
     const t = await newTenant(1);
     async function* cut(): AsyncGenerator<string> {
