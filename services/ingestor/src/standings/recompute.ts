@@ -48,6 +48,18 @@ import { rankNbaStandings } from './nba.js';
 import { regularSeasonCutoff, teamGroupTables, winPctTables, type RecordScoring } from './win-pct.js';
 
 /** Fases que entram na tabela (pontos corridos, fase de liga, grupos). */
+
+/**
+ * Dois recálculos da mesma temporada ao mesmo tempo (o normalize e o pós-jogo, por ex.) apagam e gravam as mesmas
+ * linhas em ordens diferentes e podem se travar: o segundo espera o primeiro terminar (trava da transação, solta
+ * no commit).
+ */
+async function lockSeason(tx: Database, seasonId: string | number): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext('standings.recompute'), hashtext(${String(seasonId)}))`,
+  );
+}
+
 export const TABLE_STAGE_KINDS = ['regular', 'league_phase', 'group'] as const;
 
 /**
@@ -481,6 +493,7 @@ async function writeTables(
   // meio não deixa linha obsoleta até o próximo recálculo (#2035)
   const rows = await db.transaction(async (raw) => {
     const tx = raw as unknown as Database;
+    await lockSeason(tx, seasonId);
     const written = await writeComputedStandings(tx, seasonId, tables, { mode: 'replace' });
     await dropStaleComputedRows(tx, seasonId, tables, extra.dropEmpty);
     if (renamed.length)
@@ -625,6 +638,7 @@ async function recomputeByTables(
   // limpeza, gravação e aviso numa transação só (#2035)
   const rows = await db.transaction(async (raw) => {
     const tx = raw as unknown as Database;
+    await lockSeason(tx, seasonId);
     const removed = await dropRenamedAndResidue(tx, seasonId, rules, tableRows, out.superseded);
     if (!out.tables.length) {
       if (options.publish !== false && removed > 0)
@@ -836,6 +850,7 @@ async function recomputeWinPct(
   // gravação, limpeza e aviso numa transação só (#2035)
   const rows = await db.transaction(async (raw) => {
     const tx = raw as unknown as Database;
+    await lockSeason(tx, seasonId);
     const written = await writeComputedStandings(tx, seasonId, tables, { mode: 'replace' });
     // a temporada do beisebol só tem a tabela deste recálculo: ao trocar a tabela única pelas ligas e divisões
     // (ou voltar a ela), as calculadas que não foram regravadas saem
