@@ -7,7 +7,7 @@
 # O que faz, nesta ordem (pode rodar de novo quantas vezes quiser; o que já está feito é pulado):
 #   1. KEK (WEBHOOK_SIGNING_SECRET): se o .env não tem, gera uma (openssl rand -base64 32), faz backup do .env
 #      (.env.bak-webhooks-<data>) e grava a linha. A KEK vai para /root/webhook-signing-secret-<data>.txt (só o root lê;
-
+#      #2257): guarde no cofre de senhas e apague o arquivo.
 #   2. Troca lado a lado (rolling-swap.sh, em /tmp: copie infra/vps-telemetry/rolling-swap.sh para lá) a api e o
 #      worker `webhooks` (e site e console, se o compose já passa a KEK a eles) para lerem a KEK, e
 #      confere se o aviso "WEBHOOK_SIGNING_SECRET não definida" sumiu do log do worker.
