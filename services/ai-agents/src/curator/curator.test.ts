@@ -239,6 +239,23 @@ describe('aplicação e validação (dry-run em memória)', () => {
     const ptFile = 'schema_version: 1\ncountry: GB-ENG\nteams:\n  - slug: arsenal\n';
     const teams = parseDocument(appendTeam(ptFile, 'GB-ENG', entry)).toJS().teams;
     expect(teams.at(-1)).toMatchObject({ slug: 'brentford', text_locale: 'en' });
+    // arquivo já em inglês (com aspas): o item não repete o idioma
+    const enFile = 'schema_version: 1\ntext_locale: "en"\ncountry: GB-ENG\nteams:\n  - slug: arsenal\n';
+    expect(
+      parseDocument(appendTeam(enFile, 'GB-ENG', entry))
+        .toJS()
+        .teams.at(-1),
+    ).not.toHaveProperty('text_locale');
+    // só mascote, sem identity, também marca o idioma
+    const { identity: _identity, ...noIdentity } = entry;
+    const mascotOnly = { ...noIdentity, mascot: 'The Bee' };
+    expect(
+      parseDocument(appendTeam(ptFile, 'GB-ENG', mascotOnly))
+        .toJS()
+        .teams.at(-1),
+    ).toMatchObject({
+      text_locale: 'en',
+    });
   });
 
   it('mesmo estádio com grafias diferentes não vira lacuna', () => {
