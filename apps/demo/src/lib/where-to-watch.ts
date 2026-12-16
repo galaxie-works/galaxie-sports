@@ -156,3 +156,18 @@ export function groupWhereToWatch(wtw: WhereToWatch): WatchGroups {
  */
 export const hasGroups = (g: WatchGroups) =>
   g.freeTv.length + g.payTv.length + g.platforms.length + g.others.length > 0;
+
+/**
+ * Abas de país do Onde assistir (#2148, decisão de 16/12): só os mercados com pesquisa de direitos para o jogo
+ * (resposta que não é `unknown`), na ordem recebida. O país aberto fica sempre, para a pessoa ver onde está; sozinho,
+ * sem outro país para trocar, a fileira some.
+ */
+export function tabMarkets(
+  results: readonly (readonly [string, Pick<WhereToWatch, 'status'> | null])[],
+  active: string,
+): string[] {
+  const codes = results
+    .filter(([code, w]) => code === active || (w !== null && w.status !== 'unknown'))
+    .map(([code]) => code);
+  return codes.length === 1 && codes[0] === active ? [] : codes;
+}

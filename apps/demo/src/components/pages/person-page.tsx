@@ -171,7 +171,7 @@ function Kpis({ o, t, locale, f }: { o: PersonOverview; t: T; locale: Locale; f:
         label={t.kpi.rating}
         value={
           s.rating !== null ? (
-            <span className={cn('rounded-md px-1.5', ratingTone(s.rating))}>{s.rating.toFixed(2)}</span>
+            <span className={cn('rounded-md px-1.5', ratingTone(s.rating))}>{f.decimal(s.rating, 2)}</span>
           ) : (
             '–'
           )
@@ -225,7 +225,7 @@ function StatsTable({
     if (c === 'rating')
       return (
         <span className={cn('rounded px-1.5 py-0.5 text-xs font-semibold', ratingTone(v))}>
-          {v.toFixed(2)}
+          {f.decimal(v, 2)}
         </span>
       );
     const top = !total && v > 0 && best.get(c) === v && (c === 'goals' || c === 'assists' || c === 'apps');
@@ -378,7 +378,7 @@ function MatchRow({ m, t, f, coach }: { m: PersonMatch; t: T; f: Formatters; coa
           ) : null}
           {m.rating !== null ? (
             <span className={cn('rounded px-1.5 py-0.5 font-semibold tabular-nums', ratingTone(m.rating))}>
-              {m.rating.toFixed(1)}
+              {f.decimal(m.rating, 1)}
             </span>
           ) : null}
         </div>
