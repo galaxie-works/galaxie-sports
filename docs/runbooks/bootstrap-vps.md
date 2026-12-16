@@ -63,7 +63,8 @@ Força bruta: `fail2ban` com a jail `sshd` (pacote do Ubuntu; o `backend = syste
 ```bash
 apt-get install -y fail2ban
 printf '[DEFAULT]\nbantime = 1h\nfindtime = 10m\nmaxretry = 5\n\n[sshd]\nenabled = true\nbackend = systemd\n' > /etc/fail2ban/jail.local
-systemctl enable --now fail2ban && fail2ban-client status sshd
+systemctl enable fail2ban && systemctl restart fail2ban   # restart: o pacote já sobe o serviço, e enable --now não relê o jail.local
+fail2ban-client get sshd bantime && fail2ban-client status sshd
 ```
 
 > Aplicado na VPS atual em 16/12/2026 (issue #2266, achado 10-S1 da auditoria de 05/12), com OK do dono: antes
