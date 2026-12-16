@@ -103,7 +103,7 @@ export async function savePolicy(input: {
 }): Promise<{ version: number }> {
   const country = input.country.trim().toUpperCase();
   if (!isPolicyKey(country))
-    throw new PolicyError('invalid', [{ path: 'country', message: 'ISO 3166-1 alfa-2' }]);
+    throw new PolicyError('invalid', [{ path: 'country', message: 'iso2' satisfies TenantCountryIssue }]);
   const client = await pool.connect();
   try {
     await client.query('begin');

@@ -9,6 +9,7 @@ import { getEngageModules, getTenantUsage, type TenantInfo } from '@/lib/client/
 import { getTierUsage } from '@/lib/client/tier-usage';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
+import { getFormatters } from '@/lib/i18n/server';
 import { fill } from '@/lib/i18n/text';
 import { countryName } from '@/lib/navigation';
 
@@ -45,12 +46,16 @@ export async function TenantOverview({
   locale: Locale;
   t: Dictionary;
 }) {
-  const [usage, engage, tiers] = await Promise.all([
+  const [usage, engage, tiers, f] = await Promise.all([
     getTenantUsage(tenant.id, 30),
     getEngageModules(tenant),
     // falha da leitura das faixas não derruba a visão geral: o painel some
     getTierUsage(tenant.id).catch(() => null),
+    getFormatters(),
   ]);
+  // a cota e os dias do gráfico seguem o dia UTC, como a API conta (#2160): a tela diz a hora local da virada
+  const now = new Date();
+  const utcMidnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
   const o: Texts = t.client.overview;
   const num = new Intl.NumberFormat(locale);
   const plan = o.plans[tenant.plan as keyof Texts['plans']] ?? tenant.plan;
@@ -108,7 +113,9 @@ export async function TenantOverview({
         <FramePanel className="flex flex-col gap-4">
           <FrameHeader className="p-0">
             <FrameTitle>{o.usage}</FrameTitle>
-            <FrameDescription>{o.usageNote}</FrameDescription>
+            <FrameDescription>
+              {o.usageNote} {fill(o.utcDayNote, { time: f.time(utcMidnight.toISOString()) })}
+            </FrameDescription>
           </FrameHeader>
           <div className="grid grid-cols-2 gap-3">
             <div>

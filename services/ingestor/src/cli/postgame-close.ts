@@ -127,6 +127,7 @@ await runCli(async () => {
             }
             await normalize.afterFetch(envelope, request);
           },
+          afterRun: normalize.afterRun,
         },
       );
       await recordCalls(ctx.cursors, calls, now);

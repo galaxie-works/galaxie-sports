@@ -21,6 +21,7 @@ import chatPanel from './messages/chat-panel';
 import chatPolls from './messages/chat-polls';
 import moderation from './messages/moderation';
 import moderationLists from './messages/moderation-lists';
+import multisport from './messages/multisport';
 import narrationAdmin from './messages/narration-admin';
 import guardian from './messages/guardian';
 import shopping from './messages/shopping';
@@ -77,6 +78,7 @@ export const NAMESPACES = {
   landing,
   moderation,
   moderationLists,
+  multisport,
   narrationAdmin,
   guardian,
   shopping,

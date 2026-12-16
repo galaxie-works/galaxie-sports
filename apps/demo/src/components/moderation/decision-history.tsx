@@ -177,7 +177,15 @@ export function DecisionHistory({
                       size="sm"
                       variant="outline"
                       disabled={pending}
-                      aria-label={`${Q.authority.report}: ${d.subject ?? ''} ${when.format(new Date(d.at))}`.trim()}
+                      aria-label={fill(t.common.labelFor, {
+                        label: Q.authority.report,
+                        name: d.subject
+                          ? fill(t.common.labelWithNumber, {
+                              label: d.subject,
+                              name: when.format(new Date(d.at)),
+                            })
+                          : when.format(new Date(d.at)),
+                      })}
                       onClick={() => {
                         setReference('');
                         setReporting(d);

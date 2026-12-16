@@ -492,6 +492,18 @@ describe('LivePoller', () => {
       expect(Object.keys(poller.exportFinalizeAttempts(new Date(24 * 60 * MIN + 500)))).toEqual(['novo']);
     });
 
+    it('o tick tira da memória as tentativas de mais de um dia (#2052)', async () => {
+      const { provider, poller, tracked } = setup([match]);
+      const now = at(24 * 60 + 10);
+      poller.restoreFinalizeAttempts({
+        abandonado: { attempts: 9, nextAt: 0 },
+        recente: { attempts: 1, nextAt: now.getTime() },
+      });
+      provider.willReturn('listLive', batchAt([], now));
+      await poller.tick({ now, leagues: ['71'], tracked: await tracked(now), finalizeBudget: 0 });
+      expect(poller.finalizeAttemptsSize()).toBe(1);
+    });
+
     it('trava perdida antes do tick: nenhuma chamada', async () => {
       const { provider, poller, tracked } = setup([match]);
       const fence = AbortSignal.abort();

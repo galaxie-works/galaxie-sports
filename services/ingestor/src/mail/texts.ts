@@ -68,7 +68,7 @@ export const MAIL_TEXTS: Record<MailLocale, MailTexts> = {
     actions: { console: 'Abrir o console', store: 'Ver planos e módulos' },
     // o mesmo conteúdo das boas-vindas do console (apps/demo/src/lib/i18n/messages/email.ts › welcome)
     welcome: {
-      subject: 'Bem-vindo(a) à Galaxie Sports: {brand} está pronta',
+      subject: 'Boas-vindas à Galaxie Sports: {brand} está pronta',
       intro:
         'A marca {brand} está provisionada em modo de teste até {date}, com os módulos do Fan Experience e dado de produção.',
       introNoDate:
@@ -233,7 +233,7 @@ export const MAIL_TEXTS: Record<MailLocale, MailTexts> = {
     signature: 'Galaxie Works',
     actions: { console: 'Abrir la consola', store: 'Ver planes y módulos' },
     welcome: {
-      subject: 'Bienvenido(a) a Galaxie Sports: {brand} está lista',
+      subject: 'Te damos la bienvenida a Galaxie Sports: {brand} está lista',
       intro:
         'La marca {brand} está provisionada en modo de prueba hasta el {date}, con los módulos de Fan Experience y datos de producción.',
       introNoDate:

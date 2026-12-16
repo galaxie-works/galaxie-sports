@@ -131,11 +131,22 @@ export abstract class HttpCompletionClient implements CompletionClient {
   }
 
   private retryOptions(req: CompletionRequest): RetryOptions {
+    const beforeRetry = this.options.retry?.beforeRetry;
+    const budgetCheck = req.budgetCheck;
     return {
       retries: this.options.maxRetries ?? DEFAULT_COMPLETION_MAX_RETRIES,
       ...this.options.retry,
       signal: req.signal,
       provider: this.provider,
+      // o orçamento confere antes de cada retentativa (#2070); tentativa que falhou sem resposta não traz uso
+      ...(budgetCheck
+        ? {
+            beforeRetry: async (attempt: number) => {
+              await beforeRetry?.(attempt);
+              await budgetCheck({ tokens: 0, usd: 0 });
+            },
+          }
+        : {}),
     };
   }
 
