@@ -353,7 +353,7 @@ OLD="$(ssh "$VPS" "sed -n 's/^$SHA_KEY=//p' $DIR/.env | tail -n 1")"
 OLD="${OLD:-sem-registro}"
 if [ "$OLD" = "$SHA" ] && [ -z "$FORCE" ]; then
   if [ "${ON_SKIP:-pass}" = fail ]; then
-    echo "FAIL  ${SHA:0:7} já está no ar e nada foi publicado; para publicar de novo, dispare com force=1"
+    echo "FAIL  ${SHA:0:7} já está no ar e nada foi publicado; para publicar de novo, dispare com force=1 e a chave de disparo (-f chave=...)"
     exit 1
   fi
   echo "SKIP  ${SHA:0:7} já está no ar; nada a fazer (FORCE=1 publica de novo)"

@@ -11,6 +11,7 @@ import {
   type JobReport,
   type JobSpec,
   type PhaseReport,
+  type RunOutcome,
   type StepCounts,
 } from '../jobs/runtime/runner.js';
 
@@ -106,6 +107,7 @@ const STOP_LABEL = {
   quota: 'cota do dia esgotada para a prioridade',
   max_calls: 'limite de chamadas desta execução',
   provider: 'erro do fornecedor que vale para a API inteira',
+  normalize: 'resposta que não normalizou (ops.normalize_failure; o normalize tenta de novo)',
 } as const;
 
 export function printReport(report: JobReport): void {
@@ -115,7 +117,9 @@ export function printReport(report: JobReport): void {
   console.log(
     `${report.job} (job_run ${report.runId}): ${report.callsSpent} chamada(s) gastas · ${t.cache} do cache · ${t.done} já feitas.`,
   );
-  if (report.status === 'partial') {
+  if (report.status === 'partial' && report.stoppedBy === 'normalize') {
+    console.log(`Concluído, com ${STOP_LABEL.normalize}: ${report.reason}.`);
+  } else if (report.status === 'partial') {
     console.log(
       `Parou: ${STOP_LABEL[report.stoppedBy!]} (${report.reason}). Restam ${t.pending} item(ns) nesta fase` +
         (report.skippedPhases.length ? ` e as fases: ${report.skippedPhases.join(', ')}` : '') +
@@ -139,7 +143,7 @@ export async function planOrRun(
   ctx: JobContext,
   spec: JobSpec,
   v: CommonValues,
-  opts: { afterFetch?: AfterFetch } = {},
+  opts: { afterFetch?: AfterFetch; afterRun?: () => RunOutcome } = {},
 ): Promise<JobReport | undefined> {
   const force = v.forcar ?? false;
   if (v.plan) {
@@ -153,6 +157,7 @@ export async function planOrRun(
     maxCalls: intOption(v['max-chamadas'], 'max-chamadas'),
     force,
     afterFetch: opts.afterFetch,
+    afterRun: opts.afterRun,
   });
   printReport(report);
   return report;

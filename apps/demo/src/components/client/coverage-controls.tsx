@@ -59,7 +59,10 @@ export function CoverageCountries({
             disabled={!canEdit || pending}
             onValueChange={(v) => setSlots((s) => s.map((x, j) => (j === i ? (v ?? NONE) : x)))}
           >
-            <SelectTrigger className="w-56" aria-label={`${c.countriesTitle} ${i + 1}`}>
+            <SelectTrigger
+              className="w-56"
+              aria-label={fill(t.common.labelWithNumber, { label: c.countriesTitle, name: i + 1 })}
+            >
               <SelectValue>{value === NONE ? '—' : nameOf(value)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
