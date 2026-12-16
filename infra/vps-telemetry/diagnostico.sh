@@ -8,6 +8,11 @@
 # ex. "LiveEventStale sport=football" ou "JobFailingRepeatedly job=recap-run". Nada do pedido é executado: o nome
 # escolhe um bloco de consultas fixas (case abaixo) e os valores só entram como texto já validado.
 #
+# Saída (#2227, decisão de 16/12/2026): o texto completo vai SÓ para /root/diag/<AAAAMMDDTHHMMSSZ>.txt na VPS (pasta
+# 700, arquivo 600, os 30 mais recentes); a saída padrão leva só um resumo em linhas chave=valor (função resumo, no
+# fim), que o workflow manda por push. O repositório é público: nada do relatório vai ao log do job nem à issue.
+# O pedido "alertas-json" (alertas-sobras.yml) é a exceção: imprime o JSON dos alertas vivos e não grava arquivo.
+#
 # Regras do script (não afrouxar):
 # - SQL sempre como o papel `galaxie_diag` (só leitura em ops e core, pg_monitor), em transação somente leitura
 #   (`set default_transaction_read_only = on`), com timeout; cada docker compose, docker run e du tem teto de 120 s;
@@ -84,32 +89,6 @@ except Exception:
 print(json.dumps({"ok": True, "alerts": [x["labels"] for x in a if x.get("state") in ("firing","pending")]}))'
   exit 0
 fi
-
-# A cópia completa fica aqui na VPS, em diagnosticos/ (só quem tem ssh root lê); o workflow manda à issue pública
-# só as duas primeiras seções e não guarda artefato, porque artefato de repositório público qualquer conta baixa (#2227).
-# Guarda as 30 últimas.
-mkdir -p diagnosticos
-COPIA="diagnosticos/$(date -u +%Y%m%dT%H%M%SZ)-${ALERT}.txt"
-ls -1t diagnosticos/*.txt 2>/dev/null | tail -n +30 | xargs -r rm -f
-exec > >(tee "$COPIA") 2>&1
-
-echo "Diagnóstico de \"$ALERT\"${REST:+ ($REST)} em $(date -u +%FT%TZ) · versão $(sed -n 's/^\(DEPLOY_SHA\|IMAGE_TAG\)=//p' .env | head -n 1 | cut -c1-8)"
-echo "cópia completa na VPS: $(pwd)/$COPIA"
-
-section "Alertas disparando agora (Prometheus)"
-obs exec -T prometheus wget -qO- http://localhost:9090/api/v1/alerts 2>/dev/null |
-  python3 -c 'import json,sys
-a=[x for x in json.load(sys.stdin)["data"]["alerts"] if x["state"]=="firing"]
-for x in a[:20]:
-  # instance e job ficam de fora, como no prom(): são host:porta e nome interno, e o resumo vai para a issue pública
-  l=x["labels"]; extra={k:v for k,v in l.items() if k not in ("alertname","severity","instance","job","service")}
-  print("  ", l.get("alertname"), l.get("severity",""), extra or "", "desde", x.get("activeAt","")[:16])
-if not a: print("   nenhum")'
-
-section "Contêineres e máquina"
-dc ps --format '{{.Service}}: {{.Status}}' | sed 's/^/   /'
-uptime | sed 's/^/   /'
-df -h / | tail -1 | sed 's/^/   disco: /'
 
 live_block() {
   section "Plano do ao vivo (últimas linhas do dia; serviço live, ou o ingestor com SCHEDULER_LIVE=internal)"
@@ -243,26 +222,118 @@ deploy_block() {
   dc ps --format '{{.Service}}: {{.Image}} ({{.Status}})' | sed 's/^/   /'
 }
 
-case "$ALERT" in
-  ProducaoAtrasada) deploy_block ;;
-  LiveEventStale | FootballRawStale) live_block; quota_block ;;
-  SloBurnRateFast | SloBurnRateSlow | ErrorBudgetExhausted)
-    slo_block
-    case "$SLO" in
-      ao-vivo) live_block ;;
-      api-*) api_block ;;
-      backup) backup_block ;;
-      frescor-diario) job_block ;;
-    esac
-    ;;
-  ApiDown | ApiLatencyP95High | ApiRouteLatencyP99High | SseProcessLimitReached | ChangeFeedStalled | ChangeFeedGapAbandoned)
-    api_block
-    ;;
-  JobFailingRepeatedly | JobOverdue | SchedulerHeartbeatStale) job_block ;;
-  AiCreditExhausted | AiCreditCheckStale | AiSpendNearDailyBudget) ai_block; job_block ;;
-  DiskAlmostFull | DiskFillingUp | DatabaseGrowingFast) disk_block ;;
-  BackupStale | BackupCheckFailed | RestoreDrillFailed | RestoreDrillStale) backup_block ;;
-  QuotaBelow20Percent) quota_block ;;
-  RawEndpointOverdue) job_block; quota_block ;;
-  *) job_block; api_block ;;
-esac
+# O relatório completo (resultado de SQL, logs, backups, trava do deploy, versão no ar). Vai só para o arquivo em
+# $DIAG_DIR, nunca para a saída padrão: o repositório é público (#2227)
+relatorio() {
+  echo "Diagnóstico de \"$ALERT\"${REST:+ ($REST)} em $(date -u +%FT%TZ) · versão $(sed -n 's/^\(DEPLOY_SHA\|IMAGE_TAG\)=//p' .env | head -n 1 | cut -c1-8)"
+  echo "arquivo: $ARQ"
+
+  section "Alertas disparando agora (Prometheus)"
+  obs exec -T prometheus wget -qO- http://localhost:9090/api/v1/alerts 2>/dev/null |
+    python3 -c 'import json,sys
+a=[x for x in json.load(sys.stdin)["data"]["alerts"] if x["state"]=="firing"]
+for x in a[:20]:
+  l=x["labels"]; extra={k:v for k,v in l.items() if k not in ("alertname","severity","instance","job","service")}
+  print("  ", l.get("alertname"), l.get("severity",""), extra or "", "desde", x.get("activeAt","")[:16])
+if not a: print("   nenhum")'
+
+  section "Contêineres e máquina"
+  dc ps --format '{{.Service}}: {{.Status}}' | sed 's/^/   /'
+  uptime | sed 's/^/   /'
+  df -h / | tail -1 | sed 's/^/   disco: /'
+
+  case "$ALERT" in
+    ProducaoAtrasada) deploy_block ;;
+    LiveEventStale | FootballRawStale) live_block; quota_block ;;
+    SloBurnRateFast | SloBurnRateSlow | ErrorBudgetExhausted)
+      slo_block
+      case "$SLO" in
+        ao-vivo) live_block ;;
+        api-*) api_block ;;
+        backup) backup_block ;;
+        frescor-diario) job_block ;;
+      esac
+      ;;
+    ApiDown | ApiLatencyP95High | ApiRouteLatencyP99High | SseProcessLimitReached | ChangeFeedStalled | ChangeFeedGapAbandoned)
+      api_block
+      ;;
+    JobFailingRepeatedly | JobOverdue | SchedulerHeartbeatStale) job_block ;;
+    AiCreditExhausted | AiCreditCheckStale | AiSpendNearDailyBudget) ai_block; job_block ;;
+    DiskAlmostFull | DiskFillingUp | DatabaseGrowingFast) disk_block ;;
+    BackupStale | BackupCheckFailed | RestoreDrillFailed | RestoreDrillStale) backup_block ;;
+    QuotaBelow20Percent) quota_block ;;
+    RawEndpointOverdue) job_block; quota_block ;;
+    *) job_block; api_block ;;
+  esac
+}
+
+# PromQL instantânea com um valor só: imprime o número inteiro (sem casas) ou nada
+prom_valor() {
+  local q
+  q="$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1")"
+  obs exec -T prometheus wget -qO- "http://localhost:9090/api/v1/query?query=$q" 2>/dev/null |
+    python3 -c 'import json,sys
+try: print(int(float(json.load(sys.stdin)["data"]["result"][0]["value"][1])))
+except Exception: pass' 2>/dev/null
+}
+
+# Resumo em linhas chave=valor estáveis, o ÚNICO texto que sai na saída padrão (o workflow manda por push). Só números,
+# estados fixos, nomes de serviço e o caminho do arquivo: nada de SQL, mensagem de erro, endereço, SHA, dono da trava
+# nem nome de arquivo de backup. Valor que não deu para ler sai como `?`. O workflow ainda filtra cada linha pelo
+# infra/ops/diagnostico-resumo.sh antes de usar.
+resumo() {
+  local disco alertas ps_out nomes n backup idade fmt='{{.Service}}|{{.State}}|{{.Health}}'
+  disco="$(df -P / 2>/dev/null | awk 'NR == 2 { sub("%", "", $(NF - 1)); print $(NF - 1) }')"
+  [[ "$disco" =~ ^[0-9]{1,3}$ ]] || disco='?'
+  alertas="$(obs exec -T prometheus wget -qO- http://localhost:9090/api/v1/alerts 2>/dev/null | python3 -c 'import json,sys
+try: print(sum(1 for x in json.load(sys.stdin)["data"]["alerts"] if x.get("state") == "firing"))
+except Exception: print("?")' 2>/dev/null)"
+  [[ "$alertas" =~ ^[0-9]{1,4}$ ]] || alertas='?'
+  # serviço com erro = reiniciando, morto ou com healthcheck reprovado, nos três projetos (apps, dados, obs). Serviço
+  # parado de propósito (docker compose stop) não aparece no `ps` sem -a, então não conta
+  if ps_out="$({
+    dc ps --format "$fmt"
+    [ ! -f compose.dados.yml ] || dc -f compose.dados.yml ps --format "$fmt"
+    [ ! -f compose.obs.yml ] || dc -f compose.obs.yml ps --format "$fmt"
+  } 2>/dev/null)"; then
+    nomes="$(awk -F'|' '$2 == "restarting" || $2 == "dead" || $3 == "unhealthy" { print $1 }' <<<"$ps_out" |
+      grep -E '^[a-z0-9_-]{1,40}$' | sort -u | paste -sd, -)"
+    n=0
+    [ -z "$nomes" ] || n="$(tr ',' '\n' <<<"$nomes" | wc -l | tr -d ' ')"
+  else
+    nomes=''
+    n='?'
+  fi
+  # backup em dia = o pg-backup ou o dump do NAS com sucesso nas últimas 26 h (a mesma conta do alerta BackupStale)
+  idade="$(prom_valor 'time() - max(galaxie_job_last_success_timestamp_seconds{job_name=~"pg-backup|nas-dump"})')"
+  if [[ "$idade" =~ ^-?[0-9]+$ ]]; then
+    if [ "$idade" -le $((26 * 3600)) ]; then backup=ok; else backup=falha; fi
+  else
+    backup='?'
+  fi
+  printf 'disco_pct=%s\n' "$disco"
+  printf 'alertas_ativos=%s\n' "$alertas"
+  printf 'servicos_com_erro=%s\n' "$n"
+  printf 'servicos_com_erro_nomes=%s\n' "$nomes"
+  if [ -d .deploy.lock ]; then echo 'trava_deploy=ocupada'; else echo 'trava_deploy=livre'; fi
+  printf 'backup=%s\n' "$backup"
+  printf 'arquivo=%s\n' "$1"
+}
+
+# O texto completo fica em /root/diag/<AAAAMMDDTHHMMSSZ>.txt (pasta 700, arquivo 600: só o root lê, por SSH), com os 30
+# mais recentes; a saída padrão leva só o resumo. A cópia antiga em diagnosticos/ na pasta da stack (antes da decisão
+# de 16/12 na #2227) não é mais escrita.
+DIAG_DIR="${DIAGNOSTICO_DIR:-/root/diag}" # a variável só serve ao teste (diagnostico.test.sh): o ssh forçado não a repassa
+umask 077
+ARQ="$DIAG_DIR/$(date -u +%Y%m%dT%H%M%SZ).txt"
+if mkdir -p "$DIAG_DIR" 2>/dev/null && chmod 700 "$DIAG_DIR" 2>/dev/null; then
+  # dois diagnósticos no mesmo segundo (alertas diferentes): o segundo ganha o PID no nome
+  [ ! -e "$ARQ" ] || ARQ="${ARQ%.txt}-$$.txt"
+  relatorio >"$ARQ" 2>&1 </dev/null
+  chmod 600 "$ARQ"
+  # shellcheck disable=SC2012 # nomes só com dígitos, T, Z e hífen
+  ls -1t "$DIAG_DIR"/*.txt 2>/dev/null | tail -n +31 | xargs -r rm -f --
+else
+  ARQ=nao_gravado
+fi
+resumo "$ARQ"
