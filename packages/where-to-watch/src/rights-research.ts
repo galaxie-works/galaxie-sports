@@ -288,9 +288,17 @@ export async function applyRightsResult(
         .where(eq(broadcastRights.id, prev.id));
       return { action: 'touched' as const, id: prev.id };
     }
+    // a versão antiga sai de vigente antes da nova entrar: o índice único da versão vigente (#2040) não aceita duas
+    const id = await newRightsId(tx);
+    if (prev)
+      await tx
+        .update(broadcastRights)
+        .set({ supersededBy: id, supersededAt: input.now })
+        .where(and(eq(broadcastRights.id, prev.id), isNull(broadcastRights.supersededBy)));
     const [row] = await tx
       .insert(broadcastRights)
       .values({
+        id,
         competitionSlug: input.competition,
         season: input.season,
         countryCode: r.country,
@@ -306,13 +314,14 @@ export async function applyRightsResult(
         createdAt: input.now,
       })
       .returning({ id: broadcastRights.id });
-    if (prev)
-      await tx
-        .update(broadcastRights)
-        .set({ supersededBy: row!.id, supersededAt: input.now })
-        .where(and(eq(broadcastRights.id, prev.id), isNull(broadcastRights.supersededBy)));
     return { action: 'inserted' as const, id: row!.id };
   });
+}
+
+/** Id da versão nova antes do insert (uuid v7 do banco), para a antiga apontar para ela primeiro. */
+async function newRightsId(tx: Pick<Database, 'execute'>): Promise<string> {
+  const [r] = await tx.execute<{ id: string }>(sql`select public.uuid_generate_v7() as id`);
+  return r!.id;
 }
 
 /**
@@ -341,28 +350,27 @@ export async function markRightsVerified(
       .from(broadcastRights)
       .where(and(eq(broadcastRights.id, row.id), isNull(broadcastRights.supersededBy)));
     if (!still) return false;
-    const [next] = await tx
-      .insert(broadcastRights)
-      .values({
-        competitionSlug: row.competitionSlug,
-        season: row.season,
-        countryCode: row.countryCode,
-        distribution: row.distribution,
-        holders: check.holders,
-        status: 'pending',
-        confidence: row.confidence,
-        notes: row.notes,
-        flags: [...new Set([...row.flags, 'source_changed'])].sort(),
-        producedBy: row.producedBy,
-        researchId: row.researchId,
-        lastVerifiedAt: now,
-        createdAt: now,
-      })
-      .returning({ id: broadcastRights.id });
+    const id = await newRightsId(tx);
     await tx
       .update(broadcastRights)
-      .set({ supersededBy: next!.id, supersededAt: now })
+      .set({ supersededBy: id, supersededAt: now })
       .where(and(eq(broadcastRights.id, row.id), isNull(broadcastRights.supersededBy)));
+    await tx.insert(broadcastRights).values({
+      id,
+      competitionSlug: row.competitionSlug,
+      season: row.season,
+      countryCode: row.countryCode,
+      distribution: row.distribution,
+      holders: check.holders,
+      status: 'pending',
+      confidence: row.confidence,
+      notes: row.notes,
+      flags: [...new Set([...row.flags, 'source_changed'])].sort(),
+      producedBy: row.producedBy,
+      researchId: row.researchId,
+      lastVerifiedAt: now,
+      createdAt: now,
+    });
     return true;
   });
   return changed ? 'source_changed' : 'touched';
