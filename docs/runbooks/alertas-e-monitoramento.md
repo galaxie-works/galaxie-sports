@@ -180,8 +180,15 @@ Para listar as abertas: `gh issue list --label alerta --state open`.
    - Repository permissions: **Actions: Read and write** (Metadata: Read-only vem junto). Nada mais;
    - validade: até 1 ano, com lembrete para renovar.
 
-   O token só dispara workflows deste repositório (inclusive o deploy manual, que segue protegido pelo ambiente
-   `producao`); não lê nem grava código. Ele fica só no `.env` da VPS.
+   O token só dispara workflows deste repositório; não lê nem grava código. Ele fica só no `.env` da VPS.
+
+   Disparar workflow inclui o Deploy e o Trem de merge, e o token é da mesma conta que dispara todo o resto. Por isso o
+   disparo privilegiado pede a chave de disparo (secret `DEPLOY_DISPATCH_KEY` do ambiente `producao`, que o Grafana não
+   tem). Com este token sozinho, nunca sai um SHA escolhido, `force=1` ou `skip_ci_check=1`, e nunca o Trem de merge,
+   nem por um branch antigo (#2228; [deploy-pelo-github.md › Chave de disparo](deploy-pelo-github.md#chave-de-disparo)).
+   O que sobra é o Deploy comum, que não é só o que o automático faria: publica o head verde da `main` por cima de uma
+   volta de versão proposital, e `project=obs` publica o obs da `main`, que o automático não publica. Pedir a chave em
+   todo disparo manual é decisão do dono.
 2. No `.env` da VPS (`/docker/galaxie-sports/.env`):
 
    ```dotenv
@@ -303,7 +310,8 @@ Sem o secret, fica a issue e o e-mail do GitHub. Como não passa pelo Grafana, n
    (`diagnosticos/` na pasta da stack), não no comentário da issue, que é público.
 5. **O que roda de fato:** `ssh "$VPS" 'cd /docker/galaxie-sports && docker compose ps -a --format "{{.Service}}: {{.Image}} ({{.Status}})"'`.
    Compare com o `image_hash` do `/version`. Contêiner com tag antiga e deploy verde: o swap falhou, ver o log do passo.
-6. Publique de novo com `gh workflow run deploy.yml` (SHA já no ar precisa de `-f force=1`). A issue fecha na checagem
+6. Publique de novo com `gh workflow run deploy.yml` (SHA já no ar precisa de `-f force=1` e da
+   [chave de disparo](deploy-pelo-github.md#chave-de-disparo), `-f chave="$(cat <arquivo da chave>)"`). A issue fecha na checagem
    seguinte (até 30 min) quando a versão alcançar a main.
 
 **Limites conhecidos:**
