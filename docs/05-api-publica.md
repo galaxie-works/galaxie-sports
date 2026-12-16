@@ -1277,6 +1277,15 @@ Sem o módulo, sem as chaves do provedor, com um Perfil que não pode (403 ou 50
 <galaxie-widget widget="<id do widget>" key="gs_pk_live_..."></galaxie-widget>
 ```
 
+**Versão fixa com SRI (#2185).** O `/embed.js` é a URL padrão: muda a cada versão, com cache de uma hora, para uma correção chegar ao portal no mesmo dia. Quem exige `integrity` (CSP ou política de fornecedores) usa a URL de versão fixa. Os bytes dela nunca mudam (cache de um ano, `immutable`), e o navegador recusa o script se o hash não bater. A atualização fica com o cliente: trocar versão e hash no snippet. As últimas 10 versões continuam no ar (`EMBED_KEEP_VERSIONS`).
+- O Builder mostra esse snippet pronto, na opção "versão fixa com hash SRI".
+- `<SITE_URL>/embed/versions.json` lista cada versão com o hash.
+- O `/embed.js` devolve a versão e o hash do que está no ar nos cabeçalhos `x-galaxie-embed-version` e `x-galaxie-embed-integrity`.
+
+```html
+<script src="https://sports.galaxie.works/embed/v/<versão>/embed.js" integrity="sha384-..." crossorigin="anonymous" async></script>
+```
+
 **React (componente do registry).**
 
 ```tsx

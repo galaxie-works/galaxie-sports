@@ -27,6 +27,10 @@
     "./embed-script": {
       "types": "./dist/embed-script.d.ts",
       "default": "./dist/embed-script.js"
+    },
+    "./embed-meta": {
+      "types": "./dist/embed-meta.d.ts",
+      "default": "./dist/embed-meta.js"
     }
   },
   "files": [
