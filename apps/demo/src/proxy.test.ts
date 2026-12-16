@@ -229,7 +229,7 @@ describe('página do responsável no idioma do pedido (#1983)', () => {
       'accept-language': 'en-US',
       cookie: 'galaxie-idioma=pt-BR',
     });
-    expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/es-AR/guardian?lang=es');
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/es/guardian?lang=es');
     expect(res.headers.get('set-cookie') ?? '').not.toContain('galaxie-idioma');
     const pt = await open('/guardian?lang=pt', { 'accept-language': 'en-US' });
     expect(pt.headers.get('x-middleware-rewrite')).toBe('http://demo.test/pt-BR/guardian?lang=pt');

@@ -269,7 +269,7 @@ export default defineMessages(
         description: 'Medal table, schedule and athletes by country.',
       },
     },
-    'es-AR': {
+    es: {
       sports: {
         football: 'Fútbol',
         basketball: 'Básquet',

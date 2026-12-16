@@ -115,11 +115,11 @@ describe('países da navegação: do banco (resposta da API), não da lista fixa
     const pt = getDictionary('pt-BR');
     expect(countryName(pt, 'pt-BR', 'GB-ENG', 'England')).toBe('Inglaterra');
     expect(countryName(pt, 'pt-BR', 'NL', 'Holanda')).toBe('Holanda');
-    expect(countryName(getDictionary('es-AR'), 'es-AR', 'US')).toBe('Estados Unidos');
+    expect(countryName(getDictionary('es'), 'es', 'US')).toBe('Estados Unidos');
     expect(countryName(pt, 'pt-BR', 'GB-SCT')).toBe('Escócia');
     expect(countryName(getDictionary('en'), 'en', 'GB-WLS')).toBe('Wales');
     expect(countryName(pt, 'pt-BR', 'CA')).toBe('Canadá');
-    for (const locale of ['pt-BR', 'en', 'es-AR'] as const)
+    for (const locale of ['pt-BR', 'en', 'es'] as const)
       for (const code of ['CONMEBOL', 'CONCACAF', 'UEFA', 'AFC', 'CAF', 'OFC'])
         expect(confederationLabel(getDictionary(locale), code), `${locale} ${code}`).toBeTruthy();
   });

@@ -59,7 +59,7 @@ const localeOf = (request: NextRequest) =>
  * Idioma do pedido na página do responsável (#1983): o link do e-mail leva `?lang=` com o idioma do adolescente, que
  * vale mais que o navegador de quem abre. `fr` não tem tela própria aqui: a página troca para fr-CA sozinha.
  */
-const GUARDIAN_LANGS: Record<string, Locale> = { pt: 'pt-BR', en: 'en', es: 'es-AR' };
+const GUARDIAN_LANGS: Record<string, Locale> = { pt: 'pt-BR', en: 'en', es: 'es' };
 const guardianLocaleOf = (request: NextRequest): Locale | null =>
   request.nextUrl.pathname === GUARDIAN_PAGE
     ? (GUARDIAN_LANGS[request.nextUrl.searchParams.get('lang') ?? ''] ?? null)

@@ -21,14 +21,14 @@ import {
 
 import { AUTH_SCHEMA } from '@/lib/auth/db';
 import { renderNotice, sendMail } from '@/lib/auth/email';
-import { isLocale, negotiateLocale, type Locale } from '@/lib/i18n/config';
+import { negotiateLocale, toLocale, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { fill } from '@/lib/i18n/text';
 import { SITE_URL } from '@/lib/site';
 
 /** Idioma gravado na organização (`pt-BR`, `en`, `es-AR`, ou uma tag solta como `es`) → idioma da demo. */
 export function organizationLocale(locale: string | null | undefined): Locale {
-  return isLocale(locale) ? locale : negotiateLocale(locale ?? '');
+  return toLocale(locale) ?? negotiateLocale(locale ?? '');
 }
 
 export interface WelcomeEmailResult {

@@ -165,7 +165,7 @@ export default defineMessages(
         generic: 'Something went wrong. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       title: 'Encuestas de la sala',
       description:
         'Lanza una encuesta para todos en la sala: aparece en vivo en hasta 2 s. Solo opinión: sin dinero, cuotas ni premios.',

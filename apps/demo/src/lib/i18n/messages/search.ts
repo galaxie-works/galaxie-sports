@@ -75,7 +75,7 @@ export default defineMessages(
       error: 'The API search did not respond. Documentation results are still here.',
       hints: { navigate: 'navigate', open: 'open', close: 'close', escKey: 'esc' },
     },
-    'es-AR': {
+    es: {
       button: 'Buscar',
       buttonHint: 'Equipos, partidos, personas, docs…',
       withShortcut: 'Buscar ({shortcut})',

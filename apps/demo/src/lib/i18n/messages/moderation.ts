@@ -685,7 +685,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       tabs: {
         label: 'Áreas de la moderación',
         queue: 'Cola',

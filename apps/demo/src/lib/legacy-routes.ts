@@ -10,7 +10,7 @@
  *
  * Puro: serve ao proxy, aos testes e à guarda das pastas de `app/` (`legacy-routes.test.ts`).
  */
-import { LOCALES } from '@/lib/i18n/config';
+import { LOCALE_PATH_PREFIXES } from '@/lib/i18n/config';
 
 /**
  * Caminho antigo → caminho novo. Vale o prefixo mais longo que casar segmento a segmento (`/hipismo/atletas/1` usa a
@@ -127,8 +127,8 @@ export const LEGACY_ROUTES: readonly (readonly [string, string])[] = [
 /** Pares do mais longo para o mais curto: o primeiro que casar é o mais específico. */
 const BY_LENGTH = [...LEGACY_ROUTES].sort((a, b) => b[0].length - a[0].length);
 
-/** Prefixo de idioma no começo do caminho (`/pt-BR`, `/en`, `/es-AR`), como a pessoa digitou. */
-const LOCALE_PREFIX = new RegExp(`^/(${LOCALES.join('|')})(?=/|$)`, 'i');
+/** Prefixo de idioma no começo do caminho (`/pt-BR`, `/en`, `/es`, o antigo `/es-AR`), como a pessoa digitou. */
+const LOCALE_PREFIX = new RegExp(`^/(${LOCALE_PATH_PREFIXES.join('|')})(?=/|$)`, 'i');
 
 /**
  * Caminho novo de um caminho antigo, com o mesmo prefixo de idioma e o resto do caminho; null quando não é rota

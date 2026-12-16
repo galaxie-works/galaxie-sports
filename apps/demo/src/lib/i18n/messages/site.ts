@@ -325,7 +325,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       meta: {
         title: 'Galaxie Sports · Capa de experiencia del hincha para medios deportivos',
         description:

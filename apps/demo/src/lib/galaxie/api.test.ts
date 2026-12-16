@@ -135,7 +135,7 @@ describe('idioma das chamadas', () => {
   });
 
   it('espanhol pede es-AR; inglês pede en com o fuso de sempre', () => {
-    expect(localeQuery('es-AR')).toEqual({ locale: 'es-AR', tz: 'America/Argentina/Buenos_Aires' });
+    expect(localeQuery('es')).toEqual({ locale: 'es-AR', tz: 'America/Argentina/Buenos_Aires' });
     expect(localeQuery('en')).toEqual({ locale: 'en', tz: 'America/Argentina/Buenos_Aires' });
     expect(requestUrl(eventRequest(EVENT, 'en'), BASE)).toContain('locale=en');
   });
@@ -150,7 +150,7 @@ describe('idioma das chamadas', () => {
   it('descreve a chamada no idioma da demo', () => {
     expect(eventRequest(EVENT, 'pt-BR').description).toMatch(/^Evento completo/);
     expect(eventRequest(EVENT, 'en').description).toMatch(/^Full event/);
-    expect(eventRequest(EVENT, 'es-AR').description).toMatch(/^Evento completo: participantes, resultado/);
+    expect(eventRequest(EVENT, 'es').description).toMatch(/^Evento completo: participantes, resultado/);
   });
 });
 
@@ -179,7 +179,7 @@ describe('exemplos de código', () => {
     expect(enTs).toContain('// Errors follow RFC 9457');
     expect(enPy).toContain('# 4xx/5xx: body in application/problem+json');
 
-    const [esCurl, esTs, esPy] = requestSnippets(req, BASE, 'es-AR').map((s) => s.code);
+    const [esCurl, esTs, esPy] = requestSnippets(req, BASE, 'es').map((s) => s.code);
     for (const code of [esCurl, esTs, esPy]) expect(code).toContain('TU_CLAVE');
     expect(esTs).toContain('// Los errores siguen la RFC 9457');
     expect(esPy).toContain('# 4xx/5xx: cuerpo en application/problem+json');

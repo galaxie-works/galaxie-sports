@@ -10,7 +10,7 @@ const DESTINATIONS_MAX = 20;
 
 /** Rota sem o prefixo de idioma (`/en/client` → `/client`), que é o que a documentação e o menu usam. */
 export function routeOf(pathname: string): string {
-  const stripped = pathname.replace(/^\/(en|es-AR|pt-BR)(?=\/|$)/, '');
+  const stripped = pathname.replace(/^\/(en|es|es-AR|pt-BR)(?=\/|$)/, '');
   return stripped || '/';
 }
 

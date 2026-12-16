@@ -9,7 +9,7 @@ import type { SupportedLocale } from '@galaxie/contracts';
 import { referenceTimeZone } from '@galaxie/geo/country';
 import { SPANISH_VOICE_COUNTRIES } from '@galaxie/geo/language';
 
-export const LOCALES = ['pt-BR', 'en', 'es-AR'] as const;
+export const LOCALES = ['pt-BR', 'en', 'es'] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = 'pt-BR';
@@ -24,20 +24,33 @@ export const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 export const LANGUAGES: { value: Locale; label: string; short: string }[] = [
   { value: 'pt-BR', label: 'Português (Brasil)', short: 'BR' },
   { value: 'en', label: 'English', short: 'EN' },
-  { value: 'es-AR', label: 'Español', short: 'ES' },
+  { value: 'es', label: 'Español', short: 'ES' },
 ];
 
 export const isLocale = (value: unknown): value is Locale =>
   typeof value === 'string' && (LOCALES as readonly string[]).includes(value);
 
-/** Idioma de uma tag qualquer: exata (`es-AR`) ou só pelo idioma (`es-MX` → `es-AR`, `en-US` → `en`). */
+/**
+ * Idiomas antigos ainda gravados no cookie, no usuário ou na organização: até 16/12/2026 o espanhol da interface era
+ * `es-AR` (#2207). O espanhol da tela agora é neutro (`es`, com tú); o `es-XX` fica só para o conteúdo da API.
+ */
+const LEGACY_LOCALES: Record<string, Locale> = { 'es-AR': 'es' };
+
+/** Idioma válido de um valor gravado (aceita o código antigo `es-AR`); senão null. */
+export const toLocale = (value: unknown): Locale | null =>
+  isLocale(value) ? value : typeof value === 'string' ? (LEGACY_LOCALES[value] ?? null) : null;
+
+/** Prefixos de idioma que uma URL digitada pode trazer, incluindo o antigo `/es-AR`. */
+export const LOCALE_PATH_PREFIXES: readonly string[] = [...LOCALES, ...Object.keys(LEGACY_LOCALES)];
+
+/** Idioma de uma tag qualquer: exata (`pt-BR`) ou só pelo idioma (`es-MX` → `es`, `en-US` → `en`). */
 function matchTag(tag: string): Locale | null {
   const lower = tag.trim().toLowerCase();
   const exact = LOCALES.find((l) => l.toLowerCase() === lower);
   if (exact) return exact;
   const language = lower.split('-')[0];
   if (language === 'pt') return 'pt-BR';
-  if (language === 'es') return 'es-AR';
+  if (language === 'es') return 'es';
   if (language === 'en') return 'en';
   return null;
 }
@@ -62,7 +75,7 @@ export function negotiateLocale(acceptLanguage: string | null | undefined): Loca
 
 /** Idioma do cookie (se válido) ou o negociado pelo navegador. */
 export function resolveLocale(cookie: string | null | undefined, acceptLanguage: string | null | undefined) {
-  return isLocale(cookie) ? cookie : negotiateLocale(acceptLanguage);
+  return toLocale(cookie) ?? negotiateLocale(acceptLanguage);
 }
 
 /**
@@ -77,13 +90,14 @@ export type ContentLocale = Locale | SupportedLocale;
  * de IA (cenário e resumo) também é gerado em inglês e segue o `contentLocale`.
  */
 export function apiLocale(locale: ContentLocale): SupportedLocale {
-  return locale;
+  // a tela em espanhol neutro pede o conteúdo do mercado de vitrine da demo, a Argentina (como `defaultMarket`)
+  return locale === 'es' ? 'es-AR' : locale;
 }
 
 /**
  * Locale do conteúdo de um time, jogo, clássico ou competição: o contexto vem do país de origem, no
  * idioma da tela. Em espanhol, um time chileno sai na voz do Chile (`es-CL`) e o Boca na da Argentina;
- * sem país ou fora dos mercados, o espanhol padrão (`es-AR`). Em pt-BR, tudo sai em português (os perfis
+ * sem país ou fora dos mercados, o do mercado de vitrine (`es-AR`). Em pt-BR, tudo sai em português (os perfis
  * hispânicos já trazem a tradução feita a partir do contexto local). Em inglês, tudo sai em `en` (a voz
  * do país só vale para o espanhol): a API devolve nomes e fases em inglês e os gritos no idioma do clube.
  */
@@ -124,8 +138,8 @@ export function isTimeZone(value: unknown): value is string {
 }
 
 /** País padrão do "Onde assistir" e da agenda ao vivo: Argentina em espanhol, Brasil nos demais. */
-export const defaultMarket = (locale: Locale) => (locale === 'es-AR' ? 'AR' : 'BR');
+export const defaultMarket = (locale: Locale) => (locale === 'es' ? 'AR' : 'BR');
 
-/** País destacado na relevância por país: o do idioma (pt-BR → Brasil, es-AR → Argentina); inglês, nenhum. */
+/** País destacado na relevância por país: o do mercado do idioma (pt-BR → Brasil, es → Argentina); inglês, nenhum. */
 export const relevanceMarket = (locale: Locale): string | null =>
-  locale === 'pt-BR' ? 'BR' : locale === 'es-AR' ? 'AR' : null;
+  locale === 'pt-BR' ? 'BR' : locale === 'es' ? 'AR' : null;

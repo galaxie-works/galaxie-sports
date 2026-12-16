@@ -311,7 +311,7 @@ export default defineMessages(
         saved: 'Package saved',
       },
     },
-    'es-AR': {
+    es: {
       title: 'Carteras de Cosmos',
       description:
         'Saldo, consumo, costo real e ingresos de cada cliente en los últimos 30 días. El cliente no ve esta pantalla, y no toca el presupuesto de la IA interna.',

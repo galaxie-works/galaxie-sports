@@ -632,7 +632,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Shopping · Ajustes', entityTitle: '{name} · Shopping · Ajustes' },
       page: {
         title: 'Shopping',

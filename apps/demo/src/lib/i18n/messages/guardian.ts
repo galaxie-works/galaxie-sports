@@ -261,7 +261,7 @@ export default defineMessages(
         generic: 'Could not record it right now. Try again in a moment.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Autorización del representante legal' },
       loading: 'Cargando la solicitud…',
       invalid: {

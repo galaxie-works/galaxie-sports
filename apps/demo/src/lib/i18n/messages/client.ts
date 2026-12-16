@@ -2583,7 +2583,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       meta: {
         overview: 'Panel del cliente',
         members: 'Usuarios y roles',

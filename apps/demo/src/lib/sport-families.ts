@@ -11,10 +11,10 @@
  */
 import type { CompetitionSummary, MirrorSport } from '@galaxie/contracts';
 
-import { LOCALES } from '@/lib/i18n/config';
+import { LOCALE_PATH_PREFIXES } from '@/lib/i18n/config';
 
-/** Prefixo de idioma no começo do caminho (/pt-BR, /en, /es-AR), como a pessoa digitou. */
-const LOCALE_PREFIX = new RegExp(`^/(${LOCALES.join('|')})(?=/)`, 'i');
+/** Prefixo de idioma no começo do caminho (/pt-BR, /en, /es, o antigo /es-AR), como a pessoa digitou. */
+const LOCALE_PREFIX = new RegExp(`^/(${LOCALE_PATH_PREFIXES.join('|')})(?=/)`, 'i');
 
 export interface SportFamilyDef {
   /** Chave interna: rótulo no dicionário (`t.nav.families[id]`) e ícone. Não aparece na URL. */

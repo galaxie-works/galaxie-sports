@@ -390,7 +390,7 @@ export default defineMessages(
         transition: '{from} → {to}',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Revisión semántica' },
       page: {
         title: 'Revisión semántica',

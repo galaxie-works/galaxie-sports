@@ -64,7 +64,7 @@ export function storedFanProfile(user: {
 }
 
 /** Idioma do token: o da demo, no formato curto que a API aceita. */
-const API_LOCALES: Record<string, string> = { 'pt-BR': 'pt-BR', en: 'en', 'es-AR': 'es-AR' };
+const API_LOCALES: Record<string, string> = { 'pt-BR': 'pt-BR', en: 'en', es: 'es-AR', 'es-AR': 'es-AR' };
 
 export function apiFanLocale(locale: string | null | undefined): string {
   return API_LOCALES[locale ?? ''] ?? 'pt-BR';

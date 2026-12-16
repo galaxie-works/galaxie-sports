@@ -83,8 +83,8 @@ export function localized(text: Record<string, string> | null | undefined, local
 const ordinalRules = new Intl.PluralRules('en', { type: 'ordinal' });
 const EN_SUFFIX: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
 
-/** Posição: "2º" (pt-BR), "2.º" (es-AR), "2nd" (en). */
+/** Posição: "2º" (pt-BR), "2.º" (es), "2nd" (en). */
 export function ordinal(locale: Locale, n: number): string {
   if (locale === 'en') return `${n}${EN_SUFFIX[ordinalRules.select(n)] ?? 'th'}`;
-  return locale === 'es-AR' ? `${n}.º` : `${n}º`;
+  return locale === 'es' ? `${n}.º` : `${n}º`;
 }

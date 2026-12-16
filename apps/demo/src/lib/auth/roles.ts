@@ -11,7 +11,7 @@
  *   painel do cliente (`/client`): plano, chaves publicáveis e o Builder de widgets, sempre do tenant em foco.
  */
 
-import { LOCALES } from '@/lib/i18n/config';
+import { LOCALE_PATH_PREFIXES } from '@/lib/i18n/config';
 
 export const ROLES = ['admin', 'support', 'user', 'client'] as const;
 export type Role = (typeof ROLES)[number];
@@ -53,7 +53,7 @@ export const canAccessClientPanel = (role: unknown) => isStaffRole(role) || role
 /** Cliente precisa de tenant; os outros papéis não ficam ligados a nenhum. */
 export const needsTenant = (role: Role) => role === 'client';
 
-const LOCALE_SEGMENTS = new Set(LOCALES.map((l) => l.toLowerCase()));
+const LOCALE_SEGMENTS = new Set(LOCALE_PATH_PREFIXES.map((l) => l.toLowerCase()));
 
 /** Decodifica até estabilizar (codificado duas vezes também conta); `null` se a codificação é inválida. */
 function decodeFully(value: string): string | null {

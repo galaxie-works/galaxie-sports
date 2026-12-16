@@ -110,7 +110,7 @@ export default defineMessages(
         swatches: 'Suggested colors',
       },
     },
-    'es-AR': {
+    es: {
       none: '—',
       loading: 'Cargando…',
       close: 'Cerrar',

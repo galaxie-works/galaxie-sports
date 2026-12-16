@@ -207,7 +207,7 @@ export default defineMessages(
         generic: 'Something went wrong. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Webhooks' },
       title: 'Webhooks',
       description:

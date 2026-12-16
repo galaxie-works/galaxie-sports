@@ -104,7 +104,7 @@ const escapeHtml = (s: string) =>
 const longDate = (locale: Locale, date: Date) =>
   new Intl.DateTimeFormat(locale, {
     dateStyle: 'long',
-    timeZone: locale === 'es-AR' ? 'America/Argentina/Buenos_Aires' : 'America/Sao_Paulo',
+    timeZone: locale === 'es' ? 'America/Argentina/Buenos_Aires' : 'America/Sao_Paulo',
   }).format(date);
 
 const firstName = (name: string) => name.split(/\s+/)[0] || name;

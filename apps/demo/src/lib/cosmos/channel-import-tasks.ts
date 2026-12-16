@@ -53,7 +53,7 @@ export async function channelImportMinimum(): Promise<number | null> {
 
 const LANGUAGE: Record<Locale, string> = {
   'pt-BR': 'Brazilian Portuguese',
-  'es-AR': 'Spanish',
+  es: 'Spanish',
   en: 'English',
 };
 

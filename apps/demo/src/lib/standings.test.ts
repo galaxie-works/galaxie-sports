@@ -55,7 +55,7 @@ describe('zoneClass', () => {
 
 describe('zoneLabel', () => {
   const pt = sport['pt-BR'].standings.zones;
-  const es = sport['es-AR'].standings.zones;
+  const es = sport['es'].standings.zones;
 
   it('traduz o código da zona', () => {
     expect(zoneLabel('libertadores_group_stage', pt)).toBe('Libertadores (fase de grupos)');
@@ -76,7 +76,7 @@ describe('zoneLabel', () => {
     expect(codes.size).toBeGreaterThan(10);
     for (const code of codes) {
       expect(zoneClass(code), code).not.toBe('bg-muted-foreground');
-      for (const locale of ['pt-BR', 'en', 'es-AR'] as const)
+      for (const locale of ['pt-BR', 'en', 'es'] as const)
         expect(sport[locale].standings.zones[code], `${locale} ${code}`).toBeTruthy();
     }
   });

@@ -169,7 +169,7 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Gamificación · Ajustes' },
       list: {
         title: 'Catálogo de logros',

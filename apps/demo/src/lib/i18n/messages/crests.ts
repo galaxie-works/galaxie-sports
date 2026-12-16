@@ -110,7 +110,7 @@ export default defineMessages(
         generic: 'Could not save the crest. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Escudos' },
       page: {
         title: 'Escudos',

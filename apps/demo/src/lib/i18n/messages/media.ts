@@ -93,7 +93,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       types: {
         highlights: 'Resumen',
         goal: 'Goles',

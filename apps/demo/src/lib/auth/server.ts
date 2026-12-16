@@ -11,7 +11,14 @@ import { admin } from 'better-auth/plugins/admin';
 import { adminAc, userAc } from 'better-auth/plugins/admin/access';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 
-import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, resolveLocale, type Locale } from '@/lib/i18n/config';
+import {
+  DEFAULT_LOCALE,
+  LOCALE_COOKIE,
+  isLocale,
+  resolveLocale,
+  toLocale,
+  type Locale,
+} from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/dictionary';
 
 import { pool } from './db';
@@ -132,7 +139,7 @@ export const auth = betterAuth({
        */
       tenantId: { type: 'string', required: false, input: false, fieldName: 'tenant_id' },
       /**
-       * Idioma preferido (pt-BR, en, es-AR): o dos e-mails. A própria pessoa muda pelo seletor de idioma
+       * Idioma preferido (pt-BR, en, es; o antigo es-AR vale como es): o dos e-mails. A própria pessoa muda pelo seletor de idioma
        * (`/update-user`), então aceita entrada, mas só os três valores.
        */
       locale: { type: 'string', required: false, validator: { input: localeInput } },
@@ -264,7 +271,7 @@ export const auth = betterAuth({
       roles: { admin: adminAc, support: userAc, user: userAc, client: userAc },
       bannedUserMessage: (user) => {
         const locale = (user as { locale?: unknown }).locale;
-        return authText(isLocale(locale) ? locale : DEFAULT_LOCALE).banned;
+        return authText(toLocale(locale) ?? DEFAULT_LOCALE).banned;
       },
     }),
     // Precisa ser o último: grava os cookies de sessão quando as ações do servidor chamam a API do auth.

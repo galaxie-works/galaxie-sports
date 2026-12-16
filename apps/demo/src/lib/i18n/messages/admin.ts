@@ -442,7 +442,7 @@ export default defineMessages(
         sessionNotFound: 'Session not found (it may have already ended).',
       },
     },
-    'es-AR': {
+    es: {
       meta: {
         users: 'Usuarios',
         user: 'Usuario',

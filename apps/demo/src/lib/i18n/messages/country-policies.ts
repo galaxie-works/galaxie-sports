@@ -252,7 +252,7 @@ export default defineMessages(
         harden_only: 'the client can only make the rule more protective',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Ficha por país · Ajustes' },
       policies: {
         title: 'Fichas por país',

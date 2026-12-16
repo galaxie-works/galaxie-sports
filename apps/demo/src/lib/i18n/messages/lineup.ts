@@ -681,7 +681,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       meta: { portal: 'Parrilla y ofertas', admin: 'Parrillas y ofertas' },
       types: {
         platform: 'Operadora',

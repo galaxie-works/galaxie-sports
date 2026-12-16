@@ -40,7 +40,7 @@ import { fill } from '@/lib/i18n/text';
 type Lang = 'pt' | 'es' | 'en';
 const LANGS: readonly Lang[] = ['pt', 'es', 'en'];
 /** Idioma dos textos da Campanha (gravados em pt, es e en). */
-const UI_LANG: Record<string, Lang> = { 'pt-BR': 'pt', en: 'en', 'es-AR': 'es' };
+const UI_LANG: Record<string, Lang> = { 'pt-BR': 'pt', en: 'en', es: 'es' };
 const BASES = ['ranking_month', 'ranking_year', 'achievements'] as const;
 const KINDS = ['physical', 'coupon', 'ticket', 'experience', 'badge'] as const;
 const STATUS_VARIANT = {

@@ -197,7 +197,7 @@ const proxyFetch: typeof fetch = (input, init) => fetch(input, init);
  * ainda não o tem, então o rótulo dele é montado aqui, no próprio idioma.
  */
 function WidgetLanguageOption({ value }: { value: WidgetLocale }) {
-  if (value !== 'fr') return <LanguageOption value={value === 'es' ? 'es-AR' : value} />;
+  if (value !== 'fr') return <LanguageOption value={value} />;
   return (
     <span className="flex items-center gap-2">
       <span className="text-muted-foreground rounded border px-1 text-[10px] leading-4 font-medium">FR</span>

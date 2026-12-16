@@ -9,7 +9,7 @@ describe('data do fim do trial no e-mail de boas-vindas (#2118)', () => {
   it('usa o fuso do país da organização, não o do idioma', () => {
     expect(longDate('en', 'US', AT)).toBe('January 14, 2026');
     expect(longDate('en', 'PT', AT)).toBe('January 15, 2026');
-    expect(longDate('es-AR', 'MX', AT)).toContain('14');
+    expect(longDate('es', 'MX', AT)).toContain('14');
     expect(longDate('pt-BR', 'BR', AT)).toContain('14');
   });
 

@@ -232,7 +232,7 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Mi lista de canales' },
       title: 'Mi lista de canales',
       upload: {

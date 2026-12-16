@@ -437,7 +437,7 @@ export default defineMessages(
         rank: 'P{rank}',
       },
     },
-    'es-AR': {
+    es: {
       classification: 'Clasificación de la sesión',
       classificationDescription: 'Posición final, tiempo, vueltas, largada y paradas de cada piloto',
       noResults: 'El resultado de esta sesión todavía no se sincronizó',

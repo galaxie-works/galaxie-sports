@@ -95,7 +95,7 @@ export default defineMessages(
           'The secret keys were shown only once, at the end of sign-up. Keep them in a vault; the test key does not count against the production quota.',
       },
     },
-    'es-AR': {
+    es: {
       greeting: '¡Hola, {name}!',
       greetingNoName: '¡Hola!',
       signature: 'Galaxie Works',

@@ -478,7 +478,7 @@ export default defineMessages(
         note: 'Equestrian is outside the commercial offer until licensing; every row carries its source.',
       },
     },
-    'es-AR': {
+    es: {
       title: 'Hípica',
       intro:
         'Salto con atletas sudamericanos: perfiles, caballos, pruebas, clasificaciones, rondas documentadas y rankings observados.',

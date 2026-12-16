@@ -387,7 +387,7 @@ export default defineMessages(
         generic: 'That did not work. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Comunidades · Cliente' },
       title: 'Comunidades',
       scope: {

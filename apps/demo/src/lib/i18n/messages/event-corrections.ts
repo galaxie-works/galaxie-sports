@@ -153,7 +153,7 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Correcciones de partidos' },
       page: {
         title: 'Correcciones de partidos',

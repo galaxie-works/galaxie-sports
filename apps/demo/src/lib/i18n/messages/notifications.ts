@@ -90,7 +90,7 @@ export default defineMessages(
       alertOpen: 'View in inbox',
       alertDismiss: 'Dismiss notice',
     },
-    'es-AR': {
+    es: {
       button: 'Notificaciones',
       buttonUnread: 'Notificaciones ({count} nuevas)',
       title: 'Bandeja de entrada',

@@ -50,7 +50,7 @@ describe('famílias de esporte', () => {
       const labels = getDictionary(locale).nav.families as Record<string, string>;
       for (const f of SPORT_FAMILIES) expect(labels[f.id], `${locale}: ${f.id}`).toBeTruthy();
     }
-    expect(getDictionary('es-AR').nav.families.automobilismo).toBe('Automovilismo');
+    expect(getDictionary('es').nav.families.automobilismo).toBe('Automovilismo');
   });
 
   it('slug da família igual ao de um esporte da API só quando o esporte é dela (senão o redirecionamento prenderia)', () => {

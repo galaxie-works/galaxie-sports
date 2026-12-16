@@ -112,7 +112,7 @@ export default defineMessages(
         generic: 'Could not send. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       button: 'Sugerir o reportar algo',
       title: 'Sugerir o reportar algo',
       description: 'Cuéntanos qué pasó o qué te gustaría ver. El equipo recibe todo lo que envíes aquí.',

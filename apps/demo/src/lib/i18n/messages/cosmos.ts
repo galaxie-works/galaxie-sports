@@ -938,7 +938,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       checkout: {
         productName: 'Cosmos AI · {name} ({credits} créditos)',
         errors: {
