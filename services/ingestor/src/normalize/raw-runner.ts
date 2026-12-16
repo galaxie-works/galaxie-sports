@@ -77,7 +77,7 @@ type LatestRow = {
   observed_at: Date | string;
 };
 
-/** Última resposta bem-sucedida por `request_hash`, em ordem de coleta. */
+/** Última resposta bem-sucedida por `request_hash`, na ordem da última entrega (`observed_at`, #2054). */
 export async function latestSuccessfulResponses(
   db: Database,
   options: {
@@ -122,7 +122,7 @@ export async function latestSuccessfulResponses(
       order by request_hash, fetched_at desc, id desc
     ) latest
     where id > ${options.afterId}${include}
-    order by fetched_at asc, id asc`);
+    order by observed_at asc, id asc`);
 }
 
 /** Normalizador de envelope de um esporte (puro, de `@galaxie/providers`). */
