@@ -146,6 +146,8 @@ describe('ApiSportsClient + Postgres', () => {
       quotaRemaining: 99,
       jobId: 'job-1',
     });
+    // o corpo gravado é o JSON da resposta, convertido pelo banco a partir do texto (#2034)
+    expect(raw!.body).toMatchObject({ get: 'leagues', response: [{ league: { id: 71 } }] });
 
     const ledger = (await db.select().from(quotaLedger)).filter((l) => l.api === 'volleyball');
     expect(ledger).toHaveLength(1);
