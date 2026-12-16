@@ -17,6 +17,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
 import { cn } from '@/lib/utils';
+import { safeExternalUrl } from '@/lib/safe-external-url';
 
 // ─── fonte do player por plataforma ──────────────────────────────────────────────────────────────
 
@@ -469,7 +470,7 @@ function RelatedPlayerPanel({
         </Button>
       </div>
       <a
-        href={item.url}
+        href={safeExternalUrl(item.url)}
         target="_blank"
         rel="noreferrer"
         className="text-muted-foreground hover:text-foreground flex items-center justify-center gap-1.5 pb-4 text-xs"

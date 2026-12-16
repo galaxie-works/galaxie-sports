@@ -45,6 +45,7 @@ export async function competitionMetadata(id: string, source: DataSource): Promi
 /** Quantas temporadas (das mais recentes) a demo verifica e oferece. */
 import type { DataSource } from '@/lib/galaxie/source';
 import type { PageContentProps } from './types';
+import { safeExternalUrl } from '@/lib/safe-external-url';
 
 const MAX_SEASONS = 6;
 
@@ -207,7 +208,7 @@ export async function CompetitionContent({
             </div>
             {competition.logo_credit ? (
               <a
-                href={competition.logo_credit.page_url}
+                href={safeExternalUrl(competition.logo_credit.page_url)}
                 target="_blank"
                 rel="noreferrer"
                 title={tc.hub.logoCredit}

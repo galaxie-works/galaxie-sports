@@ -84,6 +84,7 @@ export async function eventMetadata(id: string, source: DataSource): Promise<Met
 
 import type { DataSource } from '@/lib/galaxie/source';
 import type { PageContentProps } from './types';
+import { safeExternalUrl } from '@/lib/safe-external-url';
 
 const STARTED = new Set(['live', 'break', 'finished', 'suspended', 'abandoned']);
 
@@ -266,7 +267,7 @@ function ProvisionalNotice({
             {provisional.sources.map((s) => (
               <a
                 key={s.url}
-                href={s.url}
+                href={safeExternalUrl(s.url)}
                 target="_blank"
                 rel="noreferrer"
                 className="hover:text-foreground inline-flex items-center gap-1 underline-offset-2 hover:underline"
