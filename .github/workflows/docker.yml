@@ -475,7 +475,11 @@ jobs:
             infra/vps-telemetry/prune-images.sh infra/vps-telemetry/prune-images.test.sh infra/vps-telemetry/purge-embed.sh infra/vps-telemetry/purge-embed.test.sh infra/ops/vps-stats/*.sh \
             infra/ops/migrate-dev.sh infra/ops/migrate-dev.test.sh infra/ops/image-pins.test.sh infra/ops/sem-ip-publico.test.sh \
             infra/vps-telemetry/ensure-secrets.sh infra/vps-telemetry/ensure-secrets.test.sh \
-            infra/healthcheck/selfheal.sh infra/healthcheck/selfheal.test.sh
+            infra/healthcheck/selfheal.sh infra/healthcheck/selfheal.test.sh \
+            infra/ops/diagnostico-resumo.sh infra/ops/diagnostico-resumo.test.sh infra/vps-telemetry/diagnostico.test.sh
+
+      - name: Diagnóstico de alerta (relatório só no arquivo da VPS, resumo chave=valor filtrado; docker falso, #2227)
+        run: bash infra/vps-telemetry/diagnostico.test.sh && bash infra/ops/diagnostico-resumo.test.sh
 
       - name: Healthcheck em shell (selfheal.sh só sobe o Node na falha; node, wget e /proc falsos)
         run: bash infra/healthcheck/selfheal.test.sh

@@ -30,6 +30,24 @@ Convenções dos comandos: a VPS é `root@<vps>` (endereço no [runbook do deplo
    rápido que achar o bug. O conserto vem depois, com calma.
 5. **Anote a hora (UTC) de cada passo.** Vira a linha do tempo do postmortem.
 
+## Push de diagnóstico (`Galaxie Sports: diagnóstico #<issue>`)
+
+Todo alerta que abre ou reabre issue dispara um diagnóstico só leitura da produção. Ele chega como um segundo push, logo
+depois do alerta, com o resumo: uso do disco, alertas disparando, serviços com erro (reiniciando, mortos ou com
+healthcheck reprovado; parado de propósito não conta), trava do deploy (`livre`/`ocupada`), backup (`ok`/`falha`) e o
+arquivo. `?` é valor que o script não conseguiu ler.
+
+O relatório completo (SQL, logs, backup, dono e SHA da trava) fica só na VPS, porque o repositório e as issues são
+públicos (#2227); a issue recebe só o caminho do arquivo. Para ler, pelo SSH:
+
+```bash
+ssh root@<vps> 'ls -t /root/diag | head'               # os mais recentes primeiro; ficam os 30 últimos
+ssh root@<vps> 'cat /root/diag/<AAAAMMDDTHHMMSSZ>.txt'  # o nome vem no push e na issue
+```
+
+Detalhes (o que vai em cada lugar, as chaves do resumo, retenção) em
+[alertas e monitoramento](alertas-e-monitoramento.md#onde-fica-o-diagnóstico-2227).
+
 ## Sinal por sinal
 
 | Sinal | Alertas | Primeiro passo |
