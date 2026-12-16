@@ -483,7 +483,7 @@ export const MEDAL_SOURCE_LICENSES = { wikidata: 'CC0-1.0' } as const;
 
 /**
  * Nome da cidade-sede em cada idioma, quando difere do nome em inglês gravado em `games.host_city`.
- * Cidade sem entrada aqui tem o mesmo nome nos três idiomas (Lima, Toronto, Rio de Janeiro...).
+ * Cidade sem entrada aqui tem o mesmo nome nos três idiomas (Lima, Toronto, Los Angeles...).
  */
 export const HOST_CITY_I18N: Readonly<Record<string, { 'pt-BR'?: string; es?: string }>> = {
   Amsterdam: { 'pt-BR': 'Amsterdã', es: 'Ámsterdam' },
@@ -499,6 +499,8 @@ export const HOST_CITY_I18N: Readonly<Record<string, { 'pt-BR'?: string; es?: st
   'Milano Cortina': { 'pt-BR': 'Milão-Cortina', es: 'Milán-Cortina' },
   Moscow: { 'pt-BR': 'Moscou', es: 'Moscú' },
   Munich: { 'pt-BR': 'Munique', es: 'Múnich' },
+  Paris: { es: 'París' },
+  'Rio de Janeiro': { es: 'Río de Janeiro' },
   Rome: { 'pt-BR': 'Roma', es: 'Roma' },
   Seoul: { 'pt-BR': 'Seul', es: 'Seúl' },
   'St. Louis': { 'pt-BR': 'Saint Louis', es: 'San Luis' },
