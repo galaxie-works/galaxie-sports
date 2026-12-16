@@ -127,9 +127,72 @@ export function bypassReason(request: Request): string | undefined {
   return undefined;
 }
 
-/** Query em ordem de nome (a ordem não muda a resposta da API; valores repetidos mantêm a ordem entre si). */
+/**
+ * Rotas da API cujo handler não lê o `?tz` (#2177): o fuso não muda a resposta, então não entra na chave e os
+ * torcedores de fusos diferentes dividem a mesma cópia. Mesma grafia das rotas da API (`:param` = um segmento).
+ * O teste tz-routes.test.ts confere a lista contra os handlers da API: cada rota existe, nenhuma lê o
+ * `tz`, e nenhuma outra rota da API que case com estes padrões (uma rota fixa no lugar do `:param`) lê o `tz`.
+ * Rota fora da lista mantém o `tz` na chave, como antes: esquecer uma só custa cópias a mais, nunca resposta errada.
+ */
+export const TZ_FREE_ROUTES: readonly string[] = [
+  '/v1/competitions/:id/champions',
+  '/v1/competitions/:id/transfers',
+  '/v1/equestrian/athletes',
+  '/v1/equestrian/athletes/:id',
+  '/v1/equestrian/championships/:key',
+  '/v1/equestrian/competitions',
+  '/v1/equestrian/competitions/:id',
+  '/v1/equestrian/horses',
+  '/v1/equestrian/horses/:id',
+  '/v1/equestrian/overview',
+  '/v1/equestrian/rankings',
+  '/v1/equestrian/results',
+  '/v1/events/:id/sidelined',
+  '/v1/multisport/games',
+  '/v1/multisport/games/:slug',
+  '/v1/multisport/games/:slug/medals',
+  '/v1/multisport/games/:slug/nocs/:noc/athletes',
+  '/v1/multisport/history/medals',
+  '/v1/people/:id',
+  '/v1/teams/:id',
+  '/v1/teams/:id/career',
+  '/v1/teams/:id/editorial',
+  '/v1/teams/:id/photos',
+  '/v1/teams/:id/rivals',
+  '/v1/teams/:id/semantic',
+  '/v1/teams/:id/sidelined',
+  '/v1/teams/:id/squad',
+  '/v1/teams/:id/statistics',
+  '/v1/teams/:id/traits',
+  '/v1/teams/:id/transfers',
+  '/v1/widgets/:id/shop',
+];
+
+/** Rota da API (`/v1/teams/:id`) → expressão do caminho (um `:param` casa um segmento não vazio). */
+export function routePattern(route: string): RegExp {
+  const body = route
+    .split('/')
+    .map((seg) => (seg.startsWith(':') ? '[^/]+' : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    .join('/');
+  return new RegExp(`^${body}$`);
+}
+
+const TZ_FREE = TZ_FREE_ROUTES.map(routePattern);
+
+/** O caminho é de uma rota que ignora o `?tz`? */
+export function ignoresTimeZone(pathname: string): boolean {
+  return TZ_FREE.some((re) => re.test(pathname));
+}
+
+/**
+ * Query da chave, em ordem de nome (a ordem não muda a resposta da API; valores repetidos mantêm a ordem entre si).
+ * Nas rotas que ignoram o fuso, o `tz` sai da chave.
+ */
 export function sortedQuery(url: URL): string {
-  const params = [...url.searchParams.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const dropTz = ignoresTimeZone(url.pathname);
+  const params = [...url.searchParams.entries()]
+    .filter(([k]) => !(dropTz && k === 'tz'))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const q = new URLSearchParams(params).toString();
   return q ? `?${q}` : '';
 }
@@ -157,7 +220,8 @@ async function sha256Hex(value: string): Promise<string> {
 
 /**
  * URL da chave de cache: o mesmo host, um prefixo que a API não usa, o tipo e o SHA-256 da chave da API (a chave
- * nunca fica em claro na borda), o locale, o hash da origem da página, o caminho e a query em ordem.
+ * nunca fica em claro na borda), o locale, o hash da origem da página, o caminho e a query em ordem (sem o `tz` nas
+ * rotas que não o leem, #2177).
  */
 export async function cacheKeyUrl(request: Request): Promise<string> {
   const url = new URL(request.url);
