@@ -146,10 +146,24 @@ export interface LiveRunSummary {
   published: number;
   goals: number;
   finalized: number;
-  /** Dias de cota percorridos e o plano final de cada um. */
+  /** Dias de cota percorridos e o plano final de cada um (só os últimos `SUMMARY_PLANS_KEPT`). */
   plans: Map<string, LiveDayPlan>;
   /** Intervalos efetivos entre ticks consecutivos (ms). */
   gaps: number[];
+}
+
+/** Dias de plano guardados no resumo da execução (#2633); os mais antigos saem. */
+export const SUMMARY_PLANS_KEPT = 14;
+
+/** Guarda o plano do dia no resumo (o dia mais recente por último) e esquece os mais antigos que o teto. */
+export function rememberPlan(
+  plans: Map<string, LiveDayPlan>,
+  plan: LiveDayPlan,
+  kept = SUMMARY_PLANS_KEPT,
+): void {
+  plans.delete(plan.day);
+  plans.set(plan.day, plan);
+  while (plans.size > kept) plans.delete(plans.keys().next().value!);
 }
 
 export class LiveRunner {
@@ -479,7 +493,7 @@ export class LiveRunner {
         continue;
       }
       const { plan, candidates } = step;
-      summary.plans.set(plan.day, plan);
+      rememberPlan(summary.plans, plan);
       const decision = decideTick(plan, now, this.lastTickAt, opts, { halftimeSeenAt: this.halftimeSeenAt });
       this.consecutiveErrors.plan = 0;
 
