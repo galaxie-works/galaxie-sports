@@ -1,7 +1,8 @@
 /**
  * Tradutor da base de conhecimento (#2082): `pnpm --filter @galaxie/ai-agents knowledge:translate`.
  * Traduz o texto livre de todo time, seleção, piloto e clássico que ainda não existe em português, espanhol ou
- * inglês para `data/knowledge/i18n/<locale>.yaml`, como `draft` (revisão no painel antes de servir).
+ * inglês para `data/knowledge/i18n/<locale>.yaml`: a que passa nas conferências (original aprovado) entra `approved` e vai
+ * ao ar; a reprovada ou de original em revisão entra `draft` para o painel (opção A, 16/12/2026).
  * Padrão: dry-run, que grava report.md, changes.diff e os YAML propostos em --saida (padrão: diretório temporário).
  * --gravar escreve direto em data/knowledge (para abrir o PR à mão).
  * Outras flags: --locale pt-BR|es|en (repetível; padrão os três) · --limite <n> (itens traduzidos, padrão 50).

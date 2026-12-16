@@ -6,8 +6,10 @@
  * Regras (docs/06 §3.3, SCHEMA.md `i18n/<locale>.yaml`):
  * - tradução nunca cria fato: os mesmos fatos, na mesma ordem (o número de frases tem de bater);
  * - apelidos e nomes próprios não se traduzem (glosa entre parênteses só explica);
- * - termo proibido no idioma de destino e padrão de prompt injection são conferidos; o que não passa não é gravado
- *   e vai para o relatório com o motivo;
+ * - termo proibido no idioma de destino, idioma, número de fatos e padrão de prompt injection são conferidos;
+ * - **o que passa vai direto ao ar** (`approved`) quando o original já está aprovado (decisão do Wagner, 16/12/2026,
+ *   opção A); a tradução reprovada numa conferência, ou de original ainda não aprovado, entra `draft`, com o motivo
+ *   na `note`, e vai para o painel. Só texto com padrão de prompt injection nunca é gravado;
  * - cada arquivo alterado passa pelo validador da base (`validateKnowledge`) antes de ser aceito.
  */
 import { join } from 'node:path';
@@ -36,6 +38,8 @@ export interface TranslationSource {
   slug: string;
   file: string;
   from: TextLocale;
+  /** `review_status` do original: a tradução nunca fica acima dele (regra `i18n-review` do validador). */
+  originalStatus: string;
   /** Os textos a traduzir, na forma do i18n (só os campos que o original tem). */
   texts: Record<string, string | string[]>;
 }
@@ -43,7 +47,8 @@ export interface TranslationSource {
 export interface TranslationResult {
   source: TranslationSource;
   target: TextLocale;
-  status: 'accepted' | 'rejected';
+  /** accepted: passou e vai gravada; flagged: gravada como draft para o painel; rejected: não é gravada. */
+  status: 'accepted' | 'flagged' | 'rejected';
   reasons: string[];
   texts: Record<string, string | string[]> | null;
   model?: string;
@@ -74,7 +79,7 @@ function teamSource(kb: KnowledgeBase, slug: string, file: string): TranslationS
   if (e.mascot) texts.mascot = e.mascot;
   if (e.colors?.length) texts.colors = e.colors;
   if (e.fans?.demonym) texts.demonym = e.fans.demonym;
-  return { kind: 'team', slug, file, from: t.textLocale, texts };
+  return { kind: 'team', slug, file, from: t.textLocale, originalStatus: e.review_status, texts };
 }
 
 function derbySource(kb: KnowledgeBase, slug: string, file: string): TranslationSource | null {
@@ -83,7 +88,7 @@ function derbySource(kb: KnowledgeBase, slug: string, file: string): Translation
   const texts: Record<string, string | string[]> = {};
   if (d.entry.origin) texts.origin = d.entry.origin;
   if (d.entry.trivia?.length) texts.trivia = d.entry.trivia;
-  return { kind: 'derby', slug, file, from: d.textLocale, texts };
+  return { kind: 'derby', slug, file, from: d.textLocale, originalStatus: d.entry.review_status, texts };
 }
 
 const TARGET_VOICE: Record<string, string> = {
@@ -114,7 +119,9 @@ function schemaFor(texts: Record<string, string | string[]>): Record<string, unk
   return { type: 'object', additionalProperties: false, required: Object.keys(texts), properties };
 }
 
-/** Motivo para não gravar a tradução, ou null se ela passa. */
+const INJECTION = 'padrão de prompt injection';
+
+/** Motivo para a tradução não ir ao ar, ou null se ela passa. */
 export function translationProblem(
   source: TranslationSource,
   target: TextLocale,
@@ -134,7 +141,7 @@ export function translationProblem(
   const all = Object.values(out)
     .flatMap((v) => (Array.isArray(v) ? v : [v]))
     .map(String);
-  if (all.some((s) => detectPromptInjection(s).length)) return 'padrão de prompt injection';
+  if (all.some((s) => detectPromptInjection(s).length)) return INJECTION;
   if (all.some((s) => findForbiddenTerms(s, target).length)) return 'termo proibido no idioma de destino';
   // o idioma só é conferido nos textos longos (cores e mascote são curtos demais para a heurística)
   const long = [...((out.identity as string[]) ?? []), ...((out.trivia as string[]) ?? [])];
@@ -182,6 +189,10 @@ export async function translateItem(
   const problem = translationProblem(source, target, data);
   if (problem) {
     result.reasons.push(problem);
+    // texto com cara de ataque nunca é gravado; o resto vai ao painel com o motivo
+    if (problem === INJECTION) return result;
+    result.status = 'flagged';
+    result.texts = data as Record<string, string | string[]>;
     return result;
   }
   result.status = 'accepted';
@@ -190,14 +201,21 @@ export async function translateItem(
 }
 
 /** Item do i18n na forma do schema (o gentílico mora em `fans.demonym`). */
-function i18nItem(r: TranslationResult): Record<string, unknown> {
+export function i18nItem(r: TranslationResult): Record<string, unknown> {
   const { demonym, ...rest } = r.texts!;
+  // vai ao ar só a que passou nas conferências e cujo original já está aprovado (opção A, 16/12/2026)
+  const live = r.status === 'accepted' && r.source.originalStatus === 'approved';
   return {
     slug: r.source.slug,
     ...rest,
     ...(demonym ? { fans: { demonym } } : {}),
-    note: `Tradução automática de ${r.source.file} (${r.source.from}); revisar antes de aprovar.`,
-    review_status: 'draft',
+    note: live
+      ? `Tradução automática de ${r.source.file} (${r.source.from}), aprovada pelas conferências.`
+      : `Tradução automática de ${r.source.file} (${r.source.from}); revisar: ${r.reasons.join('; ') || 'original ainda não aprovado'}.`.slice(
+          0,
+          240,
+        ),
+    review_status: live ? 'approved' : 'draft',
   };
 }
 
@@ -267,11 +285,11 @@ export async function applyTranslations(
     (await validateKnowledge(kb)).errors.map((e) => `${e.file}|${e.code}|${e.message}`),
   );
   let files = kb.files;
-  for (const target of new Set(results.filter((r) => r.status === 'accepted').map((r) => r.target))) {
+  for (const target of new Set(results.filter((r) => r.texts).map((r) => r.target))) {
     const rel = `i18n/${target}.yaml`;
     const current = files.find((f) => f.rel === rel);
     const original = current?.source ?? `${HEADER[target] ?? ''}schema_version: 1\nlocale: ${target}\n`;
-    const mine = results.filter((r) => r.status === 'accepted' && r.target === target);
+    const mine = results.filter((r) => r.texts && r.target === target);
     let text = original;
     for (const listKey of ['teams', 'derbies'] as const) {
       const items = mine.filter((r) => (r.source.kind === 'team' ? 'teams' : 'derbies') === listKey);
@@ -305,18 +323,17 @@ export function translationReport(
   changes: TranslationChanges | null,
   pending: number,
 ): string {
-  const ok = results.filter((r) => r.status === 'accepted');
+  const live = results.filter((r) => r.texts && i18nItem(r).review_status === 'approved');
+  const panel = results.filter((r) => r.texts && i18nItem(r).review_status !== 'approved');
+  const notWritten = results.filter((r) => !r.texts);
+  const line = (r: TranslationResult) =>
+    `- ${r.target} · ${r.source.kind} \`${r.source.slug}\` (${r.source.file}): ${r.reasons.join('; ') || 'original ainda não aprovado'}`;
   return [
-    '# Traduções da base de conhecimento (`draft`)',
+    '# Traduções da base de conhecimento',
     '',
-    `Traduzidas: ${ok.length} · recusadas: ${results.length - ok.length} · ainda faltando (fora do limite): ${pending}`,
-    '',
-    ...results
-      .filter((r) => r.status === 'rejected')
-      .map(
-        (r) =>
-          `- ${r.target} · ${r.source.kind} \`${r.source.slug}\` (${r.source.file}): ${r.reasons.join('; ')}`,
-      ),
+    `No ar (passaram nas conferências): ${live.length} · para o painel: ${panel.length} · não gravadas: ${notWritten.length} · ainda faltando (fora do limite): ${pending}`,
+    ...(panel.length ? ['', '## Para o painel (draft)', ...panel.map(line)] : []),
+    ...(notWritten.length ? ['', '## Não gravadas', ...notWritten.map(line)] : []),
     ...(changes
       ? [
           '',
