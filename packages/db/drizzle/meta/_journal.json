@@ -1450,6 +1450,13 @@
       "when": 1797364207615,
       "tag": "0293_validar_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1797376736427,
+      "tag": "0295_quota_ledger_indices",
+      "breakpoints": true
     }
   ]
 }
