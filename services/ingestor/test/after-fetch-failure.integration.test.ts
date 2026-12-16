@@ -73,4 +73,16 @@ describe('falha de normalização no gancho dos jobs (#2030)', () => {
     expect(outcome.degraded).toMatch(/1 resposta/);
     expect(outcome.stats).toMatchObject({ normalize: { errors: 1 } });
   });
+  it('a mesma instância em vários runJob: cada afterRun conta só desde o anterior', () => {
+    const n = normalizeAfterFetch(db);
+    const live = n.report();
+    live.responses = 2;
+    live.errors = 1;
+    expect(n.afterRun().degraded).toMatch(/1 resposta/);
+    live.responses = 3;
+    live.normalized = 1;
+    expect(n.afterRun()).toEqual({
+      stats: { normalize: { responses: 1, normalized: 1, empty: 0, skipped: 0, errors: 0 } },
+    });
+  });
 });

@@ -147,13 +147,29 @@ export function normalizeAfterFetch(
     markets: emptyMarketsStats(),
   };
   const allowed = options.endpoints ? new Set(options.endpoints) : null;
-  const fail = async (err: unknown, request: FetchedRequest) => {
+  const fail = async (err: unknown, request: FetchedRequest, record = true) => {
     report.errors += 1;
     options.onError?.(err, request.endpoint, request.params);
     // registrar a falha não pode derrubar o job: o pior caso é o comportamento de antes (só o contador)
-    await noteAfterFetchFailure(db, request, err).catch((e: unknown) =>
-      options.onError?.(e, request.endpoint, request.params),
-    );
+    if (record)
+      await noteAfterFetchFailure(db, request, err).catch((e: unknown) =>
+        options.onError?.(e, request.endpoint, request.params),
+      );
+  };
+  // o afterRun é lido no fim de cada runJob; a mesma instância serve a vários (um por esporte no espelho e no
+  // pós-jogo): cada execução recebe só o que mudou desde a leitura anterior
+  let seen: NormalizeAfterFetchReport = { ...report, stats: emptyStats(), markets: emptyMarketsStats() };
+  const afterRun = (): RunOutcome => {
+    const delta: NormalizeAfterFetchReport = {
+      ...report,
+      responses: report.responses - seen.responses,
+      normalized: report.normalized - seen.normalized,
+      empty: report.empty - seen.empty,
+      skipped: report.skipped - seen.skipped,
+      errors: report.errors - seen.errors,
+    };
+    seen = { ...report };
+    return normalizeRunOutcome(delta);
   };
   const afterFetch: AfterFetch = async (envelope, request) => {
     report.responses += 1;
@@ -173,7 +189,9 @@ export function normalizeAfterFetch(
           report.normalized += 1;
         }
       } catch (err) {
-        await fail(err, request);
+        // mercados não têm normalize que reprocesse a falha (e o normalize do esporte a daria por resolvida sem
+        // ler): só conta, e a próxima busca do mercado grava de novo
+        await fail(err, request, false);
       }
       return;
     }
@@ -215,5 +233,5 @@ export function normalizeAfterFetch(
       await fail(err, request);
     }
   };
-  return { afterFetch, report: () => report, afterRun: () => normalizeRunOutcome(report) };
+  return { afterFetch, report: () => report, afterRun };
 }
