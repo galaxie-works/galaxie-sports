@@ -71,7 +71,7 @@ export default async function ReviewPage({ searchParams }: PageProps<'/[locale]/
   return (
     <>
       <PageHeader title={t.review.page.title} kind="ajustes" />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <SettingsArea active="review" title={t.review.page.title} description={t.review.page.description}>
           <Suspense
             fallback={
