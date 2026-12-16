@@ -16,10 +16,13 @@ a chave ele mesmo e usa a Cache API.
   que a API usaria (o `Accept-Language` reduzido aos 9 locales da API) + o hash da origem da página (`Origin` ou
   `Referer`, que decidem o CORS e a validade da chave publicável).
 - **O que vai à borda:** só a resposta 200 que a origem marcou com `x-galaxie-edge-ttl` (regra em
-  `apps/api/src/cache/edge.ts`: GET, TTL do recurso ≥ 1 h, nunca ao vivo, agenda do dia, onde assistir, `no-store`,
+  `apps/api/src/cache/edge.ts`: GET, TTL do recurso ≥ 1 h, nunca onde assistir, `no-store`,
   erro, `/internal`, admin ou SSE), com tags (`Cache-Tag` ou `surrogate-key`), sem `Set-Cookie`. A cópia dura o
   valor da marca, no máximo 15 min, mais a janela de cópia velha (até 60 s): uma chave revogada para de receber
   cópias nesse prazo.
+  Exceção, o micro-cache: a lista ao vivo vai à borda por 1 s (#1832), o feed da sala do chat por 2 s (#978) e a
+  agenda (`/v1/events`), o jogo e o lance a lance, as escalações e as estatísticas por até 5 s, nunca além do que
+  resta do TTL da origem (#2176).
 - **Exceção ao vivo: o feed do chat** (`/v1/chat/rooms/{jogo}/feed`, #978). O leitor sem login e a TV releem a sala
   a cada 2 s por ele, e a origem o marca com 2 s e a tag `chat-feed`. Como a chave inclui a chave publicável e a
   origem da página, cada site tem a sua cópia e a lista de origens da chave continua valendo; a origem recebe uma

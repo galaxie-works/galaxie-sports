@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EDGE_EVENT_MICRO_SEC,
   EDGE_LIVE_MICRO_SEC,
   EDGE_MAX_TTL_SEC,
   edgeTtl,
@@ -93,11 +94,62 @@ describe('micro-cache da lista ao vivo (#1832)', () => {
 
   it('outra rota não usa o micro-cache sem estar liberada', () => {
     expect(
-      edgeTtl({ ...ok, url: '/v1/events/1', resourceTtl: 10, remainingTtl: 10, microSec: 1 }),
+      edgeTtl({ ...ok, url: '/v1/teams/1/schedule', resourceTtl: 10, remainingTtl: 10, microSec: 1 }),
     ).toBeUndefined();
     expect(
       edgeTtl({ ...ok, url: '/v1/events/1/where-to-watch', resourceTtl: 10, remainingTtl: 10, microSec: 1 }),
     ).toBeUndefined();
+  });
+});
+
+describe('micro-cache da agenda e do jogo (#2176)', () => {
+  const at = (url: string) => ({ ...ok, url, cacheControl: cacheControl(10), resourceTtl: 10 });
+
+  it('agenda, jogo, lance a lance, escalações e estatísticas vão à borda por até 5 s', () => {
+    expect(EDGE_EVENT_MICRO_SEC).toBe(5);
+    for (const url of [
+      '/v1/events?date=2026-12-16&tz=America/Sao_Paulo',
+      '/v1/events/e1?locale=pt-BR',
+      '/v1/events/e1/timeline',
+      '/v1/events/e1/lineups',
+      '/v1/events/e1/stats',
+    ]) {
+      expect(edgeTtl({ ...at(url), remainingTtl: 10 })).toBeUndefined();
+      expect(edgeTtl({ ...at(url), remainingTtl: 10, microSec: EDGE_EVENT_MICRO_SEC })).toBe(5);
+    }
+  });
+
+  it('nunca passa do que resta do TTL da origem nem vale em rota fora da lista', () => {
+    expect(edgeTtl({ ...at('/v1/events/e1'), remainingTtl: 3, microSec: EDGE_EVENT_MICRO_SEC })).toBe(3);
+    expect(
+      edgeTtl({ ...at('/v1/events/e1'), remainingTtl: 0, microSec: EDGE_EVENT_MICRO_SEC }),
+    ).toBeUndefined();
+    expect(
+      edgeTtl({ ...at('/v1/events/e1/h2h'), remainingTtl: 10, microSec: EDGE_EVENT_MICRO_SEC }),
+    ).toBeUndefined();
+    expect(
+      edgeTtl({ ...at('/v1/events/e1/where-to-watch'), remainingTtl: 10, microSec: EDGE_EVENT_MICRO_SEC }),
+    ).toBeUndefined();
+    // a lista ao vivo segue presa a 1 s
+    expect(edgeTtl({ ...at('/v1/events/live'), remainingTtl: 10, microSec: EDGE_EVENT_MICRO_SEC })).toBe(1);
+  });
+
+  it('jogo encerrado (TTL de 1 h) segue a regra normal, não o micro-cache', () => {
+    expect(
+      edgeTtl({
+        ...ok,
+        url: '/v1/events/e1',
+        resourceTtl: 3600,
+        remainingTtl: 3600,
+        microSec: EDGE_EVENT_MICRO_SEC,
+      }),
+    ).toBe(EDGE_MAX_TTL_SEC);
+  });
+
+  it('com token do torcedor ou STALE fica fora', () => {
+    const base = { ...at('/v1/events/e1'), remainingTtl: 10, microSec: EDGE_EVENT_MICRO_SEC };
+    expect(edgeTtl({ ...base, hasAuthorization: true })).toBeUndefined();
+    expect(edgeTtl({ ...base, cacheControl: 'no-cache' })).toBeUndefined();
   });
 });
 
