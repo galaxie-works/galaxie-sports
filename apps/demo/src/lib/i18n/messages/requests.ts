@@ -136,12 +136,12 @@ export default defineMessages(
       standings: 'Tabla o grupos de la temporada (el año o `current`).',
       competitionEvents: 'Partidos de la competencia en la ventana de la temporada, paginados por cursor.',
       competitionEventsNote:
-        'La página sigue el next_cursor (mandá ?cursor=<next_cursor>) hasta juntar la temporada entera.',
+        'La página sigue el next_cursor (envía ?cursor=<next_cursor>) hasta juntar la temporada entera.',
       teamOverview:
         'La ficha del equipo en una llamada: posición en las competencias, racha, últimos partidos, en vivo y próximo partido.',
       teamSemantic:
         'La tarjeta de identidad del equipo: apodos, mascota, hinchada, cantitos, estadio, rivales y datos.',
-      squad: 'Plantel actual y cuerpo técnico (mandá ?season=AAAA para otra temporada).',
+      squad: 'Plantel actual y cuerpo técnico (envía ?season=AAAA para otra temporada).',
       raceLegends:
         'Leyendas de la Fórmula 1: campeones y los más grandes en victorias y GP, con la temporada clave, el color del equipo, el auto y el retrato.',
       teamCareer:
@@ -155,7 +155,7 @@ export default defineMessages(
       teamOverviewSeason:
         'El equipo en la temporada {season}: campaña en cada competencia, tabla, racha y últimos partidos de ese año (sin próximo partido). Los años con datos vienen en `seasons`.',
       squadSeason:
-        'Plantel de la temporada {season}: inscriptos y quienes jugaron, con partidos y goles de las formaciones.',
+        'Plantel de la temporada {season}: inscritos y quienes jugaron, con partidos y goles de las formaciones.',
       event:
         'Evento completo: participantes, resultado, estado, importancia (con detalle), relevancia en el mercado y en cada país, clásico y lo que está en juego.',
       related:
@@ -179,7 +179,7 @@ export default defineMessages(
       requiresModule: 'Requiere el módulo {module}.',
       liveEvents: 'Eventos en curso ahora (en vivo, entretiempo, interrumpido), por importancia.',
       liveEventsNote:
-        'Para cambios en tiempo real, suscribite a GET /v1/stream?events=<ids>&topics=score,status,incidents (SSE).',
+        'Para cambios en tiempo real, suscríbete a GET /v1/stream?events=<ids>&topics=score,status,incidents (SSE).',
       timeline:
         'Minuto a minuto: jugadas con peso de momento clave, resultado parcial, momentos del partido y definición por penales. Instantes en UTC.',
     },

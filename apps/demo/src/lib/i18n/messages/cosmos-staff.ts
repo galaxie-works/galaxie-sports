@@ -381,13 +381,13 @@ export default defineMessages(
         cancel: 'Cancelar',
         done: 'Listo',
         errors: {
-          reason: 'Escribí el motivo (al menos 5 caracteres).',
+          reason: 'Escribe el motivo (al menos 5 caracteres).',
           amount: 'Valor inválido.',
           model: 'Proveedor o modelo inválido, modelo de otro proveedor o sin precio en la tabla.',
           exists: 'Ya existe una función con ese nombre. Edita la que está en la lista.',
           unavailable: 'Esta función todavía no llama a ese proveedor. Elige uno de los disponibles.',
           insufficient: 'La salida es mayor que el saldo libre.',
-          generic: 'No se pudo terminar. Probá de nuevo.',
+          generic: 'No se pudo terminar. Prueba de nuevo.',
         },
       },
       history: {

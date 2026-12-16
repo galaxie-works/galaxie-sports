@@ -4435,7 +4435,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       priceFrom: 'desde {price}',
       free: 'gratis',
       yourOperator: 'Tu operadora',
-      notInYourOperator: 'Este partido no está en la grilla de tu operadora.',
+      notInYourOperator: 'Este partido no está en la parrilla de tu operadora.',
       toConfirmTitle: 'Canal de este partido a confirmar',
       toConfirmHint:
         'Quién tiene los derechos en el país y dónde están esos canales. El canal del partido se conoce más cerca del encuentro.',
@@ -4929,7 +4929,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       tomorrow: 'Mañana en tus canales',
       day: '{date} en tus canales',
       empty: 'Ningún partido en tus canales este día.',
-      noList: 'La grilla aparece cuando se confirme la lista de canales.',
+      noList: 'La parrilla aparece cuando se confirme la lista de canales.',
       channels: 'Canales',
     },
     shop: {
@@ -4981,12 +4981,12 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       value: 'Valor de referencia {value}',
       regulation: 'Ver reglamento',
       hideRegulation: 'Cerrar reglamento',
-      prizesEmpty: 'Todavía no ganaste premios. Pronosticá y subí en el ranking.',
+      prizesEmpty: 'Todavía no ganaste premios. Pronostica y sube en el ranking.',
       prizeStatus: { awarded: 'Ganado', pending_client: 'Con el organizador', delivered: 'Entregado' },
       position: '{n}.º puesto',
       code: 'Código',
       pendingNote: 'El organizador se comunica con el titular de la cuenta para la entrega.',
-      adultsOnly: 'Los premios son solo para mayores de 18 años. Seguís ganando logros y cartas.',
+      adultsOnly: 'Los premios son solo para mayores de 18 años. Sigues ganando logros y cartas.',
       note: 'Participar es gratis: sin compra y sin sorteo. Quien entrega el premio es el organizador.',
     },
     album: {

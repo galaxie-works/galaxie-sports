@@ -138,7 +138,7 @@ export default defineMessages(
         overdue: 'la más vieja está atrasada {duration}',
         noneLeft: 'Ninguno',
         kekHint:
-          'La clave de cifrado (WEBHOOK_SIGNING_SECRET) se crea en el .env del VPS, nunca acá: en la base quedaría al lado de los secretos que protege. Mirá el runbook de webhooks.',
+          'La clave de cifrado (WEBHOOK_SIGNING_SECRET) se crea en el .env del VPS, nunca aquí: en la base quedaría al lado de los secretos que protege. Mira el runbook de webhooks.',
       },
       controls: {
         title: 'Controles',
@@ -148,8 +148,8 @@ export default defineMessages(
           'Apagado, no sale nada a los clientes: las entregas quedan en la cola, sin gastar intentos, y salen al volver a prender.',
         reject: 'Rechazar secretos sin cifrar',
         rejectHint:
-          'Un endpoint con secreto en texto plano deja de recibir. Prendelo solo cuando todos los secretos estén cifrados.',
-        rejectBlocked: 'Cifrá los {n} secreto(s) viejos antes de prenderlo.',
+          'Un endpoint con secreto en texto plano deja de recibir. Enciéndelo solo cuando todos los secretos estén cifrados.',
+        rejectBlocked: 'Cifra los {n} secreto(s) viejos antes de prenderlo.',
         seal: 'Cifrar secretos viejos',
         sealHint:
           'Cifra los secretos guardados antes de la clave y vuelve a cifrar los que usan una clave vieja. Se puede correr con el worker activo.',
@@ -163,12 +163,12 @@ export default defineMessages(
         rejectOff: 'Los secretos sin cifrar vuelven a aceptarse.',
         sealed: '{n} secreto(s) cifrado(s).',
         sealedNone: 'Ningún secreto necesitaba cifrado.',
-        sealFailed: '{n} secreto(s) no abrieron con la clave actual: mirá el runbook (cambio de clave).',
+        sealFailed: '{n} secreto(s) no abrieron con la clave actual: mira el runbook (cambio de clave).',
       },
       errors: {
-        generic: 'No salió bien. Probá de nuevo.',
+        generic: 'No salió bien. Prueba de nuevo.',
         noKek: 'El panel no tiene la clave de cifrado (WEBHOOK_SIGNING_SECRET).',
-        plaintextLeft: 'Todavía hay secretos sin cifrar: cifralos antes de rechazar.',
+        plaintextLeft: 'Todavía hay secretos sin cifrar: cífralos antes de rechazar.',
       },
     },
   },

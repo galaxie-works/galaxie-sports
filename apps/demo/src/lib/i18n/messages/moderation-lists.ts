@@ -325,10 +325,10 @@ export default defineMessages(
       },
       errors: {
         invalid: 'Lista o idioma inválido.',
-        stale: 'Otra persona guardó esta lista antes. Abrila de nuevo para ver la versión actual.',
+        stale: 'Otra persona guardó esta lista antes. Ábrela de nuevo para ver la versión actual.',
         too_many: 'La lista pasa de 5.000 ítems.',
-        reason: 'Escribí el motivo del cambio.',
-        generic: 'No se pudo guardar. Probá de nuevo.',
+        reason: 'Escribe el motivo del cambio.',
+        generic: 'No se pudo guardar. Prueba de nuevo.',
       },
     },
   },

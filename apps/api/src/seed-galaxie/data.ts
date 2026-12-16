@@ -205,7 +205,7 @@ export const STAFF_POSTS: Record<SeedLang, readonly string[]> = {
     'Clima de jogo! Mandem fotos da arquibancada, do sofá ou do bar.',
   ],
   es: [
-    '¡Bienvenidos a la Comunidad de {club}! Acá se alienta, se debate y se respeta. Lean las reglas fijadas.',
+    '¡Bienvenidos a la Comunidad de {club}! Aquí se alienta, se debate y se respeta. Lean las reglas fijadas.',
     'Ya está la encuesta de la semana: cuéntennos cómo siguen los partidos de {club}.',
     '¡Clima de partido! Manden fotos de la tribuna, del sillón o del bar.',
   ],

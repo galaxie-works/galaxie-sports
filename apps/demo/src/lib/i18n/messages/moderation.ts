@@ -697,7 +697,7 @@ export default defineMessages(
         title: 'Cola de revisión',
         description:
           'Denuncias, contenido retenido por las reglas, sugerencias de Cosmos y apelaciones, en una sola cola, de lo más grave a lo más leve.',
-        empty: 'Nada esperando revisión. Lo denunciado o marcado aparece acá.',
+        empty: 'Nada esperando revisión. Lo denunciado o marcado aparece aquí.',
         allModules: 'Todos los módulos',
         moduleFilter: 'Módulo',
         modules: {
@@ -760,10 +760,10 @@ export default defineMessages(
         },
         decisionHelp: {
           approve:
-            'El contenido vuelve a estar en línea y el caso se cierra sin sanción. La sanción que Cosmos ya aplicó sigue: para sacarla, usá Deshacer.',
+            'El contenido vuelve a estar en línea y el caso se cierra sin sanción. La sanción que Cosmos ya aplicó sigue: para sacarla, usa Deshacer.',
           remove: 'El contenido sale de línea y el caso se cierra. La persona no es sancionada.',
           undo: 'El contenido vuelve a estar en línea y se revoca el silencio que aplicó Cosmos. La decisión original queda en el historial.',
-          mute: 'La persona no puede escribir acá durante el tiempo elegido. El contenido sale de línea.',
+          mute: 'La persona no puede escribir aquí durante el tiempo elegido. El contenido sale de línea.',
           suspend:
             'La persona queda afuera de todas las Comunidades y Salas del Partido durante el tiempo elegido.',
           ban: 'La persona queda afuera de todas las Comunidades y Salas del Partido, sin plazo. Puede apelar.',
@@ -787,7 +787,7 @@ export default defineMessages(
             'Saca el contenido de la plataforma y lo preserva por la retención legal de la ficha del país. El caso solo se cierra después de la denuncia a las autoridades, que registran el admin del cliente o Galaxie.',
           report: 'Registrar denuncia a las autoridades',
           reportHelp:
-            'Registrala acá después de denunciar ante el organismo competente. El contenido queda guardado por el plazo legal de la ficha del país, contado desde hoy, y no se borra ni a pedido del titular.',
+            'Regístrala aquí después de denunciar ante el organismo competente. El contenido queda guardado por el plazo legal de la ficha del país, contado desde hoy, y no se borra ni a pedido del titular.',
           reference: 'Número de la denuncia (opcional)',
           referencePlaceholder: 'Número o enlace del registro en el organismo',
           pending: 'Abuso infantil: denuncia pendiente',
@@ -799,14 +799,14 @@ export default defineMessages(
         },
         errors: {
           reportFirst:
-            'Sospecha de abuso infantil: registrá la denuncia a las autoridades antes de cerrar el caso.',
+            'Sospecha de abuso infantil: registra la denuncia a las autoridades antes de cerrar el caso.',
           reportRole: 'Solo el admin del cliente o Galaxie registran la denuncia a las autoridades.',
           alreadyReported: 'Este caso ya fue denunciado a las autoridades.',
           alreadyFlagged: 'Este caso ya está marcado como sospecha de abuso infantil.',
           legalHold: 'El contenido está bajo retención legal y no vuelve a la plataforma.',
           forbidden: 'Tu sesión no abre la cola de este cliente.',
-          role: 'Tu cargo no permite esta decisión acá.',
-          invalid: 'Decisión inválida. Recargá la página y probá de nuevo.',
+          role: 'Tu cargo no permite esta decisión aquí.',
+          invalid: 'Decisión inválida. Recarga la página y prueba de nuevo.',
           notFound: 'Este ítem ya no está en la cola.',
           closed: 'Otra persona ya decidió este ítem.',
           appeal: 'Las apelaciones se deciden en la pantalla de apelaciones.',
@@ -816,7 +816,7 @@ export default defineMessages(
           notAdult: 'Esta cuenta ya no figura como de adulto: no hay decisión de edad que tomar.',
           noPlace: 'Este ítem no tiene sala ni comunidad: silenciar no aplica.',
           noPolicy: 'Falta la ficha del país de este cliente en Ajustes. Sin ella, la decisión no se guarda.',
-          generic: 'No se pudo registrar la decisión. Probá de nuevo.',
+          generic: 'No se pudo registrar la decisión. Prueba de nuevo.',
         },
       },
       health: {
@@ -887,7 +887,7 @@ export default defineMessages(
         title: 'Historial de decisiones',
         description:
           'Toda decisión automática o de una persona, con el rigor vigente y el costo. Se guarda por el plazo de decisiones de la ficha del país, aparte del registro de acceso.',
-        denied: 'Tu cargo no abre el historial. Hablá con el Admin o el Dueño.',
+        denied: 'Tu cargo no abre el historial. Habla con el Admin o el Dueño.',
         empty: 'No hay decisiones con estos filtros.',
         all: 'Todos',
         filters: { module: 'Módulo', category: 'Categoría', action: 'Acción', actorKind: 'Quién decidió' },
@@ -920,7 +920,7 @@ export default defineMessages(
         credits: '{credits} créditos',
         step: '{step}',
         more: 'Cargar más',
-        loadError: 'No se pudo cargar más. Probá de nuevo.',
+        loadError: 'No se pudo cargar más. Prueba de nuevo.',
         categories: {
           offense: 'Ofensa',
           hate: 'Odio',
@@ -941,7 +941,7 @@ export default defineMessages(
         title: 'Informe de transparencia',
         description:
           'Los números de la moderación del mes: qué entró en la cola, por qué, qué se decidió y en cuánto tiempo, sanciones, denuncias y apelaciones. Solo números, sin ningún hincha identificado.',
-        denied: 'Tu cargo no abre el informe. Hablá con el Admin o el Dueño.',
+        denied: 'Tu cargo no abre el informe. Habla con el Admin o el Dueño.',
         month: 'Mes',
         current: '{month} (hasta ahora)',
         cases: {
@@ -993,7 +993,7 @@ export default defineMessages(
       preview: {
         title: 'Probar con un mensaje',
         description:
-          'Escribí un mensaje y mirá qué harían las reglas y Cosmos, con la configuración de arriba. Nada va a la cola ni al historial.',
+          'Escribe un mensaje y mira qué harían las reglas y Cosmos, con la configuración de arriba. Nada va a la cola ni al historial.',
         cost: 'La prueba gasta créditos del saldo, como uso normal, y aparece en el extracto.',
         label: 'Mensaje',
         placeholder: 'Ej.: el árbitro es un ladrón, te espero a la salida',
@@ -1023,11 +1023,11 @@ export default defineMessages(
         spent: 'Esta prueba gastó {credits} créditos.',
         noModel: 'Cosmos no respondió ({reason}). Valen las reglas fijas.',
         errors: {
-          forbidden: 'Tu cargo no prueba la moderación. Hablá con el Admin o el Dueño.',
-          empty: 'Escribí el mensaje.',
-          tooLong: 'Usá hasta {max} caracteres.',
-          rateLimited: 'Demasiadas pruebas seguidas. Esperá un minuto.',
-          generic: 'No se pudo probar ahora. Probá de nuevo.',
+          forbidden: 'Tu cargo no prueba la moderación. Habla con el Admin o el Dueño.',
+          empty: 'Escribe el mensaje.',
+          tooLong: 'Usa hasta {max} caracteres.',
+          rateLimited: 'Demasiadas pruebas seguidas. Espera un minuto.',
+          generic: 'No se pudo probar ahora. Prueba de nuevo.',
         },
       },
     },

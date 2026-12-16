@@ -180,8 +180,8 @@ export default defineMessages(
       founded: 'Fundado en {year}',
       form: {
         title: 'Momento',
-        description: 'Últimos 5 resultados (hacé clic para abrir el partido)',
-        descriptionSeason: 'Últimos 5 resultados de {season} (hacé clic para abrir el partido)',
+        description: 'Últimos 5 resultados (haz clic para abrir el partido)',
+        descriptionSeason: 'Últimos 5 resultados de {season} (haz clic para abrir el partido)',
       },
       competitions: {
         title: 'En las competencias',

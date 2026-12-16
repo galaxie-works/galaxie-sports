@@ -239,7 +239,7 @@ export default defineMessages(
         title: 'Enviar la lista de canales',
         replaceTitle: 'Reemplazar la lista',
         description:
-          'Mandá los nombres de los canales: un archivo M3U, un CSV o un nombre por línea. Con el id (tvg-id) y el número (tvg-chno) del canal en tu operadora, la API devuelve los dos en dónde ver y tu app sintoniza directo. No envíes la programación del EPG: la licencia tu proveedor y no la necesitamos.',
+          'Envía los nombres de los canales: un archivo M3U, un CSV o un nombre por línea. Con el id (tvg-id) y el número (tvg-chno) del canal en tu operadora, la API devuelve los dos en dónde ver y tu app sintoniza directo. No envíes la programación del EPG: la licencia tu proveedor y no la necesitamos.',
         privacy:
           'Las URLs de stream del M3U se cortan en tu navegador; guardamos el nombre, el grupo, el id y el número del canal.',
         csvHint:
@@ -252,7 +252,7 @@ export default defineMessages(
         pastePlaceholder: 'BR: |SP| GLOBO HD\nARG: FOX SPORTS HD\nESPN HD',
         country: 'País de los canales sin país en el nombre',
         countryHint:
-          'Usalo cuando toda la lista es de un solo país y los nombres no traen prefijo (BR:, ARG:…).',
+          'Úsalo cuando toda la lista es de un solo país y los nombres no traen prefijo (BR:, ARG:…).',
         countryAuto: 'Detectar por el nombre',
         submit: 'Enviar y cruzar',
         sent: 'Lista recibida y cruzada con los derechos.',
@@ -280,13 +280,13 @@ export default defineMessages(
           failed: 'La IA no revisó (reintenta)',
         },
         aiPending:
-          'El código ya cruzó lo que reconoce el diccionario de señales. La IA todavía va a revisar lo que sobra; podés confirmar ahora y, si encuentra algo, la lista vuelve a revisión.',
+          'El código ya cruzó lo que reconoce el diccionario de señales. La IA todavía va a revisar lo que sobra; puedes confirmar ahora y, si encuentra algo, la lista vuelve a revisión.',
         reprocess: 'Reprocesar',
         reprocessed: 'Lista reprocesada con el diccionario actual.',
         confirm: 'Confirmar cruce',
         confirmed: 'Cruce confirmado: la API ya trae tus canales en dónde ver.',
         confirmedNote:
-          'La API trae en client_channels los canales de la última confirmación. Los cambios entran recién cuando confirmes de nuevo.',
+          'La API trae en client_channels los canales de la última confirmación. Los cambios entran solo cuando confirmes de nuevo.',
       },
       kinds: {
         exact: 'Exacto',
@@ -297,7 +297,7 @@ export default defineMessages(
       kindHints: {
         exact: 'El canal es la señal en el país (cualquier plaza).',
         generic_feed: 'Señal panregional o de otro país, sin el feed del país en tu lista.',
-        name_mismatch: 'Misma marca con otro sufijo: revisá que sea la misma señal.',
+        name_mismatch: 'Misma marca con otro sufijo: revisa que sea la misma señal.',
         not_in_list: 'Ningún canal de tu lista lleva esta señal.',
       },
       origin: { code: 'Diccionario', ai: 'IA (validada)', client: 'Tu corrección' },
@@ -320,18 +320,18 @@ export default defineMessages(
       correct: {
         trigger: 'Corregir',
         title: 'Canales de {name} ({country})',
-        description: 'Marcá los canales de tu lista que llevan esta señal. Pueden entrar todas las plazas.',
+        description: 'Marca los canales de tu lista que llevan esta señal. Pueden entrar todas las plazas.',
         search: 'Buscar en tu lista',
         empty: 'Ningún canal con ese nombre.',
         selected: { one: '{count} canal marcado', other: '{count} canales marcados' },
         save: 'Guardar corrección',
         none: 'Ningún canal',
         undo: 'Deshacer corrección',
-        saved: 'Corrección guardada. Confirmá el cruce para que la API la use.',
+        saved: 'Corrección guardada. Confirma el cruce para que la API la use.',
       },
       empty: {
         title: 'Ninguna lista enviada',
-        description: 'Enviá la lista de canales para ver en cuáles pasa cada partido.',
+        description: 'Envía la lista de canales para ver en cuáles pasa cada partido.',
       },
       errors: {
         forbidden: 'Sin acceso al panel del cliente.',
@@ -341,9 +341,9 @@ export default defineMessages(
         csvHeader:
           'CSV sin encabezado: la 1ª fila necesita la columna nombre y la columna id, numero o grupo.',
         country: 'País fuera de dónde ver.',
-        noList: 'Enviá primero la lista de canales.',
+        noList: 'Envía primero la lista de canales.',
         notFound: 'Señal fuera de tus mercados.',
-        generic: 'No se pudo guardar. Probá de nuevo.',
+        generic: 'No se pudo guardar. Prueba de nuevo.',
       },
     },
   },

@@ -603,7 +603,7 @@ export default defineMessages(
       },
       about: {
         title: 'Sobre el partido',
-        derbyHistory: 'Mirá la historia del clásico',
+        derbyHistory: 'Mira la historia del clásico',
         importance: 'Importancia editorial',
         context: {
           regular: 'Fase regular',
@@ -703,7 +703,7 @@ export default defineMessages(
         payTv: 'Canales pagos',
         alsoOn: 'Disponible también en',
         yourOperator: 'Tu operadora',
-        notInYourOperator: 'Este partido no está en la grilla de tu operadora.',
+        notInYourOperator: 'Este partido no está en la parrilla de tu operadora.',
         included: 'Incluido',
         addon: 'Adicional',
         includedServices: 'Streamings incluidos',

@@ -1032,7 +1032,7 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     kind: 'channel_guide',
     component: 'ChannelGuide',
     registryComponent: 'GalaxieChannelGuide',
-    name: { 'pt-BR': 'Grade nos seus canais', es: 'Grilla en tus canales', en: 'Your channels guide' },
+    name: { 'pt-BR': 'Grade nos seus canais', es: 'Parrilla en tus canales', en: 'Your channels guide' },
     description: {
       'pt-BR':
         'O que passa hoje, hora a hora, nos canais que você tem: cada jogo com os canais da sua lista que o transmitem.',

@@ -49,6 +49,113 @@ describe.each(namespaces)('dicionário %s', (_name, messages) => {
   });
 });
 
+/**
+ * Espanhol neutro com tú (#2207, #2208): nada de voseo ("probá", "podés", "guardalo"), de usted ("Indique", "su
+ * cuenta") nem de regionalismo rioplatense ("acá", "grilla", "alargue"). As formas genéricas pegam o imperativo do
+ * vos (palavra terminada em á/é/í tônico) e o presente do vos (-ás/-és/-ís); as listas ao lado liberam as palavras
+ * do espanhol neutro que terminam igual.
+ */
+const SPANISH_ALLOWED_STRESSED = new Set([
+  'está',
+  'esté',
+  'aquí',
+  'allá',
+  'allí',
+  'ahí',
+  'acullá',
+  'caché',
+  'degradé',
+  'pedigrí',
+  'canadá',
+  'panamá',
+  'copié',
+  'marqué',
+  'encontré',
+  'jugué',
+  'busqué',
+]);
+const SPANISH_ALLOWED_STRESSED_S = new Set([
+  'país',
+  'inglés',
+  'portugués',
+  'francés',
+  'japonés',
+  'holandés',
+  'irlandés',
+  'escocés',
+  'galés',
+  'interés',
+  'través',
+  'después',
+  'estás',
+  'demás',
+  'además',
+  'atrás',
+  'detrás',
+  'quizás',
+  'jamás',
+  'más',
+  'cortés',
+  'revés',
+  'adiós',
+  'tomás',
+  'nicolás',
+  'matías',
+  'andrés',
+  'inés',
+  'jesús',
+  'compás',
+  'anís',
+  'maíz',
+]);
+const SPANISH_REGIONAL =
+  /(?<!\p{L})([Vv]os|[Ss]os|[Aa]cá|[Gg]rillas?|[Aa]largue|[Ii]nscript[oa]s?|[Cc]ontanos|[Gg]uardal[oa]s?|[Pp]robal[oa]|[Uu]sal[oa]|[Ff]ijate|[Rr]egistrate|[Ss]uscribite|[Pp]edil[eo]|[Mm]andal[eo])(?!\p{L})/u;
+const SPANISH_USTED =
+  /(?<!\p{L})([Uu]sted|[Uu]stedes|Indique|Intente|Elija|Recargue|Pruebe|Pida|Haga|Ponga|Ingrese|Seleccione|Verifique|Comuníquese|Asegúrese|Marque|Escriba|Confirme|Espere|Vuelva|Revise)(?!\p{L})/u;
+/**
+ * A página do responsável fala com o adulto por usted, como o e-mail que leva até ela (`apps/api/src/guardian/texts.ts`,
+ * #1113): o texto é versionado com o advogado e o fluxo não mistura registros.
+ */
+const USTED_NAMESPACES = new Set(['guardian']);
+
+function spanishVoiceIssues(text: string, allowUsted = false): string[] {
+  const issues: string[] = [];
+  const regional = text.match(SPANISH_REGIONAL);
+  if (regional) issues.push(regional[1]!);
+  const usted = allowUsted ? null : text.match(SPANISH_USTED);
+  if (usted) issues.push(usted[1]!);
+  for (const [word] of text.matchAll(/(?<!\p{L})\p{L}{4,}(?!\p{L})/gu)) {
+    const lower = word.toLowerCase();
+    if (/[áéí]$/.test(lower) && !/rá$/.test(lower) && !SPANISH_ALLOWED_STRESSED.has(lower)) issues.push(word);
+    if (/[áéí]s$/.test(lower) && !/rás$/.test(lower) && !SPANISH_ALLOWED_STRESSED_S.has(lower))
+      issues.push(word);
+  }
+  return [...new Set(issues)];
+}
+
+describe('espanhol neutro com tú (#2207, #2208)', () => {
+  it.each(namespaces)(
+    '%s não usa voseo nem regionalismo (nem usted, fora a página do responsável)',
+    (name, messages) => {
+      const spanish = LOCALES.find((l) => l.startsWith('es'))!;
+      const found = [...leaves(messages[spanish])]
+        .map(([key, text]) => [key, spanishVoiceIssues(text, USTED_NAMESPACES.has(name))] as const)
+        .filter(([, issues]) => issues.length > 0)
+        .map(([key, issues]) => `${name}.${key}: ${issues.join(', ')}`);
+      expect(found).toEqual([]);
+    },
+  );
+
+  it('a guarda pega as formas do vos e do usted e libera o espanhol neutro', () => {
+    expect(spanishVoiceIssues('Probá de nuevo: podés elegir acá.')).toEqual(['acá', 'Probá', 'podés']);
+    expect(spanishVoiceIssues('Indique su nombre.')).toEqual(['Indique']);
+    expect(spanishVoiceIssues('Guardalo antes de salir.')).toEqual(['Guardalo']);
+    expect(
+      spanishVoiceIssues('Después de esto, el país está aquí y la caché aparecerá. ¿Estás listo?'),
+    ).toEqual([]);
+  });
+});
+
 // Nomes próprios que se escrevem igual em todo idioma (o campeonato chama Brasileirão em inglês e espanhol).
 const PROPER_NAMES = /Brasileirão/g;
 

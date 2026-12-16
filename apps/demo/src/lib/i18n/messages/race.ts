@@ -572,7 +572,7 @@ export default defineMessages(
         races: 'GP',
         topWins: 'Entre los que más ganaron',
         topRaces: 'Entre los que más corrieron',
-        active: 'En la grilla',
+        active: 'En la parrilla',
         season: '{team} · {year}',
         credits: 'Créditos de las fotos',
       },

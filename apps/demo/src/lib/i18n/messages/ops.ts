@@ -4716,20 +4716,20 @@ export default defineMessages(
         sourceNone: 'Sin configurar',
         changedBy: 'Cambiada por {by}',
         unreadableHelp:
-          'La clave del panel no abre con la clave de cifrado de este contenedor: vale la del .env. Guardala de nuevo o revisá la SETTINGS_KEK.',
+          'La clave del panel no abre con la clave de cifrado de este contenedor: vale la del .env. Guárdala de nuevo o revisa la SETTINGS_KEK.',
         kekMissingHelp: 'Sin SETTINGS_KEK en: {services}. Allá sigue valiendo la clave del .env.',
         kekMismatchHelp:
           'La clave guardada no abre con la clave actual en: {services} (SETTINGS_KEK distinta o demasiado corta). Allá vale la del .env.',
         noKekHelp:
           'Este contenedor no tiene la SETTINGS_KEK: sin ella el panel no guarda claves (docs/runbooks/chaves-no-painel.md).',
         newValue: 'Clave nueva',
-        placeholder: 'Pegá la clave nueva',
+        placeholder: 'Pega la clave nueva',
         test: 'Probar antes de guardar',
         testing: 'Probando…',
         testOk: 'El proveedor aceptó la clave.',
         save: 'Guardar',
         confirm: 'Confirmar el cambio',
-        confirmHint: 'Confirmá: los servicios pasan a usar la clave nueva.',
+        confirmHint: 'Confirma: los servicios pasan a usar la clave nueva.',
         saved: 'Clave cambiada.',
         reset: 'Volver al .env',
         resetConfirm: 'Confirmar la vuelta al .env',
@@ -4738,7 +4738,7 @@ export default defineMessages(
         cancel: 'Cancelar',
         serverOnly: 'Esta clave está solo en el .env del servidor.',
         noKek: 'Este contenedor no tiene la SETTINGS_KEK: la clave no se guardó.',
-        saveFailed: 'No se pudo guardar la clave. Probá de nuevo.',
+        saveFailed: 'No se pudo guardar la clave. Prueba de nuevo.',
         kekMissingIn:
           'Guardada, pero sin SETTINGS_KEK en: {services}. Allá sigue valiendo la clave del .env.',
         kekMismatchIn:
@@ -4748,7 +4748,7 @@ export default defineMessages(
         restartNeeded: 'Guardada. Vale al reiniciar: {services}.',
         noTest: 'Este proveedor no tiene prueba.',
         testRejected: 'El proveedor rechazó la clave.',
-        testUnreachable: 'El proveedor no respondió a tiempo. Probá de nuevo.',
+        testUnreachable: 'El proveedor no respondió a tiempo. Prueba de nuevo.',
         resealed: '{n} clave(s) cifrada(s) de nuevo con la clave actual.',
       },
       prices: {
@@ -4776,19 +4776,19 @@ export default defineMessages(
         capacity: 'Franja de capacidad',
         coverage: 'Paquete de cobertura',
         notAllowed: 'Solo el admin de Galaxie cambia precios.',
-        generic: 'No se pudo guardar. Probá de nuevo.',
+        generic: 'No se pudo guardar. Prueba de nuevo.',
         errors: {
-          item: 'Elegí un plan, franja o paquete que se suscribe solo.',
+          item: 'Elige un plan, franja o paquete que se suscribe solo.',
           market: 'El mercado es el código del país de 2 letras (o ZZ).',
-          currency: 'Elegí la moneda.',
-          interval: 'Elegí el ciclo.',
+          currency: 'Elige la moneda.',
+          interval: 'Elige el ciclo.',
           amount: 'Valor inválido.',
         },
       },
       page: {
         title: 'Sistema',
         description:
-          'Salud de la operación, en vivo, agenda de los jobs, IA, proveedor y logos. Lo que cambies acá pisa el .env de la VPS sin reiniciar los contenedores.',
+          'Salud de la operación, en vivo, agenda de los jobs, IA, proveedor y logos. Lo que cambies aquí pisa el .env de la VPS sin reiniciar los contenedores.',
         generatedAt: 'Actualizado {when}',
         refresh: 'Actualizar',
       },
@@ -4843,7 +4843,7 @@ export default defineMessages(
         suggestions: 'Sugerencias y reportes',
         tasks: 'Tareas',
         live: 'En vivo',
-        lineup: 'Grillas y ofertas',
+        lineup: 'Parrillas y ofertas',
         wtw: 'Dónde ver',
         postgame: 'Pospartido',
         narration: 'Jugada a jugada',
@@ -4881,7 +4881,7 @@ export default defineMessages(
         modules: 'Módulos',
         postgame: 'Pospartido',
         credentials: 'Credenciales',
-        lineup: 'Grilla de canales',
+        lineup: 'Parrilla de canales',
         signup: 'Registro',
       },
       soon: {
@@ -4991,7 +4991,7 @@ export default defineMessages(
           'Cada módulo de datos (alineaciones, en vivo, plantel, pronósticos…) encendido o apagado por deporte y tier, con el costo de cuota al lado.',
         wtw: 'Mercados y límites de Dónde ver. Los modelos de IA están en IA interna.',
         related: 'Cuota de YouTube, canales y las reglas de la búsqueda de videos relacionados.',
-        lineup: 'Revisión mínima y límites de texto de la grilla de canales.',
+        lineup: 'Revisión mínima y límites de texto de la parrilla de canales.',
         crests: 'Acervo propio de logos.',
         suggestions: 'El botón de sugerencias y el repo de GitHub que recibe las issues.',
         cosmos: 'Crédito, prueba y tope de seguridad de Cosmos AI.',
@@ -5011,7 +5011,7 @@ export default defineMessages(
         movedTitle: 'Se edita en otra página',
         movedModels: 'Todos los modelos de IA están en IA interna; aquí solo el que está en uso.',
         movedKeys:
-          'Todas las claves también están en Credenciales. Cambiala aquí o allá; el valor nunca aparece.',
+          'Todas las claves también están en Credenciales. Cámbiala aquí o allá; el valor nunca aparece.',
         change: 'Cambiar',
       },
       sections: {
@@ -5045,9 +5045,9 @@ export default defineMessages(
             'Cierre o tiempo real de cada deporte, cada cuántos minutos, y el tope de llamadas del día.',
         },
         lineup: {
-          title: 'Grilla de canales',
+          title: 'Parrilla de canales',
           description:
-            'Piso editorial de la grilla servida en la API y cuánto texto de las páginas de planes va a la IA.',
+            'Piso editorial de la parrilla servida en la API y cuánto texto de las páginas de planes va a la IA.',
         },
         live: {
           title: 'En vivo',
@@ -5221,14 +5221,14 @@ export default defineMessages(
       errors: {
         unknown: 'Flag desconocida.',
         readonly: 'Las credenciales no se editan desde el panel.',
-        required: 'Ingresá un valor.',
-        enum: 'Usá uno de estos valores: {values}.',
-        integer: 'Usá un número entero.',
-        number: 'Usá un número.',
-        range: 'Usá un valor entre {min} y {max}.',
-        min: 'Usá un valor desde {min}.',
-        max: 'Usá un valor hasta {max}.',
-        cron: 'Agenda inválida: usá 5 campos (minuto hora día mes día-de-la-semana) u "off".',
+        required: 'Ingresa un valor.',
+        enum: 'Usa uno de estos valores: {values}.',
+        integer: 'Usa un número entero.',
+        number: 'Usa un número.',
+        range: 'Usa un valor entre {min} y {max}.',
+        min: 'Usa un valor desde {min}.',
+        max: 'Usa un valor hasta {max}.',
+        cron: 'Agenda inválida: usa 5 campos (minuto hora día mes día-de-la-semana) u "off".',
         markets: 'Mercados no soportados: {values}.',
         format: 'Formato inválido.',
         zero: '0 no es un valor válido: para apagar la IA usa AI_STATUS=off (o AI_AGENT_STATUS para un agente); para quitar el tope, "Sin límite" (unlimited).',
@@ -5472,14 +5472,14 @@ export default defineMessages(
               'La IA decide las sugerencias de edición abiertas: la aprobada sale al aire sin deploy, la rechazada queda con el motivo.',
           },
           'lineups-revisit': {
-            label: 'Grilla de canales: revisión',
+            label: 'Parrilla de canales: revisión',
             description:
               'Una vez por semana, vuelve a leer la página oficial de planes de los operadores vistos hace más de 30 días; la IA (sin búsqueda web) solo extrae de nuevo si la página cambió (hasta 4 llamadas por ejecución).',
           },
           'lineups-pages': {
-            label: 'Grilla de canales: página oficial',
+            label: 'Parrilla de canales: página oficial',
             description:
-              'Confirma la grilla, los incluidos y el precio de cada plan en la página oficial de la plataforma (con caché de 25 días, sin IA).',
+              'Confirma la parrilla, los incluidos y el precio de cada plan en la página oficial de la plataforma (con caché de 25 días, sin IA).',
           },
           'channel-lists': {
             label: 'Lista de canales del cliente',
@@ -5522,9 +5522,9 @@ export default defineMessages(
         description:
           'Reglas automáticas que comparan lo que entrega la API con la referencia: F1DB, Wikidata, la tabla del proveedor y el diccionario de emisoras. Corren todos los días. Cada error encontrado en la demo se vuelve una regla.',
         lastRun: 'Última ejecución: {when} ({trigger})',
-        never: 'Todavía no corrió. Usá "Ejecutar ahora" o el quality:run del ingestor.',
+        never: 'Todavía no corrió. Usa "Ejecutar ahora" o el quality:run del ingestor.',
         unavailable:
-          'Las tablas de calidad todavía no existen en esta base. Corré las migrations (pnpm db:migrate).',
+          'Las tablas de calidad todavía no existen en esta base. Ejecuta las migrations (pnpm db:migrate).',
         triggers: { schedule: 'agendada', cli: 'línea de comandos' },
         kpi: {
           results: 'Reglas × deportes',
@@ -5559,7 +5559,7 @@ export default defineMessages(
           first: 'primera ejecución',
         },
         origin: 'Origen: {origin}',
-        sports: { all: 'Todos', geo: 'Países', watch: 'Grillas y ofertas' },
+        sports: { all: 'Todos', geo: 'Países', watch: 'Parrillas y ofertas' },
         failures: {
           title: 'Fallas',
           description: 'Ítems con error en el último resultado de cada regla, los más graves primero.',
@@ -5576,7 +5576,7 @@ export default defineMessages(
       unavailable: {
         title: 'Panel no disponible',
         description:
-          'Las tablas de configuración todavía no existen en esta base. Corré las migraciones (pnpm db:migrate).',
+          'Las tablas de configuración todavía no existen en esta base. Ejecuta las migraciones (pnpm db:migrate).',
       },
       secrets: { configured: 'Configurada', missing: 'Sin configurar' },
       youtube: {
@@ -5702,7 +5702,7 @@ export default defineMessages(
           valuePages: '{value} páginas/día',
           governs: 'Vale para: {modules}',
           rotationWarning:
-            'Ausencias o títulos encendidos fuera del tier 1 comparten este tope con los planteles: en el valor por defecto, el tier 1 empieza a atrasarse (/sidelined vuelve cada 2 días). Suba el tope o déjelo ilimitado.',
+            'Ausencias o títulos encendidos fuera del tier 1 comparten este tope con los planteles: en el valor por defecto, el tier 1 empieza a atrasarse (/sidelined vuelve cada 2 días). Sube el tope o déjalo ilimitado.',
           explain: {
             DAILY_MAX_DETAILS:
               'Detalle de los partidos terminados (alineaciones, eventos y estadísticas), 20 partidos por llamada, en los tiers encendidos en "Alineaciones, eventos y estadísticas del partido". Con un tope bajo, los partidos de ayer quedan sin alineación y eventos hasta caber al día siguiente; el tier 1 y los clásicos van primero, el tier 3 último. Con tiers 1 a 3 encendidos la demanda normal es de unas 60 a 100 llamadas por día (más los fines de semana).',
@@ -5932,7 +5932,7 @@ export default defineMessages(
           batch: 'Lote: {batch}',
           preview: 'Vista previa',
           previewHint: 'Lo que la ejecución real va a cambiar. Todavía no cambió nada.',
-          previewPending: 'La vista previa todavía no terminó: el plan aparece acá cuando termine.',
+          previewPending: 'La vista previa todavía no terminó: el plan aparece aquí cuando termine.',
           counts: 'Conteos',
           sample: 'Muestra',
           log: 'Log',
@@ -5949,7 +5949,7 @@ export default defineMessages(
         actions: {
           cancel: 'Cancelar tarea',
           cancelTitle: '¿Cancelar la tarea {type}?',
-          cancelBody: 'Sale de la cola y no corre. Para correrla después, reprocesala.',
+          cancelBody: 'Sale de la cola y no corre. Para correrla después, reprocésala.',
           reprocess: 'Reprocesar',
           reprocessTitle: '¿Reprocesar la tarea {type}?',
           reprocessBody: 'Entra en la cola una tarea nueva con los mismos parámetros, vinculada a esta.',
@@ -5958,7 +5958,7 @@ export default defineMessages(
           approve: 'Aprobar y ejecutar',
           approveTitle: '¿Aprobar la ejecución de {type}?',
           approveBody:
-            'Entra en la cola la ejecución real, con los mismos parámetros de la vista previa. Revisá el plan de la vista previa: es el que se va a aplicar.',
+            'Entra en la cola la ejecución real, con los mismos parámetros de la vista previa. Revisa el plan de la vista previa: es el que se va a aplicar.',
           back: 'Volver',
         },
         form: {
@@ -5969,7 +5969,7 @@ export default defineMessages(
           priority: 'Prioridad',
           priorityHint: 'Mayor sale primero (por defecto 0).',
           preview: 'Solo la vista previa',
-          previewHint: 'Cuenta y muestra lo que cambiaría, sin cambiar nada. Después, aprobá la ejecución.',
+          previewHint: 'Cuenta y muestra lo que cambiaría, sin cambiar nada. Después, aprueba la ejecución.',
           previewRequired: 'Este tipo borra, reemplaza o revincula datos: entra solo como vista previa.',
           noPreview: 'Este tipo no tiene vista previa: corre directo.',
           optional: 'opcional',
@@ -5981,7 +5981,7 @@ export default defineMessages(
         },
         feedback: {
           queued: 'Tarea en la cola.',
-          previewQueued: 'Vista previa en la cola. Cuando termine, el plan aparece acá para aprobar.',
+          previewQueued: 'Vista previa en la cola. Cuando termine, el plan aparece aquí para aprobar.',
           canceled: 'Tarea cancelada.',
           reprocessed: 'Reprocesamiento en la cola.',
           approved: 'Ejecución aprobada y en la cola.',
@@ -5991,14 +5991,14 @@ export default defineMessages(
           params_invalidos: 'Parámetros inválidos.',
           param_reservado: 'Ese parámetro lo completa el sistema.',
           previa_obrigatoria:
-            'Este tipo borra, reemplaza o revincula datos: encolá una vista previa y aprobala después.',
+            'Este tipo borra, reemplaza o revincula datos: encola una vista previa y apruébala después.',
           sem_previa: 'Este tipo no tiene modo vista previa.',
           nao_encontrada: 'Tarea no encontrada.',
           nao_pendente: 'Solo se puede cancelar una tarea pendiente.',
-          nao_encerrada: 'La tarea todavía no terminó: esperá o cancelala antes de reprocesar.',
+          nao_encerrada: 'La tarea todavía no terminó: espera o cancélala antes de reprocesar.',
           nao_e_previa: 'Esta tarea no es una vista previa.',
           previa_nao_concluida: 'Solo se puede aprobar una vista previa terminada.',
-          previa_sem_resultado: 'La vista previa no guardó el plan: reprocesala.',
+          previa_sem_resultado: 'La vista previa no guardó el plan: reprocésala.',
           ja_aprovada: 'Esta vista previa ya fue aprobada.',
           invalidInput: 'Pedido inválido.',
           unknown: 'No se pudo completar.',
@@ -6044,7 +6044,7 @@ export default defineMessages(
         mirror: {
           title: 'Períodos por deporte',
           description:
-            'Un deporte por fila: cuántas llamadas por día estima el espejo con los períodos guardados. Elegí el deporte para editar los períodos de cada endpoint.',
+            'Un deporte por fila: cuántas llamadas por día estima el espejo con los períodos guardados. Elige el deporte para editar los períodos de cada endpoint.',
           estimate: '~{calls} llamadas/día',
           noInventory: 'sin inventario',
           edit: 'Editar períodos',
@@ -6085,7 +6085,7 @@ export default defineMessages(
           test: 'Probar',
           changeTitle: 'Cambiar {name}',
           changeBody:
-            'Esta clave está solo en el .env de la VPS: abre el cofre, el login o la base de datos y no se puede guardar en la base. Cambiala allá ({keys}) y reiniciá: {services}.',
+            'Esta clave está solo en el .env de la VPS: abre el cofre, el login o la base de datos y no se puede guardar en la base. Cámbiala allá ({keys}) y reinicia: {services}.',
           serverOnly: 'Solo en el servidor',
           inPanel: 'Desde el panel',
           inEnv: 'Desde el .env',
@@ -6129,7 +6129,7 @@ export default defineMessages(
             description: 'El botón "Sugerir o reportar algo" abre un issue en el repo {repo}.',
             noRepo:
               'El botón "Sugerir o reportar algo" abre un issue en el repo de sugerencias (todavía sin repo).',
-            unreadable: 'El token guardado no abre con la clave de este contenedor: guardalo de nuevo.',
+            unreadable: 'El token guardado no abre con la clave de este contenedor: guárdalo de nuevo.',
             feedbackLocked: 'Conecta GitHub (repo y token) para encender el botón.',
           },
         },
@@ -6155,7 +6155,7 @@ export default defineMessages(
           noSpend: 'Ningún gasto hoy.',
           bandsTitle: 'Franjas de prioridad',
           bandsDescription:
-            'Elegí la franja para cambiar su parte del tope. Cada franja solo gasta su parte: la que se agota se detiene primero.',
+            'Elige la franja para cambiar su parte del tope. Cada franja solo gasta su parte: la que se agota se detiene primero.',
           bandShare: '{share}% del tope',
           modelsTitle: 'Modelo de cada agente',
           modelsDescription:
@@ -6163,7 +6163,7 @@ export default defineMessages(
           inUse: 'En uso: {model}',
           agents: {
             general: 'General: niveles ligero, estándar e investigación',
-            review: 'Revisión de grillas',
+            review: 'Revisión de parrillas',
             channels: 'Dónde ver: canales',
             matchChannel: 'Dónde ver: canal del partido',
             rights: 'Dónde ver: derechos',
@@ -6171,7 +6171,7 @@ export default defineMessages(
             curator: 'Curaduría',
             f1: 'Fórmula 1: biografías y perfiles',
             wtw: 'Dónde ver: asignación por jornada',
-            lineups: 'Grillas y ofertas de las operadoras',
+            lineups: 'Parrillas y ofertas de las operadoras',
           },
         },
       },
@@ -6195,8 +6195,8 @@ export default defineMessages(
               'Fútbol que el producto cubre con audiencia por debajo del corte (las europeas, por ejemplo).',
           },
           clients: {
-            label: 'Clientes y grilla',
-            description: 'Listas de canales de los clientes y la grilla de los operadores.',
+            label: 'Clientes y parrilla',
+            description: 'Listas de canales de los clientes y la parrilla de los operadores.',
           },
           rest: {
             label: 'Resto',
@@ -6274,7 +6274,7 @@ export default defineMessages(
           },
           requests: {
             title: 'Pedidos de las operadoras',
-            description: 'Pedidos de corrección de las grillas todavía abiertos.',
+            description: 'Pedidos de corrección de las parrillas todavía abiertos.',
             count: { one: '{count} pedido abierto', other: '{count} pedidos abiertos' },
           },
           failedJobs: {
@@ -6408,16 +6408,16 @@ export default defineMessages(
           description: 'Cuántas sugerencias de edición decide la IA en cada ejecución.',
         },
         AI_JOB_LINEUPS_REVISIT_DAYS: {
-          label: 'Grilla de canales: revisitar después de',
+          label: 'Parrilla de canales: revisitar después de',
           description: 'Antigüedad mínima de lo visto para entrar en la revisita semanal.',
           unit: 'días',
         },
         AI_JOB_LINEUPS_REVISIT_MAX: {
-          label: 'Grilla de canales: llamadas de IA en la revisita',
+          label: 'Parrilla de canales: llamadas de IA en la revisita',
           description: 'Tope de llamadas al modelo en cada revisita semanal.',
         },
         AI_JOB_LINEUPS_REVISIT_MAX_PAGES: {
-          label: 'Grilla de canales: páginas en la revisita',
+          label: 'Parrilla de canales: páginas en la revisita',
           description: 'Páginas buscadas en cada revisita semanal; el resto queda para la semana siguiente.',
         },
         AI_JOB_LINEUPS_PAGES_MAX_PAGES: {
@@ -6495,7 +6495,7 @@ export default defineMessages(
         AI_BAND_SHARES: {
           label: 'Franjas del presupuesto de IA',
           description:
-            'Porcentaje del tope diario en US$ de cada franja, en el formato franja=%: p0 (fútbol LATAM), reserve (reserva solo de la P0), p1 (el resto del fútbol), clients (clientes y grilla), rest (el resto) y manual (ejecución fuera del scheduler). Suman 100. Una franja agotada no toma saldo de otra. Edítalo en la tarjeta Política de IA.',
+            'Porcentaje del tope diario en US$ de cada franja, en el formato franja=%: p0 (fútbol LATAM), reserve (reserva solo de la P0), p1 (el resto del fútbol), clients (clientes y parrilla), rest (el resto) y manual (ejecución fuera del scheduler). Suman 100. Una franja agotada no toma saldo de otra. Edítalo en la tarjeta Política de IA.',
         },
         AI_P0_MIN_AUDIENCE: {
           label: 'Corte P0/P1',
@@ -6593,14 +6593,14 @@ export default defineMessages(
             'Modelo del nivel de investigación de la asignación. Vacío usa el predeterminado del proveedor elegido.',
         },
         AI_LINEUPS_PROVIDER: {
-          label: 'IA de grillas y ofertas',
+          label: 'IA de parrillas y ofertas',
           description:
-            'IA que investiga las grillas y planes de las operadoras. Solo proveedores con búsqueda web. Vacío sigue la IA de derechos por temporada.',
+            'IA que investiga las parrillas y planes de las operadoras. Solo proveedores con búsqueda web. Vacío sigue la IA de derechos por temporada.',
         },
         AI_LINEUPS_MODEL: {
-          label: 'Modelo de grillas y ofertas',
+          label: 'Modelo de parrillas y ofertas',
           description:
-            'Modelo del nivel de investigación de las grillas. Vacío sigue el modelo de derechos o el predeterminado del proveedor.',
+            'Modelo del nivel de investigación de las parrillas. Vacío sigue el modelo de derechos o el predeterminado del proveedor.',
         },
         WTW_MARKETS: {
           label: 'Mercados activos',
@@ -6643,20 +6643,20 @@ export default defineMessages(
             'Modelo de la IA que busca los canales de Dónde ver. Vacío usa el predeterminado del proveedor elegido.',
         },
         LINEUP_MIN_REVIEW_STATUS: {
-          label: 'Revisión mínima de la grilla de canales',
+          label: 'Revisión mínima de la parrilla de canales',
           description:
             'Operadoras, planes y streamings de Dónde ver solo llegan a la API desde este estado editorial (draft, reviewed o approved).',
         },
         LINEUP_PROMPT_MAX_CHARS: {
-          label: 'Texto de las páginas por plataforma (grilla de canales)',
+          label: 'Texto de las páginas por plataforma (parrilla de canales)',
           description:
-            'Para qué sirve: limita cuánto texto de las páginas de planes de una plataforma va a la IA en cada extracción de la grilla de canales (investigación y revisita diaria), dividido en partes iguales entre las páginas; controla el costo por llamada. Costo aproximado: cada 10 mil caracteres son ~2,5 mil tokens de entrada, ~US$ 0,00075 en Gemini Flash-Lite (~US$ 0,011 con el valor por defecto de 150 mil). Efecto secundario: lo que pasa del tope se corta del final de la página y la IA no ve esos planes, precios y canales; la revisita no marca nada como eliminado y el corte aparece en el log y en el resumen de la ejecución.',
+            'Para qué sirve: limita cuánto texto de las páginas de planes de una plataforma va a la IA en cada extracción de la parrilla de canales (investigación y revisita diaria), dividido en partes iguales entre las páginas; controla el costo por llamada. Costo aproximado: cada 10 mil caracteres son ~2,5 mil tokens de entrada, ~US$ 0,00075 en Gemini Flash-Lite (~US$ 0,011 con el valor por defecto de 150 mil). Efecto secundario: lo que pasa del tope se corta del final de la página y la IA no ve esos planes, precios y canales; la revisita no marca nada como eliminado y el corte aparece en el log y en el resumen de la ejecución.',
           unit: 'caracteres',
         },
         LINEUP_PAGE_MAX_CHARS: {
-          label: 'Texto de una página (grilla de canales)',
+          label: 'Texto de una página (parrilla de canales)',
           description:
-            'Tope de una sola página en la extracción de la grilla de canales (investigación y revisita), dentro del tope por plataforma. El valor por defecto es igual al de la plataforma: solo limita cuando es menor. Lo que pasa se corta del final de la página y la IA no ve esos planes y precios; el corte aparece en el log y en el resumen de la ejecución.',
+            'Tope de una sola página en la extracción de la parrilla de canales (investigación y revisita), dentro del tope por plataforma. El valor por defecto es igual al de la plataforma: solo limita cuando es menor. Lo que pasa se corta del final de la página y la IA no ve esos planes y precios; el corte aparece en el log y en el resumen de la ejecución.',
           unit: 'caracteres',
         },
         YOUTUBE_SEARCH_DAILY_QUOTA: {
