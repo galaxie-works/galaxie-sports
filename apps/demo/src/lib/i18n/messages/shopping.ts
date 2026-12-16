@@ -896,7 +896,8 @@ export default defineMessages(
         productsOf: '{name} · productos',
         buy: 'Comprar',
         priceAt: 'precio de {when}',
-        disclosure: 'Enlaces de socios: podemos recibir una comisión por las compras hechas a través de ellos.',
+        disclosure:
+          'Enlaces de socios: podemos recibir una comisión por las compras hechas a través de ellos.',
       },
       clicks: {
         title: 'Clics en los últimos {days} días',
