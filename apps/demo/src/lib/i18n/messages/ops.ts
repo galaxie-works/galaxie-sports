@@ -2267,9 +2267,9 @@ export default defineMessages(
         unit: 'US$',
       },
       COSMOS_USD_BRL: {
-        label: 'Cotação para a margem da Cosmos AI',
+        label: 'Cotação do dólar da Cosmos AI',
         description:
-          'Reais por dólar, para comparar a receita em reais com o custo do provedor nas Carteiras da Cosmos. Vazio, a margem em reais fica sem valor.',
+          'Reais por dólar. Converte o custo de 1 crédito em reais para dólar na cobrança e compara a receita em reais com o custo do provedor nas Carteiras. Vazio, o custo em reais não é usado e a margem em reais fica sem valor.',
         unit: 'R$ por US$',
       },
       COSMOS_CREDIT_BRL: {
@@ -4617,9 +4617,9 @@ export default defineMessages(
           unit: 'US$',
         },
         COSMOS_USD_BRL: {
-          label: 'Exchange rate for the Cosmos AI margin',
+          label: 'Cosmos AI dollar exchange rate',
           description:
-            'Reais per dollar, to compare BRL revenue with provider cost in Cosmos wallets. Empty, the BRL margin shows no value.',
+            'Reais per dollar. Converts the BRL cost of 1 credit to dollars for billing and compares BRL revenue with provider cost in the wallets. Empty, the BRL cost is not used and the BRL margin shows no value.',
           unit: 'R$ per US$',
         },
         COSMOS_CREDIT_BRL: {
@@ -6996,9 +6996,9 @@ export default defineMessages(
           unit: 'US$',
         },
         COSMOS_USD_BRL: {
-          label: 'Cotización para el margen de Cosmos AI',
+          label: 'Cotización del dólar de Cosmos AI',
           description:
-            'Reales por dólar, para comparar el ingreso en reales con el costo del proveedor en las carteras de Cosmos. Vacío, el margen en reales queda sin valor.',
+            'Reales por dólar. Convierte a dólares el costo de 1 crédito en reales para el cobro y compara el ingreso en reales con el costo del proveedor en las carteras. Vacío, el costo en reales no se usa y el margen en reales queda sin valor.',
           unit: 'R$ por US$',
         },
         COSMOS_CREDIT_BRL: {
