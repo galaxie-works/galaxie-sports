@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { mailLocale } from '@galaxie/billing/mail-texts';
 import {
   composeLifecycleMail,
   dueLifecycleNotifications,
@@ -7,7 +8,6 @@ import {
   recipientEmails,
   type NotifiableTenant,
 } from './lifecycle-notifications.js';
-import { mailLocale } from './texts.js';
 
 const NOW = new Date('2026-11-16T04:15:00Z');
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
