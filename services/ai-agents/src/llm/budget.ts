@@ -15,7 +15,8 @@
  * versão do prompt (`channels@v1` → `channels`), é a chave do limite por agente (opcional) e das métricas.
  *
  * O limite é "macio" entre processos (a checagem lê o ledger; duas execuções simultâneas podem
- * ultrapassar por no máximo uma chamada cada) — suficiente para conter custo descontrolado.
+ * ultrapassar por no máximo uma chamada em voo cada; o Cenário e o Resumo rodam até `AGENT_EVENT_CONCURRENCY` eventos
+ * ao mesmo tempo, #2080, então até esse número de chamadas por processo) — suficiente para conter custo descontrolado.
  */
 import { agentOf, type TokenBudget } from '@galaxie/ai-ledger';
 import { BudgetExceededError, LlmError } from './errors.js';

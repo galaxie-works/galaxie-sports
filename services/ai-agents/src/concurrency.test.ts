@@ -28,4 +28,16 @@ describe('forEachLimit (#2080)', () => {
     });
     expect(order).toEqual([1, 2, 3]);
   });
+
+  it('depois de um erro, nenhum item novo começa', async () => {
+    const started: number[] = [];
+    await expect(
+      forEachLimit([1, 2, 3, 4, 5, 6], 2, async (n) => {
+        started.push(n);
+        await new Promise((r) => setTimeout(r, n === 1 ? 1 : 10));
+        if (n === 1) throw new Error('caiu');
+      }),
+    ).rejects.toThrow('caiu');
+    expect(started).toEqual([1, 2]);
+  });
 });
