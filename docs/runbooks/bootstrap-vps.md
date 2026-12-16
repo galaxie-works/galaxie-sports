@@ -201,7 +201,7 @@ api-sports); os logos enviados à mão em Ajustes → Grades e ofertas e os do a
   primeira sincronização inteira de novo. Passo a passo em [replica-no-nas.md](replica-no-nas.md). Enquanto a réplica não volta,
   o deploy com migration nova usa `DUMP_MODE=vps`.
 - Monitor externo e alertas por push: nada muda se os domínios forem os mesmos.
-- Rodar o workflow Deploy com `sha=<o mesmo SHA>` e `force=1` para conferir o caminho do Actions (smoke incluído).
+- Rodar o workflow Deploy com `sha=<o mesmo SHA>`, `force=1` e a [chave de disparo](deploy-pelo-github.md#chave-de-disparo) (`chave`) para conferir o caminho do Actions (smoke incluído).
 
 ## 9. Conferir
 
