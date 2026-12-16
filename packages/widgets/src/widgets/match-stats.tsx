@@ -55,10 +55,24 @@ export const MATCH_STATS_DEFAULT_ORDER: readonly string[] = [
 ];
 
 /** Onde menor é melhor: o destaque vai para o menor valor. */
-const LOWER_IS_BETTER = new Set(['fouls', 'offsides', 'yellow_cards', 'red_cards']);
+const LOWER_IS_BETTER = new Set(['fouls', 'offsides', 'yellow_cards', 'red_cards', 'turnovers']);
 /** Valores que não são contagem: sem número, a linha fica com "–" (contagens sem valor viram 0). */
-const NOT_COUNTS = new Set(['xg', 'possession_pct', 'pass_accuracy_pct', 'goals_prevented']);
-const PERCENT = new Set(['possession_pct', 'pass_accuracy_pct']);
+const NOT_COUNTS = new Set([
+  'xg',
+  'possession_pct',
+  'pass_accuracy_pct',
+  'goals_prevented',
+  'field_goal_pct',
+  'three_point_pct',
+  'free_throw_pct',
+]);
+const PERCENT = new Set([
+  'possession_pct',
+  'pass_accuracy_pct',
+  'field_goal_pct',
+  'three_point_pct',
+  'free_throw_pct',
+]);
 
 type Stat = GsEventStats['teams'][number]['statistics'][number];
 

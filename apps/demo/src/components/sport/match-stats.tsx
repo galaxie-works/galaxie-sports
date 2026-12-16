@@ -7,7 +7,13 @@ import { statRows, type StatRow } from '@/lib/match-stats';
 import { contrastText } from '@/lib/team-colors';
 import { cn } from '@/lib/utils';
 
-const PERCENT = new Set(['possession_pct', 'pass_accuracy_pct']);
+const PERCENT = new Set([
+  'possession_pct',
+  'pass_accuracy_pct',
+  'field_goal_pct',
+  'three_point_pct',
+  'free_throw_pct',
+]);
 
 function Value({
   row,

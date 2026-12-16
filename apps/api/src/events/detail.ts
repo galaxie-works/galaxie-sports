@@ -613,7 +613,8 @@ async function boxScoreLineups(
         formation: null,
         coach: null,
         start_xi: t.players.filter((p) => p.starter).map(player),
-        substitutes: t.players.filter((p) => !p.starter).map(player),
+        // banco: só quem entrou em quadra (sem minutos = não jogou, "DNP")
+        substitutes: t.players.filter((p) => !p.starter && (p.stats.minutes ?? 0) > 0).map(player),
       }))
       .sort((a, b) => sideRank(a.team.side) - sideRank(b.team.side)),
   };

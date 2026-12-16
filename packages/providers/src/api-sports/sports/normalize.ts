@@ -1964,8 +1964,10 @@ export function normalizeSportEnvelope(
     case '/games/quarters':
       return { batch: normalizeAflQuarters(response, observedAt), items };
     case '/players/statistics': {
+      // só o box score do jogo (`game=`); a temporada de um time (`team&season`) não vira core aqui (#2712)
+      if (sport !== 'nba' || !params.game) return null;
       const c = new SportCollector(sport, observedAt);
-      if (sport === 'nba') normalizeNbaGameBoxScore(response, (g) => c.supplement(g), params);
+      normalizeNbaGameBoxScore(response, (g) => c.supplement(g), params);
       return { batch: c.done(), items };
     }
     default:
