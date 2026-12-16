@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   FIXTURES_WINDOW_DAYS,
   PROBLEM_STATUSES,
@@ -45,7 +45,15 @@ export interface CompetitionFixturesProps {
 const DAY_MS = 24 * 60 * 60_000;
 
 /** O que a navegação procura depois de trocar a janela: uma rodada pelo nome, ou a vizinha de um dia. */
-type Want = { key: string } | { before: string; not: string } | { after: string; not: string } | null;
+type Want =
+  | { key: string }
+  | { before: string; not: string; from: Back }
+  | { after: string; not: string; from: Back }
+  | null;
+/** De onde a pessoa saiu ao trocar de janela: para voltar a ela se a janela nova estiver vazia. */
+type Back = { key: string; anchor: number } | null;
+/** Rodada mais perto disso da borda da janela pode ter jogos do lado de fora: a janela é recentrada nela. */
+const EDGE_MS = 7 * DAY_MS;
 
 /**
  * Jogos do campeonato (#2552): a temporada rodada a rodada (ou dia a dia), aberta na rodada da data corrente, com
@@ -70,8 +78,42 @@ export function CompetitionFixtures({
   );
   const req = competitionFixturesRequest(competitionId, anchor, tz);
   const query = useGalaxieQuery<GsEventList>(req.path, req.params, req.refreshMs);
+  // na troca de janela a lista anterior fica na tela (a navegação não some e o foco fica no botão)
+  const last = useRef<GsEventList | null>(null);
+  if (query.data) last.current = query.data;
+  const data = query.data ?? (query.loading ? last.current : null);
 
-  if (!query.data) {
+  const rounds = data ? fixtureRounds(data.data, tz, groupBy === 'day') : [];
+  const index = data ? pickRound(rounds, want) : -1;
+  const round = index >= 0 ? rounds[index] : undefined;
+  const windowFrom = req.params.from;
+  const windowTo = req.params.to;
+  const today = isoDate(new Date(), tz);
+  const fresh = !!query.data;
+
+  // tela ligada por dias: sem navegação da pessoa, a janela acompanha a data
+  useEffect(() => {
+    if (want === null && fresh && (today < windowFrom || today > windowTo)) setAnchor(Date.now());
+  }, [want, fresh, today, windowFrom, windowTo]);
+  // rodada encostada na borda pode estar cortada: recentra a janela nela antes de mostrar
+  const edgeCut =
+    fresh &&
+    !!round?.label &&
+    ((index === 0 &&
+      Date.parse(round.events[0]!.starts_at) - Date.parse(`${windowFrom}T00:00:00Z`) < EDGE_MS) ||
+      (index === rounds.length - 1 &&
+        Date.parse(`${windowTo}T23:59:59Z`) - Date.parse(round.events.at(-1)!.starts_at) < EDGE_MS));
+  const roundKey = round?.key;
+  const roundMid = round
+    ? (Date.parse(round.events[0]!.starts_at) + Date.parse(round.events.at(-1)!.starts_at)) / 2
+    : 0;
+  useEffect(() => {
+    if (!edgeCut || !roundKey) return;
+    setAnchor(roundMid);
+    setWant({ key: roundKey });
+  }, [edgeCut, roundKey, roundMid]);
+
+  if (!data) {
     return (
       <WidgetFrame kind="competition_fixtures" busy={query.loading}>
         <h3 className="gs-title">{t.title}</h3>
@@ -84,13 +126,8 @@ export function CompetitionFixtures({
     );
   }
 
-  const rounds = fixtureRounds(query.data.data, tz, groupBy === 'day');
-  const index = pickRound(rounds, want);
-  const round = index >= 0 ? rounds[index] : undefined;
   const c = competition.data;
   const season = c?.seasons?.find((s) => s.current) ?? c?.seasons?.[0];
-  const windowFrom = req.params.from;
-  const windowTo = req.params.to;
   // antes do começo (ou depois do fim) da temporada não há o que buscar
   const canPrev = index > 0 || !season?.start_date || windowFrom > season.start_date;
   const canNext =
@@ -99,6 +136,12 @@ export function CompetitionFixtures({
   const nav = useScreenNav();
 
   const go = (step: -1 | 1) => {
+    // janela nova vazia e a pessoa volta: retorna à rodada de onde saiu, não à vizinha dela
+    if (index < 0 && want && 'from' in want && want.from && ('before' in want ? step > 0 : step < 0)) {
+      setAnchor(want.from.anchor);
+      setWant({ key: want.from.key });
+      return;
+    }
     const target = index + step;
     if (index >= 0 && target >= 0 && target < rounds.length) {
       setWant({ key: rounds[target]!.key });
@@ -110,30 +153,40 @@ export function CompetitionFixtures({
     setAnchor(edgeMs + step * (FIXTURES_WINDOW_DAYS - 1) * DAY_MS);
     // a rodada da borda pode ter jogos fora da janela velha: não é a vizinha, mesmo começando antes da borda
     const not = rounds[index]?.key ?? '';
-    setWant(step < 0 ? { before: edge, not } : { after: edge, not });
+    const from: Back = round ? { key: round.key, anchor } : want && 'from' in want ? want.from : null;
+    setWant(step < 0 ? { before: edge, not, from } : { after: edge, not, from });
   };
 
-  // "Agora" só na janela que tem o dia de hoje (numa janela antiga, a última rodada não é a atual)
-  const today = isoDate(new Date(), tz);
+  // "Agora" só na janela que tem o dia de hoje e numa rodada que ainda tem jogo (depois da temporada, não)
   const isCurrent =
-    index >= 0 && windowFrom <= today && today <= windowTo && index === currentRoundIndex(rounds);
+    !!round &&
+    windowFrom <= today &&
+    today <= windowTo &&
+    index === currentRoundIndex(rounds) &&
+    round.events.some((e) => e.status !== 'finished');
+  const byDay = !round?.label && groupBy === 'day';
   const label = round ? (round.label ?? fmt.date(round.events[0]!.starts_at)) : t.title;
 
   return (
-    <WidgetFrame kind="competition_fixtures">
+    <WidgetFrame kind="competition_fixtures" busy={query.loading}>
       <header className="gs-header">
         {c ? <Crest decorative src={c.logo} name={c.name} size="sm" /> : null}
         <h3 className="gs-title gs-truncate">{c?.name ?? t.title}</h3>
         <span className="gs-spacer" />
         {season ? <span>{season.label}</span> : null}
       </header>
-      <nav className="gs-line" data-gs-fixtures-nav="" style={{ justifyContent: 'space-between' }}>
+      <nav
+        className="gs-line"
+        data-gs-fixtures-nav=""
+        aria-label={t.title}
+        style={{ justifyContent: 'space-between' }}
+      >
         <button
           type="button"
           className="gs-button"
 
-          aria-label={t.previous}
-          disabled={!canPrev || query.loading}
+          aria-label={byDay ? t.previousDay : t.previous}
+          disabled={!canPrev}
           onClick={() => go(-1)}
         >
           ‹
@@ -150,8 +203,8 @@ export function CompetitionFixtures({
           type="button"
           className="gs-button"
 
-          aria-label={t.next}
-          disabled={!canNext || query.loading}
+          aria-label={byDay ? t.nextDay : t.next}
+          disabled={!canNext}
           onClick={() => go(1)}
         >
           ›
