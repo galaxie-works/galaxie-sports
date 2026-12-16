@@ -387,6 +387,22 @@ describe('normalização raw → core (futebol)', () => {
     // os testes seguintes partem do raw original
     await db.execute(sql`delete from raw.api_response where id > ${max}`);
   });
+
+  it('o cursor não passa de resposta recém-gravada: uma transação mais lenta pode ter id menor (#2031)', async () => {
+    const [row] = await db.execute<{ max: number }>(sql`select max(id)::int as max from raw.api_response`);
+    const max = row!.max;
+    // endpoint que o normalizador não conhece: o teste mexe só no cursor, não no core dos testes seguintes
+    await insertRaw('fixtures-id-1492407.json', '/teste-2031', '2026-10-22T10:00:00Z');
+    await insertRaw('fixtures-league-71-2024.json', '/teste-2031', new Date().toISOString());
+    const result = await normalizeFootballFromRaw(db, { afterId: max, endpoints: ['/teste-2031'] });
+    expect(result.rows).toHaveLength(2);
+    // a recém-gravada entra no core, mas o cursor fica antes dela: a próxima execução a lê de novo
+    const [ids] = await db.execute<{ min: number }>(
+      sql`select min(id)::int as min from raw.api_response where id > ${max}`,
+    );
+    expect(result.lastRawId).toBe(ids!.min);
+    await db.execute(sql`delete from raw.api_response where id > ${max}`);
+  });
 });
 
 describe('máquina de estados persistida', () => {

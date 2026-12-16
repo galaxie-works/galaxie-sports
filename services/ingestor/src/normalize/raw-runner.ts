@@ -44,6 +44,12 @@ export interface NormalizeRawOptions extends UpsertOptions {
   /** Também estas respostas, mesmo abaixo do cursor (falhas pendentes, `--reprocessar-falhas`). */
   includeIds?: readonly number[];
   endpoints?: readonly string[];
+  /**
+   * O cursor só passa de respostas gravadas antes disto (#2031; padrão: agora − `CURSOR_SETTLE_MS`). Um id de
+   * sequência é reservado antes do commit: a linha N de uma transação lenta pode aparecer depois da N+1, e um
+   * cursor em N+1 a pularia para sempre. As mais novas são lidas de novo na próxima execução (upsert idempotente).
+   */
+  settledBefore?: Date;
   /** Chamado a cada resposta processada (progresso no CLI). */
   onRow?: (row: RawRowReport) => void;
 }
@@ -60,7 +66,7 @@ export interface RawRowReport {
 export interface NormalizeRawResult {
   rows: RawRowReport[];
   stats: UpsertStats;
-  /** Maior `id` do raw examinado (cursor do modo incremental). */
+  /** Maior `id` do raw examinado e já assentado (`settledBefore`): o cursor do modo incremental. */
   lastRawId: number | null;
 }
 
@@ -118,6 +124,9 @@ export async function latestSuccessfulResponses(
     order by fetched_at asc, id asc`);
 }
 
+/** Margem para uma transação de gravação no raw terminar antes de o cursor passar dos ids dela (#2031). */
+export const CURSOR_SETTLE_MS = 2 * 60_000;
+
 /** Normalizador de envelope de um esporte (puro, de `@galaxie/providers`). */
 type EnvelopeNormalizer = (
   endpoint: string,
@@ -159,8 +168,15 @@ async function normalizeFromRaw(
   const rows: RawRowReport[] = [];
   let stats = emptyStats();
   let lastRawId: number | null = null;
+  const settledBefore = (options.settledBefore ?? new Date(Date.now() - CURSOR_SETTLE_MS)).getTime();
+  // depois da primeira resposta ainda não assentada, nenhuma acima dela entra no cursor
+  let unsettledFrom = Infinity;
   for (const row of latest) {
-    lastRawId = Math.max(lastRawId ?? 0, Number(row.id));
+    if (new Date(row.fetched_at).getTime() >= settledBefore)
+      unsettledFrom = Math.min(unsettledFrom, Number(row.id));
+  }
+  for (const row of latest) {
+    if (Number(row.id) < unsettledFrom) lastRawId = Math.max(lastRawId ?? 0, Number(row.id));
     const [raw] = await db
       .select({ body: apiResponse.body })
       .from(apiResponse)
