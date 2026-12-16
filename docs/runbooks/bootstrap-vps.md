@@ -40,18 +40,18 @@ a `galaxie-nas-tunnel`, `command="/bin/false",restrict,port-forwarding,permitope
 `PasswordAuthentication yes`), e confira com `sshd -T`:
 
 ```bash
-# /etc/ssh/sshd_config.d/00-galaxie.conf (chmod 600)
+install -m 600 /dev/stdin /etc/ssh/sshd_config.d/00-galaxie.conf <<'EOF'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin prohibit-password
 X11Forwarding no
 MaxAuthTries 3
+EOF
+sshd -t && systemctl reload ssh
+sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin|maxauthtries|x11forwarding) '
 ```
 
-```bash
-sshd -t && systemctl reload ssh
-sshd -T | grep -E '^(passwordauthentication|permitrootlogin|maxauthtries|x11forwarding) '
-```
+Um bloco `Match` em qualquer desses arquivos ainda sobrepõe esses valores para o que ele casar; a VPS não tem nenhum.
 
 Faça a troca com uma segunda sessão SSH aberta e teste uma conexão nova antes de fechar as duas. Se o acesso se
 perder, o caminho de emergência é a Hostinger: o terminal do navegador no hPanel ou o modo de recuperação pela API
@@ -216,7 +216,9 @@ Em 29/10/2026 a VPS também roda `galaxie-remote` (sinalização em `/remote` e 
 **coturn (`galaxie-remote`)**: imagem `coturn/coturn:4.19.2-r0-alpine` desde 16/12/2026 (issue #2312; antes
 `4.15.0-r0-alpine`, com um aviso HIGH de DoS no DTLS). A troca foi só na VPS, porque o compose dessa stack vive lá: tag
 nova em `docker-compose.yml` e em `verify-turn-relay.sh`, e no `turnserver.conf` saíram `no-dtls` e
-`no-loopback-peers` (removidas na 4.18; a segunda virou `denied-peer-ip` explícito de loopback). Antes de recriar,
+`no-loopback-peers` (a 4.19 as recusa com `Bad configuration format`; a segunda virou `denied-peer-ip` explícito de
+loopback). Sem `no-dtls` nada muda: o `ss -lntup` segue mostrando só a 3478 (tcp e udp), nenhuma porta TLS/DTLS
+(5349) abriu, então o DTLS do aviso HIGH continua sem escutar. Antes de recriar,
 teste o parse da config com a imagem nova num contêiner descartável (`--network none`, IPs trocados por loopback,
 segredo falso): `Bad configuration format` aponta opção removida. Depois `docker compose up -d --no-deps coturn`,
 `turnserver --version`, `ss -lntup | grep 3478` e o log de partida. O `verify-turn-relay.sh` não passa com a política
