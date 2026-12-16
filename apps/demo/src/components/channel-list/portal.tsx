@@ -411,7 +411,8 @@ function ReviewCard({ view, timeZone }: { view: ChannelListView; timeZone: strin
     view.rights
       .filter((r) => r.country === c)
       .sort(
-        (a, b) => KIND_ORDER.indexOf(a.match) - KIND_ORDER.indexOf(b.match) || a.name.localeCompare(b.name),
+        (a, b) =>
+          KIND_ORDER.indexOf(a.match) - KIND_ORDER.indexOf(b.match) || a.name.localeCompare(b.name, locale),
       );
   const linked = (c: string) => view.rights.filter((r) => r.country === c && r.channels.length).length;
 

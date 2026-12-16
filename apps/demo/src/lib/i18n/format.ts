@@ -23,6 +23,8 @@ export interface Formatters {
   calendarDate: (ymd: string) => string;
   /** "45.000" / "45,000" */
   number: (n: number) => string;
+  /** Número com casas decimais fixas e o separador do idioma (1,65 / 1.65), no lugar de `toFixed` (#2217). */
+  decimal: (n: number, digits: number) => string;
   /** "há 3 horas", "em 5 dias", "agora" (relativo a `now`). */
   relative: (iso: string, now?: number) => string;
 }
@@ -61,6 +63,7 @@ export function createFormatters(locale: Locale, timeZone: string): Formatters {
     year: 'numeric',
   });
   const numberFmt = new Intl.NumberFormat(locale);
+  const decimals = new Map<number, Intl.NumberFormat>();
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 
   const formatters: Formatters = {
@@ -82,6 +85,14 @@ export function createFormatters(locale: Locale, timeZone: string): Formatters {
     dayTime: dtf({ day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
     calendarDate: (ymd) => calendar.format(new Date(`${ymd.slice(0, 10)}T12:00:00Z`)),
     number: (n) => numberFmt.format(n),
+    decimal: (n, digits) => {
+      let fmt = decimals.get(digits);
+      if (!fmt) {
+        fmt = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+        decimals.set(digits, fmt);
+      }
+      return fmt.format(n);
+    },
     relative: (iso, now = Date.now()) => {
       const seconds = (new Date(iso).getTime() - now) / 1000;
       for (const [unit, size] of RELATIVE_UNITS) {
