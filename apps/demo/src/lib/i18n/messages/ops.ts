@@ -5851,7 +5851,7 @@ export default defineMessages(
           'assets.import': {
             label: 'Importar acervo de escudos',
             description:
-              'Importa el acervo de escudos de un paquete en S3: vincula los escudos del manifiesto a los equipos y competencias y desvincula los que salieron. En lotes por país.',
+              'Importa el acervo de escudos de un paquete en S3: vincula los escudos del manifiesto a los equipos y competiciones y desvincula los que salieron. En lotes por país.',
           },
           'assets.mirror': {
             label: 'Espejar medios',
@@ -6670,7 +6670,7 @@ export default defineMessages(
         AI_RIGHTS_PROVIDER: {
           label: 'Fuente de Dónde ver (IA)',
           description:
-            'IA que descubre qué canales y plataformas transmiten cada competencia en cada país, la base de Dónde ver. Vacío usa el proveedor de los demás agentes; Gemini busca con Google.',
+            'IA que descubre qué canales y plataformas transmiten cada competición en cada país, la base de Dónde ver. Vacío usa el proveedor de los demás agentes; Gemini busca con Google.',
         },
         AI_RIGHTS_MODEL: {
           label: 'Modelo de la fuente de Dónde ver',

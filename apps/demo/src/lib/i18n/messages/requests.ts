@@ -123,22 +123,22 @@ export default defineMessages(
     },
     es: {
       exploreSummary:
-        'La vidriera inicial en una llamada: por deporte y por país, contadores, competencias y clubes destacados, en vivo y el partido de mayor relevancia.',
+        'La vidriera inicial en una llamada: por deporte y por país, contadores, competiciones y clubes destacados, en vivo y el partido de mayor relevancia.',
       exploreSummaryNote:
         'Pensada para la home: siete consultas en lote en la API, sin N+1, y caché de 60 s (los contadores se atrasan hasta 1 min).',
       exploreAgenda:
         'Los partidos de los próximos 7 días que cuenta la portada (misma consulta): total, por día, conteos de los filtros, destacados en el mercado y los partidos de un día.',
       countryCompetitions:
-        'Competencias del país por deporte y alcance: nacionales, continentales, selección y mundiales.',
-      sportCompetitions: 'Competencias catalogadas de un deporte, paginadas por cursor.',
+        'Competiciones del país por deporte y alcance: nacionales, continentales, selección y mundiales.',
+      sportCompetitions: 'Competiciones catalogadas de un deporte, paginadas por cursor.',
       sportCompetitionsNote: 'La página repite la llamada con tier=2 y sigue el next_cursor hasta el final.',
-      competition: 'Detalle de la competencia (acepta UUID o slug), con apodos y temporadas.',
+      competition: 'Detalle de la competición (acepta UUID o slug), con apodos y temporadas.',
       standings: 'Tabla o grupos de la temporada (el año o `current`).',
-      competitionEvents: 'Partidos de la competencia en la ventana de la temporada, paginados por cursor.',
+      competitionEvents: 'Partidos de la competición en la ventana de la temporada, paginados por cursor.',
       competitionEventsNote:
         'La página sigue el next_cursor (envía ?cursor=<next_cursor>) hasta juntar la temporada entera.',
       teamOverview:
-        'La ficha del equipo en una llamada: posición en las competencias, racha, últimos partidos, en vivo y próximo partido.',
+        'La ficha del equipo en una llamada: posición en las competiciones, racha, últimos partidos, en vivo y próximo partido.',
       teamSemantic:
         'La tarjeta de identidad del equipo: apodos, mascota, hinchada, cantitos, estadio, rivales y datos.',
       squad: 'Plantel actual y cuerpo técnico (envía ?season=AAAA para otra temporada).',
@@ -153,7 +153,7 @@ export default defineMessages(
       teamEditorial:
         'Perfil editorial del piloto (bio, estilo, puntos fuertes, momentos y rivalidades), cada ítem con su fuente; solo lo aprobado.',
       teamOverviewSeason:
-        'El equipo en la temporada {season}: campaña en cada competencia, tabla, racha y últimos partidos de ese año (sin próximo partido). Los años con datos vienen en `seasons`.',
+        'El equipo en la temporada {season}: campaña en cada competición, tabla, racha y últimos partidos de ese año (sin próximo partido). Los años con datos vienen en `seasons`.',
       squadSeason:
         'Plantel de la temporada {season}: inscriptos y quienes jugaron, con partidos y goles de las formaciones.',
       event:
