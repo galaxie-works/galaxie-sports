@@ -122,37 +122,59 @@ export async function persistEquestrian(
     for (const r of rows) mapped.set(r.providerId, r.entityId);
   }
   const byFei = new Map(data.athletes.map((a) => [a.feiId, a]));
-  for (const [feiId, athleteId] of athleteIds) {
-    let participantId = mapped.get(feiId);
-    const a = byFei.get(feiId)!;
-    if (!participantId) {
-      const [p] = await db
-        .insert(participant)
-        .values({
-          sport: 'equestrian',
-          kind: 'athlete',
-          name: a.displayName,
-          code: feiId,
-          countryCode: a.competingFor ? (iso.get(a.competingFor) ?? null) : null,
-        })
-        .returning({ id: participant.id });
-      participantId = p!.id;
-      await db
-        .insert(providerMap)
-        .values({
-          entityType: 'participant',
-          entityId: participantId,
-          provider: 'fei',
-          sport: 'equestrian',
-          providerId: feiId,
-        })
-        .onConflictDoNothing();
-      participantsCreated++;
-    }
+  // em lote (#2056): os participantes novos, o provider_map deles e o vínculo de cada atleta
+  const fresh = [...athleteIds.keys()].filter((feiId) => !mapped.has(feiId));
+  for (const part of chunks(fresh, CHUNK)) {
+    const rows = await db
+      .insert(participant)
+      .values(
+        part.map((feiId) => {
+          const a = byFei.get(feiId)!;
+          return {
+            sport: 'equestrian' as const,
+            kind: 'athlete' as const,
+            name: a.displayName,
+            code: feiId,
+            countryCode: a.competingFor ? (iso.get(a.competingFor) ?? null) : null,
+          };
+        }),
+      )
+      .returning({ id: participant.id, code: participant.code });
+    for (const r of rows) if (r.code) mapped.set(r.code, r.id);
     await db
-      .update(eqAthlete)
-      .set({ participantId })
-      .where(and(eq(eqAthlete.id, athleteId)));
+      .insert(providerMap)
+      .values(
+        rows.flatMap((r) =>
+          r.code
+            ? [
+                {
+                  entityType: 'participant' as const,
+                  entityId: r.id,
+                  provider: 'fei',
+                  sport: 'equestrian' as const,
+                  providerId: r.code,
+                },
+              ]
+            : [],
+        ),
+      )
+      .onConflictDoNothing();
+    participantsCreated += rows.length;
+  }
+  const links = [...athleteIds].flatMap(([feiId, athleteId]) => {
+    const participantId = mapped.get(feiId);
+    return participantId ? [{ athleteId, participantId }] : [];
+  });
+  for (const part of chunks(links, CHUNK)) {
+    const values = sql.join(
+      part.map((l) => sql`(${l.athleteId}::uuid, ${l.participantId}::uuid)`),
+      sql`, `,
+    );
+    await db.execute(sql`
+      update ${eqAthlete} set participant_id = v.participant_id
+        from (values ${values}) as v(athlete_id, participant_id)
+       where ${eqAthlete.id} = v.athlete_id
+         and ${eqAthlete.participantId} is distinct from v.participant_id`);
   }
 
   // ─── cavalos e proprietários ───────────────────────────────────────────────────────────────────

@@ -150,7 +150,7 @@ export default defineMessages(
       updatingNow: 'atualizando…',
       lastSignal: '· último sinal há {age}',
       source: 'Fonte: Live Poller, a cada ≥ 15 s',
-      sourceLast: ' · última leitura há {age}',
+      sourceWithLast: 'Fonte: Live Poller, a cada ≥ 15 s · última leitura há {age}',
       sourceHint:
         'O Live Poller da Galaxie lê o fornecedor no máximo a cada 15 s, com o ritmo ajustado ao orçamento de chamadas do dia e à fase do jogo (mais rápido na reta final, pausa no intervalo). A última leitura vem de data_freshness.last_valid_at.',
       age: {
@@ -194,6 +194,10 @@ export default defineMessages(
         observed: 'observado pela Galaxie',
         clock: 'início do período + relógio de jogo',
         provider: 'informado pelo fornecedor',
+        /** Dica do horário (#2222): instante em UTC e a origem. */
+        title: '{at} (UTC) · {origin}',
+        /** Horário local e o mesmo em UTC. */
+        localAndUtc: '{local} · {utc} UTC',
       },
       fullTimePenalties: 'Fim de jogo · decidido nos pênaltis',
       kinds: {
@@ -426,7 +430,7 @@ export default defineMessages(
         updatingNow: 'updating…',
         lastSignal: '· last signal {age} ago',
         source: 'Source: Live Poller, every ≥ 15 s',
-        sourceLast: ' · last read {age} ago',
+        sourceWithLast: 'Source: Live Poller, every ≥ 15 s · last read {age} ago',
         sourceHint:
           "Galaxie's Live Poller reads the provider at most every 15 s, pacing itself to the day's call budget and the stage of the match (faster in the closing minutes, paused at half-time). The last read comes from data_freshness.last_valid_at.",
         age: {
@@ -470,6 +474,8 @@ export default defineMessages(
           observed: 'observed by Galaxie',
           clock: 'start of the period + match clock',
           provider: 'reported by the provider',
+          title: '{at} (UTC) · {origin}',
+          localAndUtc: '{local} · {utc} UTC',
         },
         fullTimePenalties: 'Full time · decided on penalties',
         kinds: {
@@ -704,7 +710,7 @@ export default defineMessages(
         updatingNow: 'actualizando…',
         lastSignal: '· última señal hace {age}',
         source: 'Fuente: Live Poller, cada ≥ 15 s',
-        sourceLast: ' · última lectura hace {age}',
+        sourceWithLast: 'Fuente: Live Poller, cada ≥ 15 s · última lectura hace {age}',
         sourceHint:
           'El Live Poller de Galaxie lee al proveedor como mucho cada 15 s, con el ritmo ajustado al presupuesto de llamadas del día y a la etapa del partido (más rápido en el final, pausa en el entretiempo). La última lectura sale de data_freshness.last_valid_at.',
         age: {
@@ -748,6 +754,8 @@ export default defineMessages(
           observed: 'observado por Galaxie',
           clock: 'inicio del período + reloj del partido',
           provider: 'informado por el proveedor',
+          title: '{at} (UTC) · {origin}',
+          localAndUtc: '{local} · {utc} UTC',
         },
         fullTimePenalties: 'Final del partido · definido por penales',
         kinds: {

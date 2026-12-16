@@ -28,8 +28,8 @@ A tag de cada imagem é o `in-<hash>` da entrada dela, uma variável por imagem 
 **1. Um SHA anterior inteiro**, pelo Actions: republica as imagens e o compose daquele commit e troca só o que difere.
 
 ```bash
-gh workflow run deploy.yml -f sha=<sha anterior> -f force=1                    # unidades de apps
-gh workflow run deploy.yml -f project=obs -f sha=<sha anterior> -f force=1     # Observabilidade
+gh workflow run deploy.yml -f sha=<sha anterior> -f force=1 -f chave="$(cat <arquivo da chave>)"                 # unidades de apps
+gh workflow run deploy.yml -f project=obs -f sha=<sha anterior> -f force=1 -f chave="$(cat <arquivo da chave>)"  # Observabilidade
 ```
 
 **2. Um serviço só**, pela tag: pegue a anterior nas notas da release (Serviços publicados) ou em
@@ -124,7 +124,7 @@ docker compose -f compose.obs.yml ps                        # grafana healthy (/
 ssh -L 3000:<IP do contêiner grafana>:3000 root@<vps>       # painel SLOs: "Versão no ar por serviço"
 ```
 
-**Voltar.** `gh workflow run deploy.yml -f project=obs -f sha=<sha anterior> -f force=1` (grava `TAG_PROMETHEUS` e
+**Voltar.** `gh workflow run deploy.yml -f project=obs -f sha=<sha anterior> -f force=1 -f chave="$(cat <arquivo da chave>)"` (grava `TAG_PROMETHEUS` e
 `TAG_GRAFANA` e registra `DEPLOY_SHA_OBS`), ou, para um só: troque a tag no `.env` e
 `docker compose -f compose.obs.yml up -d --no-deps grafana`. Sem banco, candidato, smoke nem notas de versão.
 

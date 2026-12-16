@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { aflPercentage } from '@/lib/afl';
 import { hockeySplit } from '@/lib/hockey-standings';
-import { getT } from '@/lib/i18n/server';
+import { getFormatters, getT } from '@/lib/i18n/server';
 import { rugbyBonusPoints } from '@/lib/rugby-standings';
 import { winPct, zoneClass, zoneLabel } from '@/lib/standings';
 import { cn } from '@/lib/utils';
@@ -32,11 +32,18 @@ export async function StandingsTable({
   highlightTeamId?: string;
   sport?: string;
 }) {
-  const standings = (await getT()).sport.standings;
+  const [
+    {
+      sport: { standings },
+    },
+    f,
+  ] = await Promise.all([getT(), getFormatters()]);
   const sets = sport != null && SET_SPORTS.has(sport);
   const byPoints = sport != null && POINT_SPORTS.has(sport);
   const runs = sport != null && RUN_SPORTS.has(sport);
   const byPct = runs || (sport != null && PCT_SPORTS.has(sport));
+  const decimalOrDash = (v: number | null | undefined, digits: number) =>
+    v == null ? '–' : f.decimal(v, digits);
   const rugby = sport === 'rugby';
   const afl = sport === 'afl';
   // hóquei: V · VP · DP · D quando o fornecedor separa a prorrogação; empate só em amistoso e torneio curto.
@@ -169,7 +176,7 @@ export async function StandingsTable({
                 </Link>
               </TableCell>
               <TableCell className="text-right font-semibold tabular-nums">
-                {byPct ? winPct(r.won, r.drawn, r.played) : r.points}
+                {byPct ? winPct(r.won, r.drawn, r.played, f.locale) : r.points}
               </TableCell>
               <TableCell className="text-right tabular-nums">{r.played}</TableCell>
               <TableCell className="hidden text-right tabular-nums sm:table-cell">
@@ -200,7 +207,7 @@ export async function StandingsTable({
               </TableCell>
               <TableCell className="text-right tabular-nums">
                 {afl
-                  ? (aflPercentage(r.goals_for, r.goals_against)?.toFixed(1) ?? '–')
+                  ? decimalOrDash(aflPercentage(r.goals_for, r.goals_against), 1)
                   : r.goal_diff > 0
                     ? `+${r.goal_diff}`
                     : r.goal_diff}

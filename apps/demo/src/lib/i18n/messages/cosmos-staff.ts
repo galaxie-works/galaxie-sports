@@ -24,6 +24,8 @@ export default defineMessages(
     filteredEmpty: 'Nenhuma carteira com estes filtros.',
     filters: { label: 'Filtrar as carteiras', operator: 'é', status: 'Estado', market: 'Mercado' },
     marginHint: 'Receita em US$ (reais pela cotação de Ajustes > Sistema > Cosmos AI) menos o custo real.',
+    creditUnset:
+      'O custo de 1 crédito (Ajustes > Sistema > Cosmos AI, em reais, com a cotação) está vazio: cada chamada cobra só o mínimo da função, e uma chamada cara sai pelo preço de uma simples. Preencha com o valor da tabela comercial.',
     detail: {
       back: 'Carteiras da Cosmos',
       summaryTitle: 'Carteira',
@@ -177,6 +179,8 @@ export default defineMessages(
       filteredEmpty: 'No wallets with these filters.',
       filters: { label: 'Filter the wallets', operator: 'is', status: 'Status', market: 'Market' },
       marginHint: 'Revenue in US$ (reais at the rate in Settings > System > Cosmos AI) minus real cost.',
+      creditUnset:
+        'The cost of 1 credit (Settings > System > Cosmos AI, in reais, with the exchange rate) is empty: each call charges only the function minimum, so an expensive call costs the same as a simple one. Fill it with the value from the pricing table.',
       detail: {
         back: 'Cosmos wallets',
         summaryTitle: 'Wallet',
@@ -334,6 +338,8 @@ export default defineMessages(
       filters: { label: 'Filtrar las carteras', operator: 'es', status: 'Estado', market: 'Mercado' },
       marginHint:
         'Ingresos en US$ (reales por la cotización de Ajustes > Sistema > Cosmos AI) menos el costo real.',
+      creditUnset:
+        'El costo de 1 crédito (Ajustes > Sistema > Cosmos AI, en reales, con la cotización) está vacío: cada llamada cobra solo el mínimo de la función, y una llamada cara sale al precio de una simple. Complételo con el valor de la tabla comercial.',
       detail: {
         back: 'Carteras de Cosmos',
         summaryTitle: 'Cartera',

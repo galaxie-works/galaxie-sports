@@ -109,20 +109,29 @@ export class BudgetedLlmClient implements LlmClient {
       result = await this.inner.generateJson<T>(call);
     } catch (err) {
       const partial = (err as { usage?: UsageWithSearches }).usage;
-      await this.budget.record({
-        agent,
-        purpose: req.purpose,
-        provider: this.providerName,
-        model: req.model ?? this.modelOf(req.tier),
-        tier: req.tier,
-        inputTokens: partial?.inputTokens ?? 0,
-        outputTokens: partial?.outputTokens ?? 0,
-        webSearches: partial?.webSearchCalls ?? 0,
-        costUsd: partial?.costUsd,
-        outcome: 'error',
-        error: err instanceof Error ? err.message : String(err),
-        band,
-      });
+      // o banco falhar ao gravar o uso não pode esconder o erro do LLM, que é a causa real (#2075)
+      await this.budget
+        .record({
+          agent,
+          purpose: req.purpose,
+          provider: this.providerName,
+          model: req.model ?? this.modelOf(req.tier),
+          tier: req.tier,
+          inputTokens: partial?.inputTokens ?? 0,
+          outputTokens: partial?.outputTokens ?? 0,
+          webSearches: partial?.webSearchCalls ?? 0,
+          costUsd: partial?.costUsd,
+          outcome: 'error',
+          error: err instanceof Error ? err.message : String(err),
+          band,
+        })
+        .catch((recordErr: unknown) =>
+          console.error(
+            `[orçamento de IA] ${req.purpose}: falha ao gravar o uso da chamada que falhou no ledger: ${
+              recordErr instanceof Error ? recordErr.message : String(recordErr)
+            }`,
+          ),
+        );
       throw err instanceof LlmError ? err : new LlmError(String(err), 'provider', false, { cause: err });
     }
     const usage = result.usage as UsageWithSearches;

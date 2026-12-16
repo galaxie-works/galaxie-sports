@@ -20,9 +20,18 @@ export async function generateMetadata(): Promise<Metadata> {
 async function Wallets() {
   // só a equipe Galaxie (headers): fica fora do shell estático
   await requireAdmin();
-  const [timeZone, data] = await Promise.all([getTimeZone(), loadStaffWallets()]);
+  const [timeZone, data, t] = await Promise.all([getTimeZone(), loadStaffWallets(), getT()]);
   return (
     <div className="flex flex-col gap-6">
+      {data.creditUsdSet ? null : (
+        // sem o valor do crédito, toda chamada cobra só o mínimo da função (#2069)
+        <p
+          role="status"
+          className="border-warning/40 bg-warning/10 text-warning-foreground dark:text-warning rounded-md border px-3 py-2 text-sm"
+        >
+          {t.cosmosStaff.creditUnset}
+        </p>
+      )}
       <WalletsTable rows={data.rows} timeZone={timeZone} />
       <PackagesSection packages={data.packages} />
       <FunctionsSection
