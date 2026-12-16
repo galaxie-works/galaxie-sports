@@ -338,13 +338,25 @@ export class ApiSportsClient {
       headers: { 'x-apisports-key': this.options.apiKey },
       signal: AbortSignal.timeout(30_000),
     });
-    const body = (await res.json()) as {
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      throw new Error(`/status de ${sport} respondeu HTTP ${res.status}`);
+    }
+    const body = (await res.json().catch(() => null)) as {
       response?: {
         subscription?: { plan?: string; active?: boolean; end?: string };
         requests?: { current?: number; limit_day?: number };
       };
-    };
-    const r = body.response ?? {};
+      errors?: unknown;
+    } | null;
+    const r = body?.response;
+    // corpo de erro (chave inválida, limite por minuto) vem com 200, `errors` preenchido e sem `requests`:
+    // reconciliar com ele zeraria o contador e apagaria o plano já lido
+    if (!r || typeof r !== 'object' || Array.isArray(r) || !r.requests) {
+      throw new Error(
+        `/status de ${sport} sem contador: ${JSON.stringify(body?.errors ?? null).slice(0, 300)}`,
+      );
+    }
     const status: ProviderStatus = {
       plan: r.subscription?.plan ?? null,
       active: r.subscription?.active ?? null,

@@ -76,7 +76,7 @@ describe('LiveLineup', () => {
   it('o minuto a minuto ao vivo (mesma query do MatchTimeline) atualiza as marcas da escalação', () => {
     const client = new QueryClient();
     // o MatchTimeline já buscou de novo: saiu outro gol depois do snapshot da página
-    client.setQueryData(timelineKey(EVENT), timeline(["12'", "80'"]));
+    client.setQueryData(timelineKey(EVENT, 'pt-BR'), timeline(["12'", "80'"]));
     const html = render(client, timeline(["12'"]));
     expect(html).toContain('Gol aos 12&#x27; · Gol aos 80&#x27;');
   });

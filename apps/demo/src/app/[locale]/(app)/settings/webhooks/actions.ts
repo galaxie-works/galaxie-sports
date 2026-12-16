@@ -11,7 +11,7 @@ import {
   setWebhookRejectPlaintext,
   WebhookControlError,
 } from '@galaxie/db/webhooks';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { builderDb } from '@/lib/builder/store';
@@ -37,7 +37,7 @@ async function run(fn: (by: string) => Promise<Omit<WebhookControlResult, 'ok'> 
   const t = await texts();
   try {
     const extra = await fn(me.email);
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true, ...(extra ?? {}) } satisfies WebhookControlResult;
   } catch (err) {
     if (err instanceof WebhookControlError)
