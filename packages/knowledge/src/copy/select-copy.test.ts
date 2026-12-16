@@ -5,7 +5,6 @@ import {
   COMPETITION_CONTEXTS,
   COPY_INTENTS,
   COPY_LIBRARY_LOCALES,
-  COPY_LOCALES,
   MOMENTUMS,
   type ToneIntensity,
 } from '../types.js';
