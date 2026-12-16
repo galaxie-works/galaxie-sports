@@ -31,7 +31,7 @@ import {
 import type { RawSource } from './runtime/raw-source.js';
 import { plannedRequest, type JobSpec, type PlannedRequest } from './runtime/runner.js';
 import { seasonAccessible } from './seasons-job.js';
-import { teamsOfSeason } from './teams.js';
+import { seasonKey, teamsBySeason } from './teams.js';
 
 /**
  * Espelho da api-sports (sync:mirror): renova, no ritmo de cada endpoint, tudo o que o sync diário não busca.
@@ -388,9 +388,13 @@ export async function footballGroups(
   }
 
   const teamStats: MirrorCandidate[] = [];
-  for (const { c, s } of playing) {
-    if (c.tier > detailTier) continue;
-    for (const t of await teamsOfSeason(raw, c.leagueId, s.year))
+  const detailed = playing.filter(({ c }) => c.tier <= detailTier);
+  const seasonTeams = await teamsBySeason(
+    raw,
+    detailed.map(({ c, s }) => ({ leagueId: c.leagueId, season: s.year })),
+  );
+  for (const { c, s } of detailed) {
+    for (const t of seasonTeams.get(seasonKey(c.leagueId, s.year)) ?? [])
       teamStats.push(
         cand('/teams/statistics', c.tier, 'teams-statistics', '/teams/statistics', {
           league: c.leagueId,

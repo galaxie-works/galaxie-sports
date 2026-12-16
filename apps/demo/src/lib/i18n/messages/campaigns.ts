@@ -109,7 +109,7 @@ export default defineMessages(
       codesCount: '{free} livres · {used} usados',
       codesUpload: 'Carregar códigos',
       codesPlaceholder: 'Um código por linha',
-      codesAdded: '{n} código(s) carregado(s).',
+      codesAdded: '{n} {n|código carregado|códigos carregados}.',
     },
     legal: {
       title: 'Passo jurídico',
@@ -302,7 +302,7 @@ export default defineMessages(
         codesCount: '{free} free · {used} used',
         codesUpload: 'Upload codes',
         codesPlaceholder: 'One code per line',
-        codesAdded: '{n} code(s) uploaded.',
+        codesAdded: '{n} {n|code|codes} uploaded.',
       },
       legal: {
         title: 'Legal step',
@@ -499,7 +499,7 @@ export default defineMessages(
         codesCount: '{free} libres · {used} usados',
         codesUpload: 'Cargar códigos',
         codesPlaceholder: 'Un código por línea',
-        codesAdded: '{n} código(s) cargado(s).',
+        codesAdded: '{n} {n|código cargado|códigos cargados}.',
       },
       legal: {
         title: 'Paso jurídico',

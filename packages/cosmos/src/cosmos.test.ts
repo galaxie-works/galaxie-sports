@@ -71,6 +71,20 @@ describe('flags da Cosmos', () => {
     });
   });
 
+  it('valor do crédito em reais vira dólar pela cotação; o em dólar, preenchido, vale no lugar (#2069)', async () => {
+    const db = { select: () => ({ from: async () => [] }) } as unknown as Parameters<
+      typeof readCosmosSettings
+    >[0];
+    const credit = async (env: Record<string, string>) => (await readCosmosSettings(db, env)).creditUsd;
+    expect(await credit({ COSMOS_CREDIT_BRL: '0,0005', COSMOS_USD_BRL: '5' })).toBeCloseTo(0.0001, 10);
+    expect(
+      await credit({ COSMOS_CREDIT_BRL: '0.0005', COSMOS_USD_BRL: '5', COSMOS_CREDIT_USD: '0.0002' }),
+    ).toBe(0.0002);
+    // sem cotação, o valor em reais não vale sozinho
+    expect(await credit({ COSMOS_CREDIT_BRL: '0.0005' })).toBeNull();
+    expect(await credit({ COSMOS_USD_BRL: '5' })).toBeNull();
+  });
+
   it('limites da Cosmos (#1442): padrão = os números que estavam no código, env válido vale', async () => {
     expect(COSMOS_LIMIT_DEFAULTS).toEqual({
       askUserPerMinute: 10,

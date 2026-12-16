@@ -1,4 +1,4 @@
-import { FREE_PLAN, PlanRules, PRO_PLAN } from '@galaxie/apisports-client';
+import { FREE_PLAN, PlanRules, PRO_PLAN, RequestInFlightError } from '@galaxie/apisports-client';
 import { describe, expect, it, vi } from 'vitest';
 import { harness } from '../../testing/fake-api.js';
 import {
@@ -210,6 +210,42 @@ describe('runJob', () => {
     expect(r).toMatchObject({ status: 'partial', stoppedBy: 'provider', callsSpent: 1 });
     expect(r.totals.pending).toBe(3);
     expect(h.cursors.rows.size).toBe(0);
+  });
+
+  it('afterRun com degraded: termina partial (normalize), sem pendentes, e soma as estatísticas', async () => {
+    const h = harness();
+    await h.dayWithoutLive();
+    const r = await runJob(
+      spec(() => teams(2)),
+      h.deps,
+      { afterRun: () => ({ stats: { normalize: { errors: 1 } }, degraded: '1 resposta não normalizou' }) },
+    );
+    expect(r).toMatchObject({
+      status: 'partial',
+      stoppedBy: 'normalize',
+      reason: '1 resposta não normalizou',
+    });
+    expect(r.totals.pending).toBe(0);
+    expect(h.runs.runs.at(-1)).toMatchObject({ status: 'partial', stats: { normalize: { errors: 1 } } });
+  });
+
+  it('pedido em andamento noutro processo fica pendente e o job segue', async () => {
+    const h = harness();
+    await h.dayWithoutLive();
+    vi.spyOn(h.deps.client, 'get').mockRejectedValueOnce(new RequestInFlightError('a'.repeat(64)));
+    const r = await runJob(
+      spec(() => teams(3)),
+      h.deps,
+    );
+    expect(r.status).toBe('ok');
+    expect(r.totals.pending).toBe(1);
+    expect(r.totals.network).toBe(2);
+    // sem tentativa marcada: a próxima execução busca o que ficou
+    const plan = await planJob(
+      spec(() => teams(3)),
+      h.deps,
+    );
+    expect(plan.totals).toMatchObject({ done: 2, network: 1 });
   });
 
   it('fases seguintes não são montadas depois que a cota acaba', async () => {

@@ -6,6 +6,11 @@
  * Nomes próprios (times, apelidos, jogadores, competições e cidades) ficam em `proper-names.ts`. Os textos de contexto
  * (tags, o que está em jogo, resumo) foram copiados da API em pt-BR e espanhol em 23/10/2026; o inglês aqui é
  * tradução nossa (na época o resumo de IA ainda não era gerado em inglês; hoje a API também gera `en`).
+ *
+ * MASTER EM INGLÊS (#2218): marketing nasce em inglês. Texto novo ou mudança de copy entra primeiro no bloco `en`
+ * (revisado como copy em inglês), e o pt-BR e o espanhol neutro (com tú, #2207) são escritos a partir dele. O pt-BR
+ * continua no primeiro argumento só porque define o tipo do dicionário. Exceção: os exemplos copiados da API acima,
+ * que vieram em pt-BR e espanhol.
  */
 import { defineMessages } from '../define';
 
@@ -149,12 +154,13 @@ export default defineMessages(
         tag: 'Confronto direto',
         title: 'O histórico de cada duelo',
         body: 'Retrospecto, gols e os últimos jogos entre os dois times.',
-        ourData: '{matches} jogos desde {year} na nossa base · {draws} empates',
-        allTime: 'Histórico geral: {a} × {b} em {matches} jogos, {draws} empates',
+        ourData: '{matches} {matches|jogo|jogos} desde {year} na nossa base · {draws} {draws|empate|empates}',
+        allTime:
+          'Histórico geral: {a} × {b} em {matches} {matches|jogo|jogos}, {draws} {draws|empate|empates}',
         allTimeNote: 'até {date} · fonte: {source}',
         wins: { one: '{count} vitória', other: '{count} vitórias' },
-        goals: '{n} gols',
-        goalsAllTime: '{n} gols no histórico',
+        goals: '{n} {n|gol|gols}',
+        goalsAllTime: '{n} {n|gol|gols} no histórico',
         semiFirstLeg: 'Semifinal · Ida',
         semiSecondLeg: 'Semifinal · Volta',
         round: 'Rodada {n}',
@@ -470,12 +476,13 @@ export default defineMessages(
           tag: 'Head-to-head',
           title: 'The history of every matchup',
           body: 'Record, goals and the latest matches between the two teams.',
-          ourData: '{matches} matches since {year} in our database · {draws} draws',
-          allTime: 'All-time: {a} × {b} in {matches} matches, {draws} draws',
+          ourData:
+            '{matches} {matches|match|matches} since {year} in our database · {draws} {draws|draw|draws}',
+          allTime: 'All-time: {a} × {b} in {matches} {matches|match|matches}, {draws} {draws|draw|draws}',
           allTimeNote: 'through {date} · source: {source}',
           wins: { one: '{count} win', other: '{count} wins' },
-          goals: '{n} goals',
-          goalsAllTime: '{n} all-time goals',
+          goals: '{n} {n|goal|goals}',
+          goalsAllTime: '{n} {n|all-time goal|all-time goals}',
           semiFirstLeg: 'Semi-final · First leg',
           semiSecondLeg: 'Semi-final · Second leg',
           round: 'Round {n}',
@@ -608,7 +615,7 @@ export default defineMessages(
       audience: {
         eyebrow: 'Who it is for',
         title: 'Built for businesses that live on sports audiences',
-        lead: 'A B2B service for media, entertainment and sports news companies in Latin America. There are no sales to end consumers.',
+        lead: 'A B2B service for media, entertainment and sports news companies in Latin America. We do not sell to consumers.',
         segments: {
           portals: {
             title: 'Sports news sites',
@@ -632,11 +639,11 @@ export default defineMessages(
         steps: {
           invite: {
             title: 'Invitation',
-            body: 'Galaxie Works enables each person by their corporate email.',
+            body: 'Galaxie Works grants access to each person through their work email.',
           },
           login: {
-            title: 'Code by email',
-            body: 'To sign in to the demo, all you need is your email: a one-time code arrives. No password and no open sign-up.',
+            title: 'One-time code by email',
+            body: 'To sign in to the demo, all you need is your email: we send you a one-time code. No password and no open sign-up.',
           },
           api: {
             title: 'API key',
@@ -750,7 +757,7 @@ export default defineMessages(
           subDetail: 'Entra {in}, sale {out}',
           decisive: 'Penal decisivo',
           decisiveMiss: 'Penal errado decisivo',
-          recapLabel: 'Escenario previo generado por IA',
+          recapLabel: 'Resumen generado por IA',
           recap:
             'Flamengo y Estudiantes L.P. necesitan ganar para avanzar directo en la Copa Libertadores. Si empatan, la clasificación se define por penales.',
         },
@@ -790,12 +797,14 @@ export default defineMessages(
           tag: 'Historial',
           title: 'La historia de cada duelo',
           body: 'Historial, goles y los últimos partidos entre los dos equipos.',
-          ourData: '{matches} partidos desde {year} en nuestra base · {draws} empates',
-          allTime: 'Historial general: {a} × {b} en {matches} partidos, {draws} empates',
+          ourData:
+            '{matches} {matches|partido|partidos} desde {year} en nuestra base · {draws} {draws|empate|empates}',
+          allTime:
+            'Historial general: {a} × {b} en {matches} {matches|partido|partidos}, {draws} {draws|empate|empates}',
           allTimeNote: 'hasta el {date} · fuente: {source}',
           wins: { one: '{count} victoria', other: '{count} victorias' },
-          goals: '{n} goles',
-          goalsAllTime: '{n} goles en el historial',
+          goals: '{n} {n|gol|goles}',
+          goalsAllTime: '{n} {n|gol|goles} en el historial',
           semiFirstLeg: 'Semifinales · Ida',
           semiSecondLeg: 'Semifinales · Vuelta',
           round: 'Fecha {n}',

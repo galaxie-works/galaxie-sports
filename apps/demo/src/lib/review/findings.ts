@@ -1,5 +1,5 @@
 /**
- * Achados do validador no perfil editorial da F1 (`findings` do item): o painel destaca o trecho no texto do campo,
+ * Achados do validador no perfil editorial da F1 e nas frases de identidade da bio curta (#2068) (`findings` do item): o painel destaca o trecho no texto do campo,
  * com a cor da gravidade e o motivo, e a lista mostra o selo "N alertas / N graves". Puro: o servidor e o navegador
  * usam o mesmo cálculo.
  */
@@ -49,7 +49,9 @@ export function findingCounts(content: Rec | null | undefined): { alert: number;
 
 /** Campo do achado → a parte do perfil, o índice do item e se é a fonte (`moments[2].source`, `bio.sources[0]`). */
 export function parseField(field: string): { part: string; index: number | null; source: boolean } | null {
-  const m = /^(bio|style|strengths|moments|rivalries)(?:\[(\d+)\])?(\.sources?(?:\[\d+\])?)?$/.exec(field);
+  const m = /^(bio|style|strengths|moments|rivalries|identity)(?:\[(\d+)\])?(\.sources?(?:\[\d+\])?)?$/.exec(
+    field,
+  );
   if (!m) return null;
   return { part: m[1]!, index: m[2] == null ? null : Number(m[2]), source: !!m[3] };
 }
@@ -58,6 +60,11 @@ export function parseField(field: string): { part: string; index: number | null;
 export function fieldText(content: Rec, field: string): string | null {
   const f = parseField(field);
   if (!f) return null;
+  // a identidade é uma lista de frases (texto puro), sem objeto nem fonte por item
+  if (f.part === 'identity') {
+    const v = (content.identity as unknown[] | undefined)?.[f.index ?? -1];
+    return typeof v === 'string' ? v : null;
+  }
   const node =
     f.index == null ? rec(content[f.part]) : rec((content[f.part] as unknown[] | undefined)?.[f.index]);
   if (!Object.keys(node).length) return null;
@@ -114,7 +121,7 @@ export function segments(text: string, findings: Finding[]): Segment[] {
 
 /** Os achados agrupados por campo, na ordem do perfil (bio, estilo, pontos fortes, momentos, rivalidades). */
 export function findingsByField(findings: Finding[]): [string, Finding[]][] {
-  const order = ['bio', 'style', 'strengths', 'moments', 'rivalries'];
+  const order = ['bio', 'style', 'strengths', 'moments', 'rivalries', 'identity'];
   const groups = new Map<string, Finding[]>();
   for (const f of findings) groups.set(f.field, [...(groups.get(f.field) ?? []), f]);
   const rank = (field: string) => {

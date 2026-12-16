@@ -93,6 +93,7 @@ export default defineMessages(
         strengths: 'Ponto forte',
         moments: 'Momento',
         rivalries: 'Rivalidade',
+        identity: 'Frase de identidade',
       } as Record<string, string>,
     },
     detail: {
@@ -163,7 +164,7 @@ export default defineMessages(
       confirmDraft: 'Voltar os itens selecionados para rascunho?',
       done: 'Feito: {changed} mudaram, {unchanged} já estavam assim, {failed} com erro.',
     },
-    summary: { matches: '{count} jogos', draws: '{count} empates' },
+    summary: { matches: '{count} {count|jogo|jogos}', draws: '{count} {count|empate|empates}' },
     errors: {
       not_found: 'Item não encontrado (o catálogo pode ter mudado no último deploy).',
       comment_required: 'Escreva um comentário para registrar a sugestão.',
@@ -286,6 +287,7 @@ export default defineMessages(
           strengths: 'Strength',
           moments: 'Moment',
           rivalries: 'Rivalry',
+          identity: 'Identity sentence',
         },
       },
       detail: {
@@ -358,7 +360,7 @@ export default defineMessages(
         confirmDraft: 'Move the selected items back to draft?',
         done: 'Done: {changed} changed, {unchanged} were already like this, {failed} failed.',
       },
-      summary: { matches: '{count} matches', draws: '{count} draws' },
+      summary: { matches: '{count} {count|match|matches}', draws: '{count} {count|draw|draws}' },
       errors: {
         not_found: 'Item not found (the catalog may have changed in the last deploy).',
         comment_required: 'Write a comment to record the suggestion.',
@@ -480,6 +482,7 @@ export default defineMessages(
           strengths: 'Punto fuerte',
           moments: 'Momento',
           rivalries: 'Rivalidad',
+          identity: 'Frase de identidad',
         },
       },
       detail: {
@@ -552,7 +555,7 @@ export default defineMessages(
         confirmDraft: '¿Volver los ítems seleccionados a borrador?',
         done: 'Listo: {changed} cambiaron, {unchanged} ya estaban así, {failed} con error.',
       },
-      summary: { matches: '{count} partidos', draws: '{count} empates' },
+      summary: { matches: '{count} {count|partido|partidos}', draws: '{count} {count|empate|empates}' },
       errors: {
         not_found: 'Ítem no encontrado (el catálogo puede haber cambiado en el último deploy).',
         comment_required: 'Escribí un comentario para registrar la sugerencia.',

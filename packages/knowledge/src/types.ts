@@ -72,6 +72,8 @@ export interface TeamEntry {
   identity?: string[];
   /** Idioma dos textos livres do time quando difere do `text_locale` do arquivo (#2082). */
   text_locale?: TextLocale;
+  /** Achados do validador do agente nas frases da identidade (`identity[2]`), para o painel (#2068); não vão à API. */
+  findings?: EditorialFinding[];
   copy_hints?: Record<string, { cheer?: string[]; nicknames?: string[] }>;
   world_cup_titles?: number;
   sources: string[];

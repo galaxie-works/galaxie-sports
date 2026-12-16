@@ -58,6 +58,15 @@ import {
   type WidgetLocale,
   type WidgetTexts,
   type WidgetTheme,
+  applyRefresh,
+  displayScale,
+  normalizeWidgetDisplay,
+  type WidgetDisplay,
+  widgetAction,
+  type WidgetAction,
+  type WidgetActionDataMap,
+  type WidgetActionType,
+  type WidgetNavigation,
 } from './model.js';
 
 // ─── provider ────────────────────────────────────────────────────────────────────────────────────
@@ -100,6 +109,20 @@ export interface GalaxieWidgetProviderProps {
    * site não tiver o próprio fluxo de autorização.
    */
   guardianRequest?: boolean | undefined;
+  /**
+   * Exibição fora do site (#697, #699): preset de tela (`tv` para leitura a 3 m), escala, fundo transparente,
+   * atualização e cor principal. Os mesmos nomes da URL da página hospedada e dos atributos do embed.
+   */
+  display?: WidgetDisplay | undefined;
+  /**
+   * Ações (#700): o widget avisa quando a pessoa escolhe um jogo, um canal ou um vídeo, quando carrega e quando dá
+   * erro. O app decide o que fazer (ir ao canal no guia da operadora, abrir o player dele).
+   */
+  onAction?: ((action: WidgetAction) => void) | undefined;
+  /** `app`: o widget só avisa e não abre link nenhum; `widget` (padrão): abre o link como hoje e avisa também. */
+  navigation?: WidgetNavigation | undefined;
+  /** Id do widget salvo no Builder, que vai nas ações (o embed e a página hospedada preenchem). */
+  widgetId?: string | undefined;
   children?: ReactNode;
 }
 
@@ -135,6 +158,15 @@ export interface GalaxieWidgetContextValue {
   texts: WidgetTexts;
   fan: GalaxieFanSession;
   guardianRequest: boolean;
+  /** Parâmetros de exibição já conferidos (vazio = o padrão, como no site). */
+  display: WidgetDisplay;
+  navigation: WidgetNavigation;
+  /** Manda uma ação ao `onAction` do provider (sem `onAction`, não faz nada). */
+  emitAction: <T extends WidgetActionType>(
+    type: T,
+    data: WidgetActionDataMap[T],
+    kind?: WidgetKind | null,
+  ) => void;
 }
 
 const GalaxieWidgetContext = createContext<GalaxieWidgetContextValue | null>(null);
@@ -159,8 +191,28 @@ export function GalaxieWidgetProvider({
   getFanToken,
   onFanSignIn,
   guardianRequest = false,
+  display: rawDisplay,
+  onAction,
+  navigation = 'widget',
+  widgetId,
   children,
 }: GalaxieWidgetProviderProps) {
+  // o callback mais novo sem refazer o contexto a cada render do pai
+  const onActionRef = useRef(onAction);
+  onActionRef.current = onAction;
+  const emitAction = useCallback<GalaxieWidgetContextValue['emitAction']>(
+    (type, data, kind) => {
+      const handler = onActionRef.current;
+      if (!handler) return;
+      try {
+        handler(widgetAction(type, data, { id: widgetId, kind }));
+      } catch (err) {
+        // erro no código do app não quebra o widget
+        console.error('[galaxie-widgets] onAction lançou', err);
+      }
+    },
+    [widgetId],
+  );
   const fan = useFanSessionState({
     baseUrl: baseUrl.replace(/\/+$/, ''),
     publishableKey,
@@ -172,6 +224,13 @@ export function GalaxieWidgetProvider({
   // tema passado inline (objeto novo a cada render do pai) não re-renderiza a árvore toda: vale o conteúdo (#2199)
   const themeKey = JSON.stringify(theme);
   const stableTheme = useMemo(() => theme, [themeKey]);
+  const displayKey = JSON.stringify(rawDisplay ?? null);
+  const display = useMemo(() => normalizeWidgetDisplay(rawDisplay), [displayKey]);
+  // `primary-color` troca só a cor principal; o resto do tema salvo fica
+  const shownTheme = useMemo(
+    () => (display.primaryColor ? { ...stableTheme, primary: display.primaryColor } : stableTheme),
+    [stableTheme, display.primaryColor],
+  );
   const value = useMemo<GalaxieWidgetContextValue>(
     () => ({
       baseUrl: baseUrl.replace(/\/+$/, ''),
@@ -184,15 +243,43 @@ export function GalaxieWidgetProvider({
       texts: textsFor(locale),
       fan,
       guardianRequest,
+      display,
+      navigation,
+      emitAction,
     }),
-    [baseUrl, publishableKey, stableTheme, locale, market, timeZone, fetchImpl, fan, guardianRequest],
+    [
+      baseUrl,
+      publishableKey,
+      stableTheme,
+      locale,
+      market,
+      timeZone,
+      fetchImpl,
+      fan,
+      guardianRequest,
+      display,
+      navigation,
+      emitAction,
+    ],
+  );
+  const scale = displayScale(display);
+  const rootStyle = useMemo(
+    () =>
+      ({
+        ...themeToCssVars(shownTheme),
+        ...(scale !== 1 ? { '--gs-screen-zoom': String(scale) } : {}),
+      }) as CSSProperties,
+    [shownTheme, scale],
   );
   return (
     <GalaxieWidgetContext.Provider value={value}>
       <div
         className={className ? `gs-root ${className}` : 'gs-root'}
         data-gs-mode={stableTheme.mode}
-        style={themeToCssVars(stableTheme) as CSSProperties}
+        data-gs-screen={display.screen && display.screen !== 'web' ? display.screen : undefined}
+        data-gs-zoom={scale !== 1 ? '' : undefined}
+        data-gs-transparent={display.transparent ? '' : undefined}
+        style={rootStyle}
       >
         {/* uma cópia por documento (ou shadow root): o React 19 junta os <style> com o mesmo href (#2199) */}
         <style href="galaxie-widgets" precedence="default">
@@ -1452,7 +1539,8 @@ export function useGalaxieQuery<T>(
   params: QueryParams = {},
   refreshMs?: (data: T) => number | null,
 ): GalaxieQueryState<T> {
-  const { baseUrl, publishableKey, fetchImpl, locale, market, timeZone } = useGalaxieWidget();
+  const { baseUrl, publishableKey, fetchImpl, locale, market, timeZone, display } = useGalaxieWidget();
+  const refreshParam = display.refresh;
   const query = new URLSearchParams();
   const all: QueryParams = {
     locale: apiLocale(locale, market),
@@ -1526,7 +1614,8 @@ export function useGalaxieQuery<T>(
         failures = 0;
         hasData.current = true;
         setState({ data, error: null, loading: false });
-        schedule(pollDelayMs(refreshRef.current?.(data) ?? null, res.maxAgeMs));
+        // `refresh` da exibição: desligado para tudo; um número vira piso (#699)
+        schedule(applyRefresh(pollDelayMs(refreshRef.current?.(data) ?? null, res.maxAgeMs), refreshParam));
       } catch (err) {
         if (cancelled) return;
         const error =
@@ -1542,7 +1631,9 @@ export function useGalaxieQuery<T>(
           error.status === 401 || error.status === 403 || error.status === 404 || error.status === 410;
         if (permanent && !hasData.current) return;
         failures += 1;
-        schedule(queryRetryMs(failures, error.retryAfter));
+        // `refresh` em segundos também é piso da nova tentativa (#699); `off` não desliga a recuperação de erro
+        const retry = queryRetryMs(failures, error.retryAfter);
+        schedule(typeof refreshParam === 'number' ? Math.max(retry, refreshParam * 1000) : retry);
       }
     };
 
@@ -1560,7 +1651,7 @@ export function useGalaxieQuery<T>(
       clearTimeout(timer);
       doc?.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [url, baseUrl, publishableKey, fetchImpl, attempt]);
+  }, [url, baseUrl, publishableKey, fetchImpl, attempt, refreshParam]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { ...state, retry };
@@ -1636,6 +1727,57 @@ export function reportWidgetView(
   }
 }
 
+/** Tipo do widget em volta (dentro da `WidgetFrame`), para as ações saírem com ele. */
+const WidgetKindContext = createContext<{
+  kind: WidgetKind;
+  /** Quantos avisos de erro estão na tela da moldura: com erro, não há `loaded`. */
+  errors: { current: number };
+} | null>(null);
+
+/** Código fixo da ação `error` (#700), em inglês, pelo status e pela mensagem do erro. */
+export function errorActionCode(error: GalaxieWidgetError): string {
+  if (error.message === 'missing_key') return 'missing_key';
+  if (error.message === 'invalid_response') return 'invalid_response';
+  switch (error.status) {
+    case 0:
+      return 'network_error';
+    case 401:
+      return 'invalid_key';
+    case 403:
+      return 'forbidden';
+    case 404:
+    case 410:
+      return 'not_found';
+    case 429:
+      return 'rate_limited';
+    default:
+      return error.status >= 500 ? 'server_error' : 'error';
+  }
+}
+
+/**
+ * Ação do widget em volta (#700). `select(type, data, event?)`: avisa o app e, com `navigation="app"`, cancela o
+ * clique (o link não abre). Devolve `appNavigates` para o widget trocar link por botão quando o app decide.
+ */
+export function useWidgetAction() {
+  const ctx = useContext(GalaxieWidgetContext);
+  const kind = useContext(WidgetKindContext)?.kind ?? null;
+  const emit = ctx?.emitAction;
+  const appNavigates = ctx?.navigation === 'app';
+  const select = useCallback(
+    <T extends WidgetActionType>(
+      type: T,
+      data: WidgetActionDataMap[T],
+      event?: { preventDefault(): void } | null,
+    ) => {
+      if (appNavigates) event?.preventDefault();
+      emit?.(type, data, kind);
+    },
+    [emit, kind, appNavigates],
+  );
+  return { select, appNavigates };
+}
+
 /** Moldura do widget (o cartão com borda e fundo do tema). Conta a visualização quando o widget termina de carregar. */
 export function WidgetFrame({
   kind,
@@ -1648,15 +1790,29 @@ export function WidgetFrame({
 }) {
   const ctx = useContext(GalaxieWidgetContext);
   const counted = useRef(false);
+  const loadedSent = useRef(false);
+  const errors = useRef(0);
+  const frame = useMemo(() => ({ kind, errors }), [kind]);
   useEffect(() => {
-    if (busy || counted.current || !ctx) return;
-    counted.current = true;
-    reportWidgetView(ctx, kind);
-  }, [busy, ctx, kind]);
+    if (busy || !ctx) return;
+    if (!counted.current) {
+      counted.current = true;
+      reportWidgetView(ctx, kind);
+    }
+    // `loaded` só com o conteúdo na tela: o aviso de erro (efeito do filho, que roda antes) segura; um
+    // "tentar de novo" que dá certo manda o `loaded` depois
+    if (errors.current > 0) loadedSent.current = false;
+    else if (!loadedSent.current) {
+      loadedSent.current = true;
+      ctx.emitAction('loaded', {}, kind);
+    }
+  });
   return (
-    <section className="gs-card" data-gs-widget={kind} aria-busy={busy || undefined}>
-      {children}
-    </section>
+    <WidgetKindContext.Provider value={frame}>
+      <section className="gs-card" data-gs-widget={kind} aria-busy={busy || undefined}>
+        {children}
+      </section>
+    </WidgetKindContext.Provider>
   );
 }
 
@@ -1764,7 +1920,28 @@ export function LoadingState({ lines = 3 }: { lines?: number }) {
 }
 
 export function ErrorState({ error, onRetry }: { error: GalaxieWidgetError | null; onRetry: () => void }) {
-  const { texts } = useGalaxieWidget();
+  const { texts, emitAction } = useGalaxieWidget();
+  const frame = useContext(WidgetKindContext);
+  const kind = frame?.kind ?? null;
+  const status = error?.status ?? 0;
+  const code = error ? errorActionCode(error) : null;
+  // o aviso conta como erro na moldura enquanto está na tela
+  useEffect(() => {
+    if (!frame) return;
+    frame.errors.current += 1;
+    return () => {
+      frame.errors.current -= 1;
+    };
+  }, [frame]);
+  // uma ação por erro diferente (o StrictMode roda o efeito duas vezes em dev); aviso sem erro não manda nada
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!code) return;
+    const key = `${kind}|${status}|${code}`;
+    if (sent.current === key) return;
+    sent.current = key;
+    emitAction('error', { status, code }, kind);
+  }, [emitAction, kind, status, code]);
   const message =
     error?.message === 'missing_key'
       ? texts.missingKey

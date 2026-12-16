@@ -38,6 +38,29 @@ export async function teamsOfSeason(raw: RawSource, leagueId: number, season: nu
 }
 
 /**
+ * Times de várias competição × temporada numa passada só pelo raw de /teams (#2023): o laço de `teamsOfSeason`
+ * fazia uma consulta (e uma varredura do raw de /teams) por temporada. Chave `liga|temporada`.
+ */
+export async function teamsBySeason(
+  raw: RawSource,
+  pairs: Iterable<{ leagueId: number; season: number }>,
+): Promise<Map<string, TeamRef[]>> {
+  const found = new Map<string, Map<number, TeamRef>>();
+  for (const p of pairs) found.set(seasonKey(p.leagueId, p.season), new Map());
+  if (!found.size) return new Map();
+  for await (const e of raw.latest({ sport: 'football', endpoint: '/teams', has: ['league', 'season'] })) {
+    const teams = found.get(seasonKey(Number(e.params.league), Number(e.params.season)));
+    if (!teams) continue;
+    for (const t of apiTeams(e.response)) teams.set(t.id, t);
+  }
+  return new Map([...found].map(([k, v]) => [k, [...v.values()]]));
+}
+
+export function seasonKey(leagueId: number, season: number): string {
+  return `${leagueId}|${season}`;
+}
+
+/**
  * Para cada liga, os times da temporada mais recente presente no raw (elenco "atual").
  * Ligas sem nenhuma lista de times no raw ficam de fora (rode bootstrap:seasons antes).
  */

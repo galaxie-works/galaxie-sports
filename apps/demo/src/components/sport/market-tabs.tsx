@@ -14,15 +14,24 @@ export interface MarketTab {
   name: string;
 }
 
+/** Link de um mercado: troca só o `?country=` e mantém os outros parâmetros da página (#2158). */
+export function marketHref(eventId: string, code: string, query: Record<string, string> = {}): string {
+  const qs = new URLSearchParams({ ...query, country: code });
+  return `/events/${eventId}?${qs.toString()}`;
+}
+
 /** Países do Onde assistir: bandeira com o nome no tooltip; o país aberto fica destacado. */
 export function MarketTabs({
   eventId,
   markets,
   active,
+  query,
 }: {
   eventId: string;
   markets: MarketTab[];
   active: string;
+  /** Parâmetros atuais da página (texto), preservados na troca de mercado. */
+  query?: Record<string, string>;
 }) {
   return (
     <div className="flex flex-wrap gap-1">
@@ -33,7 +42,7 @@ export function MarketTabs({
             <TooltipTrigger
               render={
                 <Link
-                  href={`/events/${eventId}?country=${m.code}`}
+                  href={marketHref(eventId, m.code, query)}
                   scroll={false}
                   aria-label={m.name}
                   aria-current={selected ? 'page' : undefined}

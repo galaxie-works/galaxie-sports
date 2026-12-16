@@ -271,6 +271,23 @@
         "text_locale": {
           "$ref": "#/definitions/textLocale",
           "description": "Idioma dos textos livres deste time quando difere do text_locale do arquivo (ex.: clube novo do curador em inglês num arquivo pt-BR)"
+},
+        "findings": {
+          "type": "array",
+          "description": "Achados do validador do agente sobre frases da identidade (#2068: frase que a IA não conseguiu acertar entra marcada, nunca cortada), com o trecho, a regra e o motivo, para o painel de revisão. Não vai para a API.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "start", "end", "rule", "reason", "severity"],
+            "properties": {
+              "field": { "$ref": "#/definitions/nonEmptyString" },
+              "start": { "type": "integer", "minimum": 0 },
+              "end": { "type": "integer", "minimum": 0 },
+              "rule": { "$ref": "#/definitions/nonEmptyString" },
+              "reason": { "$ref": "#/definitions/nonEmptyString" },
+              "severity": { "enum": ["alert", "severe"] }
+            }
+          }
         },
         "copy_hints": {
           "type": "object",

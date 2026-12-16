@@ -1450,6 +1450,27 @@
       "when": 1797364207615,
       "tag": "0293_validar_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1797376736427,
+      "tag": "0295_quota_ledger_indices",
+      "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1797376837828,
+      "tag": "0296_asset_ref_indices",
+      "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1797380223776,
+      "tag": "0297_change_feed_entity_idx",
+      "breakpoints": true
     }
   ]
 }
