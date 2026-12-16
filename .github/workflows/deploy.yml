@@ -304,13 +304,19 @@ jobs:
 
       - name: Resumo
         if: always()
+        env:
+          FRESH: ${{ steps.fresh.outputs.go }}
         run: |
           {
             echo "## Deploy ${SHA:0:7}"
             echo
-            echo '```'
-            grep -E '^(PASS|FAIL|WARN|SKIP|plano:)|ok ·|aviso|na VPS:|release ' "$RUNNER_TEMP/deploy.log" 2>/dev/null | tail -n 40 || echo "(sem log)"
-            echo '```'
+            if [ "$FRESH" = false ]; then
+              echo "Pulado: a main andou enquanto este esperava na fila; o deploy da ponta cobre este commit (#2235)."
+            else
+              echo '```'
+              grep -E '^(PASS|FAIL|WARN|SKIP|plano:)|ok ·|aviso|na VPS:|release ' "$RUNNER_TEMP/deploy.log" 2>/dev/null | tail -n 40 || echo "(sem log)"
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f ~/.ssh/id_deploy
 
