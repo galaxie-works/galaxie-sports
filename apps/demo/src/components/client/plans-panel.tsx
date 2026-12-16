@@ -11,6 +11,7 @@ import { fill } from '@/lib/i18n/text';
 import { CONTACT_EMAIL } from '@/lib/site';
 
 import type { ClientAreaContext } from './client-area';
+import { FocusModule } from './focus-module';
 import { ModuleTrialButton } from './module-trial-button';
 import { CoveragePanel } from './coverage-panel';
 import { SubscriptionPanel } from './subscription-panel';
@@ -34,8 +35,17 @@ const STATE_VARIANT: Record<StoreState, BadgeVariant> = {
  * Loja de features do tenant: cada módulo do catálogo com o estado para este tenant (#1137). Desde a F3 (decisão 9),
  * o cartão disponível com teste ganha "Ativar teste de N dias" para quem contrata (`canContractModules`), e o cartão em
  * teste mostra o prazo e "Contratar antes do fim" (o checkout é da F4: o botão abre o contato com a Galaxie).
+ * `focusModule` (do `upgrade_url` da API) destaca o cartão do módulo que a requisição pediu e rola a tela até ele.
  */
-export async function PlansPanel({ ctx, t }: { ctx: ClientAreaContext; t: Dictionary }) {
+export async function PlansPanel({
+  ctx,
+  t,
+  focusModule,
+}: {
+  ctx: ClientAreaContext;
+  t: Dictionary;
+  focusModule?: string;
+}) {
   const { tenant } = ctx;
   const p = t.client.planStore;
   const o = t.client.overview;
@@ -57,6 +67,9 @@ export async function PlansPanel({ ctx, t }: { ctx: ClientAreaContext; t: Dictio
     { id: 'data', title: p.data, items: store.items.filter((i) => i.kind === 'data') },
     { id: 'engage', title: p.engage, items: store.items.filter((i) => i.kind === 'engage') },
   ];
+  // módulo fora do catálogo (link antigo ou digitado): sem destaque nem aviso; conta sem acesso (`blocked`): só o
+  // destaque, o aviso de conta bloqueada acima já explica
+  const focused = focusModule ? store.items.find((i) => i.module === focusModule) : undefined;
   const contractHref = (item: StoreItem) =>
     `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(fill(p.contractSubject, { module: moduleName(item), tenant: tenant.name }))}`;
 
@@ -77,8 +90,22 @@ export async function PlansPanel({ ctx, t }: { ctx: ClientAreaContext; t: Dictio
               {p.blockedNotice}
             </p>
           ) : null}
+          {focused && focused.state !== 'blocked' ? (
+            <p role="status" className="text-sm">
+              {fill(
+                focused.state === 'included' || focused.state === 'trial' ? p.focusIncluded : p.focusNotice,
+                {
+                  module: moduleName(focused),
+                },
+              )}{' '}
+              <a href={`#modulo-${focused.module}`} className="text-primary underline underline-offset-4">
+                {p.focusLink}
+              </a>
+            </p>
+          ) : null}
         </FramePanel>
       </Frame>
+      {focused ? <FocusModule id={`modulo-${focused.module}`} /> : null}
       <SubscriptionPanel ctx={ctx} t={t} />
       <CoveragePanel ctx={ctx} t={t} />
       {groups.map((g) => (
@@ -91,7 +118,16 @@ export async function PlansPanel({ ctx, t }: { ctx: ClientAreaContext; t: Dictio
             </FrameHeader>
             <ul aria-labelledby={`planos-${g.id}`} className="divide-border flex flex-col divide-y">
               {g.items.map((item) => (
-                <li key={item.module} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <li
+                  key={item.module}
+                  id={`modulo-${item.module}`}
+                  aria-current={item === focused ? 'true' : undefined}
+                  className={
+                    item === focused
+                      ? 'bg-primary/5 ring-primary -mx-2 flex scroll-mt-24 flex-wrap items-center justify-between gap-2 rounded-md px-2 py-2.5 ring-1'
+                      : 'flex scroll-mt-24 flex-wrap items-center justify-between gap-2 py-2.5'
+                  }
+                >
                   <div className="flex flex-col gap-0.5">
                     <span className="text-sm font-medium">{moduleName(item)}</span>
                     {item.state === 'needs_plan' && item.plans?.length ? (

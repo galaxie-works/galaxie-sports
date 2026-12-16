@@ -78,4 +78,28 @@ describe('MediaFetcher', () => {
     const res = await new MediaFetcher({ fetch, clock: new FakeClock() }).get(URL_A);
     expect(res).toMatchObject({ status: 'ok', attempts: 2 });
   });
+
+  it('corpo acima do teto é definitivo: uma tentativa só, antes ou no meio do corpo', async () => {
+    const tooLarge = () => Object.assign(new RangeError('corpo acima do teto'), { code: 'EBODYTOOLARGE' });
+    let calls = 0;
+    const declared = (async () => {
+      calls += 1;
+      throw tooLarge();
+    }) as typeof globalThis.fetch;
+    expect(await new MediaFetcher({ fetch: declared, clock: new FakeClock() }).get(URL_A)).toMatchObject({
+      status: 'error',
+      attempts: 1,
+    });
+    const midBody = (async () => {
+      calls += 1;
+      return new Response(new ReadableStream<Uint8Array>({ pull: (c) => c.error(tooLarge()) }), {
+        status: 200,
+      });
+    }) as typeof globalThis.fetch;
+    expect(await new MediaFetcher({ fetch: midBody, clock: new FakeClock() }).get(URL_A)).toMatchObject({
+      status: 'error',
+      attempts: 1,
+    });
+    expect(calls).toBe(2);
+  });
 });

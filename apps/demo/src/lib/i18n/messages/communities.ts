@@ -23,8 +23,9 @@ export default defineMessages(
         person: 'Jogador',
       },
       sportPlaceholder: 'Escolha o esporte',
-      synced: '{created} criadas, {reactivated} reativadas, {archived} arquivadas.',
-      overLimit: '{count} ficaram de fora pelo teto do plano.',
+      synced:
+        '{created} {created|criada|criadas}, {reactivated} {reactivated|reativada|reativadas}, {archived} {archived|arquivada|arquivadas}.',
+      overLimit: '{count} {count|ficou|ficaram} de fora pelo teto do plano.',
     },
     list: {
       title: 'Comunidades',
@@ -42,7 +43,7 @@ export default defineMessages(
       invite: 'Convite',
       suspend: 'Suspender',
       reactivate: 'Reativar',
-      pending: '{count} pedidos',
+      pending: '{count} {count|pedido|pedidos}',
       anchors: {
         sport: 'Esporte',
         competition: 'Campeonato',
@@ -120,7 +121,7 @@ export default defineMessages(
       pinned: 'Fixado',
       authors: { member: 'Membro', staff: 'Equipe', system: 'Automático' },
       visibility: { public: 'No ar', shadow: 'Retido', hidden: 'Fora do ar' },
-      counts: '{likes} curtidas · {comments} comentários',
+      counts: '{likes} {likes|curtida|curtidas} · {comments} {comments|comentário|comentários}',
       photoStatus: {
         pending: 'Foto esperando a moderação',
         held: 'Foto na fila da moderação',
@@ -151,7 +152,7 @@ export default defineMessages(
       ban: 'Banir (todas as Comunidades e salas)',
       hours: '{count} h',
       day: '1 dia',
-      days: '{count} dias',
+      days: '{count} {count|dia|dias}',
       confirmBan: 'Banir {name}? O banimento não tem prazo; só a apelação desfaz.',
       shadowNotAllowed: 'A ficha do país deste torcedor exige avisar a punição: use o silêncio comum.',
       expel: 'Expulsar',
@@ -192,6 +193,13 @@ export default defineMessages(
       stale: 'Outra pessoa mudou esta Comunidade. Recarregue a página.',
       duplicate: 'Já existe.',
       generic: 'Não deu certo. Tente de novo.',
+    },
+    /** Entrada no App da Comunidade pelo painel (`/community-handoff`), quando não dá para seguir. */
+    handoff: {
+      not_configured: 'O App da Comunidade ainda não está configurado nesta demo.',
+      under_min_age:
+        'Perfis com menos de 13 anos não podem usar o App da Comunidade. Troque a faixa de idade no seu perfil de torcedor.',
+      unavailable: 'O App da Comunidade está indisponível agora. Tente de novo em instantes.',
     },
   },
   {
@@ -235,7 +243,7 @@ export default defineMessages(
         invite: 'Invite',
         suspend: 'Suspend',
         reactivate: 'Reactivate',
-        pending: '{count} requests',
+        pending: '{count} {count|request|requests}',
         anchors: {
           sport: 'Sport',
           competition: 'Competition',
@@ -313,7 +321,7 @@ export default defineMessages(
         pinned: 'Pinned',
         authors: { member: 'Member', staff: 'Team', system: 'Automatic' },
         visibility: { public: 'Live', shadow: 'Held', hidden: 'Taken down' },
-        counts: '{likes} likes · {comments} comments',
+        counts: '{likes} {likes|like|likes} · {comments} {comments|comment|comments}',
         photoStatus: {
           pending: 'Photo waiting for moderation',
           held: 'Photo in the moderation queue',
@@ -344,7 +352,7 @@ export default defineMessages(
         ban: 'Ban (all Communities and rooms)',
         hours: '{count} h',
         day: '1 day',
-        days: '{count} days',
+        days: '{count} {count|day|days}',
         confirmBan: 'Ban {name}? A ban has no end date; only an appeal undoes it.',
         shadowNotAllowed: "This fan's country requires telling them about penalties: use a regular mute.",
         expel: 'Expel',
@@ -386,6 +394,13 @@ export default defineMessages(
         duplicate: 'Already exists.',
         generic: 'That did not work. Try again.',
       },
+      /** Entering the Community app from the panel (`/community-handoff`) when it cannot go on. */
+      handoff: {
+        not_configured: 'The Community app is not set up for this demo yet.',
+        under_min_age:
+          'Profiles under 13 cannot use the Community app. Change the age range in your fan profile.',
+        unavailable: 'The Community app is unavailable right now. Try again in a moment.',
+      },
     },
     es: {
       meta: { title: 'Comunidades · Cliente' },
@@ -408,8 +423,9 @@ export default defineMessages(
           person: 'Jugador',
         },
         sportPlaceholder: 'Elige el deporte',
-        synced: '{created} creadas, {reactivated} reactivadas, {archived} archivadas.',
-        overLimit: '{count} quedaron afuera por el tope del plan.',
+        synced:
+          '{created} {created|creada|creadas}, {reactivated} {reactivated|reactivada|reactivadas}, {archived} {archived|archivada|archivadas}.',
+        overLimit: '{count} {count|quedó|quedaron} afuera por el tope del plan.',
       },
       list: {
         title: 'Comunidades',
@@ -427,7 +443,7 @@ export default defineMessages(
         invite: 'Invitación',
         suspend: 'Suspender',
         reactivate: 'Reactivar',
-        pending: '{count} solicitudes',
+        pending: '{count} {count|solicitud|solicitudes}',
         anchors: {
           sport: 'Deporte',
           competition: 'Torneo',
@@ -505,7 +521,7 @@ export default defineMessages(
         pinned: 'Fijado',
         authors: { member: 'Miembro', staff: 'Equipo', system: 'Automático' },
         visibility: { public: 'Visible', shadow: 'Retenido', hidden: 'Retirado' },
-        counts: '{likes} me gusta · {comments} comentarios',
+        counts: '{likes} me gusta · {comments} {comments|comentario|comentarios}',
         photoStatus: {
           pending: 'Foto esperando la moderación',
           held: 'Foto en la cola de moderación',
@@ -536,7 +552,7 @@ export default defineMessages(
         ban: 'Banear (todas las Comunidades y salas)',
         hours: '{count} h',
         day: '1 día',
-        days: '{count} días',
+        days: '{count} {count|día|días}',
         confirmBan: '¿Banear a {name}? El baneo no tiene plazo; solo la apelación lo deshace.',
         shadowNotAllowed:
           'La ficha del país de este aficionado exige avisar la sanción: usa el silencio común.',
@@ -579,6 +595,13 @@ export default defineMessages(
         stale: 'Otra persona cambió esta Comunidad. Recarga la página.',
         duplicate: 'Ya existe.',
         generic: 'No funcionó. Prueba de nuevo.',
+      },
+      /** Entrada no App da Comunidade pelo painel (`/community-handoff`), quando não dá para seguir. */
+      handoff: {
+        not_configured: 'La app de la Comunidad todavía no está configurada en esta demo.',
+        under_min_age:
+          'Los perfiles de menos de 13 años no pueden usar la app de la Comunidad. Cambia la franja de edad en tu perfil de hincha.',
+        unavailable: 'La app de la Comunidad no está disponible ahora. Prueba de nuevo en un momento.',
       },
     },
   },

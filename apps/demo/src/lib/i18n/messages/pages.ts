@@ -18,6 +18,7 @@ export default defineMessages(
       races: 'Corridas',
       matchCount: { one: '{count} jogo', other: '{count} jogos' },
       noMatches: 'Sem jogos nesta temporada',
+      eventsCapped: 'Esta temporada tem mais jogos do que a página mostra: aparecem os {count} primeiros.',
       hub: {
         nextGp: 'Próximo GP',
         lastGp: 'Último GP',
@@ -269,6 +270,7 @@ export default defineMessages(
         races: 'Races',
         matchCount: { one: '{count} match', other: '{count} matches' },
         noMatches: 'No matches this season',
+        eventsCapped: 'This season has more matches than the page shows: the first {count} appear.',
         hub: {
           nextGp: 'Next Grand Prix',
           lastGp: 'Last Grand Prix',
@@ -519,6 +521,8 @@ export default defineMessages(
         races: 'Carreras',
         matchCount: { one: '{count} partido', other: '{count} partidos' },
         noMatches: 'No hay partidos en esta temporada',
+        eventsCapped:
+          'Esta temporada tiene más partidos de los que muestra la página: aparecen los primeros {count}.',
         hub: {
           nextGp: 'Próximo GP',
           lastGp: 'Último GP',

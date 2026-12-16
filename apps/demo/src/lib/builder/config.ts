@@ -620,11 +620,25 @@ export const REGISTRY_COMPONENTS: Record<WidgetKind, string> = {
 };
 
 /**
+ * Nome público do widget no registry (`/r/<id>.json`) e do arquivo instalado: o tipo e o fim do id, nunca o nome
+ * que o cliente deu no Builder, que pode trazer a marca dele numa rota pública (neutralidade, #2155). O fim do id
+ * (UUID v7: o começo é o relógio) separa dois widgets do mesmo tipo no mesmo app.
+ */
+export function registryFileName(widget: { kind: WidgetKind; id?: string | null }): string {
+  const base = `galaxie-${widget.kind.replace(/_/g, '-')}`;
+  const tail = widget.id
+    ?.replace(/[^0-9a-f]/gi, '')
+    .slice(-8)
+    .toLowerCase();
+  return tail ? `${base}-${tail}` : base;
+}
+
+/**
  * Como usar o componente instalado. O registry grava o tema, o idioma, o mercado e a entidade padrão no
  * próprio arquivo (`components/galaxie/<nome>.tsx`), então a tag vai sem props.
  */
-export function usageSnippet(widget: { kind: WidgetKind; name: string }): string {
-  const file = toRegistryName(widget.name) || `galaxie-${widget.kind.replace(/_/g, '-')}`;
+export function usageSnippet(widget: { kind: WidgetKind; id?: string | null }): string {
+  const file = registryFileName(widget);
   const component = REGISTRY_COMPONENTS[widget.kind];
   return [`import { ${component} } from '@/components/galaxie/${file}';`, ``, `<${component} />`].join('\n');
 }

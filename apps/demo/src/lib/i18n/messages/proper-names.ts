@@ -32,5 +32,9 @@ export const PROPER_NAMES = {
   saoPaulo: 'São Paulo',
   buenosAires: 'Buenos Aires',
   bogota: 'Bogotá',
-  mexicoCity: 'Ciudad de México',
+} as const;
+
+/** Cidades da agenda cujo nome muda com o idioma (#2173). */
+export const LOCALIZED_CITY_NAMES = {
+  mexicoCity: { 'pt-BR': 'Cidade do México', en: 'Mexico City', es: 'Ciudad de México' },
 } as const;

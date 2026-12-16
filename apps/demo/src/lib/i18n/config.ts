@@ -8,6 +8,7 @@
 import type { SupportedLocale } from '@galaxie/contracts';
 import { referenceTimeZone } from '@galaxie/geo/country';
 import { SPANISH_VOICE_COUNTRIES } from '@galaxie/geo/language';
+import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
 
 export const LOCALES = ['pt-BR', 'en', 'es'] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -107,6 +108,15 @@ export function apiLocale(locale: ContentLocale): SupportedLocale {
  * hispânicos já trazem a tradução feita a partir do contexto local). Em inglês, tudo sai em `en` (a voz
  * do país só vale para o espanhol): a API devolve nomes e fases em inglês e os gritos no idioma do clube.
  */
+/**
+ * A voz do conteúdo depende do país (do mandante, do time)? Só no espanhol: em pt-BR e en o `contentLocale` ignora o
+ * país, e a página não precisa buscar o país do time antes das outras chamadas (#2145).
+ */
+export const contentLocaleNeedsCountry = (locale: Locale): boolean => {
+  const base = apiLocale(locale);
+  return base !== 'pt-BR' && base !== 'en';
+};
+
 export function contentLocale(locale: Locale, country: string | null | undefined): SupportedLocale {
   const base = apiLocale(locale);
   if (base === 'pt-BR' || base === 'en') return base;
@@ -145,6 +155,15 @@ export function isTimeZone(value: unknown): value is string {
 
 /** País padrão do "Onde assistir" e da agenda ao vivo: Argentina em espanhol, Brasil nos demais. */
 export const defaultMarket = (locale: Locale) => (locale === 'es' ? 'AR' : 'BR');
+
+/**
+ * Mercado do onde assistir pedido na URL (`?country=`): só um dos mercados atendidos; o resto cai no do idioma.
+ * Valor livre viraria chave de cache e chamada à API com país que o produto não tem (#2147).
+ */
+export function watchMarket(raw: unknown, locale: Locale): string {
+  const code = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  return (WTW_MARKET_CODES as readonly string[]).includes(code) ? code : defaultMarket(locale);
+}
 
 /** País destacado na relevância por país: o do mercado do idioma (pt-BR → Brasil, es → Argentina); inglês, nenhum. */
 export const relevanceMarket = (locale: Locale): string | null =>

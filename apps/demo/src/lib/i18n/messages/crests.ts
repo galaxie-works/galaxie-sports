@@ -23,7 +23,7 @@ export default defineMessages(
       none: 'Sem escudo',
     },
     hint: 'SVG, PNG ou WebP, até {mb} MB. PNG e WebP com pelo menos {min} px no lado maior. Do arquivo saem o PNG e o WebP de 512 px e os tamanhos 64, 128 e 256.',
-    results: '{count} resultados',
+    results: '{count} {count|resultado|resultados}',
     recent: 'Enviados recentemente',
     empty: {
       title: 'Nada encontrado',
@@ -77,7 +77,7 @@ export default defineMessages(
         none: 'No crest',
       },
       hint: 'SVG, PNG or WebP, up to {mb} MB. PNG and WebP at least {min} px on the longer side. The 512 px PNG and WebP and the 64, 128 and 256 sizes are made from the file.',
-      results: '{count} results',
+      results: '{count} {count|result|results}',
       recent: 'Recently uploaded',
       empty: {
         title: 'Nothing found',
@@ -131,7 +131,7 @@ export default defineMessages(
         none: 'Sin escudo',
       },
       hint: 'SVG, PNG o WebP, hasta {mb} MB. PNG y WebP con al menos {min} px en el lado mayor. Del archivo salen el PNG y el WebP de 512 px y los tamaños 64, 128 y 256.',
-      results: '{count} resultados',
+      results: '{count} {count|resultado|resultados}',
       recent: 'Subidos recientemente',
       empty: {
         title: 'Sin resultados',

@@ -1,4 +1,4 @@
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { SETTINGS_VIEWS } from './panel-tabs';
 import { settingsHref } from './settings-items';
@@ -11,5 +11,5 @@ export const SYSTEM_PATHS: readonly string[] = [
 
 /** Depois de gravar uma flag, um job ou uma tarefa: todas as páginas mostram o valor novo. */
 export function revalidateSystem(): void {
-  for (const path of SYSTEM_PATHS) revalidatePath(path);
+  for (const path of SYSTEM_PATHS) revalidateRoute(path);
 }

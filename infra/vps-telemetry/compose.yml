@@ -722,6 +722,9 @@ services:
       SCHEDULER_PROFILE: agents
       SCHEDULER_MAX_JOBS: ${AGENTS_MAX_JOBS:-3}
       SCHEDULER_JOB_HEAP_MB: ${AGENTS_JOB_HEAP_MB:-128}
+      # curador semântico (#59): fine-grained só desta repo, Contents e Pull requests em read and write; vazio = o job
+      # semanal curator-run não pesquisa nem abre PR
+      CURATOR_GITHUB_TOKEN: ${CURATOR_GITHUB_TOKEN:-}
       AI_PROVIDER: ${AI_PROVIDER:-openai}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -779,6 +782,8 @@ services:
       SCHEDULE_LINEUPS_REVISIT: ${SCHEDULE_LINEUPS_REVISIT:-}
       # página oficial do plano lida do nosso lado (sem LLM; cache de 25 dias por URL)
       SCHEDULE_LINEUPS_PAGES: ${SCHEDULE_LINEUPS_PAGES:-}
+      # curador semântico (#59), segunda 06:00 UTC; sem CURATOR_GITHUB_TOKEN sai sem pesquisar
+      SCHEDULE_CURATOR_RUN: ${SCHEDULE_CURATOR_RUN:-}
       # navegador headless para página que só mostra a grade com JavaScript (vazio = só HTML estático);
       # ex.: ws://lineup-render:3000/ com o serviço do perfil "render" no ar
       LINEUP_RENDER_WS: ${LINEUP_RENDER_WS:-}

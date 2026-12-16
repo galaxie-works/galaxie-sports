@@ -10,6 +10,8 @@ import {
   relevanceMarket,
   resolveLocale,
   toLocale,
+  contentLocaleNeedsCountry,
+  watchMarket,
 } from './config';
 import { createFormatters } from './format';
 import { fill, localized, ordinal, plural, rich } from './text';
@@ -139,5 +141,23 @@ describe('datas e números', () => {
   it('separa milhares no idioma', () => {
     expect(createFormatters('pt-BR', 'UTC').number(45000)).toBe('45.000');
     expect(createFormatters('en', 'UTC').number(45000)).toBe('45,000');
+  });
+});
+
+describe('página do evento (#2145, #2147)', () => {
+  it('só o espanhol busca o país do time para a voz do conteúdo', () => {
+    expect(contentLocaleNeedsCountry('pt-BR')).toBe(false);
+    expect(contentLocaleNeedsCountry('en')).toBe(false);
+    expect(contentLocaleNeedsCountry('es')).toBe(true);
+  });
+
+  it('?country= só aceita os mercados atendidos; o resto cai no do idioma', () => {
+    expect(watchMarket('mx', 'pt-BR')).toBe('MX');
+    expect(watchMarket(' ar ', 'pt-BR')).toBe('AR');
+    expect(watchMarket('ZZ', 'pt-BR')).toBe('BR');
+    expect(watchMarket('ZZ', 'es')).toBe('AR');
+    expect(watchMarket('x'.repeat(500), 'en')).toBe('BR');
+    expect(watchMarket(['MX'], 'pt-BR')).toBe('BR');
+    expect(watchMarket(undefined, 'es')).toBe('AR');
   });
 });

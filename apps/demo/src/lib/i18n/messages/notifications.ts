@@ -7,7 +7,7 @@ import { defineMessages } from '../define';
 export default defineMessages(
   {
     button: 'Notificações',
-    buttonUnread: 'Notificações ({count} novas)',
+    buttonUnread: 'Notificações ({count} {count|nova|novas})',
     title: 'Caixa de entrada',
     description: 'O andamento das sugestões que você enviou e as respostas da equipe.',
     empty: 'Nada por aqui ainda.',
@@ -92,7 +92,7 @@ export default defineMessages(
     },
     es: {
       button: 'Notificaciones',
-      buttonUnread: 'Notificaciones ({count} nuevas)',
+      buttonUnread: 'Notificaciones ({count} {count|nueva|nuevas})',
       title: 'Bandeja de entrada',
       description: 'El avance de las sugerencias que enviaste y las respuestas del equipo.',
       empty: 'Todavía no hay nada.',

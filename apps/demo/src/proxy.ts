@@ -78,6 +78,10 @@ function render(request: NextRequest, pathname = request.nextUrl.pathname) {
   const locale = asked ?? localeOf(request);
   const url = new URL(`/${locale}${pathname === '/' ? '' : pathname}${search}`, request.url);
   const response = NextResponse.rewrite(url);
+  // a mesma URL sai em três idiomas, escolhidos pelo cookie ou pelo Accept-Language: um cache no caminho guarda uma
+  // cópia por combinação, nunca a página em espanhol para quem pediu português (#2153). O Next soma o Vary dele
+  // (RSC e cabeçalhos do roteador) a este.
+  response.headers.set('vary', 'Cookie, Accept-Language');
   if (!asked && !isLocale(cookie)) {
     response.cookies.set(LOCALE_COOKIE, locale, { path: '/', maxAge: COOKIE_MAX_AGE, sameSite: 'lax' });
   }

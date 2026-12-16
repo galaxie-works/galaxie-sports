@@ -661,7 +661,7 @@ export function WidgetEditor({
     ...(optionsOf(draft) ? { options: optionsOf(draft) } : {}),
     ...(shopOf(draft) ? { shop: shopOf(draft) } : {}),
   };
-  const usage = usageSnippet({ kind: draft.kind, name: draft.name.trim() || kindTexts(draft.kind).name });
+  const usage = usageSnippet({ kind: draft.kind, id: saved?.id });
   // lista de jogos, faixa de placares, hipismo e Jogos funcionam sem recorte (dados reais); os outros, sem
   // entidade, mostram os dados de exemplo; a grade nos canais mostra sempre o exemplo (a lista de canais do
   // tenant não passa pelo proxy da demo)

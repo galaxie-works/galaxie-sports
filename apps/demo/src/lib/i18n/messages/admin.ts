@@ -550,7 +550,7 @@ export default defineMessages(
           'La persona recibe un e-mail con la invitación y entra con un código de acceso que le llega al e-mail, sin contraseña.',
         notSent:
           'Creamos la cuenta, pero no se envió el e-mail (SMTP sin configurar o con error). Copia el link de la demo y envíalo por otro canal: la persona entra con el código que le llega al e-mail.',
-        linkCopied: 'Link copiado',
+        linkCopied: 'Enlace copiado',
         done: 'Listo',
         access: 'Vigencia del acceso',
         accessHintAdmin: 'Los admins no tienen vencimiento.',
@@ -654,7 +654,7 @@ export default defineMessages(
       },
       errors: {
         nameRequired: 'Ingresa el nombre.',
-        invalidEmail: 'E-mail inválido.',
+        invalidEmail: 'Correo electrónico inválido.',
         userExists: 'Ya existe un usuario con este e-mail.',
         selfDemote: 'No puedes quitarte tu propio rol de admin.',
         notFound: 'Usuario no encontrado.',

@@ -108,6 +108,16 @@ describe('proxy por papel (APP_ROLE)', () => {
       expect((await get(path)).status, path).toBe(200);
   });
 
+  it('página com idioma escolhido pelo cookie ou Accept-Language manda Vary (#2153)', async () => {
+    for (const path of ['/', '/teams/1', '/settings']) {
+      const res = await get(path);
+      expect(res.headers.get('x-middleware-rewrite'), path).toMatch(/\/pt-BR/);
+      expect(res.headers.get('vary'), path).toBe('Cookie, Accept-Language');
+    }
+    // a API não passa pela escolha de idioma
+    expect((await get('/api/settings/operations')).headers.get('vary')).toBeNull();
+  });
+
   it('404 em espanhol para quem navega em espanhol', async () => {
     vi.stubEnv('APP_ROLE', 'console');
     const res = await proxy(
