@@ -92,6 +92,24 @@ export function searchUsesFor(left: number): number {
   return left <= 0 ? 0 : Math.max(1, Math.floor(left / 2));
 }
 
+/**
+ * O system em blocos (#2081): o prompt fixo do agente vai com `cache_control` (ferramentas + system entram no cache,
+ * e a tentativa seguinte e as outras chamadas do mesmo agente leem o prefixo pela tarifa de cache). As notas que mudam
+ * por chamada (entrega, ferramenta de saída) vêm depois do ponto de cache. Prompt curto, abaixo do mínimo do modelo,
+ * só não é guardado: o pedido é o mesmo.
+ */
+export function systemBlocks(
+  fixed: string,
+  notes: string[],
+): { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }[] {
+  const tail = notes.filter(Boolean).join('\n\n');
+  if (!fixed) return tail ? [{ type: 'text', text: tail }] : [];
+  return [
+    { type: 'text', text: fixed, cache_control: { type: 'ephemeral' } },
+    ...(tail ? [{ type: 'text' as const, text: tail }] : []),
+  ];
+}
+
 export class AnthropicLlmClient implements LlmClient {
   private readonly sdk: AnthropicMessagesApi;
 
@@ -205,9 +223,7 @@ export class AnthropicLlmClient implements LlmClient {
         res = (await this.sdk.messages.create({
           model,
           max_tokens: req.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
-          system: [system, delivery ? deliveryNote(notes) : '', submitNote(submit)]
-            .filter(Boolean)
-            .join('\n\n'),
+          system: systemBlocks(system, [delivery ? deliveryNote(notes) : '', submitNote(submit)]),
           messages,
           tools: this.buildTools(req, searchUses),
           tool_choice: { type: 'auto' },
