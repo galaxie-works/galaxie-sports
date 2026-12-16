@@ -288,7 +288,8 @@ export async function runCosmosTask<T>(
       model: fn.model,
       system: req.system,
       messages: [{ role: 'user', content: req.message }],
-      maxOutputTokens: req.maxOutputTokens,
+      // o pedido de cada rodada (tarefas com `execute`) também fica no teto da política
+      maxOutputTokens: Math.min(req.maxOutputTokens, limits.maxOutputTokens),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       json: true,
       timeoutMs,
