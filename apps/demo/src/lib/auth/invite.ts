@@ -28,10 +28,11 @@ export async function sendInvite(userId: string): Promise<InviteResult> {
     locale: string | null;
     country: string | null;
   }>(
-    // país da organização da marca da pessoa (cliente): a validade sai no fuso dele (#2151)
+    // país da organização da marca da pessoa (cliente): a validade sai no fuso dele (#2151). O tenant_id do
+    // Better Auth é texto e o id do tenant é uuid: compara como texto
     `select u.email, u.name, u.access_expires_at, u.locale, o.country
        from "user" u
-       left join api.tenant t on t.id = u.tenant_id
+       left join api.tenant t on t.id::text = u.tenant_id::text
        left join billing.organization o on o.id = t.organization_id
       where u.id = $1`,
     [userId],
