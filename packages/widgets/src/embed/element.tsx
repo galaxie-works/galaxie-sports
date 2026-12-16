@@ -67,6 +67,8 @@ export const SCREEN_ATTRIBUTES = [
   'locale',
   'market',
   'event-id',
+  'competition-id',
+  'team-id',
   'fan-token',
   'guardian-request',
 ] as const;
@@ -74,6 +76,8 @@ export const SCREEN_ATTRIBUTES = [
 export const SCREEN_READY_EVENT = 'galaxie:screen-ready';
 export const SCREEN_TAB_EVENT = 'galaxie:screen-tab';
 export const SCREEN_ERROR_EVENT = 'galaxie:screen-error';
+/** Jogo aberto (ou fechado) dentro da Screen de campeonato ou de time (#2545). */
+export const SCREEN_NAVIGATE_EVENT = 'galaxie:screen-navigate';
 
 /** O que `/s/<id>.json` devolve: a versão publicada da Screen, sem segredo. */
 export interface ScreenEmbedConfig {
@@ -624,19 +628,47 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
       const locale = ownLocale?.trim() ? normalizeLocale(ownLocale.trim()) : config.screen.locale;
       const market = (/^[A-Za-z]{2}$/.test(ownMarket) ? ownMarket : config.screen.market).toUpperCase();
       const eventId = this.getAttribute('event-id')?.trim() || null;
+      const competitionId = this.getAttribute('competition-id')?.trim() || null;
+      const teamId = this.getAttribute('team-id')?.trim() || null;
+      // Screen de jogo que abre ao tocar num jogo: carregada junto (mesma origem, mesmo cache)
+      const target = config.screen.eventScreenId ? await loadScreen(config.screen.eventScreenId) : null;
+      if (ticket !== this.renderId || !this.root) return;
+      const eventScreen =
+        target && target.screen.context === 'event'
+          ? { screen: target.screen, refKinds: target.refKinds }
+          : null;
+      // detalhe dos eventos: o event-id de sempre e, quando houver, o campeonato ou o time do snippet
+      const subject = {
+        eventId,
+        ...(competitionId ? { competitionId } : {}),
+        ...(teamId ? { teamId } : {}),
+      };
       this.root.render(
         this.provide(
           { apiBaseUrl: config.apiBaseUrl, theme: config.theme, locale, market },
           <ScreenView
-            key={eventId ?? ''}
+            key={`${eventId ?? ''}|${competitionId ?? ''}|${teamId ?? ''}`}
             screen={config.screen}
             eventId={eventId}
+            competitionId={competitionId}
+            teamId={teamId}
             refKinds={config.refKinds}
-            onTabChange={(tab) => this.emit(SCREEN_TAB_EVENT, { screen: config.id, eventId, tab })}
+            eventScreen={eventScreen}
+            onTabChange={(tab) => this.emit(SCREEN_TAB_EVENT, { screen: config.id, ...subject, tab })}
             onStatus={(status) =>
               status === 'ok'
-                ? this.emit(SCREEN_READY_EVENT, { screen: config.id, version: config.version, eventId })
-                : this.emit(SCREEN_ERROR_EVENT, { screen: config.id, eventId, reason: 'event_not_found' })
+                ? this.emit(SCREEN_READY_EVENT, { screen: config.id, version: config.version, ...subject })
+                : this.emit(SCREEN_ERROR_EVENT, {
+                    screen: config.id,
+                    ...subject,
+                    reason:
+                      config.screen.context === 'event'
+                        ? 'event_not_found'
+                        : `${config.screen.context}_not_found`,
+                  })
+            }
+            onNavigate={(event) =>
+              this.emit(SCREEN_NAVIGATE_EVENT, { screen: config.id, ...subject, openEventId: event })
             }
           />,
         ),

@@ -1961,6 +1961,7 @@ export const WIDGET_CSS = `
 .gs-row[data-linked]{display:block;padding:0}
 .gs-row-link{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:var(--gs-gap);padding:calc(var(--gs-gap)*.7) 0;color:inherit;text-decoration:none;border-radius:calc(var(--gs-radius)/2);transition:background-color .15s}
 .gs-row-link:hover,.gs-row-link:focus-visible{background:color-mix(in srgb,var(--gs-foreground) 5%,transparent)}
+.gs-row-button{width:100%;font:inherit;text-align:start;background:none;border:0;cursor:pointer}
 .gs-line-pen{font-size:.75em;font-weight:600;color:var(--gs-muted-foreground);margin-left:3px}
 .gs-line-score{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
 .gs-scroll{overflow-x:auto;margin:0 calc(var(--gs-pad)*-1);padding:0 var(--gs-pad)}
@@ -2507,6 +2508,8 @@ export interface WidgetTexts {
     empty: string;
     emptyRound: string;
   };
+  /** Screen que navega (#2545): voltar do detalhe do jogo para a lista. */
+  screen: { back: string };
   /** Cartão do time: escudo, forma recente, próximo jogo e campeonatos. */
   teamCard: {
     title: string;
@@ -3544,6 +3547,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       away: 'Fora',
       result: { W: 'V', D: 'E', L: 'D' },
     },
+    screen: { back: 'Voltar' },
     fixtures: {
       title: 'Jogos do campeonato',
       previous: 'Rodada anterior',
@@ -4538,6 +4542,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       away: 'Visitante',
       result: { W: 'G', D: 'E', L: 'P' },
     },
+    screen: { back: 'Volver' },
     fixtures: {
       title: 'Partidos de la competición',
       previous: 'Fecha anterior',
@@ -5536,6 +5541,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       away: 'Away',
       result: { W: 'W', D: 'D', L: 'L' },
     },
+    screen: { back: 'Back' },
     fixtures: {
       title: 'Competition matches',
       previous: 'Previous round',
@@ -6541,6 +6547,7 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       away: 'Extérieur',
       result: { W: 'V', D: 'N', L: 'D' },
     },
+    screen: { back: 'Retour' },
     fixtures: {
       title: 'Matchs de la compétition',
       previous: 'Journée précédente',

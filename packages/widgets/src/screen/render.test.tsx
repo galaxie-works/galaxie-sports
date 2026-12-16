@@ -180,3 +180,82 @@ describe('ScreenView', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
+
+describe('Screen de campeonato e de time (#2545)', () => {
+  const league = (over: Record<string, unknown> = {}) => {
+    const r = parseScreen({
+      schema: 1,
+      context: 'competition',
+      sport: null,
+      locale: 'pt-BR',
+      market: 'BR',
+      eventScreenId: '01a16029-9283-77d0-b2e5-1d89336b2e01',
+      blocks: [
+        { id: 'f', type: 'widget', kind: 'competition_fixtures' },
+        { id: 's', type: 'widget', kind: 'standings' },
+        { id: 'm', type: 'widget', kind: 'match_card' },
+      ],
+      ...over,
+    });
+    if (!r.ok) throw new Error(r.code);
+    return r.screen;
+  };
+
+  it('o contexto do campeonato liga tabela e jogos; bloco que exige jogo fica de fora', () => {
+    const ctx = { ...screenEventContext('', null), kind: 'competition' as const, competitionId: 'c1' };
+    const [fixtures, standings, card] = league().blocks as never[];
+    expect(blockConfig(fixtures, ctx, league())?.defaults).toMatchObject({ competitionId: 'c1' });
+    expect(blockConfig(standings, ctx, league())?.defaults).toMatchObject({ competitionId: 'c1' });
+    expect(blockConfig(card, ctx, league())).toBeNull();
+  });
+
+  it('a Screen de jogo não aponta para outra; a de campeonato guarda a de jogo', () => {
+    expect(league().eventScreenId).toBe('01a16029-9283-77d0-b2e5-1d89336b2e01');
+    expect(doc([{ id: 'b1', type: 'widget', kind: 'match_card' }]).eventScreenId).toBeUndefined();
+  });
+
+  it('tocar num jogo abre a Screen de jogo no lugar; Voltar retorna à mesma lista', async () => {
+    const onNavigate = vi.fn();
+    setup(
+      <ScreenView
+        screen={league()}
+        competitionId={PREVIEW_IDS.competition}
+        eventScreen={{ screen: finalScreen() }}
+        onNavigate={onNavigate}
+      />,
+    );
+    await waitFor(() => expect(document.querySelectorAll('.gs-row-button').length).toBeGreaterThan(0));
+    const row = document.querySelector('.gs-row-button') as HTMLElement;
+    const id = row.closest('[data-gs-event]')!.getAttribute('data-gs-event');
+    fireEvent.click(row);
+    expect(onNavigate).toHaveBeenCalledWith(id);
+    await waitFor(() => expect(screen.getAllByRole('tab').length).toBeGreaterThan(0));
+    expect(document.querySelector(`[data-gs-screen-event="${id}"]`)).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Voltar/ }));
+    expect(onNavigate).toHaveBeenLastCalledWith(null);
+    expect(document.querySelector('[data-gs-screen-event]')).toBeNull();
+    expect(document.querySelector('.gs-row-button')).not.toBeNull();
+  });
+
+  it('sem Screen de jogo escolhida, o jogo não abre (a lista fica só para ler)', async () => {
+    setup(
+      <ScreenView screen={league({ eventScreenId: undefined })} competitionId={PREVIEW_IDS.competition} />,
+    );
+    await waitFor(() => expect(document.querySelectorAll('[data-gs-event]').length).toBeGreaterThan(0));
+    expect(document.querySelector('.gs-row-button')).toBeNull();
+  });
+
+  it('Screen de time liga o time do snippet aos blocos de time', () => {
+    const ctx = { ...screenEventContext('', null), kind: 'team' as const, teamId: 't9' };
+    const r = parseScreen({
+      schema: 1,
+      context: 'team',
+      sport: null,
+      locale: 'pt-BR',
+      market: 'BR',
+      blocks: [{ id: 'c', type: 'widget', kind: 'team_card', bind: { from: 'team' } }],
+    });
+    if (!r.ok) throw new Error(r.code);
+    expect(blockConfig(r.screen.blocks[0] as never, ctx, r.screen)?.defaults).toMatchObject({ teamId: 't9' });
+  });
+});

@@ -33,20 +33,25 @@ export const SCREEN_LIMITS = {
   tabLabel: 40,
 } as const;
 
-/** O que o snippet entrega à Screen: hoje só o jogo (`event-id`). */
-export const SCREEN_CONTEXTS = ['event'] as const;
+/**
+ * O que o snippet entrega à Screen: o jogo (`event-id`), o campeonato (`competition-id`) ou o time (`team-id`).
+ * As de campeonato e de time navegam: tocar num jogo abre a Screen de jogo escolhida (`eventScreenId`, #2545).
+ */
+export const SCREEN_CONTEXTS = ['event', 'competition', 'team'] as const;
 export type ScreenContext = (typeof SCREEN_CONTEXTS)[number];
 
 /** Tipos de widget que só funcionam pelo id de um widget salvo (a API lê a configuração privada dele). */
 export const SCREEN_REF_KINDS = ['shop_the_game', 'channel_guide'] as const satisfies readonly WidgetKind[];
 
 /**
- * De onde o bloco tira a entidade (docs/17 §5): o jogo do snippet, o campeonato dele, o mandante, o
- * visitante ou um id fixo escolhido no Builder. Ausente = o que o tipo de widget pede, a partir do jogo.
+ * De onde o bloco tira a entidade (docs/17 §5): o jogo do snippet, o campeonato dele (ou o do snippet, na Screen
+ * de campeonato), o mandante, o visitante, o time do snippet (Screen de time) ou um id fixo escolhido no Builder.
+ * Ausente = o que o tipo de widget pede, a partir do contexto.
  */
 export type ScreenBinding =
   | { from: 'event' }
   | { from: 'competition' }
+  | { from: 'team' }
   | { from: 'home' }
   | { from: 'away' }
   | { from: 'fixed'; entity: 'competition' | 'team' | 'person' | 'event'; id: string };
@@ -106,6 +111,11 @@ export interface ScreenDocument {
   market: string;
   /** Tema da marca que a Screen segue (o efetivo é resolvido no servidor, como no widget). */
   brandThemeId?: string | undefined;
+  /**
+   * Screen de jogo (do mesmo tenant) que abre ao tocar num jogo, na Screen de campeonato ou de time (#2545).
+   * Ausente = o jogo não abre (a lista fica só para ler, ou segue o link do widget).
+   */
+  eventScreenId?: string | undefined;
   blocks: ScreenBlock[];
 }
 
@@ -146,7 +156,13 @@ class Problem extends Error {
 
 function parseBinding(raw: unknown): ScreenBinding | undefined {
   if (!isObject(raw)) return undefined;
-  if (raw.from === 'event' || raw.from === 'competition' || raw.from === 'home' || raw.from === 'away')
+  if (
+    raw.from === 'event' ||
+    raw.from === 'competition' ||
+    raw.from === 'team' ||
+    raw.from === 'home' ||
+    raw.from === 'away'
+  )
     return { from: raw.from };
   if (
     raw.from === 'fixed' &&
@@ -293,6 +309,11 @@ export function parseScreen(raw: unknown): ScreenParseResult {
       typeof raw.brandThemeId === 'string' && UUID.test(raw.brandThemeId)
         ? raw.brandThemeId.toLowerCase()
         : undefined;
+    // só a Screen de campeonato ou de time abre outra; a de jogo não aponta para outra Screen
+    const eventScreenId =
+      raw.context !== 'event' && typeof raw.eventScreenId === 'string' && UUID.test(raw.eventScreenId)
+        ? raw.eventScreenId.toLowerCase()
+        : undefined;
     if (!Array.isArray(raw.blocks)) throw new Problem('invalid');
 
     const walk: Walk = { ids: new Set(), widgets: 0, ignored: 0 };
@@ -310,6 +331,7 @@ export function parseScreen(raw: unknown): ScreenParseResult {
         locale: raw.locale,
         market: raw.market.toUpperCase(),
         ...(brandThemeId ? { brandThemeId } : {}),
+        ...(eventScreenId ? { eventScreenId } : {}),
         blocks,
       },
       widgets: walk.widgets,

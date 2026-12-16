@@ -25,6 +25,7 @@ import {
   WidgetFrame,
   useFormatters,
   useGalaxieQuery,
+  useScreenNav,
   useGalaxieWidget,
 } from '../core/react.js';
 
@@ -95,6 +96,7 @@ export function CompetitionFixtures({
   const canNext =
     (index >= 0 && index < rounds.length - 1) || !season?.end_date || windowTo < season.end_date;
   const link = linkTemplate(eventLink);
+  const nav = useScreenNav();
 
   const go = (step: -1 | 1) => {
     const target = index + step;
@@ -173,6 +175,7 @@ export function CompetitionFixtures({
               shortNames={shortNames}
               link={link}
               newTab={eventLinkNewTab}
+              open={nav}
             />
           ))}
         </ul>
@@ -213,12 +216,15 @@ function FixtureRow({
   shortNames,
   link,
   newTab,
+  open,
 }: {
   event: GsEvent;
   when: string;
   shortNames: boolean;
   link: string | null;
   newTab: boolean;
+  /** Screen que navega (#2545): o jogo abre dentro dela, no lugar do link. */
+  open?: ((eventId: string) => void) | null | undefined;
 }) {
   const { home, away } = sidesOf(event);
   const started = STARTED_STATUSES.has(event.status);
@@ -234,6 +240,14 @@ function FixtureRow({
       </div>
     </>
   );
+  if (open)
+    return (
+      <li className="gs-row" data-gs-event={event.id} data-linked="">
+        <button type="button" className="gs-row-link gs-row-button" onClick={() => open(event.id)}>
+          {content}
+        </button>
+      </li>
+    );
   if (!link)
     return (
       <li className="gs-row" data-gs-event={event.id}>

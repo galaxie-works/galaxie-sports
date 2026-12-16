@@ -205,7 +205,7 @@ describe('parseScreen', () => {
   it('recusa formato errado: schema, contexto, idioma, mercado e esporte', () => {
     for (const patch of [
       { schema: 2 },
-      { context: 'team' },
+      { context: 'person' },
       { locale: 'de' },
       { market: 'BRA' },
       { sport: 'Futebol!' },

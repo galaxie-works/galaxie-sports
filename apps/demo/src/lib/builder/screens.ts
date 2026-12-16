@@ -10,6 +10,7 @@ import {
   SCREEN_SCHEMA,
   type ScreenBinding,
   type ScreenBlock,
+  type ScreenContext,
   type ScreenDocument,
   type ScreenInnerBlock,
   type ScreenLeafBlock,
@@ -42,19 +43,33 @@ export const SCREEN_PALETTE_KINDS: readonly WidgetKind[] = OFFERED_WIDGET_KINDS.
     ENTITY_TYPES[kind].some((t) => t === 'event' || t === 'team' || t === 'competition'),
 );
 
-/** Vínculo inicial de um widget novo: o jogo, o mandante ou o campeonato, conforme o que o tipo aceita. */
-export function defaultBinding(kind: WidgetKind): ScreenBinding | undefined {
-  const types = ENTITY_TYPES[kind];
-  if (types.includes('event')) return undefined;
-  if (types.includes('team')) return { from: 'home' };
-  if (types.includes('competition')) return { from: 'competition' };
-  return undefined;
+/**
+ * Paleta de cada tipo de Screen (#2545): a de jogo leva tudo o que se liga ao jogo; a de campeonato, os widgets de
+ * campeonato (tabela, jogos, chaveamento…); a de time, os de time.
+ */
+export function paletteKinds(context: ScreenContext): readonly WidgetKind[] {
+  if (context === 'event') return SCREEN_PALETTE_KINDS;
+  const want = context === 'competition' ? 'competition' : 'team';
+  return SCREEN_PALETTE_KINDS.filter((kind) => ENTITY_TYPES[kind].includes(want));
+}
+
+/** Vínculo de um bloco: o que o Builder mostra e grava (`fixed` fica de fora: é escolhido em outro lugar). */
+export type ScreenBindChoice = 'event' | 'competition' | 'home' | 'away' | 'team';
+
+/** Vínculo inicial de um widget novo, conforme o que o tipo aceita e o tipo de Screen. */
+export function defaultBinding(kind: WidgetKind, context: ScreenContext = 'event'): ScreenBinding | undefined {
+  const first = bindingChoices(kind, context)[0];
+  // o primeiro vínculo de uma Screen de jogo é o próprio jogo, que é o padrão sem `bind`
+  if (!first || (context === 'event' && first === 'event')) return undefined;
+  return { from: first };
 }
 
 /** Vínculos que o Builder oferece para um tipo (o primeiro é o padrão). */
-export function bindingChoices(kind: WidgetKind): ('event' | 'competition' | 'home' | 'away')[] {
+export function bindingChoices(kind: WidgetKind, context: ScreenContext = 'event'): ScreenBindChoice[] {
   const types = ENTITY_TYPES[kind];
-  const out: ('event' | 'competition' | 'home' | 'away')[] = [];
+  if (context === 'competition') return types.includes('competition') ? ['competition'] : [];
+  if (context === 'team') return types.includes('team') ? ['team'] : [];
+  const out: ScreenBindChoice[] = [];
   if (types.includes('event')) out.push('event');
   if (types.includes('team')) out.push('home', 'away');
   if (types.includes('competition')) out.push('competition');
@@ -69,13 +84,17 @@ export function newBlockId(prefix = 'b'): string {
   return `${prefix}${rand}`;
 }
 
-export function emptyScreen(locale: WidgetLocale, market: string): ScreenDocument {
-  return { schema: SCREEN_SCHEMA, context: 'event', sport: null, locale, market, blocks: [] };
+export function emptyScreen(
+  locale: WidgetLocale,
+  market: string,
+  context: ScreenContext = 'event',
+): ScreenDocument {
+  return { schema: SCREEN_SCHEMA, context, sport: null, locale, market, blocks: [] };
 }
 
 /** Bloco de um widget novo arrastado da paleta. */
-export function widgetBlock(kind: WidgetKind): ScreenLeafBlock {
-  const bind = defaultBinding(kind);
+export function widgetBlock(kind: WidgetKind, context: ScreenContext = 'event'): ScreenLeafBlock {
+  const bind = defaultBinding(kind, context);
   return { id: newBlockId(), type: 'widget', kind, ...(bind ? { bind } : {}) };
 }
 
@@ -268,10 +287,18 @@ export function countWidgets(doc: Pick<ScreenDocument, 'blocks'>): number {
 }
 
 /** Snippet do portal: o script do embed e o elemento da Screen com o jogo da página. */
-export function screenSnippet(id: string, base: string): string {
+/** Atributo do snippet e o texto a trocar, por tipo de Screen (#2545). */
+const SNIPPET_SUBJECT: Record<ScreenContext, [attr: string, placeholder: string]> = {
+  event: ['event-id', 'ID_DO_JOGO'],
+  competition: ['competition-id', 'ID_DO_CAMPEONATO'],
+  team: ['team-id', 'ID_DO_TIME'],
+};
+
+export function screenSnippet(id: string, base: string, context: ScreenContext = 'event'): string {
+  const [attr, placeholder] = SNIPPET_SUBJECT[context];
   return [
     `<script src="${base}/embed.js" async></script>`,
-    `<galaxie-screen screen="${id}" event-id="ID_DO_JOGO" key="gs_pk_live_…"></galaxie-screen>`,
+    `<galaxie-screen screen="${id}" ${attr}="${placeholder}" key="gs_pk_live_…"></galaxie-screen>`,
   ].join('\n');
 }
 

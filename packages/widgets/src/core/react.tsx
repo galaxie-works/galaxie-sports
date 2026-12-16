@@ -162,6 +162,18 @@ export interface ScreenSlotValue {
 }
 export const ScreenSlotContext = createContext<ScreenSlotValue | null>(null);
 
+/**
+ * Navegação da Screen de campeonato ou de time (#2545): o widget que lista jogos chama `openEvent` e a Screen abre o
+ * detalhe do jogo no lugar, com "voltar". Fora dessas Screens (ou sem Screen de jogo escolhida) é null e o widget
+ * segue o próprio link.
+ */
+export const ScreenNavContext = createContext<((eventId: string) => void) | null>(null);
+
+/** Abre o jogo na Screen (null = o widget não está numa Screen que navega). */
+export function useScreenNav(): ((eventId: string) => void) | null {
+  return useContext(ScreenNavContext);
+}
+
 /** O widget está numa aba fechada da Screen? Conexões abertas (stream, polling próprio) fecham enquanto estiver. */
 export function useScreenInactive(): boolean {
   return useContext(ScreenSlotContext)?.inactive ?? false;
