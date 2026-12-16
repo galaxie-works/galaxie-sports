@@ -41,6 +41,22 @@ export const TASK_LIMITS = {
 /** Prazo da reserva: maior que o tempo máximo da chamada, para a limpeza nunca devolver uma tarefa viva. */
 export const TASK_RESERVATION_TTL_SECONDS = 180;
 
+/**
+ * Prazo da reserva de uma tarefa de várias rodadas (#2083): cada rodada pode levar o tempo máximo da chamada, mais
+ * uma margem para a API e o acerto. Nunca menos que o prazo padrão.
+ */
+export function taskReservationTtlSeconds(rounds: number, timeoutMs: number = TASK_LIMITS.timeoutMs): number {
+  return Math.max(TASK_RESERVATION_TTL_SECONDS, Math.ceil((Math.max(1, rounds) * timeoutMs) / 1000) + 60);
+}
+
+/** A tarefa pediu mais chamadas do que a reserva cobre. */
+export class TaskRoundsExceededError extends Error {
+  constructor(readonly rounds: number) {
+    super(`a tarefa passou das ${rounds} chamadas que a reserva cobre`);
+    this.name = 'TaskRoundsExceededError';
+  }
+}
+
 export type TaskErrorCode =
   | 'unavailable'
   | 'insufficient'
@@ -202,7 +218,12 @@ async function runTask<T>(
   call: (req: { system: string; message: string; maxOutputTokens: number }) => Promise<CompletionResult>,
   usage: TaskUsage,
 ): Promise<{ usable: boolean; value: T }> {
+  // a reserva cobre `rounds` chamadas: a seguinte não sai (#2083)
+  const rounds = Math.max(1, input.rounds ?? 1);
+  let calls = 0;
   const ask: TaskAsk = async (req) => {
+    if (calls >= rounds) throw new TaskRoundsExceededError(rounds);
+    calls += 1;
     const r = await call(req);
     usage.inputTokens += r.usage.inputTokens;
     usage.cachedInputTokens += r.usage.cachedInputTokens;
@@ -319,7 +340,7 @@ export async function runCosmosTask<T>(
         estimatedCredits: estimate,
         scope: input.scope,
         userId: input.userId,
-        ttlSeconds: TASK_RESERVATION_TTL_SECONDS,
+        ttlSeconds: taskReservationTtlSeconds(rounds, timeoutMs),
       },
       { settings: deps.settings, now: now() },
     );
