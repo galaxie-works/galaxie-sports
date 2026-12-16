@@ -85,6 +85,8 @@ o que faltar.
    - No **disparo manual**, o gate espera os workflows terminarem, até `ci_wait_min` minutos (padrão 30, no máximo
      60). Se não terminarem, ou terminarem sem sucesso, o job **falha** com o motivo (`skip_ci_check=1` pula essa
      conferência, só em emergência). O disparo manual nunca termina verde sem publicar.
+   - Disparo manual com `sha`, `force=1` ou `skip_ci_check=1` exige a **chave de disparo** (`-f chave=...`), conferida
+     no primeiro passo do job do deploy, antes de tocar a VPS. Ver [Chave de disparo](#chave-de-disparo).
    - Jogo ao vivo **não** segura o deploy: a espera por jogo de prioridade alta (28/10/2026) saiu em 02/11/2026, porque
      com merges em sequência cada commit novo reiniciava a espera e nada publicava.
 1. Confere no GHCR as imagens do SHA, com as tags `<sha>` e `in-<hash>` (antes de tocar a VPS).
@@ -253,7 +255,7 @@ compara de novo: se o SHA dele ainda pedir a imagem nova, ele troca.
 
 ### Voltar para um SHA antigo
 
-`gh workflow run deploy.yml -f sha=<sha> -f force=1` continua valendo para um SHA anterior aos três projetos (a tag `<sha>`
+`gh workflow run deploy.yml -f sha=<sha> -f force=1 -f chave="$(cat <arquivo da chave>)"` continua valendo para um SHA anterior aos três projetos (a tag `<sha>`
 existe para todo commit). O compose dele tem o Postgres e os outros dados, e subir isso daria dois Postgres no mesmo volume:
 o deploy publica as **imagens** do SHA com o `compose.yml` de apps deste checkout, e o smoke do SHA. Um SHA anterior ao
 `/health` do worker deixa os webhooks como estão (com `WARN`).
@@ -289,6 +291,34 @@ no GHCR (até o CD automático, issue #2 de lá). Um deploy do monorepo não der
 compartilhado: trocou em `/docker/galaxie-sports/.env`, troque também em `/docker/galaxie-docs/.env` e recrie o
 contêiner das docs.
 
+## Chave de disparo
+
+Quem consegue disparar workflow neste repositório consegue disparar o Deploy e o Trem de merge. Isso inclui o token do
+Grafana (`ALERT_GITHUB_TOKEN`, Actions em escrita, para abrir as issues de alerta), que é da mesma conta que dispara
+todo o resto: filtrar por `github.actor` não separa um do outro, e revisor obrigatório no ambiente `producao` travaria o
+deploy automático (#2228). Por isso os disparos que fazem mais do que "publicar o head verde da `main`" pedem uma chave:
+
+| Workflow | Pede a chave | Não pede |
+|---|---|---|
+| Deploy (`deploy.yml`) | `sha` informado (qualquer um), `force=1`, `skip_ci_check=1` | o automático (`workflow_run`); o manual só com `skip_dump`, `project` e `ci_wait_min` |
+| Trem de merge (`merge-train.yml`) | todo disparo (o trem mergeia PRs na `main`, e o merge leva ao deploy) | — |
+
+- **Onde fica:** secret `DEPLOY_DISPATCH_KEY` do ambiente `producao` (o mesmo para os dois workflows) e uma cópia local
+  do operador, fora do repositório, legível só pelo usuário dele. Quem não tem a chave não dispara nada privilegiado.
+- **Uso:** `-f chave="$(cat <arquivo da chave>)"` no `gh workflow run`, para a chave não ficar no histórico do shell.
+  Exemplos: `gh workflow run deploy.yml -f sha=<sha> -f force=1 -f chave="$(cat <arquivo da chave>)"` e
+  `gh workflow run merge-train.yml -f prs="301 302" -f chave="$(cat <arquivo da chave>)"`.
+- **Sem a chave, ou errada:** o job falha (`::error::… exige a chave de disparo`) antes de tocar a VPS ou de mergear
+  qualquer PR. No Deploy, a falha manda o aviso por push de sempre ("deploy parou"): disparo privilegiado sem chave que
+  ninguém da equipe fez é sinal de token vazado.
+- **Sem o secret:** todo disparo privilegiado falha (fail closed), inclusive com chave. O disparo normal e o automático
+  não mudam.
+- **No log:** a chave nunca vai em `env:` nem em `if:` (o runner imprime o `env:` de cada passo no log público). O passo
+  lê o input do arquivo do evento e faz `::add-mask::` antes de comparar.
+- **Criar ou trocar** (o dono): gere um valor aleatório longo (`openssl rand -hex 32`), guarde a cópia local e grave
+  `gh secret set DEPLOY_DISPATCH_KEY --env producao` (colando no prompt). Troque se a chave aparecer em log, issue ou
+  conversa, ou quando quem a tem sair.
+
 ## SSH da VPS fora do ar
 
 Antes de pegar a trava, o `deploy-gh.sh` confere se a VPS responde ao SSH. Num timeout na porta 22 (exit 255), ele tenta
@@ -312,7 +342,7 @@ o deploy troca o `site`, o passo "Purge do /embed.js na Cloudflare" purga essa U
 2. Grave o token: `gh secret set CLOUDFLARE_PURGE_TOKEN --env producao` (ele é colado no prompt e não vai para o histórico).
 3. Grave a zona: `gh variable set CLOUDFLARE_ZONE_ID --env producao --body <id da zona>` (fica na visão geral da zona).
 
-Sem o token ou a zona, o passo só avisa (`::warning::`) e o deploy segue. Para refazer um purge que falhou (ou que ficou para trás num deploy parcial, que não chega ao passo), rode o Deploy de novo com `force=1`: o redeploy forçado purga mesmo sem trocar nada. O purge limpa a borda, mas não o navegador de
+Sem o token ou a zona, o passo só avisa (`::warning::`) e o deploy segue. Para refazer um purge que falhou (ou que ficou para trás num deploy parcial, que não chega ao passo), rode o Deploy de novo com `force=1` (e a [chave de disparo](#chave-de-disparo)): o redeploy forçado purga mesmo sem trocar nada. O purge limpa a borda, mas não o navegador de
 quem já baixou o script. Hoje a zona tem *Browser Cache TTL* de 4 h, que se sobrepõe ao `max-age=3600` da origem.
 
 ## Repositório público: o que não vaza
@@ -475,7 +505,7 @@ Cada item precisa do OK do dono. Estado em 2026-10-26:
 6. **Primeiro deploy à mão**, com o plano B parado (nenhum `deploy-safe.sh` rodando):
 
    ```bash
-   gh workflow run deploy.yml -f force=1    # publica de novo o SHA atual: exercita pull, up, smoke e release
+   gh workflow run deploy.yml -f force=1 -f chave="$(cat <arquivo da chave>)"   # publica de novo o SHA atual: exercita pull, up, smoke e release
    ```
 
    Conferir no resumo do job: `PASS … no ar`, o smoke ("N ok · … · 0 falha(s)") e a release. Uma falha aqui volta
@@ -485,7 +515,8 @@ Cada item precisa do OK do dono. Estado em 2026-10-26:
 8. **Merge**: escolher o caminho A ou B (seção acima).
    - Caminho B: criar o token fino (Settings → Developer settings → Fine-grained tokens), só deste repositório, com
      Contents e Pull requests em escrita e Checks e Actions em leitura, e validade de 90 dias. Depois:
-     `gh secret set MERGE_TRAIN_TOKEN`. Uso: `gh workflow run merge-train.yml -f prs="301 302"`.
+     `gh secret set MERGE_TRAIN_TOKEN`. Uso: `gh workflow run merge-train.yml -f prs="301 302" -f chave="$(cat <arquivo da chave>)"`
+     ([Chave de disparo](#chave-de-disparo)).
    - Caminho A: transferência e ruleset com fila.
 9. **Proteção da main** (seção acima), depois que o `Codex sem P1 aberto` já tiver rodado em algum PR. O GitHub só
    oferece na lista os checks que já viu.

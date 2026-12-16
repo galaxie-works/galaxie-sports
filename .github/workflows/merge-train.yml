@@ -5,7 +5,12 @@ name: Trem de merge
 # (deploy.yml, com o CI verde da main). Enquanto a fila de merge nativa não puder ser ligada (só existe em repositório
 # de organização), é este o caminho — ver docs/runbooks/deploy-pelo-github.md.
 #
-#   gh workflow run merge-train.yml -f prs="301 302 303"
+#   gh workflow run merge-train.yml -f prs="301 302 303" -f chave="$(cat <arquivo da chave>)"
+#
+# Todo disparo exige a chave de disparo (input chave igual ao secret DEPLOY_DISPATCH_KEY do ambiente producao, o mesmo
+# do deploy privilegiado): o trem mergeia PRs na main, e o merge leva ao deploy automático. Sem ela, quem só consegue
+# disparar workflow (o token do Grafana, #2228) mergearia qualquer PR aberto com CI verde, inclusive de fork. A chave
+# nunca vai em env: nem em if: (o runner imprime o env: de cada passo no log público); o job a lê do evento e mascara.
 #
 # Precisa do secret MERGE_TRAIN_TOKEN (token fino só deste repositório: Contents e Pull requests em escrita, Checks e
 # Actions em leitura). Com o GITHUB_TOKEN o update-branch e o merge não disparariam o CI nem o deploy (o GitHub não
@@ -21,6 +26,9 @@ on:
         type: choice
         options: [on, off]
         default: 'on'
+      chave:
+        description: Chave de disparo (o secret DEPLOY_DISPATCH_KEY; obrigatória)
+        required: false
 
 permissions:
   contents: read
@@ -30,8 +38,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # O secret da chave mora no ambiente producao (restrito à main), então a conferência roda num job só dela, sem os
+  # outros segredos do ambiente chegarem ao trem.
+  chave:
+    name: chave de disparo
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: producao
+    steps:
+      - name: Chave de disparo
+        env:
+          DISPATCH_KEY: ${{ secrets.DEPLOY_DISPATCH_KEY }}
+        run: |
+          chave=$(jq -r '.inputs.chave // ""' "$GITHUB_EVENT_PATH")
+          [ -z "$chave" ] || echo "::add-mask::$chave"
+          if [ -z "$DISPATCH_KEY" ]; then
+            echo "::error::o trem exige a chave de disparo, e o secret DEPLOY_DISPATCH_KEY do ambiente producao não existe: nada mergeado"
+            exit 1
+          fi
+          if [ "$chave" != "$DISPATCH_KEY" ]; then
+            echo "::error::o trem exige a chave de disparo (-f chave=...): ausente ou errada, nada mergeado"
+            exit 1
+          fi
+          echo "chave de disparo conferida"
+
   train:
     name: merge ${{ inputs.prs }}
+    needs: chave
     runs-on: ubuntu-latest
     # 7 PRs levam ~1 h (CI de cada um de novo depois do update-branch)
     timeout-minutes: 240

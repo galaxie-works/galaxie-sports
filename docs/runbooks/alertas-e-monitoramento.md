@@ -180,8 +180,13 @@ Para listar as abertas: `gh issue list --label alerta --state open`.
    - Repository permissions: **Actions: Read and write** (Metadata: Read-only vem junto). Nada mais;
    - validade: até 1 ano, com lembrete para renovar.
 
-   O token só dispara workflows deste repositório (inclusive o deploy manual, que segue protegido pelo ambiente
-   `producao`); não lê nem grava código. Ele fica só no `.env` da VPS.
+   O token só dispara workflows deste repositório; não lê nem grava código. Ele fica só no `.env` da VPS.
+
+   Disparar workflow inclui o Deploy e o Trem de merge, e o token é da mesma conta que dispara todo o resto. Por isso o
+   disparo privilegiado pede a chave de disparo (secret `DEPLOY_DISPATCH_KEY` do ambiente `producao`, que o Grafana não
+   tem): com este token, o máximo é um Deploy do head verde da `main` (com ou sem `skip_dump`, apps ou obs), o que o automático já faria. Nunca um SHA
+   escolhido, `force=1` ou `skip_ci_check=1`, e nunca o Trem de merge (#2228;
+   [deploy-pelo-github.md › Chave de disparo](deploy-pelo-github.md#chave-de-disparo)).
 2. No `.env` da VPS (`/docker/galaxie-sports/.env`):
 
    ```dotenv

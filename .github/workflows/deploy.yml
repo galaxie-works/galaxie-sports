@@ -8,8 +8,16 @@ name: Deploy
 # docs/runbooks/deploy-pelo-github.md.
 #
 #   gh workflow run deploy.yml                           # o commit mais novo da main
-#   gh workflow run deploy.yml -f sha=<sha> -f force=1   # um commit específico, mesmo já no ar (voltar versão)
+#   gh workflow run deploy.yml -f skip_dump=1            # idem, sem o dump antes do migrate (não pede chave)
 #   gh workflow run deploy.yml -f project=obs            # Prometheus e Grafana (o automático só publica os apps)
+#   gh workflow run deploy.yml -f sha=<sha> -f force=1 -f chave="$(cat <arquivo da chave>)"
+#                                                        # um commit específico, mesmo já no ar (voltar versão)
+#
+# Disparo privilegiado (sha informado, force=1 ou skip_ci_check=1) exige a chave de disparo: o input chave igual ao
+# secret DEPLOY_DISPATCH_KEY do ambiente producao. Sem a chave certa (ou sem o secret), o job deploy falha antes de
+# tocar a VPS. Quem só consegue disparar workflow (o token do Grafana, #2228) publica no máximo o head verde da main.
+# A chave nunca vai em env: nem em if:, porque o runner imprime o env: de cada passo no log público; o passo a lê do
+# evento e mascara.
 #
 # O deploy não espera jogo ao vivo (a trava de 28/10/2026 saiu em 02/11/2026: com merges em sequência, cada commit
 # novo reiniciava a espera e nada publicava). O smoke roda num candidato antes da troca, e a API, os webhooks e a demo
@@ -50,6 +58,9 @@ on:
         type: choice
         options: [apps, obs]
         default: apps
+      chave:
+        description: Chave de disparo (só para sha, force=1 ou skip_ci_check=1; o secret DEPLOY_DISPATCH_KEY)
+        required: false
 
 permissions:
   contents: read
@@ -178,6 +189,40 @@ jobs:
       VPS: ${{ secrets.VPS_SSH_TARGET || vars.VPS_SSH_TARGET }}
       VPS_DIR: ${{ vars.VPS_DIR }}
     steps:
+      # Disparo manual privilegiado só com a chave (#2228). Antes de qualquer outro passo: nada da VPS foi tocado. O
+      # automático (workflow_run) e o disparo manual sem sha, force nem skip_ci_check (skip_dump e project são livres)
+      # não pedem chave. A chave sai do arquivo do evento, nunca de env: (o cabeçalho do passo a imprimiria)
+      - name: Chave de disparo
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.sha }}
+          FORCE: ${{ inputs.force }}
+          SKIP_CI: ${{ inputs.skip_ci_check }}
+          DISPATCH_KEY: ${{ secrets.DEPLOY_DISPATCH_KEY }}
+        run: |
+          [ "$EVENT" = workflow_dispatch ] || exit 0
+          # qualquer valor que não seja um "não" explícito conta como pedido (na dúvida, pede a chave)
+          set_() { case "$(printf '%s' "$1" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" in '' | 0 | false | no | nao | não) return 1 ;; esac; return 0; }
+          why=()
+          set_ "$INPUT_SHA" && why+=("sha")
+          set_ "$FORCE" && why+=("force")
+          set_ "$SKIP_CI" && why+=("skip_ci_check")
+          if [ "${#why[@]}" -eq 0 ]; then
+            echo "disparo manual sem input privilegiado: sem chave"
+            exit 0
+          fi
+          chave=$(jq -r '.inputs.chave // ""' "$GITHUB_EVENT_PATH")
+          [ -z "$chave" ] || echo "::add-mask::$chave"
+          if [ -z "$DISPATCH_KEY" ]; then
+            echo "::error::disparo privilegiado (${why[*]}) exige a chave, e o secret DEPLOY_DISPATCH_KEY do ambiente producao não existe: nada publicado"
+            exit 1
+          fi
+          if [ "$chave" != "$DISPATCH_KEY" ]; then
+            echo "::error::disparo privilegiado (${why[*]}) exige a chave de disparo (-f chave=...): ausente ou errada, nada publicado"
+            exit 1
+          fi
+          echo "chave de disparo conferida (${why[*]})"
+
       # o alvo (root@<ip>) só fica fora do log público como secret do ambiente producao: o runner imprime o `env:` do
       # job e do passo no cabeçalho de cada passo, e variável não é mascarada. Enquanto só existir a var, o cabeçalho
       # mostra o valor (como antes); com o secret criado, sai como *** em todo lugar (#2226)
