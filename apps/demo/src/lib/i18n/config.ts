@@ -34,11 +34,17 @@ export const isLocale = (value: unknown): value is Locale =>
  * Idiomas antigos ainda gravados no cookie, no usuário ou na organização: até 16/12/2026 o espanhol da interface era
  * `es-AR` (#2207). O espanhol da tela agora é neutro (`es`, com tú); o `es-XX` fica só para o conteúdo da API.
  */
-const LEGACY_LOCALES: Record<string, Locale> = { 'es-AR': 'es' };
+const LEGACY_LOCALES: Readonly<Record<string, Locale>> = Object.freeze(
+  Object.assign(Object.create(null) as Record<string, Locale>, { 'es-AR': 'es' }),
+);
 
 /** Idioma válido de um valor gravado (aceita o código antigo `es-AR`); senão null. */
 export const toLocale = (value: unknown): Locale | null =>
-  isLocale(value) ? value : typeof value === 'string' ? (LEGACY_LOCALES[value] ?? null) : null;
+  isLocale(value)
+    ? value
+    : typeof value === 'string' && Object.hasOwn(LEGACY_LOCALES, value)
+      ? LEGACY_LOCALES[value]
+      : null;
 
 /** Prefixos de idioma que uma URL digitada pode trazer, incluindo o antigo `/es-AR`. */
 export const LOCALE_PATH_PREFIXES: readonly string[] = [...LOCALES, ...Object.keys(LEGACY_LOCALES)];

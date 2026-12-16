@@ -47,6 +47,12 @@ describe('cópia gravada do exemplo público', () => {
               args.map((a) => (a === base ? content : a)),
             );
             expect(value, `${locale}: ${k}`).toBeDefined();
+            // a página também pode ler com o idioma da interface (`es`, não `es-AR`)
+            const uiValue = snapshotValue(
+              name,
+              args.map((a) => (a === base ? locale : a)),
+            );
+            expect(uiValue, `${locale} (interface): ${k}`).toBeDefined();
           }
         }
       }

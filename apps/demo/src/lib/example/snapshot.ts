@@ -7,6 +7,7 @@ import { notFound } from 'next/navigation';
 
 import type { DataSource } from '@/lib/galaxie/source';
 import { FETCHER_NAMES, snapshotKey, type FetcherName } from '@/lib/galaxie/source-key';
+import { apiLocale } from '@/lib/i18n/config';
 
 import data from './snapshot.json';
 
@@ -15,9 +16,12 @@ const SNAPSHOT = data as Record<string, unknown>;
 /**
  * Valor gravado de uma leitura, ou `undefined`. A versão em inglês mostra a amostra do Brasil: uma leitura
  * em `en` que não está na cópia cai na mesma leitura em `pt-BR` (nomes e fases em português no lugar de uma
- * página de erro) até a cópia ser regravada com o inglês (#1701).
+ * página de erro) até a cópia ser regravada com o inglês (#1701). O espanhol da interface (`es`) lê a gravação do
+ * conteúdo em `es-AR`.
  */
-export function snapshotValue(name: FetcherName, args: unknown[]): unknown {
+export function snapshotValue(name: FetcherName, rawArgs: unknown[]): unknown {
+  // a cópia foi gravada com o idioma do conteúdo (`es-AR`); a página pode ler com o da interface (`es`)
+  const args = rawArgs.map((a) => (a === 'es' ? apiLocale('es') : a));
   const key = snapshotKey(name, args);
   if (key in SNAPSHOT) return SNAPSHOT[key];
   if (!args.includes('en')) return undefined;

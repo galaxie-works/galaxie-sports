@@ -37,6 +37,9 @@ describe('idioma da requisição', () => {
     expect(toLocale('es')).toBe('es');
     expect(toLocale('es-MX')).toBeNull();
     expect(toLocale(null)).toBeNull();
+    // nome herdado do Object não é idioma (cookie forjado)
+    for (const forged of ['__proto__', 'toString', 'constructor', 'hasOwnProperty'])
+      expect(toLocale(forged)).toBeNull();
     expect(isLocale('es-AR')).toBe(false);
   });
 
