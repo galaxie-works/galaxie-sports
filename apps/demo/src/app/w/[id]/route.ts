@@ -1,5 +1,5 @@
 /**
- * Página hospedada de um widget (#696): `https://platform.galaxiesports.com/w/<id>?key=gs_pk_live_...&display=tv`.
+ * Página hospedada de um widget (#696): `<SITE_URL>/w/<id>?key=<chave publicável>&display=tv`.
  * Só o widget salvo no Builder, em tela cheia, sem a moldura do site, para abrir numa WebView (Android TV, Google TV,
  * Fire TV, celulares), num iframe de parceiro ou no app de smart TV.
  *
@@ -32,6 +32,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Valor de atributo aceito: curto e sem controle (o atributo é escapado de todo jeito). */
 const MAX_VALUE = 256;
 
+/** Caractere de controle (abaixo do espaço): valor assim não vira atributo. */
+const hasControlChar = (v: string) => [...v].some((c) => c.charCodeAt(0) < 0x20);
+
 const escapeHtml = (v: string) =>
   v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -53,7 +56,7 @@ export function hostedPageHtml(input: {
   const attrs = [`widget="${escapeHtml(input.id)}"`];
   for (const name of HOSTED_PARAMS) {
     const value = input.params.get(name);
-    if (value === null || value.length > MAX_VALUE || /[\u0000-\u001f]/.test(value)) continue;
+    if (value === null || value.length > MAX_VALUE || hasControlChar(value)) continue;
     attrs.push(value === '' ? name : `${name}="${escapeHtml(value)}"`);
   }
   const tv = input.params.get('display')?.trim().toLowerCase() === 'tv';

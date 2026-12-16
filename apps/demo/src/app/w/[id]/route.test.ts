@@ -35,7 +35,7 @@ describe('página hospedada /w/[id] (#696)', () => {
     getWidget.mockResolvedValue(widget());
     const res = await call(
       ID,
-      '?key=gs_pk_live_abcdefgh123&display=tv&transparent&navigation=app&event-id=ev-1&locale=es&outro=x',
+      '?key=chave-publica-demo&display=tv&transparent&navigation=app&event-id=ev-1&locale=es&outro=x',
     );
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/html');
@@ -45,7 +45,7 @@ describe('página hospedada /w/[id] (#696)', () => {
     const html = await res.text();
     expect(html).toContain('<script src="/embed.js" async></script>');
     expect(html).toContain(
-      `<galaxie-widget widget="${ID}" key="gs_pk_live_abcdefgh123" locale="es" event-id="ev-1" navigation="app" display="tv" transparent></galaxie-widget>`,
+      `<galaxie-widget widget="${ID}" key="chave-publica-demo" locale="es" event-id="ev-1" navigation="app" display="tv" transparent></galaxie-widget>`,
     );
     expect(html).toContain('<html lang="es">');
     expect(html).not.toContain('outro');
