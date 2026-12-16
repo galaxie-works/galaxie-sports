@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
+import { hourOptions } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 import { HEADLINE, showcase } from '@/lib/showcase';
 import { CONTACT_EMAIL } from '@/lib/site';
@@ -22,7 +23,7 @@ function MatchPreview({ t, locale }: { t: Text['bento']; locale: Locale }) {
     month: 'short',
     hour: 'numeric',
     minute: '2-digit',
-    hourCycle: locale === 'en' ? 'h12' : 'h23',
+    ...hourOptions(locale),
   }).format(new Date(ROUND.startsAt));
   const score = SEMI.relevance.find((r) => r.market === market)?.score ?? 0;
   return (

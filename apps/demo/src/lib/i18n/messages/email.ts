@@ -7,9 +7,9 @@ export default defineMessages(
     greetingNoName: 'Olá!',
     signature: 'Galaxie Works',
     invite: {
-      subject: 'Você foi convidado(a) para a demo da Galaxie Sports',
+      subject: 'Você recebeu um convite para a demo da Galaxie Sports',
       intro:
-        'Você foi convidado(a) para a demo da Galaxie Sports: metadados esportivos navegáveis, de países e competições até times, clássicos e partidas.',
+        'Você recebeu um convite para a demo da Galaxie Sports: metadados esportivos navegáveis, de países e competições até times, clássicos e partidas.',
       how: 'Para entrar, informe este e-mail na tela de acesso e digite o código de 6 dígitos que enviaremos na hora. Não é preciso criar senha.',
       validUntil: 'Seu acesso vale até {date}.',
       noExpiry: 'Seu acesso não tem data para expirar.',
@@ -30,7 +30,7 @@ export default defineMessages(
       action: 'Ver o pedido',
     },
     welcome: {
-      subject: 'Bem-vindo(a) à Galaxie Sports: {brand} está pronta',
+      subject: 'Boas-vindas à Galaxie Sports: {brand} está pronta',
       intro:
         'A marca {brand} está provisionada em modo de teste até {date}, com os módulos do Fan Experience e dado de produção.',
       introNoDate:
@@ -123,7 +123,7 @@ export default defineMessages(
         action: 'Ver el pedido',
       },
       welcome: {
-        subject: 'Bienvenido(a) a Galaxie Sports: {brand} está lista',
+        subject: 'Te damos la bienvenida a Galaxie Sports: {brand} está lista',
         intro:
           'La marca {brand} está provisionada en modo de prueba hasta el {date}, con los módulos de Fan Experience y datos de producción.',
         introNoDate:

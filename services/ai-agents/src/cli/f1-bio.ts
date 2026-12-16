@@ -45,7 +45,7 @@ import {
 } from '../f1bio/panel-decisions.js';
 import { findingCounts, mergeProfiles, proposeProfile, type ProfileProposal } from '../f1bio/profile.js';
 import { driverRoster, profileFacts } from '../f1bio/profile-facts.js';
-import { mergeProposals, proposeBio, type BioProposal } from '../f1bio/propose.js';
+import { mergeProposals, proposeBio, REWRITE_ROUNDS, type BioProposal } from '../f1bio/propose.js';
 import { bioReport, profileReport } from '../f1bio/report.js';
 import { dbFromEnv, intFlag, llmOrNull } from './common.js';
 
@@ -121,7 +121,8 @@ if (values.perfil) {
     );
     console.log(
       `PRÉVIA (nada chamado, nada gravado): ${pending.length} piloto(s) a pesquisar, 1 chamada de pesquisa ` +
-        `com fontes por piloto; propostas em ${file}`,
+        `com fontes por piloto, mais até ${REWRITE_ROUNDS} de reescrita se alguma frase for reprovada pela forma; ` +
+        `propostas em ${file}`,
     );
   } else {
     const db = dbFromEnv();

@@ -71,7 +71,7 @@ describe('quem recebe o quê no ciclo de vida (F3, decisão 11)', () => {
       links,
       null,
     );
-    expect(mail.subject).toBe('Bem-vindo(a) à Galaxie Sports: Marca está pronta');
+    expect(mail.subject).toBe('Boas-vindas à Galaxie Sports: Marca está pronta');
     expect(mail.text).toContain('1. Primeira chamada');
     expect(mail.text).toContain('Abrir o console: https://console.example/client');
   });

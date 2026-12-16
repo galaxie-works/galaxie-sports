@@ -4,6 +4,7 @@ import { changeFeed, eventContext, season, standing, type Database } from '@gala
 import { readEventContext, type StoredContextContent } from '../src/context/store.js';
 import { runScenarioAgent } from '../src/context/run.js';
 import { AGENT_LOCALES } from '../src/guardrails/index.js';
+import { LlmError } from '../src/llm/errors.js';
 import { FakeLlmClient } from '../src/testing/fake-llm.js';
 import { GOOD_SCENARIO, llmTexts, requestedLocales } from '../src/testing/samples.js';
 import { disposableDb, idOf, ingest, seedCatalog, syntheticFixture } from './helpers.js';
@@ -186,6 +187,24 @@ describe('Agente Cenário (integração)', () => {
     );
     expect(latest.find((r) => r.locale === 'es-CL')!.content.origin).toBe('fallback');
     expect(latest.find((r) => r.locale === 'es-AR')!.content.origin).toBe('llm');
+  });
+
+  it('LLM fora do ar: o locale com erro não é pago de novo a cada rodada (espera e teto por dia, #2067)', async () => {
+    const down = new FakeLlmClient(() => {
+      throw new LlmError('fora do ar', 'provider', false);
+    });
+    const first = await runScenarioAgent(db, { now: NOW, llm: down, eventId: secondLeg, force: true });
+    expect(first.items[0]).toMatchObject({ action: 'generated' });
+    const latest = await readEventContext(db, secondLeg, { kinds: ['scenario'] });
+    expect(latest.every((r) => r.content.fallbackReason === 'llm_error')).toBe(true);
+    const calls = down.calls;
+    // a rodada seguinte, logo depois: ainda dentro da espera, nada é regerado nem pago
+    const again = await runScenarioAgent(db, { now: NOW, llm: down, eventId: secondLeg });
+    expect(again.items[0]).toMatchObject({
+      action: 'skipped',
+      reason: 'fatos inalterados desde a última geração',
+    });
+    expect(down.calls).toBe(calls);
   });
 
   it('fase de grupos: stakes da tabela e texto determinístico sem LLM', async () => {

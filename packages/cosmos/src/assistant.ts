@@ -321,6 +321,8 @@ export async function* streamAssistant(
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  // a resposta só está inteira com o `message_stop`; conexão que cai antes fecha o corpo sem erro (#2076)
+  let stopped = false;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -362,11 +364,15 @@ export async function* streamAssistant(
         event.delta.text
       ) {
         yield event.delta.text;
+      } else if (event.type === 'message_stop') {
+        stopped = true;
       } else if (event.type === 'error') {
         throw new AssistantProviderError(500, data.slice(0, 300));
       }
     }
   }
+  // sem o fim, quem chama trata como falha no meio: cobra o entregue como parcial e não assina para o histórico
+  if (!stopped) throw new AssistantProviderError(502, 'o streaming terminou antes do fim da resposta');
 }
 
 /**

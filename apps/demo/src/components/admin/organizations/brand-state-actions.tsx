@@ -16,6 +16,7 @@ import {
   type TenantState,
 } from '@/lib/client/organizations-shared';
 import { useI18n } from '@/lib/i18n/client';
+import { fill } from '@/lib/i18n/text';
 
 import { IssuedKeysDialog } from './issued-keys-dialog';
 
@@ -68,7 +69,7 @@ function BrandAction({
           {T.actions[action]}
         </Button>
       }
-      title={`${T.actions[action]} · ${brand.name}`}
+      title={fill(t.common.labelWithContext, { label: T.actions[action], name: brand.name })}
       description={T.descriptions[action]}
       canConfirm={!extend || Boolean(until)}
       onOpen={() => setUntil(suggestedTrialEnd(brand.trialEndsAt))}
