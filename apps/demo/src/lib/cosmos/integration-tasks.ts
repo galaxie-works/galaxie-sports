@@ -37,6 +37,7 @@ import {
 import type { TenantAction } from '@galaxie/engage';
 
 import { widgetTaskAccess, type WidgetTaskError } from './widget-tasks';
+import { PROMPT_LANGUAGE } from './language';
 
 export type HelpTaskError = WidgetTaskError | 'notFound';
 
@@ -58,11 +59,7 @@ export async function helpMinimum(kind: HelpKind): Promise<number | null> {
   return activeFunctionMinCredits(builderDb(), HELP_FUNCTION[kind]);
 }
 
-const LANGUAGE: Record<Locale, string> = {
-  'pt-BR': 'Brazilian Portuguese',
-  es: 'Spanish',
-  en: 'English',
-};
+const LANGUAGE: Readonly<Record<string, string>> = PROMPT_LANGUAGE;
 
 const SCREEN: Record<HelpKind, string> = {
   keys: '/client/keys',

@@ -9,6 +9,7 @@ import { maskPersonalData, parseModelJson, type TaskAsk } from '@galaxie/cosmos'
 import { ENTITY_TYPES } from '@/lib/builder/config';
 import type { WidgetEntityType, WidgetKind } from '@/lib/builder/types';
 import type { ApiRequest } from '@/lib/galaxie/request';
+import { PROMPT_LANGUAGE } from './language';
 
 export const DATA_FUNCTION = 'assistant.data';
 export const DATA_QUESTION_MAX = 600;
@@ -230,11 +231,7 @@ export interface DataStep {
   result: string;
 }
 
-const LANGUAGE: Record<string, string> = {
-  'pt-BR': 'Brazilian Portuguese',
-  es: 'neutral Latin American Spanish (tu form, no voseo)',
-  en: 'English',
-};
+const LANGUAGE: Readonly<Record<string, string>> = PROMPT_LANGUAGE;
 
 /**
  * Prompt de uma rodada. Nas primeiras, o modelo pode pedir chamadas; na última, só responder. O que veio da API e da

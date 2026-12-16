@@ -52,6 +52,7 @@ import {
   type InstallGuide,
   type InstallTarget,
 } from './widget-install';
+import { PROMPT_LANGUAGE } from './language';
 
 export type WidgetTaskError = TaskErrorCode | 'unauthorized' | 'module' | 'role';
 
@@ -220,11 +221,7 @@ export async function composeWidgets(
   return { ok: true, ...r.value };
 }
 
-const LANGUAGE: Record<Locale, string> = {
-  'pt-BR': 'Brazilian Portuguese',
-  es: 'Spanish',
-  en: 'English',
-};
+const LANGUAGE: Readonly<Record<string, string>> = PROMPT_LANGUAGE;
 
 export async function installGuide(
   ctx: ClientContext,
