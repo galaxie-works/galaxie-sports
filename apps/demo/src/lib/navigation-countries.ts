@@ -5,6 +5,8 @@
  */
 import type { Navigation } from '@galaxie/contracts';
 
+import { apiLocale, type Locale } from '@/lib/i18n/config';
+
 import { countryNav, FALLBACK_COUNTRIES, type CountryNav } from './navigation';
 
 /** Chave do react-query (com o idioma: o nome do país vem traduzido pela API). */
@@ -17,9 +19,10 @@ export interface NavCountry extends CountryNav {
 
 export async function fetchNavigationCountries(
   fetchImpl: typeof fetch,
-  locale: string,
+  locale: Locale,
 ): Promise<NavCountry[]> {
-  const res = await fetchImpl(`/api/galaxie/v1/navigation?locale=${encodeURIComponent(locale)}`);
+  // a API fala o espanhol de um país (`es-AR`), não o neutro da interface (`es`): sem a troca, 400
+  const res = await fetchImpl(`/api/galaxie/v1/navigation?locale=${encodeURIComponent(apiLocale(locale))}`);
   if (!res.ok) throw new Error(`navigation ${res.status}`);
   const body = (await res.json()) as Pick<Navigation, 'countries'>;
   return body.countries.map((c) => ({ ...countryNav(c.code, c.confederation.code), name: c.name }));

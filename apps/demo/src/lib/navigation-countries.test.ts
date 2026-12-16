@@ -23,6 +23,9 @@ describe('países do menu lateral', () => {
     );
     const countries = await fetchNavigationCountries(fetchImpl as unknown as typeof fetch, 'pt-BR');
     expect(fetchImpl).toHaveBeenCalledWith('/api/galaxie/v1/navigation?locale=pt-BR');
+    // o espanhol da interface pede o conteúdo em es-AR (a API recusa `es` com 400)
+    await fetchNavigationCountries(fetchImpl as unknown as typeof fetch, 'es');
+    expect(fetchImpl).toHaveBeenLastCalledWith('/api/galaxie/v1/navigation?locale=es-AR');
     expect(countries).toEqual([
       { code: 'BR', group: 'CONMEBOL', href: '/countries/br', name: 'Brasil' },
       { code: 'US', group: 'CONCACAF', href: '/countries/us', name: 'Estados Unidos' },
