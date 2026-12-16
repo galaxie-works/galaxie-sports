@@ -5,7 +5,7 @@
  * `can()` / `canAssign()` de `@galaxie/engage`: id de membro, cargo ou tenant forjados no navegador não passam.
  */
 import { canAssign, canReceive, isTenantAction, isTenantRole, type TenantRole } from '@galaxie/engage';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { pool } from '@/lib/auth/db';
 import { loginUrl, sendInvite } from '@/lib/auth/invite';
@@ -84,7 +84,7 @@ async function inviteOrLink(userId: string): Promise<{ link: string | null }> {
   }
 }
 
-const done = () => revalidatePath('/client/users');
+const done = () => revalidateRoute('/client/users');
 
 /** Sessão com a organização da marca em foco e permissão de cuidar dela, ou o erro já traduzido. */
 async function organizationManager() {

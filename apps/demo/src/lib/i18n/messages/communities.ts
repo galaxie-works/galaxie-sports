@@ -194,6 +194,13 @@ export default defineMessages(
       duplicate: 'Já existe.',
       generic: 'Não deu certo. Tente de novo.',
     },
+    /** Entrada no App da Comunidade pelo painel (`/community-handoff`), quando não dá para seguir. */
+    handoff: {
+      not_configured: 'O App da Comunidade ainda não está configurado nesta demo.',
+      under_min_age:
+        'Perfis com menos de 13 anos não podem usar o App da Comunidade. Troque a faixa de idade no seu perfil de torcedor.',
+      unavailable: 'O App da Comunidade está indisponível agora. Tente de novo em instantes.',
+    },
   },
   {
     en: {
@@ -386,6 +393,13 @@ export default defineMessages(
         stale: 'Someone else changed this Community. Reload the page.',
         duplicate: 'Already exists.',
         generic: 'That did not work. Try again.',
+      },
+      /** Entering the Community app from the panel (`/community-handoff`) when it cannot go on. */
+      handoff: {
+        not_configured: 'The Community app is not set up for this demo yet.',
+        under_min_age:
+          'Profiles under 13 cannot use the Community app. Change the age range in your fan profile.',
+        unavailable: 'The Community app is unavailable right now. Try again in a moment.',
       },
     },
     'es-AR': {
@@ -581,6 +595,13 @@ export default defineMessages(
         stale: 'Otra persona cambió esta Comunidad. Recargá la página.',
         duplicate: 'Ya existe.',
         generic: 'No funcionó. Probá de nuevo.',
+      },
+      /** Entrada no App da Comunidade pelo painel (`/community-handoff`), quando não dá para seguir. */
+      handoff: {
+        not_configured: 'La app de la Comunidad todavía no está configurada en esta demo.',
+        under_min_age:
+          'Los perfiles de menos de 13 años no pueden usar la app de la Comunidad. Cambiá la franja de edad en tu perfil de hincha.',
+        unavailable: 'La app de la Comunidad no está disponible ahora. Probá de nuevo en un momento.',
       },
     },
   },

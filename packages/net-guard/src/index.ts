@@ -163,6 +163,42 @@ export interface GuardedFetchOptions {
   allowAddress?: (ip: string) => boolean;
   /** Redirecionamentos seguidos com `redirect: 'follow'` (padrão 5). */
   maxRedirects?: number;
+  /** Tempo máximo da busca inteira, saltos e corpo incluídos (padrão 15 s). `0` desliga. */
+  timeoutMs?: number;
+  /** Teto do corpo depois de descomprimido (padrão 50 MiB). Passou: o corpo falha com `EBODYTOOLARGE`. */
+  maxBytes?: number;
+}
+
+/** Código do erro quando o corpo passa de `maxBytes`. */
+export const BODY_TOO_LARGE = 'EBODYTOOLARGE';
+const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
+/** Cabeçalhos que não seguem um redirecionamento para outra origem. */
+const CROSS_ORIGIN_STRIP = ['authorization', 'cookie', 'proxy-authorization'];
+
+/** O `init` do próximo salto: 303 (ou 301/302 de um POST) vira GET sem corpo; outra origem perde as credenciais. */
+export function redirectInit(init: RequestInit, status: number, from: URL, to: URL): RequestInit {
+  const method = (init.method ?? 'GET').toUpperCase();
+  const next: RequestInit = { ...init };
+  const headers = new Headers(init.headers);
+  if (
+    (status === 303 && method !== 'GET' && method !== 'HEAD') ||
+    ((status === 301 || status === 302) && method === 'POST')
+  ) {
+    next.method = 'GET';
+    delete next.body;
+    for (const h of [
+      'content-type',
+      'content-length',
+      'content-encoding',
+      'content-language',
+      'content-location',
+    ])
+      headers.delete(h);
+  }
+  if (from.origin !== to.origin) for (const h of CROSS_ORIGIN_STRIP) headers.delete(h);
+  next.headers = headers;
+  return next;
 }
 
 export type GuardedFetch = (url: string | URL, init?: RequestInit) => Promise<Response>;
@@ -189,6 +225,8 @@ export function guardedFetch(options: GuardedFetchOptions = {}): GuardedFetch {
   const allowAddress = options.allowAddress ?? isPublicAddress;
   const lookup = guardedLookup(options.resolve ?? systemResolver, allowAddress);
   const maxRedirects = options.maxRedirects ?? 5;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
 
   const once = (url: URL, init: RequestInit): Promise<Response> =>
     new Promise((resolve, reject) => {
@@ -228,6 +266,27 @@ export function guardedFetch(options: GuardedFetchOptions = {}): GuardedFetch {
               res.on('error', (err) => stream.destroy(err));
             }
           } else res.resume();
+          if (!noBody) {
+            const declared = Number(res.headers['content-length']);
+            const tooLarge = () =>
+              Object.assign(new RangeError(`corpo acima de ${maxBytes} bytes: ${url.toString()}`), {
+                code: BODY_TOO_LARGE,
+              });
+            if (stream === res && Number.isFinite(declared) && declared > maxBytes) {
+              res.destroy();
+              reject(tooLarge());
+              return;
+            }
+            let seen = 0;
+            const source = stream;
+            source.on('data', (chunk: Buffer) => {
+              seen += chunk.length;
+              if (seen > maxBytes) {
+                source.destroy(tooLarge());
+                if (source !== res) res.destroy();
+              }
+            });
+          }
           const response = new Response(
             noBody ? null : (Readable.toWeb(stream) as ReadableStream<Uint8Array>),
             { status: status || 500, statusText: res.statusMessage ?? '', headers: out },
@@ -248,9 +307,16 @@ export function guardedFetch(options: GuardedFetchOptions = {}): GuardedFetch {
       else req.end();
     });
 
-  return async (input, init = {}) => {
+  return async (input, original = {}) => {
     let current = typeof input === 'string' ? input : input.toString();
-    const mode = init.redirect ?? 'follow';
+    const mode = original.redirect ?? 'follow';
+    const signals = [original.signal, timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined].filter(
+      (s): s is AbortSignal => s != null,
+    );
+    let init: RequestInit = {
+      ...original,
+      ...(signals.length ? { signal: signals.length === 1 ? signals[0] : AbortSignal.any(signals) } : {}),
+    };
     for (let hop = 0; ; hop++) {
       if (!allowedUrl(current, allowAddress)) throw notAllowed(current);
       const res = await once(new URL(current), init);
@@ -259,7 +325,9 @@ export function guardedFetch(options: GuardedFetchOptions = {}): GuardedFetch {
       await res.body?.cancel().catch(() => {});
       if (mode === 'error') throw new TypeError(`redirecionamento recusado: ${current}`);
       if (hop >= maxRedirects) throw new TypeError(`redirecionamentos demais: ${current}`);
-      current = new URL(location, current).toString();
+      const next = new URL(location, current);
+      init = redirectInit(init, res.status, new URL(current), next);
+      current = next.toString();
     }
   };
 }

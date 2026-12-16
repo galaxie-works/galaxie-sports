@@ -692,7 +692,7 @@ export default defineMessages(
         roundsDescription:
           'Cada fila es una observación de etapa: puede registrar eliminación o no participación. No es la clasificación final.',
         semantics: {
-          published_penalties: 'Penalidades publicadas',
+          published_penalties: 'Penalizaciones publicadas',
           championship_penalties_as_published_not_elapsed_time:
             'Puntaje del campeonato como se publicó (no es tiempo en segundos)',
         },
