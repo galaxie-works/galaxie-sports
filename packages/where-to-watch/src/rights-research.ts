@@ -3,7 +3,7 @@
  * LLM propôs (função pura) e persistência versionada em enrich.broadcast_rights. A linha curada
  * de config/broadcast-rights sempre vence a pesquisada (`effectiveRights`).
  */
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   broadcastRights,
   type BroadcasterKind,
@@ -242,12 +242,28 @@ export interface ApplyRightsInput {
   now: Date;
 }
 
+/**
+ * Uma versão vigente por competição, temporada e país (#2040): duas gravações ao mesmo tempo esperam uma pela outra,
+ * e a segunda já lê a versão que a primeira deixou vigente (trava da transação, solta no commit).
+ */
+async function lockRights(
+  tx: Pick<Database, 'execute'>,
+  competition: string,
+  season: number,
+  country: string,
+): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`wtw-rights:${competition}:${season}:${country}`}))`,
+  );
+}
+
 /** Grava a pesquisa validada de um país: nova versão se mudou; senão só renova a verificação. */
 export async function applyRightsResult(
   db: Database,
   input: ApplyRightsInput,
 ): Promise<{ action: 'inserted' | 'touched'; id: string }> {
   return db.transaction(async (tx) => {
+    await lockRights(tx, input.competition, input.season, input.result.country);
     const [prev] = await tx
       .select()
       .from(broadcastRights)
@@ -294,7 +310,7 @@ export async function applyRightsResult(
       await tx
         .update(broadcastRights)
         .set({ supersededBy: row!.id, supersededAt: input.now })
-        .where(eq(broadcastRights.id, prev.id));
+        .where(and(eq(broadcastRights.id, prev.id), isNull(broadcastRights.supersededBy)));
     return { action: 'inserted' as const, id: row!.id };
   });
 }
@@ -317,7 +333,14 @@ export async function markRightsVerified(
       .where(eq(broadcastRights.id, row.id));
     return 'touched';
   }
-  await db.transaction(async (tx) => {
+  const changed = await db.transaction(async (tx) => {
+    await lockRights(tx, row.competitionSlug, row.season, row.countryCode);
+    // outra gravação trocou a versão enquanto esta conferia: a nova já é a vigente, nada a fazer
+    const [still] = await tx
+      .select({ id: broadcastRights.id })
+      .from(broadcastRights)
+      .where(and(eq(broadcastRights.id, row.id), isNull(broadcastRights.supersededBy)));
+    if (!still) return false;
     const [next] = await tx
       .insert(broadcastRights)
       .values({
@@ -339,7 +362,8 @@ export async function markRightsVerified(
     await tx
       .update(broadcastRights)
       .set({ supersededBy: next!.id, supersededAt: now })
-      .where(eq(broadcastRights.id, row.id));
+      .where(and(eq(broadcastRights.id, row.id), isNull(broadcastRights.supersededBy)));
+    return true;
   });
-  return 'source_changed';
+  return changed ? 'source_changed' : 'touched';
 }
