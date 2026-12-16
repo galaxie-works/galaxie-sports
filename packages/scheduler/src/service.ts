@@ -17,6 +17,7 @@ import {
   readRuntimeOverrides,
   reportRuntimeEnv,
   saveRuntimeCheck,
+  touchRuntimeEnv,
   type ClaimedJobRequest,
   type Database,
 } from '@galaxie/db';
@@ -94,6 +95,26 @@ interface ActiveCron {
   cron: Cron;
 }
 
+/**
+ * Sinal de vida do relatório de env sem mudança. O painel considera o scheduler vivo com `reported_at` de menos de
+ * 3 min (`ALIVE_MS` das ações de Operação): 1 min deixa folga para duas releituras perdidas.
+ */
+export const ENV_HEARTBEAT_MS = 60_000;
+
+/**
+ * O que fazer com o relatório de env nesta releitura (a cada 30 s): reescrever só quando mudou; sem mudança, só
+ * renovar o `reported_at` a cada `ENV_HEARTBEAT_MS`. Antes, cada releitura fazia upsert de todas as chaves e um
+ * delete, gerando WAL contínuo para a réplica (#2033).
+ */
+export function envReportAction(
+  last: { hash: string; at: number } | undefined,
+  hash: string,
+  now: number,
+): 'write' | 'touch' | 'skip' {
+  if (!last || last.hash !== hash) return 'write';
+  return now - last.at >= ENV_HEARTBEAT_MS ? 'touch' : 'skip';
+}
+
 export class SchedulerService {
   private readonly log: Logger;
   private env: NodeJS.ProcessEnv;
@@ -107,6 +128,7 @@ export class SchedulerService {
   private refreshing: Promise<void> | null = null;
   private started = false;
   private programmed = false;
+  private lastEnvReport: { hash: string; at: number } | undefined;
   private readonly slots: JobSlots | undefined;
   /** Jobs `keepAlive` esperando a hora de subir de novo, e o atraso da próxima saída rápida. */
   private readonly relaunch = new Map<string, NodeJS.Timeout>();
@@ -196,12 +218,16 @@ export class SchedulerService {
     this.reconcile();
     if (!db) return;
     try {
-      await reportRuntimeEnv(
-        db,
-        this.options.profile,
-        envReportWithKek(this.options.profile, this.options.env),
-      );
+      const report = envReportWithKek(this.options.profile, this.options.env);
+      const hash = JSON.stringify(report);
+      const now = Date.now();
+      const action = envReportAction(this.lastEnvReport, hash, now);
+      if (action === 'write') await reportRuntimeEnv(db, this.options.profile, report);
+      else if (action === 'touch') await touchRuntimeEnv(db, this.options.profile);
+      if (action !== 'skip') this.lastEnvReport = { hash, at: now };
     } catch (err) {
+      // a próxima releitura reescreve tudo
+      this.lastEnvReport = undefined;
       this.log.warn({ err }, 'não foi possível relatar o env ao painel');
     }
     await this.pollRequests();
