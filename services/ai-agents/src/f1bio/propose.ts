@@ -120,10 +120,11 @@ export function sentenceProblem(s: BioSentence, ctx: SentenceCheck): string | nu
   const text = s.text;
   // injeção antes de tudo: texto com cara de ataque nunca vai para o prompt da reescrita
   if (detectPromptInjection(text).length) return INJECTION;
-  if (text.length > 260) return 'frase longa demais';
   if (!s.source || !/^https?:\/\//.test(s.source)) return 'sem fonte';
   if (ctx.grounded ? !ctx.grounded.has(s.source) : !ctx.cited.has(s.source)) return 'fonte não veio da busca';
   if (!isAllowedUrl(s.source)) return 'domínio da fonte não permitido';
+  // forma depois da fonte: frase sem fonte válida não gasta chamada de reescrita
+  if (text.length > 260) return 'frase longa demais';
   if (findForbiddenTerms(text, 'pt-BR').length) return 'termo proibido';
   if (checkProse(text)?.level === 'error') return 'texto reprovado pelo validador da base';
   return null;
