@@ -193,9 +193,14 @@ export class ApiSportsClient {
     const timeoutMs = req.priority === 'LIVE' ? this.liveTimeoutMs : this.timeoutMs;
     // O limitador local vem antes da reserva: o Governor marca o envio (sent_at) na reserva e, com o
     // limite por minuto na política, espera a vaga somando os outros processos que usam a chave.
-    await this.limiterFor(req.sport).take(req.sport);
+    const limiter = this.limiterFor(req.sport);
+    let holding = false;
     let ticket: QuotaTicket;
     for (;;) {
+      if (!holding) {
+        await limiter.take(req.sport);
+        holding = true;
+      }
       try {
         ticket = await this.options.governor.acquire({
           api: req.sport,
@@ -206,6 +211,10 @@ export class ApiSportsClient {
         });
         break;
       } catch (err) {
+        // a reserva foi recusada e a chamada não saiu: a vaga volta para quem vier depois e é tomada de novo só na
+        // próxima tentativa (#2053)
+        limiter.giveBack(req.sport);
+        holding = false;
         if (!(err instanceof RequestInFlightError)) throw err;
         // Outro processo está buscando exatamente isto: espera o resultado dele aparecer no raw.
         await this.clock.sleep(IN_FLIGHT_POLL_MS);
