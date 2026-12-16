@@ -112,7 +112,7 @@ export function MedalTable({
           onValueChange={(v: string[]) => v[0] && setSort(v[0] as MedalSort)}
           variant="outline"
           size="sm"
-          aria-label={m.title}
+          aria-label={m.sortLabel}
         >
           <ToggleGroupItem value="gold">{m.byGold}</ToggleGroupItem>
           <ToggleGroupItem value="total">{m.byTotal}</ToggleGroupItem>
@@ -122,7 +122,7 @@ export function MedalTable({
           onValueChange={(v: string[]) => v[0] && setRegion(v[0] as 'all' | 'latam')}
           variant="outline"
           size="sm"
-          aria-label={m.allCountries}
+          aria-label={m.regionLabel}
         >
           <ToggleGroupItem value="all">{m.allCountries}</ToggleGroupItem>
           <ToggleGroupItem value="latam">{m.latam}</ToggleGroupItem>

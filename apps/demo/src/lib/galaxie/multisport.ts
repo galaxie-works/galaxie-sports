@@ -158,8 +158,8 @@ export async function getSchedule(
 }
 
 /**
- * Modalidades da edição para o filtro: lidas de uma página larga da agenda sem filtro (a API não tem a lista à parte).
- * Edição com mais de 200 provas pode deixar alguma modalidade de fora do seletor; a busca pelo código continua valendo.
+ * Modalidades da edição para o filtro, lidas da agenda inteira sem filtro (a API não tem a lista à parte).
+ * Segue o cursor até o fim, com teto de páginas para não prender a página numa edição enorme.
  */
 export async function getScheduleSports(
   slug: string,
@@ -168,10 +168,19 @@ export async function getScheduleSports(
   'use cache';
   cacheLife('hours');
   cacheTag('games', `games:${slug}`, 'unit');
-  const res = await galaxieGet<{ data: ScheduleUnit[] }>(
-    `/v1/multisport/games/${encodeURIComponent(slug)}/schedule`,
-    { locale: apiLocale(locale), limit: 200 },
-  ).catch(() => ({ data: [] as ScheduleUnit[] }));
+  const units: ScheduleUnit[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 30; i++) {
+    const res = await galaxieGet<{ data: ScheduleUnit[]; next_cursor: string | null }>(
+      `/v1/multisport/games/${encodeURIComponent(slug)}/schedule`,
+      clean({ locale: apiLocale(locale), limit: 200, cursor }),
+    ).catch(() => null);
+    if (!res) break;
+    units.push(...res.data);
+    if (!res.next_cursor) break;
+    cursor = res.next_cursor;
+  }
+  const res = { data: units };
   const sports = new Map<string, string>();
   for (const u of res.data) {
     const s = u.event.discipline?.sport;

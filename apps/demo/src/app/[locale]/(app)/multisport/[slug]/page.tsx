@@ -44,7 +44,15 @@ const SELECT =
 async function Medals({ slug }: { slug: string }) {
   const { locale, t } = await getI18n();
   const tm = t.multisport.medals;
-  const [table, latam] = await Promise.all([getMedals(slug, locale), getLatamNocs(slug, locale)]);
+  const loaded = await Promise.all([getMedals(slug, locale), getLatamNocs(slug, locale)]).catch(() => null);
+  if (!loaded) {
+    return (
+      <Section title={tm.title} icon={<Medal className="size-4" />} api={medalsRequest(slug, locale)}>
+        <p className="text-muted-foreground text-sm">{tm.unavailable}</p>
+      </Section>
+    );
+  }
+  const [table, latam] = loaded;
   const q = table.data_quality;
   return (
     <Section
@@ -55,9 +63,11 @@ async function Medals({ slug }: { slug: string }) {
     >
       {q.notice ? <p className="text-muted-foreground text-sm">{q.notice}</p> : null}
       {!q.publishable ? (
-        <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-3 text-sm">
-          {tm.notPublishable}
-        </p>
+        q.notice ? null : (
+          <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-3 text-sm">
+            {tm.notPublishable}
+          </p>
+        )
       ) : (
         <>
           {q.level === 'partial' && q.coverage !== null && !q.notice ? (
@@ -101,13 +111,16 @@ async function Schedule({ slug, filters }: { slug: string; filters: ScheduleFilt
   const ts = t.multisport.schedule;
   const f: Formatters = await getFormatters();
   const [page, sports, medals] = await Promise.all([
-    getSchedule(slug, locale, filters),
+    getSchedule(slug, locale, filters).catch(() => null),
     getScheduleSports(slug, locale),
     getMedals(slug, locale).catch(() => null),
   ]);
   const nocs = (medals?.data ?? [])
     .map((r) => r.noc)
     .toSorted((a, b) => a.name.localeCompare(b.name, locale));
+  // o filtro da URL fica no seletor mesmo quando não está na lista (país sem medalha, modalidade fora da leitura)
+  const sportMissing = filters.sport && !sports.some((s) => s.code === filters.sport);
+  const nocMissing = filters.noc && !nocs.some((n) => n.code === filters.noc);
   const filtered = Boolean(filters.sport || filters.noc || filters.medal_only);
   return (
     <Section
@@ -121,6 +134,7 @@ async function Schedule({ slug, filters }: { slug: string; filters: ScheduleFilt
           <span className="text-muted-foreground">{ts.sport}</span>
           <select name="sport" defaultValue={filters.sport ?? ''} className={SELECT}>
             <option value="">{ts.allSports}</option>
+            {sportMissing ? <option value={filters.sport}>{filters.sport}</option> : null}
             {sports.map((s) => (
               <option key={s.code} value={s.code}>
                 {s.name}
@@ -130,14 +144,27 @@ async function Schedule({ slug, filters }: { slug: string; filters: ScheduleFilt
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-muted-foreground">{ts.noc}</span>
-          <select name="noc" defaultValue={filters.noc ?? ''} className={SELECT}>
-            <option value="">{ts.allNocs}</option>
-            {nocs.map((n) => (
-              <option key={n.code} value={n.code}>
-                {n.name}
-              </option>
-            ))}
-          </select>
+          {nocs.length ? (
+            <select name="noc" defaultValue={filters.noc ?? ''} className={SELECT}>
+              <option value="">{ts.allNocs}</option>
+              {nocMissing ? <option value={filters.noc}>{filters.noc}</option> : null}
+              {nocs.map((n) => (
+                <option key={n.code} value={n.code}>
+                  {n.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              name="noc"
+              defaultValue={filters.noc ?? ''}
+              placeholder={ts.nocCode}
+              maxLength={3}
+              pattern="[A-Za-z]{3}"
+              autoComplete="off"
+              className={`${SELECT} w-36 uppercase`}
+            />
+          )}
         </label>
         <label className="flex h-8 items-center gap-2 text-sm">
           <input type="checkbox" name="medal" value="1" defaultChecked={filters.medal_only} />
@@ -155,7 +182,11 @@ async function Schedule({ slug, filters }: { slug: string; filters: ScheduleFilt
           </Link>
         ) : null}
       </form>
-      {page.data.length ? (
+      {!page ? (
+        <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-3 text-sm">
+          {ts.unavailable}
+        </p>
+      ) : page.data.length ? (
         <div className="overflow-x-auto rounded-lg border">
           <Table>
             <TableHeader>
@@ -186,7 +217,12 @@ async function Schedule({ slug, filters }: { slug: string; filters: ScheduleFilt
                   <TableCell className="text-muted-foreground">{u.phase.name}</TableCell>
                   <TableCell className="text-muted-foreground">{u.venue ?? ''}</TableCell>
                   <TableCell className="text-right">
-                    {u.is_medal_unit ? <Medal className="ml-auto size-4" aria-label={ts.medalUnit} /> : null}
+                    {u.is_medal_unit ? (
+                      <>
+                        <Medal className="ml-auto size-4" aria-hidden />
+                        <span className="sr-only">{ts.medalUnit}</span>
+                      </>
+                    ) : null}
                   </TableCell>
                 </TableRow>
               ))}
@@ -196,7 +232,7 @@ async function Schedule({ slug, filters }: { slug: string; filters: ScheduleFilt
       ) : (
         <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-3 text-sm">{ts.empty}</p>
       )}
-      {page.next_cursor || filters.cursor ? (
+      {page?.next_cursor || filters.cursor ? (
         <div className="flex gap-2">
           {filters.cursor ? (
             <Link
@@ -206,7 +242,7 @@ async function Schedule({ slug, filters }: { slug: string; filters: ScheduleFilt
               {ts.first}
             </Link>
           ) : null}
-          {page.next_cursor ? (
+          {page?.next_cursor ? (
             <Link
               href={scheduleHref(slug, { ...filters, cursor: page.next_cursor })}
               className={buttonVariants({ size: 'sm', variant: 'outline' })}
