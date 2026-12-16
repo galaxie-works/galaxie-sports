@@ -181,7 +181,8 @@ services:
       BACKUP_DUMP_SOURCE: ${BACKUP_DUMP_SOURCE:-vps}
       BACKUP_LOCAL_MAX_AGE_H: ${BACKUP_LOCAL_MAX_AGE_H:-192}
       # 1 dump local: o diário nasce no NAS, pela réplica, com a rotação 7/4/6; o da VPS é só plano B e cada dump
-      # a mais ocupa o disco do banco (#2277, docs/runbooks/disco-da-vps.md)
+      # a mais ocupa o disco do banco. Com BACKUP_DUMP_SOURCE=vps o NAS continua guardando 7/4/6 pelo nas-pull, então
+      # 1 também basta (#2277, docs/runbooks/disco-da-vps.md)
       BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-1}
       BACKUP_CHECK_INTERVAL_H: ${BACKUP_CHECK_INTERVAL_H:-6}
       BACKUP_HEALTH_GRACE_H: ${BACKUP_HEALTH_GRACE_H:-3}

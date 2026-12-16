@@ -22,7 +22,7 @@ ssh root@<vps> 'cd /var/lib/docker/volumes/galaxie-sports_backups/_data && du -s
 | Dumps de antes do migrate | volume `backups`, `pre-migrate/` | ~4 GB cada, 2 guardados (`PRE_MIGRATE_KEEP`) | Sim, depois de copiados para o NAS (abaixo) |
 | Espelho dos assets | volume `backups`, `s3/` | alguns GB, cópia do `s3data` | Hoje não: o NAS puxa os assets dali (`s3-sync.sh` → `nas-pull.sh`); tirá-lo da VPS é mudança de desenho (#2697) |
 | Objetos do RustFS | volume `s3data` | alguns GB | **Não**: é o original dos assets |
-| Imagens Docker | `docker system df` | a soma passa de 10 GB; a do Playwright sozinha tem ~3,6 GB | Sim: as que nenhum contêiner usa, mantendo a atual e a anterior de cada serviço (o deploy já poda as da stack) |
+| Imagens Docker | `docker system df` | a soma passa de 10 GB; as do `lineup-render` e da base do Playwright, ~3,6 GB somadas | Sim: as que nenhum contêiner usa, mantendo a atual e a anterior de cada serviço (o deploy já poda as da stack) |
 | Métricas e logs | volumes do Prometheus e do Loki | alguns GB, com retenção própria | Não por aqui: a retenção é a da stack de observabilidade |
 
 ## Limpeza segura
@@ -88,16 +88,21 @@ Imagem de terceiro que nenhum contêiner usa (versão velha do Traefik, de um ex
 ### 4. `lineup-render`
 
 O perfil `render` não sobe no deploy. Quando não está em uso (contêiner `lineup-render` parado, ou inexistente), saem o
-contêiner, a imagem `…-lineup-render:<versão>` e a base `mcr.microsoft.com/playwright:<versão>-noble` (~3,6 GB cada):
+contêiner, a imagem `…-lineup-render:<versão>` e a base `mcr.microsoft.com/playwright:v<versão>-noble` (~3,6 GB somadas:
+as camadas são compartilhadas, o `lineup-render` é construído a partir da base do Playwright):
 
 ```bash
 cd /docker/galaxie-sports && docker compose --profile render rm -sf lineup-render
-docker image rm <…-lineup-render:versão> mcr.microsoft.com/playwright:<versão>-noble
+docker image rm <…-lineup-render:versão> mcr.microsoft.com/playwright:v<versão>-noble
 ```
 
-Para voltar: o deploy reconstrói a imagem na VPS quando a pasta `infra/lineup-render` muda, e o deploy pelo Actions
-baixa a do GHCR quando a VPS não tem a versão; para construir à mão, o comando está no `WARN` do `deploy.sh` e no
-[README da stack › lineup-render](../../infra/vps-telemetry/README.md) (com o fallback da imagem oficial e `npx`).
+**O espaço volta a ser ocupado no próximo deploy `apps`.** O deploy pelo Actions (`lr_pull` no `deploy-gh.sh`) baixa a
+imagem do GHCR em todo deploy em que a VPS não tem uma com o rótulo da versão atual da pasta `infra/lineup-render`, e o
+`deploy.sh` (`lr_build`) a reconstrói na VPS pelo mesmo critério; imagem apagada conta como faltando, com o perfil
+`render` ligado ou não. Até a #2700 (desligar o `lineup-render` por variável do `.env`), este passo só ganha espaço até
+o deploy seguinte. Para voltar a usar o perfil, basta o deploy; para construir à mão, o comando está no `WARN` do
+`deploy.sh` e no [README da stack › lineup-render](../../infra/vps-telemetry/README.md) (com o fallback da imagem
+oficial e `npx`).
 
 ## O que NÃO fazer
 
@@ -122,11 +127,12 @@ Disco a 89% com `DiskAlmostFull`; com OK do dono:
    último local tinha menos de `BACKUP_LOCAL_MAX_AGE_H`); verificação OK. Este PR leva o 1 para o padrão do
    `compose.dados.yml`.
 3. Removidos o contêiner parado `lineup-render` (perfil `render`, parado havia 7 semanas) e as imagens
-   `…-lineup-render:1.64.0` e `mcr.microsoft.com/playwright:v1.64.0-noble` (~3,6 GB cada), mais `traefik:v3.7.19`,
-   `prom/node-exporter:v1.12.1` e `alpine:latest`, sem contêiner.
+   `…-lineup-render:1.64.0` e `mcr.microsoft.com/playwright:v1.64.0-noble` (~3,6 GB somadas: camadas compartilhadas; o
+   `lineup-render` é construído a partir da base do Playwright), mais `traefik:v3.7.19`, `prom/node-exporter:v1.12.1` e
+   `alpine:latest`, sem contêiner. O próximo deploy `apps` traz de volta as do `lineup-render` (`lr_pull`/`lr_build`),
+   até a #2700.
 4. Os dois dumps `pre-migrate/` de 16/11 (~4,5 GB cada, de antes das migrations 0179/0180; o NAS nunca os teve, a réplica
    começou em 17/11) copiados para `pre-migrate-vps-20261116/` no NAS pela chave só leitura, com `sha256sum -c` no fim;
    só depois saem da VPS.
 
-Resultado: de 89% para 77% com os passos 1 a 3; com os `pre-migrate/` fora, mais ~8 GB. O espelho `s3/` (~6 GB)
-ficou: tirá-lo da VPS é a #2697.
+Resultado: disco de 89% para 71%. O espelho `s3/` ficou: tirá-lo da VPS é a #2697.

@@ -123,9 +123,10 @@ A queima do SLO `ao-vivo` não manda push: ela chega no resumo diário e diz se 
   ssh root@<vps> 'df -h && docker system df'
   ```
 
-  Não rode `docker system prune` nem apague volume: os dumps e o banco estão lá. Imagens antigas saem com
-  `docker image prune` (só imagens sem contêiner); dumps antigos, pela rotação do serviço `backup`. O roteiro completo,
-  com o que pode sair e em que ordem: [disco-da-vps.md](disco-da-vps.md).
+  Não rode `docker system prune` nem apague volume: os dumps e o banco estão lá. Imagens antigas dos serviços saem com o
+  [`prune-images.sh`](../../infra/vps-telemetry/prune-images.sh) (fica a no ar e a anterior de cada um); as de terceiros,
+  à mão, com `docker image rm`, só as sem contêiner; dumps antigos, pela rotação do serviço `backup`. O roteiro
+  completo, com o que pode sair e em que ordem: [disco-da-vps.md](disco-da-vps.md).
 
 ### `deploy`: deploy falhou, foi cancelado ou travou
 
