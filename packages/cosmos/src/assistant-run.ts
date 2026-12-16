@@ -150,10 +150,13 @@ function historyKey(secret: string): Buffer {
   return k;
 }
 
-/** Resumo da conversa até a resposta: a assinatura fica presa à posição dela, nesta conversa. */
-const chainDigest = (prior: readonly ChatTurn[]) =>
+/**
+ * Resumo da pergunta que gerou a resposta (a última pergunta da pessoa antes dela): a assinatura fica presa à
+ * pergunta, e não à conversa inteira, porque o servidor só lê as últimas mensagens e a janela anda.
+ */
+const questionDigest = (prior: readonly ChatTurn[]) =>
   createHash('sha256')
-    .update(JSON.stringify(prior.map((t) => [t.role, t.text])))
+    .update(prior.findLast((t) => t.role === 'user')?.text ?? '')
     .digest('base64url');
 
 const turnMac = (
@@ -164,13 +167,13 @@ const turnMac = (
   issuedAt: number,
 ) =>
   createHmac('sha256', historyKey(secret))
-    .update(`${scope.tenantId}\n${scope.userId}\n${issuedAt}\n${chainDigest(prior)}\n${text}`)
+    .update(`${scope.tenantId}\n${scope.userId}\n${issuedAt}\n${questionDigest(prior)}\n${text}`)
     .digest('base64url');
 
 /**
  * Assinatura de uma resposta, mandada no evento `done`: `v2.<emitida em, s>.<mac>`. O mac cobre tenant, pessoa,
- * horário, a conversa até ali (`prior`: o histórico verificado mais a pergunta) e o texto (#2074). Uma resposta
- * assinada não serve noutra conversa nem noutra posição, e vence em `ASSISTANT_HISTORY_MAX_AGE_MS`.
+ * horário, a pergunta que a gerou (a última de `prior`) e o texto (#2074). Uma resposta assinada não serve depois de
+ * outra pergunta, e vence em `ASSISTANT_HISTORY_MAX_AGE_MS`.
  */
 export function signAssistantTurn(
   secret: string,
@@ -185,9 +188,8 @@ export function signAssistantTurn(
 
 /**
  * Histórico que vai para o prompt: as perguntas da pessoa e só as respostas com assinatura válida (uma resposta
- * inventada no navegador viraria instrução da "Cosmos"). Sem chave, nenhuma resposta entra. A conferência anda junto
- * com a conversa: cada resposta é conferida contra o histórico já aceito antes dela, o mesmo que o servidor tinha
- * quando a assinou.
+ * inventada no navegador viraria instrução da "Cosmos"). Sem chave, nenhuma resposta entra. Cada resposta é conferida
+ * contra a pergunta que veio logo antes dela; a recusa de uma não derruba as outras.
  */
 export function verifiedHistory(
   history: readonly (ChatTurn & { sig?: string })[],

@@ -20,6 +20,7 @@ import {
   getWallet,
   listLedger,
   signAssistantTurn,
+  type ChatTurn,
   upsertFunctionDef,
   verifiedHistory,
   type AssistantEvent,
@@ -439,7 +440,7 @@ describe('histórico assinado', () => {
     expect(verifiedHistory([q1, { role: 'assistant', text: 'x', sig }], null, scope, now)).toEqual([q1]);
   });
 
-  it('resposta assinada não serve noutra conversa nem noutra posição (#2074)', () => {
+  it('resposta assinada não serve depois de outra pergunta (#2074)', () => {
     const sig = signAssistantTurn('k', scope, [q1], 'resposta verdadeira', now);
     const other = { role: 'user' as const, text: 'outra pergunta' };
     expect(
@@ -448,6 +449,28 @@ describe('histórico assinado', () => {
     expect(
       verifiedHistory([q1, other, { role: 'assistant', text: 'resposta verdadeira', sig }], 'k', scope, now),
     ).toEqual([q1, other]);
+  });
+
+  it('conversa longa: a janela do servidor anda e as respostas recentes continuam valendo', () => {
+    const turns: (ChatTurn & { sig?: string })[] = [];
+    for (let i = 1; i <= 7; i++) {
+      const q = { role: 'user' as const, text: `pergunta ${i}` };
+      const prior = verifiedHistory(turns, 'k', scope, now);
+      turns.push(q);
+      turns.push({
+        role: 'assistant',
+        text: `resposta ${i}`,
+        sig: signAssistantTurn('k', scope, [...prior, q], `resposta ${i}`, now),
+      });
+    }
+    // o servidor lê só as últimas 8 mensagens: começa numa pergunta do meio da conversa
+    const window = turns.slice(-8);
+    expect(verifiedHistory(window, 'k', scope, now)).toEqual(
+      window.map(({ role, text }) => ({ role, text })),
+    );
+    // e se a janela começa numa resposta, só ela sai (a pergunta dela ficou fora)
+    const odd = turns.slice(-7);
+    expect(verifiedHistory(odd, 'k', scope, now)).toHaveLength(6);
   });
 
   it('assinatura vence em 24 h; a de antes do #2074 (sem versão) não vale mais', () => {
