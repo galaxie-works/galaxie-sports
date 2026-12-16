@@ -64,16 +64,18 @@ else
   kek="$(openssl rand -base64 32)"
   setenv WEBHOOK_SIGNING_SECRET "$kek"
   ok "KEK nova gravada no .env"
+  # o segredo vai para um arquivo só do root, nunca para o terminal nem para o log da sessão (#2257)
+  kekfile="/root/webhook-signing-secret-$(date -u +%Y%m%dT%H%M%SZ).txt"
+  ( umask 077 && printf 'WEBHOOK_SIGNING_SECRET=%s\n' "$kek" > "$kekfile" )
+  chmod 600 "$kekfile"
   echo
-  echo "  ┌──────────────────────────────────────────────────────────────────────────────┐"
-  echo "  │ GUARDE NO COFRE DE SENHAS AGORA (não vai para o log nem aparece de novo):    │"
-  echo "  │   WEBHOOK_SIGNING_SECRET=$kek"
-  echo "  │ Sem ela, os segredos dos clientes não abrem se o .env se perder.             │"
-  echo "  └──────────────────────────────────────────────────────────────────────────────┘"
+  echo "  GUARDE NO COFRE DE SENHAS AGORA o conteúdo de $kekfile (só o root lê)."
+  echo "  Sem ele, os segredos dos clientes não abrem se o .env se perder. Depois de guardar, apague o arquivo:"
+  echo "    shred -u $kekfile"
   echo
   read -r -p "  Guardou? Tecle Enter para seguir. " _ </dev/tty || true
 fi
-unset kek first
+unset kek first kekfile
 
 # ── 2. worker e demo ─────────────────────────────────────────────────────────────────────────────────────────
 h "2. worker de webhooks (e demo) lendo a KEK"
