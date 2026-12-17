@@ -437,7 +437,7 @@ export default defineMessages(
         rank: 'P{rank}',
       },
     },
-    'es-AR': {
+    es: {
       classification: 'Clasificación de la sesión',
       classificationDescription: 'Posición final, tiempo, vueltas, largada y paradas de cada piloto',
       noResults: 'El resultado de esta sesión todavía no se sincronizó',
@@ -572,7 +572,7 @@ export default defineMessages(
         races: 'GP',
         topWins: 'Entre los que más ganaron',
         topRaces: 'Entre los que más corrieron',
-        active: 'En la grilla',
+        active: 'En la parrilla',
         season: '{team} · {year}',
         credits: 'Créditos de las fotos',
       },

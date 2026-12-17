@@ -69,7 +69,7 @@ function Explanation({ event, t }: { event: Event; t: Dictionary }) {
 }
 
 /**
- * Motivo no idioma da demo: em pt-BR e es-AR vale o texto da API (já no idioma pedido); em inglês a API
+ * Motivo no idioma da demo: em pt-BR e es vale o texto da API (já no idioma pedido); em inglês a API
  * responde em espanhol, então o texto sai do dicionário, com o time citado.
  */
 function reasonText(d: EventRelevance['details'][number], locale: Locale, t: Dictionary): string {

@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { EXAMPLE_PAGES, exampleHref, exampleIds } from './pages';
 
 const BR = exampleIds('pt-BR');
-const AR = exampleIds('es-AR');
+const AR = exampleIds('es');
 
 describe('links dentro do exemplo', () => {
   it('a página do app de cada entidade do exemplo vira a página do exemplo', () => {
     expect(exampleHref('pt-BR', `/events/${BR.match}`)).toBe('/example/match');
     expect(exampleHref('pt-BR', `/teams/${BR.team}`)).toBe('/example/team');
     expect(exampleHref('en', `/competitions/${BR.competition}`)).toBe('/example/competition');
-    expect(exampleHref('es-AR', `/people/${AR.player}`)).toBe('/example/player');
+    expect(exampleHref('es', `/people/${AR.player}`)).toBe('/example/player');
   });
 
   it('mantém as abas da query string', () => {

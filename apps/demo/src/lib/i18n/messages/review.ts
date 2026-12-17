@@ -392,7 +392,7 @@ export default defineMessages(
         transition: '{from} → {to}',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Revisión semántica' },
       page: {
         title: 'Revisión semántica',
@@ -400,9 +400,9 @@ export default defineMessages(
           'Perfiles, clásicos, competiciones, copy, glosario y traducciones de la base semántica. La decisión rige al instante para todo cliente de la API, sea cual sea su piso editorial, y el próximo deploy no la deshace.',
         unavailableTitle: 'Revisión no disponible',
         unavailableDescription:
-          'Las tablas de la revisión todavía no existen en esta base. Corré las migrations y el seed de la base semántica.',
+          'Las tablas de la revisión todavía no existen en esta base. Ejecuta las migraciones y el seed de la base semántica.',
         empty: 'Ningún ítem con esos filtros.',
-        emptyCatalog: 'El catálogo está vacío: corré el seed de la base semántica (pnpm db:seed:semantic).',
+        emptyCatalog: 'El catálogo está vacío: ejecuta el seed de la base semántica (pnpm db:seed:semantic).',
       },
       kinds: {
         team: 'Perfil',
@@ -558,12 +558,12 @@ export default defineMessages(
       summary: { matches: '{count} {count|partido|partidos}', draws: '{count} {count|empate|empates}' },
       errors: {
         not_found: 'Ítem no encontrado (el catálogo puede haber cambiado en el último deploy).',
-        comment_required: 'Escribí un comentario para registrar la sugerencia.',
+        comment_required: 'Escribe un comentario para registrar la sugerencia.',
         comment_too_long: 'Comentario demasiado largo (hasta 2.000 caracteres).',
         invalid_fields: 'Edición propuesta inválida.',
         invalidJson: '{field}: JSON inválido.',
         invalidNumber: '{field}: número inválido.',
-        failed: 'No se pudo completar. Probá de nuevo.',
+        failed: 'No se pudo completar. Prueba de nuevo.',
       },
       serving: {
         title: 'En la API ahora',

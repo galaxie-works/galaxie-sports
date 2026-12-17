@@ -27,6 +27,7 @@ const row = (over: Record<string, unknown>) => ({
   dailyRequestQuota: 500000,
   organizationId: null,
   organizationName: null,
+  organizationCountry: null,
   isGalaxie: false,
   state: 'trial',
   stateSince: '2026-10-17T12:00:00Z',
