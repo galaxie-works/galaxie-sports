@@ -75,6 +75,7 @@ describe('papéis da demo', () => {
   it('decide pelo caminho normalizado: idioma, codificação e pontos não furam a barreira', () => {
     for (const path of [
       '/pt-BR/settings/users',
+      '/es/settings',
       '/es-AR/settings',
       '/pt-br/settings',
       '/en/pt-BR/settings',
