@@ -10,7 +10,7 @@
 # 94%, #1918), lidas dos .env.bak-* mais novos: a volta de um serviço
 # usa a imediatamente anterior, e o deploy.sh (plano B) carrega imagens que podem não estar no GHCR. Um .env de antes das
 # tags por serviço vale pelo IMAGE_TAG, para todas. Sai só tag de deploy (<sha> ou in-<hash>, 40 hex) com o IMAGE_PREFIX
-# do .env; o lineup-render (tag = versão do Playwright) e imagens de terceiros ficam.
+# do .env; imagens de terceiros ficam. Do lineup-render (tag = versão do Playwright) fica só a do compose.yml (#2258).
 # Imagem em uso por um contêiner, mesmo parado, também fica (docker rmi sem -f recusa). Por fim, as imagens sem tag
 # (dangling: uma tag que foi baixada ou construída de novo, como o lineup-render quando a pasta muda). Não mexe em
 # volume, contêiner nem cache de build.
@@ -89,6 +89,20 @@ while IFS= read -r ref; do
     kept_in_use=$((kept_in_use + 1))
   fi
 done < <(docker images --format '{{.Repository}}:{{.Tag}}')
+
+# lineup-render (#2258): a tag é a versão do Playwright fixada no compose.yml; as de versões anteriores saem. Sem o
+# compose ou sem a linha da imagem, ficam todas.
+render="$(sed -n 's/^[[:space:]]*image:.*-lineup-render:\([^[:space:]]*\)[[:space:]]*$/\1/p' compose.yml 2>/dev/null | head -n 1)"
+if [ -n "$render" ]; then
+  while IFS= read -r ref; do
+    [ "${ref%:*}" = "$prefix-lineup-render" ] && [ "${ref##*:}" != "$render" ] || continue
+    if docker rmi "$ref" >/dev/null 2>&1; then
+      removed=$((removed + 1))
+    else
+      kept_in_use=$((kept_in_use + 1))
+    fi
+  done < <(docker images --format '{{.Repository}}:{{.Tag}}')
+fi
 
 docker image prune -f >/dev/null 2>&1 || echo "WARN  imagens: a poda das imagens sem tag falhou"
 

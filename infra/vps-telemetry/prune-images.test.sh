@@ -136,6 +136,16 @@ want "$P-community:$C_NEW"
 gone "$P-community:$C_OLD"
 want "$P-api:$A"
 
+# lineup-render (#2258): fica a versão do compose.yml, sai a anterior; sem a linha no compose, ficam todas
+img "$P-lineup-render:1.63.0"
+out="$(bash -s -- 1 < "$HERE/prune-images.sh")"
+want "$P-lineup-render:1.63.0"
+printf 'services:\n  lineup-render:\n    image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-lineup-render:1.64.0\n' > compose.yml
+out="$(bash -s -- 1 < "$HERE/prune-images.sh")"
+want "$P-lineup-render:1.64.0"
+gone "$P-lineup-render:1.63.0"
+rm -f compose.yml
+
 # .env sem tag: não remove nada
 printf 'IMAGE_PREFIX=%s\n' "$P" > .env
 out="$(bash -s -- 0 < "$HERE/prune-images.sh")"
