@@ -213,7 +213,7 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Patrocinadores · Cliente' },
       title: 'Patrocinadores',
       list: {
@@ -236,7 +236,7 @@ export default defineMessages(
         archive: 'Archivar',
         empty: 'No hay patrocinadores cargados.',
         count: '{count} de {max} activos',
-        reviewCategory: 'Parece una bebida alcohólica: revisá la categoría',
+        reviewCategory: 'Parece una bebida alcohólica: revisa la categoría',
       },
       categories: {
         alcohol: 'Bebidas alcohólicas',
@@ -259,10 +259,10 @@ export default defineMessages(
         createTitle: 'Nuevo patrocinador',
         editTitle: 'Editar {name}',
         description:
-          'Los links tienen que ser https. Países con código de dos letras (BR, AR), separados por coma; vacío vale para todos. Inicio y fin en el huso del cliente; el día de fin cuenta completo.',
+          'Los enlaces tienen que ser https. Países con código de dos letras (BR, AR), separados por coma; vacío vale para todos. Inicio y fin en el huso del cliente; el día de fin cuenta completo.',
         name: 'Nombre',
         category: 'Categoría',
-        linkUrl: 'Link de la pieza',
+        linkUrl: 'Enlace de la pieza',
         logoLightUrl: 'Logo para fondo claro',
         logoDarkUrl: 'Logo para fondo oscuro',
         countries: 'Países',
@@ -270,7 +270,7 @@ export default defineMessages(
         endsAt: 'Fin',
         optional: 'Opcional',
         alcoholHint:
-          'Parece una bebida alcohólica. Si lo es, elegí “Bebidas alcohólicas”: la pieza solo aparece para mayores de 18 años.',
+          'Parece una bebida alcohólica. Si lo es, elige “Bebidas alcohólicas”: la pieza solo aparece para mayores de 18 años.',
         cancel: 'Cancelar',
         save: 'Guardar',
         saved: '{name} guardado.',
@@ -302,20 +302,20 @@ export default defineMessages(
       },
       issues: {
         name: 'Nombre de 2 a 80 caracteres.',
-        category: 'Elegí una categoría de la lista.',
+        category: 'Elige una categoría de la lista.',
         betting: 'Una casa de apuestas no puede ser patrocinador.',
-        url: 'Usá un link https, sin usuario ni contraseña.',
-        shortener: 'Usá el link directo del patrocinador, sin acortador ni agregador de links.',
-        countries: 'Usá códigos de país de dos letras (hasta 60).',
+        url: 'Usa un enlace https, sin usuario ni contraseña.',
+        shortener: 'Usa el enlace directo del patrocinador, sin acortador ni agregador de enlaces.',
+        countries: 'Usa códigos de país de dos letras (hasta 60).',
         dates: 'Fechas inválidas: el fin tiene que ser después del inicio.',
       },
       errors: {
-        invalid: 'Revisá los campos marcados.',
-        stale: 'Otra persona cambió este patrocinador. Recargá la página.',
+        invalid: 'Revisa los campos marcados.',
+        stale: 'Otra persona cambió este patrocinador. Recarga la página.',
         duplicate: 'Ya hay un patrocinador activo con este nombre.',
         not_found: 'Patrocinador no encontrado.',
         limit: 'Como máximo {max} patrocinadores activos.',
-        generic: 'No se pudo guardar. Probá de nuevo.',
+        generic: 'No se pudo guardar. Prueba de nuevo.',
       },
     },
   },

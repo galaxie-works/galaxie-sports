@@ -96,7 +96,7 @@ export default defineMessages(
         signInFailed: "We couldn't sign you in right now. Try again.",
       },
     },
-    'es-AR': {
+    es: {
       shell: {
         title: 'Datos que hablan como la hinchada.',
         subtitle: 'Clásicos, apodos y minuto a minuto en 8 mercados.',
@@ -104,7 +104,7 @@ export default defineMessages(
         logoAlt: 'Galaxie Works',
       },
       about: {
-        text: 'Galaxie Sports es la API de datos deportivos de Galaxie Works para operadores de TV y streaming de América Latina. <more>Conocé la plataforma</more>',
+        text: 'Galaxie Sports es la API de datos deportivos de Galaxie Works para operadores de TV y streaming de América Latina. <more>Conoce la plataforma</more>',
         terms: 'Términos de uso',
         privacy: 'Privacidad',
       },
@@ -113,8 +113,8 @@ export default defineMessages(
       },
       email: {
         label: 'E-mail',
-        placeholder: 'vos@empresa.com',
-        help: 'Te vamos a mandar un código de acceso a este e-mail. No necesitás contraseña.',
+        placeholder: 'tu@empresa.com',
+        help: 'Te vamos a mandar un código de acceso a este e-mail. No necesitas contraseña.',
         submit: 'Enviar código',
         sending: 'Enviando…',
       },
@@ -129,17 +129,17 @@ export default defineMessages(
         resent: 'Te mandamos un código nuevo. El anterior ya no sirve.',
       },
       errors: {
-        expired: 'Tu acceso a la demo venció. Hablá con quien te invitó para renovarlo.',
-        invalidOtp: 'Código incorrecto. Revisá el e-mail y probá de nuevo.',
-        otpExpired: 'Este código venció. Pedí uno nuevo.',
-        tooManyAttempts: 'Demasiados intentos con este código. Pedí uno nuevo.',
-        rateLimited: 'Demasiados intentos en poco tiempo. Esperá un minuto y probá de nuevo.',
-        resendTooSoon: 'Esperá un poco para pedir otro código.',
+        expired: 'Tu acceso a la demo venció. Habla con quien te invitó para renovarlo.',
+        invalidOtp: 'Código incorrecto. Revisa el e-mail y prueba de nuevo.',
+        otpExpired: 'Este código venció. Pide uno nuevo.',
+        tooManyAttempts: 'Demasiados intentos con este código. Pide uno nuevo.',
+        rateLimited: 'Demasiados intentos en poco tiempo. Espera un minuto y prueba de nuevo.',
+        resendTooSoon: 'Espera un poco para pedir otro código.',
         otpLocked:
-          'Demasiados intentos fallidos para este e-mail. Por seguridad, el ingreso con código está bloqueado por ahora: probá más tarde o hablá con quien te invitó.',
-        banned: 'Tu acceso a la demo fue desactivado. Hablá con quien te invitó.',
-        sendFailed: 'No pudimos enviar el código ahora. Probá de nuevo.',
-        signInFailed: 'No pudimos hacerte ingresar ahora. Probá de nuevo.',
+          'Demasiados intentos fallidos para este e-mail. Por seguridad, el ingreso con código está bloqueado por ahora: prueba más tarde o habla con quien te invitó.',
+        banned: 'Tu acceso a la demo fue desactivado. Habla con quien te invitó.',
+        sendFailed: 'No pudimos enviar el código ahora. Prueba de nuevo.',
+        signInFailed: 'No pudimos hacerte ingresar ahora. Prueba de nuevo.',
       },
     },
   },

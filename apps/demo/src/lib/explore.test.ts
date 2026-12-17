@@ -15,7 +15,7 @@ describe('countryLayout', () => {
     ]);
   });
 
-  it('o mercado do idioma vai à frente (Argentina em es-AR)', () => {
+  it('o mercado do idioma vai à frente (Argentina no espanhol)', () => {
     expect(countryLayout(conmebol, 'AR').map((c) => c.code)).toEqual(['AR', 'BR', 'UY', 'CL']);
   });
 
