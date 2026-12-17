@@ -247,6 +247,27 @@ describe('planPhases', () => {
     ]);
   });
 
+  it('o mesmo grupo com dois nomes na fase (Peru Segunda 2026, #1930): fica o nosso', () => {
+    const results = [...roundRobin(teams, 'Regular Season'), ...roundRobin(['A', 'B'], 'Promotion Group')];
+    const groups = groupsOf({ 'Segunda División': teams, [FIRST_PHASE_GROUP]: teams });
+    expect(tablesOf(planPhases(results, groups, new Set([FIRST_PHASE_GROUP]))).map((t) => t.group)).toEqual([
+      FIRST_PHASE_GROUP,
+      'Promotion Group',
+    ]);
+  });
+
+  it('o fornecedor renomeou o grupo de uma fase (Bélgica ACFF × National Division 1, #1930): fica o nosso', () => {
+    const vv = ['P', 'Q', 'R'];
+    const results = [...roundRobin(teams, 'ACFF'), ...roundRobin(vv, 'VV')];
+    const groups = groupsOf({ 'National Division 1': teams, ACFF: teams, VV: vv });
+    expect(tablesOf(planPhases(results, groups, new Set(['ACFF', 'VV']))).map((t) => t.group)).toEqual([
+      'ACFF',
+      'VV',
+    ]);
+    // sem tabela nossa, fica o que tem o nome da fase
+    expect(tablesOf(planPhases(results, groups)).map((t) => t.group)).toEqual(['ACFF', 'VV']);
+  });
+
   it('time em dois grupos da mesma fase: erro, nada é gravado', () => {
     const results = [...roundRobin(teams, 'Apertura'), ...roundRobin(teams, 'Clausura')];
     const plan = planPhases(

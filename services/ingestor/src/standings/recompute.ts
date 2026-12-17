@@ -329,6 +329,7 @@ export async function recomputeSeasonStandings(
       stageKind: labels.get(m.id!)?.kind ?? null,
     })),
     groupsOfTeam,
+    new Set(liveRows.filter((r) => r.source === 'computed').map((r) => r.group)),
   );
   if (plan.kind === 'error') return report('no_groups', { detail: plan.detail });
   if (plan.kind === 'multi') {

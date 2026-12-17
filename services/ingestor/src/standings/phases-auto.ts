@@ -71,6 +71,8 @@ const norm = (s: string) =>
 export function planPhases(
   results: readonly (MatchResult & { roundLabel: string | null; stageKind?: string | null })[],
   groupsOfTeam: ReadonlyMap<string, ReadonlySet<string>>,
+  /** Grupos das nossas tabelas calculadas: com o mesmo grupo em dois nomes, o nosso fica. */
+  ours: ReadonlySet<string> = new Set(),
 ): PhasePlan {
   const byPhase = new Map<string, MatchResult[]>();
   const add = (phase: string, r: MatchResult) => byPhase.set(phase, [...(byPhase.get(phase) ?? []), r]);
@@ -133,6 +135,32 @@ export function planPhases(
         .sort((a, b) => b.share - a.share || b.inside - a.inside)[0]?.p;
     if (phase) groupsOfPhase.get(phase)!.push(group);
     else stranded.push(...teams);
+  }
+
+  // o mesmo grupo com dois nomes na mesma fase (o fornecedor chama de "Segunda División" a nossa "first_phase", e
+  // de "National Division 1" o grupo ACFF, #1930): exatamente os mesmos times da fase. Fica um nome só: o nosso,
+  // depois o que tem o nome da fase. O outro continua no core como reserva; só não define grupo
+  for (const [phase, groups] of groupsOfPhase) {
+    const inPhase = (g: string) =>
+      [...members.get(g)!]
+        .filter((t) => teamsOf.get(phase)!.has(t))
+        .sort()
+        .join('\u0000');
+    const rank = (g: string) =>
+      [ours.has(g) ? 0 : 1, ` ${norm(g)} `.includes(` ${norm(phase)} `) ? 0 : 1, g] as const;
+    const kept = new Map<string, string>();
+    for (const g of [...groups].sort((a, b) => {
+      const [x, y] = [rank(a), rank(b)];
+      return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]);
+    })) {
+      const key = inPhase(g);
+      if (key && !kept.has(key)) kept.set(key, g);
+    }
+    const keep = new Set(kept.values());
+    groupsOfPhase.set(
+      phase,
+      groups.filter((g) => keep.has(g) || !inPhase(g)),
+    );
   }
 
   const sets: TableSet[] = [];
