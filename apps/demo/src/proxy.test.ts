@@ -270,9 +270,19 @@ describe('app de smart TV (#710)', () => {
     expect(res?.headers.get('location')).toBe('https://smarttv.exemplo.test/tv');
   });
 
-  it('outro endereço, outro caminho ou sem SMARTTV_DOMAIN: segue', () => {
+  it('no endereço da TV, outras páginas voltam à TV e outras APIs não respondem', () => {
+    const tv = 'smarttv.exemplo.test';
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/login?x=1'), tv)?.headers.get('location')).toBe(
+      'https://smarttv.exemplo.test/tv',
+    );
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/api/galaxie/v1/search'), tv)?.status).toBe(404);
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/tv'), tv)).toBeNull();
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/api/tv/v1/events'), tv)).toBeNull();
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/icon.png'), tv)).toBeNull();
+  });
+
+  it('outro endereço ou sem SMARTTV_DOMAIN: segue', () => {
     expect(smartTvRedirect(at('https://plataforma.exemplo.test/'), 'smarttv.exemplo.test')).toBeNull();
-    expect(smartTvRedirect(at('https://smarttv.exemplo.test/about'), 'smarttv.exemplo.test')).toBeNull();
     expect(smartTvRedirect(at('https://smarttv.exemplo.test/'), undefined)).toBeNull();
   });
 

@@ -501,6 +501,13 @@ services:
       - traefik.http.routers.gsports-demo-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
       - traefik.http.routers.gsports-demo-maintenance.priority=${MAINTENANCE_PRIORITY:-1}
       - traefik.http.routers.gsports-demo-maintenance.service=gsports-maintenance-site
+      # app de smart TV (#709): o mesmo aviso de manutenção quando o site está fora; inerte sem SMARTTV_DOMAIN
+      - traefik.http.routers.gsports-smarttv-maintenance.rule=Host(`${SMARTTV_DOMAIN:-smarttv.invalid}`)
+      - traefik.http.routers.gsports-smarttv-maintenance.entrypoints=websecure
+      - traefik.http.routers.gsports-smarttv-maintenance.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-smarttv-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-smarttv-maintenance.priority=${MAINTENANCE_PRIORITY:-1}
+      - traefik.http.routers.gsports-smarttv-maintenance.service=gsports-maintenance-site
       - traefik.http.services.gsports-maintenance-site.loadbalancer.server.port=8080
       - traefik.http.routers.gsports-api-maintenance.rule=Host(`${API_DOMAIN:?defina API_DOMAIN}`) && !PathPrefix(`/metrics`) && !PathPrefix(`/internal`)
       - traefik.http.routers.gsports-api-maintenance.entrypoints=websecure

@@ -27,7 +27,7 @@ import { getDictionary } from '@/lib/i18n/dictionary';
 import { legacyQueryTarget, legacyRedirectStatus, legacyTarget } from '@/lib/legacy-routes';
 import { SMOKE_HEADER } from '@/lib/ops/smoke';
 import { legacySettingsRedirect } from '@/lib/ops/system-routes';
-import { GUARDIAN_PAGE, LANDING_PAGE, isPublicPath } from '@/lib/public-routes';
+import { GUARDIAN_PAGE, LANDING_PAGE, SMARTTV_API, SMARTTV_PAGE, isPublicPath } from '@/lib/public-routes';
 import { legacySportRedirect } from '@/lib/sport-families';
 
 /**
@@ -128,16 +128,25 @@ function legacyRedirect(request: NextRequest): NextResponse | null {
   }
   return NextResponse.redirect(url, legacyRedirectStatus(request.method));
 }
-/** App de smart TV (#710): o endereço próprio (`SMARTTV_DOMAIN`) abre direto na tela da TV. */
+/**
+ * App de smart TV (#710): o endereço próprio (`SMARTTV_DOMAIN`) só serve o app. A raiz e qualquer outra página abrem a
+ * tela da TV (o login e o resto do site ficam no endereço da plataforma); APIs fora do proxy da TV não respondem ali;
+ * arquivos e rotas internas do Next seguem.
+ */
 export function smartTvRedirect(
   request: NextRequest,
   tvHost = process.env.SMARTTV_DOMAIN,
 ): NextResponse | null {
-  if (!tvHost || request.nextUrl.pathname !== '/') return null;
+  if (!tvHost) return null;
   const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '').split(':')[0];
   if (host?.toLowerCase() !== tvHost.toLowerCase()) return null;
+  const { pathname } = request.nextUrl;
+  if (pathname === SMARTTV_PAGE || pathname.startsWith(`${SMARTTV_API}/`)) return null;
+  if (pathname.startsWith('/api/')) return NextResponse.json({ title: 'Not found' }, { status: 404 });
+  if (!isPage(pathname)) return null;
   const url = request.nextUrl.clone();
-  url.pathname = '/tv';
+  url.pathname = SMARTTV_PAGE;
+  url.search = '';
   return NextResponse.redirect(url, 307);
 }
 

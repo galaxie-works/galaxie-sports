@@ -52,6 +52,7 @@ import site from './messages/site';
 import sport from './messages/sport';
 import team from './messages/team';
 import webhooks from './messages/webhooks';
+import smarttv from './messages/smarttv';
 import webhooksAdmin from './messages/webhooks-admin';
 
 export const NAMESPACES = {
@@ -101,6 +102,7 @@ export const NAMESPACES = {
   settings,
   shell,
   site,
+  smarttv,
   sport,
   team,
   webhooks,

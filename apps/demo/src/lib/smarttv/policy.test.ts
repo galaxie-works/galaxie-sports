@@ -1,23 +1,72 @@
 import { describe, expect, it } from 'vitest';
 
-import { clientIp, isTvProxyPathAllowed } from './policy';
+import {
+  clientIp,
+  createBoundedLimiter,
+  createMicroCache,
+  ipv6Prefix64,
+  isTvProxyPathAllowed,
+} from './policy';
+
+const p = (path: string) => isTvProxyPathAllowed(path.split('/'));
 
 describe('proxy do app de smart TV (#710)', () => {
-  it('deixa passar só as leituras de jogo, campeonato e canal', () => {
-    expect(isTvProxyPathAllowed(['v1', 'events'])).toBe(true);
-    expect(isTvProxyPathAllowed(['v1', 'events', 'abc', 'where-to-watch'])).toBe(true);
-    expect(isTvProxyPathAllowed(['v1', 'competitions', 'liga', 'seasons', 'current', 'standings'])).toBe(
-      true,
-    );
-    expect(isTvProxyPathAllowed(['v1', 'search'])).toBe(false);
-    expect(isTvProxyPathAllowed(['v1', 'chat', 'rooms'])).toBe(false);
-    expect(isTvProxyPathAllowed(['v1', 'account'])).toBe(false);
-    expect(isTvProxyPathAllowed(['v1', 'events', 'abc', 'related'])).toBe(false);
-    expect(isTvProxyPathAllowed(['v1', 'events', '..'])).toBe(false);
-    expect(isTvProxyPathAllowed(['v2', 'events'])).toBe(false);
+  it('deixa passar só as rotas exatas dos widgets da TV', () => {
+    expect(p('v1/events')).toBe(true);
+    expect(p('v1/events/live')).toBe(true);
+    expect(p('v1/events/abc-123')).toBe(true);
+    for (const part of ['timeline', 'stats', 'lineups', 'where-to-watch', 'h2h'])
+      expect(p(`v1/events/abc/${part}`)).toBe(true);
+    expect(p('v1/competitions/liga/context')).toBe(true);
+    expect(p('v1/competitions/liga/seasons/current/standings')).toBe(true);
+  });
+
+  it('recusa o resto da API', () => {
+    for (const path of [
+      'v1/events/abc/odds',
+      'v1/events/abc/predictions',
+      'v1/events/abc/related',
+      'v1/teams/abc/squad',
+      'v1/competitions/liga/transfers',
+      'v1/competitions/liga',
+      'v1/search',
+      'v1/chat/rooms',
+      'v1/account',
+      'v1/broadcasters',
+      'v1/events/..',
+      'v2/events',
+    ])
+      expect(p(path), path).toBe(false);
   });
 
   it('sem endereço de quem pede, um balde só', () => {
     expect(clientIp(new Headers())).toBe('sem-ip');
+  });
+
+  it('IPv6 conta pelo /64', () => {
+    expect(ipv6Prefix64('2001:db8:1:2:aaaa::1')).toBe('2001:db8:1:2::/64');
+    expect(ipv6Prefix64('2001:0db8::1')).toBe('2001:db8:0:0::/64');
+  });
+
+  it('teto por chave, com limite de chaves na memória', () => {
+    const take = createBoundedLimiter(2, 2);
+    expect(take('a', 0)).toBe(0);
+    expect(take('a', 1)).toBe(0);
+    expect(take('a', 2)).toBeGreaterThan(0);
+    expect(take('b', 3)).toBe(0);
+    expect(take('c', 4)).toBeGreaterThan(0); // memória cheia: chave nova espera
+    expect(take('c', 61_000)).toBe(0); // as janelas vencidas saem
+  });
+
+  it('cache curto por URL', () => {
+    const cache = createMicroCache<string>(1_000, 2);
+    cache.set('a', 'A', 0);
+    expect(cache.get('a', 500)).toBe('A');
+    expect(cache.get('a', 1_000)).toBeUndefined();
+    cache.set('a', 'A', 0);
+    cache.set('b', 'B', 0);
+    cache.set('c', 'C', 0);
+    expect(cache.get('a', 1)).toBeUndefined();
+    expect(cache.get('c', 1)).toBe('C');
   });
 });

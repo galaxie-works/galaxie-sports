@@ -1,0 +1,52 @@
+import { defineMessages } from '../define';
+
+/** App de smart TV (#710): menu, abas e ajustes da página /tv. */
+export default defineMessages(
+  {
+    menu: 'Menu',
+    home: 'Início',
+    competition: 'Campeonato',
+    settings: 'Ajustes',
+    today: 'Hoje',
+    live: 'Ao vivo',
+    tomorrow: 'Amanhã',
+    seeCompetition: 'Ver campeonato',
+    language: 'Idioma',
+    country: 'País',
+    countryHint: 'Define os canais e as plataformas de onde assistir.',
+    channel: '{name} · canal {number}',
+    hint: 'Setas para andar, OK para escolher, Voltar para sair da tela.',
+  },
+  {
+    en: {
+      menu: 'Menu',
+      home: 'Home',
+      competition: 'Competition',
+      settings: 'Settings',
+      today: 'Today',
+      live: 'Live',
+      tomorrow: 'Tomorrow',
+      seeCompetition: 'See competition',
+      language: 'Language',
+      country: 'Country',
+      countryHint: 'Sets the channels and platforms where to watch.',
+      channel: '{name} · channel {number}',
+      hint: 'Arrows to move, OK to choose, Back to leave the screen.',
+    },
+    'es-AR': {
+      menu: 'Menú',
+      home: 'Inicio',
+      competition: 'Torneo',
+      settings: 'Ajustes',
+      today: 'Hoy',
+      live: 'En vivo',
+      tomorrow: 'Mañana',
+      seeCompetition: 'Ver torneo',
+      language: 'Idioma',
+      country: 'País',
+      countryHint: 'Define los canales y las plataformas dónde ver.',
+      channel: '{name} · canal {number}',
+      hint: 'Flechas para moverse, OK para elegir, Volver para salir de la pantalla.',
+    },
+  },
+);

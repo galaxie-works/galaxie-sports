@@ -8,7 +8,7 @@
  * Telas (#708): Início (jogos de hoje, ao vivo e amanhã), Jogo (placar, o que está em jogo, confronto direto, contexto
  * de IA e onde assistir), Campeonato (tabela e jogos) e Ajustes (idioma e país, que define os canais).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   AiContext,
@@ -25,8 +25,10 @@ import {
 } from '@galaxie/widgets';
 import { PREVIEW_IDS, createPreviewFetch } from '@galaxie/widgets/fixtures';
 
+import type { Dictionary } from '@/lib/i18n/dictionary';
+import { COOKIE_MAX_AGE, LANGUAGES, LOCALE_COOKIE, type Locale } from '@/lib/i18n/config';
+import { fill } from '@/lib/i18n/text';
 import { exitTvApp } from '@/lib/smarttv/platform';
-import { SMARTTV_MARKETS, smartTvTexts, type SmartTvTexts } from '@/lib/smarttv/texts';
 
 type Screen =
   | { kind: 'home' }
@@ -37,26 +39,28 @@ type Screen =
 type HomeTab = 'today' | 'live' | 'tomorrow';
 
 const MARKET_KEY = 'galaxie-tv-pais';
-const LOCALE_COOKIE = 'galaxie-idioma';
-const LANGUAGES: { cookie: string; widget: WidgetLocale; label: string }[] = [
-  { cookie: 'pt-BR', widget: 'pt-BR', label: 'Português' },
-  { cookie: 'es', widget: 'es', label: 'Español' },
-  { cookie: 'en', widget: 'en', label: 'English' },
-];
+
+export type SmartTvTexts = Dictionary['smarttv'];
 
 export interface SmartTvAppProps {
   /** Idioma da página (o do cookie ou do navegador). */
-  locale: string;
+  locale: Locale;
+  /** Textos do app no idioma da página. */
+  texts: SmartTvTexts;
+  /** Países da tela de ajustes: os mercados com onde assistir. */
+  markets: readonly string[];
   /** Campeonato da tela "Campeonato" sem jogo escolhido (`SMARTTV_COMPETITION_ID`); null esconde o atalho. */
   featuredCompetition: string | null;
   /** Dados de prévia, sem API (`?preview=1`): para testar no emulador e para as capturas. */
   preview: boolean;
 }
 
-export function SmartTvApp({ locale, featuredCompetition, preview }: SmartTvAppProps) {
+export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, preview }: SmartTvAppProps) {
   const widgetLocale = toWidgetLocale(locale);
-  const t = smartTvTexts(widgetLocale);
   const [stack, setStack] = useState<Screen[]>([{ kind: 'home' }]);
+  // a decisão entre voltar e sair do app lê a pilha mais nova, não a do último render
+  const stackRef = useRef(stack);
+  stackRef.current = stack;
   const [tab, setTab] = useState<HomeTab>('today');
   const [market, setMarket] = useState('BR');
   const [notice, setNotice] = useState<string | null>(null);
@@ -65,23 +69,25 @@ export function SmartTvApp({ locale, featuredCompetition, preview }: SmartTvAppP
 
   useEffect(() => {
     const saved = window.localStorage.getItem(MARKET_KEY);
-    if (saved && SMARTTV_MARKETS.some((m) => m.code === saved)) setMarket(saved);
-  }, []);
+    if (saved && markets.includes(saved)) setMarket(saved);
+  }, [markets]);
   useEffect(() => {
     if (!notice) return;
     const id = window.setTimeout(() => setNotice(null), 4000);
     return () => window.clearTimeout(id);
   }, [notice]);
 
-  const screen = stack[stack.length - 1]!;
+  const screen = stack[stack.length - 1] ?? { kind: 'home' };
   const push = (next: Screen) => setStack((s) => [...s, next]);
   const goRoot = (next: Screen) => setStack(next.kind === 'home' ? [next] : [{ kind: 'home' }, next]);
 
   const onAction = useCallback(
     (action: WidgetAction) => {
       if (action.type === 'back') {
-        if (stack.length > 1) setStack((s) => s.slice(0, -1));
-        else exitTvApp();
+        if (stackRef.current.length > 1) {
+          stackRef.current = stackRef.current.slice(0, -1);
+          setStack(stackRef.current);
+        } else exitTvApp();
         return;
       }
       if (action.type === 'game_selected') {
@@ -95,18 +101,18 @@ export function SmartTvApp({ locale, featuredCompetition, preview }: SmartTvAppP
           operator_channel: { number?: string | null } | null;
         };
         const number = d.operator_channel?.number;
-        setNotice(number ? `${d.channel_name} · ${t.channel} ${number}` : d.channel_name);
+        setNotice(number ? fill(t.channel, { name: d.channel_name, number }) : d.channel_name);
       }
     },
-    [stack.length, t.channel],
+    [t.channel],
   );
 
   const chooseMarket = (code: string) => {
     setMarket(code);
     window.localStorage.setItem(MARKET_KEY, code);
   };
-  const chooseLanguage = (cookie: string) => {
-    document.cookie = `${LOCALE_COOKIE}=${cookie}; path=/; max-age=31536000; samesite=lax`;
+  const chooseLanguage = (value: Locale) => {
+    document.cookie = `${LOCALE_COOKIE}=${value}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
     window.location.reload();
   };
 
@@ -166,7 +172,8 @@ export function SmartTvApp({ locale, featuredCompetition, preview }: SmartTvAppP
             <Settings
               t={t}
               market={market}
-              locale={widgetLocale}
+              markets={markets}
+              locale={locale}
               onMarket={chooseMarket}
               onLanguage={chooseLanguage}
             />
@@ -284,27 +291,31 @@ function Competition({ id }: { id: string }) {
 function Settings({
   t,
   market,
+  markets,
   locale,
   onMarket,
   onLanguage,
 }: {
   t: SmartTvTexts;
   market: string;
-  locale: WidgetLocale;
+  markets: readonly string[];
+  locale: Locale;
   onMarket: (code: string) => void;
-  onLanguage: (cookie: string) => void;
+  onLanguage: (value: Locale) => void;
 }) {
+  // nome de cada país no idioma da página (o navegador da TV já tem a lista)
+  const countryName = useMemo(() => new Intl.DisplayNames([locale], { type: 'region' }), [locale]);
   return (
     <section className="tv-screen">
       <h2 className="tv-heading">{t.language}</h2>
       <div className="tv-tabs">
         {LANGUAGES.map((l) => (
           <button
-            key={l.cookie}
+            key={l.value}
             type="button"
             className="tv-tab"
-            aria-pressed={locale === l.widget}
-            onClick={() => onLanguage(l.cookie)}
+            aria-pressed={locale === l.value}
+            onClick={() => onLanguage(l.value)}
           >
             {l.label}
           </button>
@@ -313,15 +324,15 @@ function Settings({
       <h2 className="tv-heading">{t.country}</h2>
       <p className="tv-sub">{t.countryHint}</p>
       <div className="tv-tabs">
-        {SMARTTV_MARKETS.map((m) => (
+        {markets.map((code) => (
           <button
-            key={m.code}
+            key={code}
             type="button"
             className="tv-tab"
-            aria-pressed={market === m.code}
-            onClick={() => onMarket(m.code)}
+            aria-pressed={market === code}
+            onClick={() => onMarket(code)}
           >
-            {m.name}
+            {countryName.of(code) ?? code}
           </button>
         ))}
       </div>
@@ -329,7 +340,7 @@ function Settings({
   );
 }
 
-function toWidgetLocale(locale: string): WidgetLocale {
+function toWidgetLocale(locale: Locale): WidgetLocale {
   if (locale.startsWith('es')) return 'es';
   if (locale.startsWith('en')) return 'en';
   return 'pt-BR';
