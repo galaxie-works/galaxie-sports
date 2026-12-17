@@ -46,7 +46,7 @@ describe('relatório do jogo no painel da sala', () => {
   });
 
   it('sala sem nada barrado e sem Cosmos', () => {
-    const T = getDictionary('es-AR').chatPanel;
+    const T = getDictionary('es').chatPanel;
     const report = buildRoomReport({
       counts: { public: 5, shadow: 0, hidden: 0 },
       flagged: [],
@@ -59,7 +59,7 @@ describe('relatório do jogo no painel da sala', () => {
         report={report}
         T={T.report}
         unknown={T.room.author.unknown}
-        f={createFormatters('es-AR', 'UTC')}
+        f={createFormatters('es', 'UTC')}
       />,
     );
     expect(screen.getByText('Nada bloqueado en esta sala.')).toBeTruthy();

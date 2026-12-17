@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { StaffWalletDetail } from '@/lib/cosmos/staff-data';
 import { useI18n } from '@/lib/i18n/client';
+import { dateTimeFormat, numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 import { ReasonDialog } from './reason-dialog';
@@ -128,17 +129,20 @@ function BlockAction({ tenantId, blocked }: { tenantId: string; blocked: boolean
 }
 
 function useLedgerColumns(timeZone: string): ColumnDef<DataGridFeatures, Entry>[] {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmosStaff.ledger;
   const kinds = t.cosmos.usage.kinds;
   return useMemo(() => {
-    const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
-    const usd = new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 6,
-    });
-    const when = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short', timeZone });
+    const n = numberFormat({ locale, region }, { maximumFractionDigits: 3 });
+    const usd = numberFormat(
+      { locale, region },
+      {
+        style: 'currency',
+        currency: 'USD',
+        maximumFractionDigits: 6,
+      },
+    );
+    const when = dateTimeFormat({ locale, region }, { dateStyle: 'short', timeStyle: 'short', timeZone });
     return [
       {
         id: 'date',
@@ -243,7 +247,7 @@ function useLedgerColumns(timeZone: string): ColumnDef<DataGridFeatures, Entry>[
  * extrato completo (tokens, custo real, modelo), as ações já feitas e os pacotes do mercado do cliente.
  */
 export function WalletDetail({ data, timeZone }: { data: StaffWalletDetail; timeZone: string }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmosStaff;
   const grid = t.admin.table.grid;
   const router = useRouter();
@@ -256,8 +260,8 @@ export function WalletDetail({ data, timeZone }: { data: StaffWalletDetail; time
     getRowId: (e) => e.id,
     initialState: { pagination: { pageIndex: 0, pageSize: 100 } },
   });
-  const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
-  const when = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short', timeZone });
+  const n = numberFormat({ locale, region }, { maximumFractionDigits: 3 });
+  const when = dateTimeFormat({ locale, region }, { dateStyle: 'short', timeStyle: 'short', timeZone });
   const w = data.wallet;
   const state = walletState({ enabled: w.enabled, status: w.status, blockReason: w.blockReason });
   const stats: [string, string][] = [
@@ -268,7 +272,7 @@ export function WalletDetail({ data, timeZone }: { data: StaffWalletDetail; time
     [T.detail.multiplier, `×${n.format(w.multiplier)}`],
   ];
   const price = (cents: number, currency: string) =>
-    new Intl.NumberFormat(locale, { style: 'currency', currency: currency.toUpperCase() }).format(
+    numberFormat({ locale, region }, { style: 'currency', currency: currency.toUpperCase() }).format(
       cents / 100,
     );
   const change = (before: unknown, after: unknown) =>

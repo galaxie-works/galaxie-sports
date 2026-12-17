@@ -53,7 +53,7 @@ const SNIPPET_TEXT: Record<Locale, { key: string; problem: string; raise: string
     problem: 'Errors follow RFC 9457 (application/problem+json)',
     raise: '4xx/5xx: body in application/problem+json',
   },
-  'es-AR': {
+  es: {
     key: 'TU_CLAVE',
     problem: 'Los errores siguen la RFC 9457 (application/problem+json)',
     raise: '4xx/5xx: cuerpo en application/problem+json',

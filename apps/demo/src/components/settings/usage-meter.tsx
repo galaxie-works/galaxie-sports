@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { Progress, ProgressLabel } from '@/components/ui/progress';
 import { useI18n } from '@/lib/i18n/client';
+import { numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 import { cn } from '@/lib/utils';
 
@@ -28,9 +29,9 @@ export function UsageMeter({
   total: number | null;
   className?: string;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.settings.usage;
-  const n = new Intl.NumberFormat(locale);
+  const n = numberFormat({ locale, region });
   const percent = usagePercent(used, total);
   const summary =
     total === null

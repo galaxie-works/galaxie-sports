@@ -1,7 +1,7 @@
 import { iberianLanguage } from '@galaxie/geo/language';
 
 /**
- * Espanhol do país do pedido na página do responsável (#2096). O site fala es-AR ("hinchas"); o e-mail já troca os
+ * Espanhol do país do pedido na página do responsável (#2096). O site fala espanhol neutro ("hinchas"); o e-mail já troca os
  * termos pelo país (`apps/api/src/guardian/texts.ts`), e a página acompanha onde o termo muda: no México e na
  * Espanha, "aficionados". As declarações legais ficam como estão (mudam com a versão do texto, com o advogado).
  */

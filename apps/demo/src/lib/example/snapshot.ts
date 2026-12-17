@@ -6,6 +6,7 @@
 import { notFound } from 'next/navigation';
 
 import type { DataSource } from '@/lib/galaxie/source';
+import { apiLocale } from '@/lib/i18n/config';
 import { FETCHER_NAMES, snapshotKey, type FetcherName } from '@/lib/galaxie/source-key';
 
 import data from './snapshot.json';
@@ -17,7 +18,9 @@ const SNAPSHOT = data as Record<string, unknown>;
  * em `en` que não está na cópia cai na mesma leitura em `pt-BR` (nomes e fases em português no lugar de uma
  * página de erro) até a cópia ser regravada com o inglês (#1701).
  */
-export function snapshotValue(name: FetcherName, args: unknown[]): unknown {
+export function snapshotValue(name: FetcherName, rawArgs: unknown[]): unknown {
+  // a cópia foi gravada com o espanhol da API (`es-AR`); a tela em `es` (#2207) lê a mesma gravação
+  const args = rawArgs.map((a) => (a === 'es' ? apiLocale('es') : a));
   const key = snapshotKey(name, args);
   if (key in SNAPSHOT) return SNAPSHOT[key];
   if (!args.includes('en')) return undefined;
