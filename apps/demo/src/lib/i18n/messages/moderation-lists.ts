@@ -221,7 +221,7 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Moderación · Ajustes' },
       lists: {
         title: 'Listas de moderación',
@@ -313,7 +313,7 @@ export default defineMessages(
         shadow: 'Se oculta solo para los demás',
       },
       reasons: {
-        link: 'Link fuera de la lista',
+        link: 'Enlace fuera de la lista',
         personal_data: 'Dato personal (teléfono, e-mail, documento)',
         contact: 'Contacto fuera de la sala (redes sociales, otra app)',
         betting: 'Apuestas',
@@ -325,10 +325,10 @@ export default defineMessages(
       },
       errors: {
         invalid: 'Lista o idioma inválido.',
-        stale: 'Otra persona guardó esta lista antes. Abrila de nuevo para ver la versión actual.',
+        stale: 'Otra persona guardó esta lista antes. Ábrela de nuevo para ver la versión actual.',
         too_many: 'La lista pasa de 5.000 ítems.',
-        reason: 'Escribí el motivo del cambio.',
-        generic: 'No se pudo guardar. Probá de nuevo.',
+        reason: 'Escribe el motivo del cambio.',
+        generic: 'No se pudo guardar. Prueba de nuevo.',
       },
     },
   },

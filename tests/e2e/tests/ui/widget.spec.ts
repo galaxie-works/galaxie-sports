@@ -259,3 +259,21 @@ test('arquivar o widget no Builder: /e/<id>.json responde 404 e o portal mostra 
   await expect(widget(page).getByText('Galaxie Sports: widget indisponível.')).toBeVisible();
   await expect(page.locator('#depois')).toBeVisible();
 });
+
+test('a prévia do Álbum de Cartas no Builder agrupa por Coleção, com o progresso e o que cada uma destrava (#922)', async ({
+  owner,
+}) => {
+  await owner.goto('/client/builder/new?type=fan_cards');
+  // a prévia usa o torcedor de exemplo do pacote de widgets: uma Coleção pela metade, uma completa e uma pausada
+  const loyal = owner.getByRole('region', { name: 'Fiel de carteirinha' });
+  await expect(loyal).toBeVisible();
+  await expect(loyal).toContainText('3 de 5');
+  await expect(loyal).toContainText('Ao completar: Moldura Arquibancada');
+  await expect(owner.getByRole('region', { name: 'No último minuto' })).toContainText(
+    'Destravou: Título Coração forte',
+  );
+  const oracle = owner.getByRole('region', { name: 'Vidente' });
+  await expect(oracle).toContainText('só completa quando a Conquista voltar');
+  await expect(oracle.getByRole('img', { name: 'Indisponível no momento' })).toBeVisible();
+  await expect(owner.getByRole('region', { name: 'Outras Cartas' })).toBeVisible();
+});

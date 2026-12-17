@@ -13,12 +13,12 @@ describe('revalidateRoute (#2166)', () => {
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
       ['/pt-BR/client', 'layout'],
       ['/en/client', 'layout'],
-      ['/es-AR/client', 'layout'],
+      ['/es/client', 'layout'],
     ]);
   });
 
   it('a raiz vira só o idioma', () => {
     revalidateRoute('/');
-    expect(vi.mocked(revalidatePath).mock.calls.map(([p]) => p)).toEqual(['/pt-BR', '/en', '/es-AR']);
+    expect(vi.mocked(revalidatePath).mock.calls.map(([p]) => p)).toEqual(['/pt-BR', '/en', '/es']);
   });
 });

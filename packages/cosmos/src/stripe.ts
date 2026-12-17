@@ -33,7 +33,21 @@ export function paymentMethodsFor(currency: PackageCurrency): readonly string[] 
 }
 
 /** Idiomas do Checkout que batem com os do app. */
-const CHECKOUT_LOCALES: Record<string, string> = { 'pt-BR': 'pt-BR', en: 'en', 'es-AR': 'es-419' };
+/**
+ * Idioma da demo → locale do Stripe. O espanhol da interface é o `es` neutro desde 16/12/2026 (#2207), e o `es-AR`
+ * antigo segue valendo: os dois vão ao espanhol latino-americano do Stripe (`es-419`).
+ */
+const CHECKOUT_LOCALES: Readonly<Record<string, string>> = {
+  'pt-BR': 'pt-BR',
+  en: 'en',
+  es: 'es-419',
+  'es-AR': 'es-419',
+};
+
+/** Locale do Stripe para o idioma pedido; desconhecido (ou propriedade herdada, como `toString`) fica de fora. */
+export function checkoutLocale(locale: string | undefined): string | undefined {
+  return locale && Object.hasOwn(CHECKOUT_LOCALES, locale) ? CHECKOUT_LOCALES[locale] : undefined;
+}
 
 export interface CheckoutInput {
   purchaseIntentId: string;
@@ -78,7 +92,7 @@ export function checkoutForm(input: CheckoutInput): URLSearchParams {
   form.set('invoice_creation[enabled]', 'true');
   form.set('success_url', input.successUrl);
   form.set('cancel_url', input.cancelUrl);
-  const locale = input.locale ? CHECKOUT_LOCALES[input.locale] : undefined;
+  const locale = checkoutLocale(input.locale);
   if (locale) form.set('locale', locale);
   if (input.customerEmail) form.set('customer_email', input.customerEmail);
   return form;
