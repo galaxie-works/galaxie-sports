@@ -36,4 +36,18 @@ describe('RateLimiter', () => {
     await limiter.take('basketball');
     expect(clock.t).toBe(0);
   });
+
+  it('vaga devolvida (chamada que não saiu) serve à próxima sem esperar, e o balde não passa de uma (#2053)', async () => {
+    const clock = fakeClock();
+    const limiter = new RateLimiter(10, clock);
+    await limiter.take('football');
+    limiter.giveBack('football');
+    await limiter.take('football');
+    expect(clock.t).toBe(0);
+    limiter.giveBack('football');
+    limiter.giveBack('football');
+    await limiter.take('football');
+    await limiter.take('football');
+    expect(clock.t).toBe(6_000);
+  });
 });

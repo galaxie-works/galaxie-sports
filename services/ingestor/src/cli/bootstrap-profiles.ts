@@ -34,7 +34,10 @@ await runCli(async () => {
           'falha ao normalizar perfil; o normalize:football tenta de novo',
         ),
     });
-    const report = await planOrRun(ctx, spec, values, { afterFetch: normalize.afterFetch });
+    const report = await planOrRun(ctx, spec, values, {
+      afterFetch: normalize.afterFetch,
+      afterRun: normalize.afterRun,
+    });
     if (report) {
       const n = normalize.report();
       console.log(

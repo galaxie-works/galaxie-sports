@@ -47,6 +47,17 @@ import { providerStandingOrder, settleLotsByCurrent } from './lots.js';
 import { rankNbaStandings } from './nba.js';
 import { regularSeasonCutoff, teamGroupTables, winPctTables, type RecordScoring } from './win-pct.js';
 
+/**
+ * Dois recálculos da mesma temporada ao mesmo tempo (o normalize e o pós-jogo, por ex.) apagam e gravam as mesmas
+ * linhas em ordens diferentes e podem se travar: o segundo espera o primeiro terminar (trava da transação, solta
+ * no commit).
+ */
+async function lockSeason(tx: Database, seasonId: string | number): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext('standings.recompute'), hashtext(${String(seasonId)}))`,
+  );
+}
+
 /** Fases que entram na tabela (pontos corridos, fase de liga, grupos). */
 export const TABLE_STAGE_KINDS = ['regular', 'league_phase', 'group'] as const;
 
@@ -476,26 +487,33 @@ async function writeTables(
   // empate que só o sorteio desfaz: fica a ordem do fornecedor, que traz o resultado do sorteio (lots.ts)
   const current = await providerStandingOrder(db, seasonId);
   tables = settleLotsByCurrent(tables, current);
-  const rows = await writeComputedStandings(db, seasonId, tables, { mode: 'replace' });
-  await dropStaleComputedRows(db, seasonId, tables, extra.dropEmpty);
   const renamed = extra.renamed ?? [];
-  if (renamed.length)
-    await db
-      .delete(standing)
-      .where(and(eq(standing.seasonId, seasonId), inArray(standing.group, [...renamed])));
-  if (options.publish !== false && (rows > 0 || renamed.length > 0)) {
-    await publishChange(db, {
-      topic: 'standings',
-      entityType: 'season',
-      entityId: seasonId,
-      payload: {
-        source: 'computed',
-        rows,
-        groups: tables.map((t) => t.group),
-        tags: [`competition:${competitionId}`, 'standing'],
-      },
-    });
-  }
+  // gravação, limpeza e aviso numa transação só: quem lê nunca vê grupos velhos junto com os novos, e uma queda no
+  // meio não deixa linha obsoleta até o próximo recálculo (#2035)
+  const rows = await db.transaction(async (raw) => {
+    const tx = raw as unknown as Database;
+    await lockSeason(tx, seasonId);
+    const written = await writeComputedStandings(tx, seasonId, tables, { mode: 'replace' });
+    await dropStaleComputedRows(tx, seasonId, tables, extra.dropEmpty);
+    if (renamed.length)
+      await tx
+        .delete(standing)
+        .where(and(eq(standing.seasonId, seasonId), inArray(standing.group, [...renamed])));
+    if (options.publish !== false && (written > 0 || renamed.length > 0)) {
+      await publishChange(tx, {
+        topic: 'standings',
+        entityType: 'season',
+        entityId: seasonId,
+        payload: {
+          source: 'computed',
+          rows: written,
+          groups: tables.map((t) => t.group),
+          tags: [`competition:${competitionId}`, 'standing'],
+        },
+      });
+    }
+    return written;
+  });
   return report('written', {
     results: extra.results,
     rows,
@@ -616,22 +634,32 @@ async function recomputeByTables(
   if (ahead.length) out.tables = out.tables.filter((t) => !ahead.includes(t.group));
   const fullDetail = [detail, ahead.length ? aheadDetail(ahead) : ''].filter(Boolean).join('; ');
   if (ahead.length) Object.assign(extra, { providerAhead: ahead });
-  const removed = await dropRenamedAndResidue(db, seasonId, rules, tableRows, out.superseded);
-  if (!out.tables.length) {
-    if (options.publish !== false && removed > 0) await publishStandings(db, seasonId, competitionId, 0, []);
+  // limpeza, gravação e aviso numa transação só (#2035)
+  const rows = await db.transaction(async (raw) => {
+    const tx = raw as unknown as Database;
+    await lockSeason(tx, seasonId);
+    const removed = await dropRenamedAndResidue(tx, seasonId, rules, tableRows, out.superseded);
+    if (!out.tables.length) {
+      if (options.publish !== false && removed > 0)
+        await publishStandings(tx, seasonId, competitionId, 0, []);
+      return null;
+    }
+    const written = await writeComputedStandings(tx, seasonId, out.tables, { mode: 'replace' });
+    await dropStaleComputedRows(tx, seasonId, out.tables);
+    if (options.publish !== false && (written > 0 || removed > 0))
+      await publishStandings(
+        tx,
+        seasonId,
+        competitionId,
+        written,
+        out.tables.map((t) => t.group),
+      );
+    return written;
+  });
+  if (rows === null) {
     const outcome = out.skipped.length ? 'no_groups' : ahead.length ? 'provider_ahead' : 'no_results';
     return report(outcome, { ...extra, ...(fullDetail ? { detail: fullDetail } : {}) });
   }
-  const rows = await writeComputedStandings(db, seasonId, out.tables, { mode: 'replace' });
-  await dropStaleComputedRows(db, seasonId, out.tables);
-  if (options.publish !== false && (rows > 0 || removed > 0))
-    await publishStandings(
-      db,
-      seasonId,
-      competitionId,
-      rows,
-      out.tables.map((t) => t.group),
-    );
   return report('written', {
     results: out.results,
     rows,
@@ -818,33 +846,39 @@ async function recomputeWinPct(
       detail: groupsSkipped,
       skipped: [{ table: 'team_groups', reason: groupsSkipped }],
     });
-  const rows = await writeComputedStandings(db, seasonId, tables, { mode: 'replace' });
-  // a temporada do beisebol só tem a tabela deste recálculo: ao trocar a tabela única pelas ligas e divisões
-  // (ou voltar a ela), as calculadas que não foram regravadas saem
-  const keep = tables.flatMap((t) => t.rows.map((r) => sql`(${t.group}, ${r.teamId}::uuid)`));
-  if (keep.length)
-    await db
-      .delete(standing)
-      .where(
-        and(
-          eq(standing.seasonId, seasonId),
-          eq(standing.source, 'computed'),
-          sql`(${standing.group}, ${standing.participantId}) not in (${sql.join(keep, sql`, `)})`,
-        ),
-      );
-  if (options.publish !== false && rows > 0) {
-    await publishChange(db, {
-      topic: 'standings',
-      entityType: 'season',
-      entityId: seasonId,
-      payload: {
-        source: 'computed',
-        rows,
-        groups: tables.map((t) => t.group),
-        tags: [`competition:${competitionId}`, 'standing'],
-      },
-    });
-  }
+  // gravação, limpeza e aviso numa transação só (#2035)
+  const rows = await db.transaction(async (raw) => {
+    const tx = raw as unknown as Database;
+    await lockSeason(tx, seasonId);
+    const written = await writeComputedStandings(tx, seasonId, tables, { mode: 'replace' });
+    // a temporada do beisebol só tem a tabela deste recálculo: ao trocar a tabela única pelas ligas e divisões
+    // (ou voltar a ela), as calculadas que não foram regravadas saem
+    const keep = tables.flatMap((t) => t.rows.map((r) => sql`(${t.group}, ${r.teamId}::uuid)`));
+    if (keep.length)
+      await tx
+        .delete(standing)
+        .where(
+          and(
+            eq(standing.seasonId, seasonId),
+            eq(standing.source, 'computed'),
+            sql`(${standing.group}, ${standing.participantId}) not in (${sql.join(keep, sql`, `)})`,
+          ),
+        );
+    if (options.publish !== false && written > 0) {
+      await publishChange(tx, {
+        topic: 'standings',
+        entityType: 'season',
+        entityId: seasonId,
+        payload: {
+          source: 'computed',
+          rows: written,
+          groups: tables.map((t) => t.group),
+          tags: [`competition:${competitionId}`, 'standing'],
+        },
+      });
+    }
+    return written;
+  });
   const detail = [
     cutoff ? `fase regular até ${cutoff.slice(0, 10)}` : null,
     groupsSkipped ? `tabela única: ${groupsSkipped}` : null,

@@ -388,7 +388,12 @@ export function ManualEditDialog({
     >
       <DialogTrigger
         render={
-          <Button size="icon-sm" variant="outline" aria-label={`${M.edit}: ${row.name}`} title={M.edit} />
+          <Button
+            size="icon-sm"
+            variant="outline"
+            aria-label={fill(t.common.labelFor, { label: M.edit, name: row.name })}
+            title={M.edit}
+          />
         }
       >
         <Pencil />

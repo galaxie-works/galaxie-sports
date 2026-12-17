@@ -8,6 +8,7 @@ import {
   STARTED_STATUSES,
   apiLocale,
   eventLinkFor,
+  gameSelectedData,
   isEventLinkTemplate,
   isoDate,
   liveListGroups,
@@ -32,6 +33,7 @@ import {
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  useWidgetAction,
 } from '../core/react.js';
 
 export interface LiveListProps extends LiveListOptions {
@@ -254,6 +256,7 @@ function EventRow({
   newTab: boolean;
   lang: string | undefined;
 }) {
+  const { select, appNavigates } = useWidgetAction();
   const { home, away } = sidesOf(event);
   const started = STARTED_STATUSES.has(event.status);
   const showBadge = started || event.status !== 'scheduled';
@@ -308,6 +311,16 @@ function EventRow({
       </div>
     </>
   );
+  // ação `game_selected` (#700): com o app decidindo a navegação, a linha vira botão mesmo sem link
+  const choose = (e: { preventDefault(): void }) => select('game_selected', gameSelectedData(event), e);
+  if (!link && appNavigates)
+    return (
+      <li className="gs-row" data-gs-event={event.id} data-linked="">
+        <button type="button" className="gs-row-link" onClick={choose}>
+          {content}
+        </button>
+      </li>
+    );
   if (!link)
     return (
       <li className="gs-row" data-gs-event={event.id}>
@@ -319,6 +332,7 @@ function EventRow({
       <a
         className="gs-row-link"
         href={eventLinkFor(link, event.id)}
+        onClick={choose}
         {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       >
         {content}

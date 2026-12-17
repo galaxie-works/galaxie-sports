@@ -39,7 +39,7 @@ type StandingsGroup = Standings['groups'][number];
 
 /**
  * "6–8 de mar." / "Mar 6 – 8" — o fim de semana do GP, no fuso de quem vê. Montado à mão: o `formatRange`
- * do ICU do Node sai "06 – 08 de 03" em es-AR.
+ * do ICU do Node sai "06 – 08 de 03" em espanhol.
  */
 function weekendDates(w: RaceWeekend, f: Formatters) {
   const dayMonth = new Intl.DateTimeFormat(f.locale, {

@@ -3,12 +3,23 @@ name: Deploy
 # Publica a main na produção (VPS) quando o CI e as imagens do commit terminam verdes (com a variável do repositório
 # DEPLOY_AUTO=on), ou à mão. A VPS baixa as imagens do SHA no GHCR (docker.yml); o roteiro é o
 # infra/vps-telemetry/deploy-gh.sh (trava na VPS, pull, up, migrate, pós-deploy, smoke test e volta para o SHA anterior
-# se algo falhar sem migration nova). Depois publica as notas de versão (tag deploy-AAAA-MM-DD.N). Plano B, da máquina
-# de dev: infra/ops/deploy-safe.sh. Configuração e transição: docs/runbooks/deploy-pelo-github.md.
+# se algo falhar sem migration nova). Depois publica as notas de versão (tag deploy-AAAA-MM-DD.N), num job à parte: o
+# token que vai à VPS só lê (#2229). Plano B, da máquina de dev: infra/ops/deploy-safe.sh. Configuração e transição:
+# docs/runbooks/deploy-pelo-github.md.
 #
 #   gh workflow run deploy.yml                           # o commit mais novo da main
-#   gh workflow run deploy.yml -f sha=<sha> -f force=1   # um commit específico, mesmo já no ar (voltar versão)
+#   gh workflow run deploy.yml -f skip_dump=1            # idem, sem o dump antes do migrate (não pede chave)
 #   gh workflow run deploy.yml -f project=obs            # Prometheus e Grafana (o automático só publica os apps)
+#   gh workflow run deploy.yml -f sha=<sha> -f force=1 -f chave="$(cat <arquivo da chave>)"
+#                                                        # um commit específico, mesmo já no ar (voltar versão)
+#
+# Disparo privilegiado (sha informado, force=1 ou skip_ci_check=1) exige a chave de disparo: o input chave igual ao
+# secret DEPLOY_DISPATCH_KEY do ambiente producao. Sem a chave certa (ou sem o secret), o job deploy falha antes de
+# tocar a VPS. Quem só consegue disparar workflow (o token do Grafana, #2228) ainda faz o disparo comum: publica o head
+# verde da main (inclusive por cima de uma volta de versão proposital, se o head não for o SHA no ar) e o project=obs
+# da main, que o automático não publica. Chave em todo disparo manual é decisão do dono (runbook › Chave de disparo).
+# A chave nunca vai em env: nem em if:, porque o runner imprime o env: de cada passo no log público; o passo a lê do
+# evento, recusa formato fora de [A-Za-z0-9_-]{16,} sem ecoar e só então mascara.
 #
 # O deploy não espera jogo ao vivo (a trava de 28/10/2026 saiu em 02/11/2026: com merges em sequência, cada commit
 # novo reiniciava a espera e nada publicava). O smoke roda num candidato antes da troca, e a API, os webhooks e a demo
@@ -49,6 +60,9 @@ on:
         type: choice
         options: [apps, obs]
         default: apps
+      chave:
+        description: Chave de disparo (só para sha, force=1 ou skip_ci_check=1; o secret DEPLOY_DISPATCH_KEY)
+        required: false
 
 permissions:
   contents: read
@@ -150,21 +164,27 @@ jobs:
     # o roteiro leva ~10 min; o teto de 75 min fica no passo do deploy (dump pré-migrate de até 45) (folga para o pull da imagem do lineup-render,
     # ~2 GB, quando a pasta muda). O do job é maior: estourar o do job cancela tudo, e o aviso por push não sairia
     timeout-minutes: 90
-    # Um deploy por vez e nunca cancelado no meio. Com outro rodando, o GitHub guarda só o pendente mais novo:
-    # merges em sequência viram um deploy só, do último commit.
+    # Um deploy por vez e nunca cancelado no meio. Fila em ordem (#2235): antes o GitHub guardava só o pendente mais novo
+    # do grupo, e um deploy automático trocava o rollback manual ou o backup (dados-backup.yml, mesmo grupo) que
+    # esperavam. Com a fila, nada é descartado; o automático que chega à vez com a main já à frente não publica (passo
+    # "Ainda é a ponta da main"), então merges em sequência continuam virando um deploy só, do último commit.
     concurrency:
       group: deploy-producao
-      cancel-in-progress: false
+      queue: max
     # segredos da VPS só neste ambiente (restrito à branch main nas configurações do repositório)
     environment:
       name: producao
       # vars.DEMO_DOMAIN (Settings › Variables) troca junto com o DEMO_DOMAIN do .env da VPS no corte de domínio (#627)
       url: https://${{ vars.DEMO_DOMAIN || 'platform.galaxiesports.com' }}
+    # Só leitura: o token deste job vai à VPS (login no GHCR do deploy-gh.sh) e vale enquanto o job roda. A tag e a
+    # release das notas de versão saem do job release-notes, o único com escrita (#2229)
     permissions:
-      contents: write # tag e release das notas de versão
+      contents: read
       packages: read # a VPS baixa as imagens com o token deste job (vale só enquanto ele roda)
     outputs:
       result: ${{ steps.deploy.outputs.result }}
+      versions: ${{ steps.deploy.outputs.versions }}
+      swapped: ${{ steps.deploy.outputs.swapped }}
       api_image: ${{ steps.images.outputs.api }}
       demo_image: ${{ steps.images.outputs.demo }}
     env:
@@ -173,10 +193,67 @@ jobs:
       VPS: ${{ secrets.VPS_SSH_TARGET || vars.VPS_SSH_TARGET }}
       VPS_DIR: ${{ vars.VPS_DIR }}
     steps:
+      # Disparo manual privilegiado só com a chave (#2228). Antes de qualquer outro passo: nada da VPS foi tocado. O
+      # automático (workflow_run) e o disparo manual sem sha, force nem skip_ci_check (skip_dump e project são livres)
+      # não pedem chave. A chave sai do arquivo do evento, nunca de env: (o cabeçalho do passo a imprimiria)
+      - name: Chave de disparo
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.sha }}
+          FORCE: ${{ inputs.force }}
+          SKIP_CI: ${{ inputs.skip_ci_check }}
+          DISPATCH_KEY: ${{ secrets.DEPLOY_DISPATCH_KEY }}
+        id: chave
+        run: |
+          [ "$EVENT" = workflow_dispatch ] || exit 0
+          # qualquer valor que não seja um "não" explícito conta como pedido (na dúvida, pede a chave)
+          set_() { case "$(printf '%s' "$1" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" in '' | 0 | false | no | nao | não) return 1 ;; esac; return 0; }
+          why=()
+          set_ "$INPUT_SHA" && why+=("sha")
+          set_ "$FORCE" && why+=("force")
+          set_ "$SKIP_CI" && why+=("skip_ci_check")
+          if [ "${#why[@]}" -eq 0 ]; then
+            echo "disparo manual sem input privilegiado: sem chave"
+            exit 0
+          fi
+          chave=$(jq -r '.inputs.chave // ""' "$GITHUB_EVENT_PATH")
+          # formato antes do add-mask: quebra de linha injetaria comando de workflow, e texto curto mascararia pedaços
+          # do log. Fora do formato, recusa sem ecoar o valor
+          if [ -n "$chave" ] && ! [[ "$chave" =~ ^[A-Za-z0-9_-]{16,}$ ]]; then
+            echo "::error::disparo privilegiado (${why[*]}): chave de disparo em formato inválido, nada publicado"
+            exit 1
+          fi
+          [ -z "$chave" ] || echo "::add-mask::$chave"
+          if [ -z "$DISPATCH_KEY" ]; then
+            echo "::error::disparo privilegiado (${why[*]}) exige a chave, e o secret DEPLOY_DISPATCH_KEY do ambiente producao não existe: nada publicado"
+            exit 1
+          fi
+          if [ "$chave" != "$DISPATCH_KEY" ]; then
+            echo "::error::disparo privilegiado (${why[*]}) exige a chave de disparo (-f chave=...): ausente ou errada, nada publicado"
+            exit 1
+          fi
+          echo "chave de disparo conferida (${why[*]})"
+
       # o alvo (root@<ip>) só fica fora do log público como secret do ambiente producao: o runner imprime o `env:` do
       # job e do passo no cabeçalho de cada passo, e variável não é mascarada. Enquanto só existir a var, o cabeçalho
       # mostra o valor (como antes); com o secret criado, sai como *** em todo lugar (#2226)
+      - name: Ainda é a ponta da main (deploy automático)
+        id: fresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [ "$EVENT" = workflow_run ] && [ "$head" != "$SHA" ]; then
+            echo "::notice::a main já está em ${head:0:7} enquanto este esperava na fila: o deploy dele cobre ${SHA:0:7}"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Mascarar o alvo da VPS no log
+        if: steps.fresh.outputs.go == 'true'
         run: |
           # o secret já sai como *** em todo lugar; isto cobre o host solto que o ssh imprime na queda ("connect to host <ip>")
           [ -z "$VPS" ] || { echo "::add-mask::$VPS"; echo "::add-mask::${VPS#*@}"; }
@@ -184,18 +261,22 @@ jobs:
       # O roteiro vem da main de agora (o checkout padrão); a versão publicada, de um checkout separado no SHA. Voltar
       # para um SHA anterior ao deploy-gh.sh também funciona: só o compose.yml, o env.example e o smoke são dele.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.fresh.outputs.go == 'true'
         with:
-          # histórico e tags para as notas de versão (PRs desde a tag deploy-* anterior)
+          # histórico inteiro: o SHA a publicar pode não ser a ponta da main (voltar versão)
           fetch-depth: 0
 
       - name: Checkout do SHA a publicar
+        if: steps.fresh.outputs.go == 'true'
         run: git worktree add --detach "$RUNNER_TEMP/alvo" "$SHA"
 
       - name: Vars da VPS definidas
+        if: steps.fresh.outputs.go == 'true'
         run: |
           [ -n "$VPS" ] && [ -n "$VPS_DIR" ] || { echo "::error::vars VPS_SSH_TARGET e VPS_DIR do ambiente producao não configuradas"; exit 1; }
 
       - name: Chave SSH da VPS
+        if: steps.fresh.outputs.go == 'true'
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
@@ -211,6 +292,7 @@ jobs:
           chmod 600 ~/.ssh/config
 
       - name: Login no GHCR (conferir as imagens do SHA)
+        if: steps.fresh.outputs.go == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -219,6 +301,7 @@ jobs:
 
       - name: Deploy na VPS
         id: deploy
+        if: steps.fresh.outputs.go == 'true'
         timeout-minutes: 75
         env:
           GHCR_USER: ${{ github.actor }}
@@ -270,23 +353,21 @@ jobs:
           CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
         run: bash infra/vps-telemetry/purge-embed.sh
 
-      - name: Notas de versão
-        if: steps.deploy.outputs.result == 'deployed'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSIONS: ${{ steps.deploy.outputs.versions }}
-          SWAPPED: ${{ steps.deploy.outputs.swapped }}
-        run: node infra/vps-telemetry/release-notes.mjs --to "$SHA" --versions "$VERSIONS" --swapped "$SWAPPED" || echo "::warning::release não publicada"
-
       - name: Resumo
         if: always()
+        env:
+          FRESH: ${{ steps.fresh.outputs.go }}
         run: |
           {
             echo "## Deploy ${SHA:0:7}"
             echo
-            echo '```'
-            grep -E '^(PASS|FAIL|WARN|SKIP|plano:)|ok ·|aviso|na VPS:|release ' "$RUNNER_TEMP/deploy.log" 2>/dev/null | tail -n 40 || echo "(sem log)"
-            echo '```'
+            if [ "$FRESH" = false ]; then
+              echo "Pulado: a main andou enquanto este esperava na fila; o deploy da ponta cobre este commit (#2235)."
+            else
+              echo '```'
+              grep -E '^(PASS|FAIL|WARN|SKIP|plano:)|ok ·|aviso|na VPS:|release ' "$RUNNER_TEMP/deploy.log" 2>/dev/null | tail -n 40 || echo "(sem log)"
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f ~/.ssh/id_deploy
 
@@ -300,6 +381,8 @@ jobs:
           NTFY_TOKEN: ${{ secrets.ALERT_NTFY_TOKEN }}
           STATUS: ${{ job.status }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # recusa da chave de disparo: nada tocou a VPS, e o aviso é outro (possível token vazado)
+          KEY_FAIL: ${{ steps.chave.outcome == 'failure' && '1' || '' }}
         run: |
           if [ -z "$NTFY_URL" ]; then
             echo "::notice::sem o secret ALERT_NTFY_URL no ambiente producao: aviso só pelo e-mail do GitHub"
@@ -307,6 +390,15 @@ jobs:
           fi
           auth=()
           [ -z "$NTFY_TOKEN" ] || auth=(-H "Authorization: Bearer $NTFY_TOKEN")
+          if [ -n "$KEY_FAIL" ]; then
+            curl -fsS -m 15 "${auth[@]}" \
+              -H "Title: Galaxie Sports: deploy privilegiado recusado (chave de disparo) [deploy]" \
+              -H 'Priority: high' -H 'Tags: lock' -H "Click: $RUN_URL" \
+              --data-binary "Disparo do deploy com sha, force ou skip_ci_check sem a chave de disparo certa. Nada foi publicado e a VPS não foi tocada. Se ninguém da equipe disparou, o token que dispara workflows pode ter vazado: troque o token e a chave.
+          $RUN_URL" "${NTFY_URL%/}" >/dev/null ||
+              echo "::warning::push do aviso de deploy não saiu"
+            exit 0
+          fi
           last=$(grep -E '^(FAIL|WARN)' "$RUNNER_TEMP/deploy.log" 2>/dev/null | tail -n 3 || true)
           curl -fsS -m 15 "${auth[@]}" \
             -H "Title: Galaxie Sports: deploy ${SHA:0:7} parou ($STATUS) [deploy]" \
@@ -315,6 +407,38 @@ jobs:
           ${last:-(sem linha FAIL no log: teto de tempo ou cancelamento)}
           $RUN_URL" "${NTFY_URL%/}" >/dev/null ||
             echo "::warning::push do aviso de deploy não saiu"
+
+  # Notas de versão (tag deploy-AAAA-MM-DD.N e release), só quando publicou. Job à parte por causa do token: o do job
+  # deploy vai à VPS e só lê; este tem contents: write, não sai do runner e não vê os segredos do ambiente producao
+  # (#2229). Falha aqui só avisa, como antes: a release seguinte conclui tag sem release e cobre os PRs que faltarem. O
+  # job inteiro não deixa o run vermelho (um checkout que falhe aqui, com a produção já publicada, também não).
+  release-notes:
+    name: notas de versão
+    needs: [gate, deploy]
+    if: needs.deploy.outputs.result == 'deployed'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 10
+    # uma por vez, na ordem dos deploys (a numeração .N do dia vem das tags no GitHub)
+    concurrency:
+      group: deploy-release-notes
+      cancel-in-progress: false
+    permissions:
+      contents: write # tag e release
+    env:
+      SHA: ${{ needs.gate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # histórico e tags para as notas de versão (PRs desde a tag deploy-* anterior)
+          fetch-depth: 0
+
+      - name: Notas de versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONS: ${{ needs.deploy.outputs.versions }}
+          SWAPPED: ${{ needs.deploy.outputs.swapped }}
+        run: node infra/vps-telemetry/release-notes.mjs --to "$SHA" --versions "$VERSIONS" --swapped "$SWAPPED" || echo "::warning::release não publicada"
 
   # Depois da troca de versão: o smoke de fora da VPS, só GET, no domínio público (#1326; smoke-producao.yml). Confere
   # que a API e a demo no ar são as imagens deste deploy. Vermelho não desfaz o deploy: manda o aviso por push.

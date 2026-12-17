@@ -18,6 +18,7 @@ import {
 } from '@/lib/engage/country-policies';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
+import { fill } from '@/lib/i18n/text';
 
 export interface PolicyActionResult {
   ok: boolean;
@@ -34,9 +35,14 @@ const isTenantIssue = (m: string): m is TenantCountryIssue =>
 async function fail(err: unknown): Promise<PolicyActionResult> {
   const T = getDictionary(await getRequestLocale()).countryPolicies;
   if (err instanceof PolicyError) {
-    // os problemas dos países do cliente vêm em código (#2513): a tela recebe o texto no idioma de quem usa
+    // os problemas vêm em código: os dos países do cliente na `message` (#2513) e os da ficha em `code`, com os
+    // `params` (#2571); a tela recebe o texto no idioma de quem usa
     const issues = err.issues.map((i) =>
-      isTenantIssue(i.message) ? { ...i, message: T.tenantIssues[i.message] } : i,
+      i.code
+        ? { ...i, message: fill(T.policyIssues[i.code], i.params ?? {}) }
+        : isTenantIssue(i.message)
+          ? { ...i, message: T.tenantIssues[i.message] }
+          : i,
     );
     return { ok: false, error: T.errors[err.code], issues };
   }

@@ -1958,6 +1958,9 @@ export const WIDGET_CSS = `
 .gs-row[data-linked]{display:block;padding:0}
 .gs-row-link{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:var(--gs-gap);padding:calc(var(--gs-gap)*.7) 0;color:inherit;text-decoration:none;border-radius:calc(var(--gs-radius)/2);transition:background-color .15s}
 .gs-row-link:hover,.gs-row-link:focus-visible{background:color-mix(in srgb,var(--gs-foreground) 5%,transparent)}
+button.gs-link{border:0;font-family:inherit;cursor:pointer}button.gs-tile{background:transparent;font-family:inherit;cursor:pointer}
+button.gs-row-link{width:100%;border:0;font:inherit;text-align:inherit;cursor:pointer;background:transparent}
+button.gs-row-link:hover,button.gs-row-link:focus-visible{background:color-mix(in srgb,var(--gs-foreground) 5%,transparent)}
 .gs-line-pen{font-size:.75em;font-weight:600;color:var(--gs-muted-foreground);margin-left:3px}
 .gs-line-score{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
 .gs-scroll{overflow-x:auto;margin:0 calc(var(--gs-pad)*-1);padding:0 var(--gs-pad)}
@@ -10715,4 +10718,167 @@ export function applyRefresh(widgetMs: number | null, refresh: WidgetRefresh | u
   if (refresh === 'off') return null;
   if (typeof refresh === 'number' && widgetMs !== null) return Math.max(widgetMs, refresh * 1000);
   return widgetMs;
+}
+
+// ─── ações para o app (#700) ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Ações: o widget avisa o app (ou o site) quando a pessoa escolhe algo, para o app decidir o que fazer (ir ao canal do
+ * jogo no guia da operadora, abrir o player dele...). Nomes fixos e em inglês, como o resto da superfície pública.
+ *
+ * Entrega (`deliverWidgetAction`): `postMessage` para a janela pai (iframe e WebView com ponte), a ponte do Android
+ * (`window.GalaxieBridge.postMessage(json)`, `@JavascriptInterface`), a do iOS
+ * (`window.webkit.messageHandlers.galaxie.postMessage(obj)`, `WKScriptMessageHandler`) e a do `react-native-webview`
+ * (`window.ReactNativeWebView.postMessage(json)`, `onMessage`). No embed, sai também como evento DOM
+ * `galaxie:action` no elemento (`detail` = a ação), subindo até o documento.
+ */
+export const WIDGET_ACTIONS = [
+  'game_selected',
+  'channel_selected',
+  'video_selected',
+  'loaded',
+  'error',
+] as const;
+export type WidgetActionType = (typeof WIDGET_ACTIONS)[number];
+
+/** Marca das mensagens (`source`), para o app separar as nossas de outras no `message`. */
+export const WIDGET_ACTION_SOURCE = 'galaxie-sports';
+/** Versão do formato da mensagem; muda só com quebra de formato. */
+export const WIDGET_ACTION_VERSION = 1;
+/** Evento DOM do embed com a ação no `detail`. */
+export const WIDGET_ACTION_EVENT = 'galaxie:action';
+
+/**
+ * Quem navega quando a pessoa escolhe algo: `widget` (padrão, abre o link como hoje e avisa) ou `app` (o widget só
+ * avisa e não abre nada; o app decide tudo, sem navegador dentro da TV).
+ */
+export const WIDGET_NAVIGATIONS = ['widget', 'app'] as const;
+export type WidgetNavigation = (typeof WIDGET_NAVIGATIONS)[number];
+
+export function parseWidgetNavigation(raw: string | null | undefined): WidgetNavigation | undefined {
+  const v = raw?.trim().toLowerCase();
+  return v === 'widget' || v === 'app' ? v : undefined;
+}
+
+export interface WidgetActionTeam {
+  id: string;
+  name: string;
+}
+
+export interface GameSelectedData {
+  event_id: string;
+  sport: string;
+  starts_at: string;
+  status: GsEventStatus;
+  competition: { id: string; name: string } | null;
+  home: WidgetActionTeam | null;
+  away: WidgetActionTeam | null;
+}
+
+export interface ChannelSelectedData {
+  event_id: string | null;
+  /** Id do nosso canal (ou emissora) na biblioteca; null sem id. */
+  channel_id: string | null;
+  channel_name: string;
+  /** O canal na grade da operadora do cliente (id e número), da lista de canais confirmada (#702). */
+  operator_channel: GsOperatorChannel | null;
+  /** Link de assistir, quando há (o app pode ignorar). */
+  url: string | null;
+}
+
+export interface VideoSelectedData {
+  video_id: string;
+  title: string;
+  url: string | null;
+  event_id: string | null;
+}
+
+export interface ErrorActionData {
+  /** Status HTTP (0 = rede ou resposta inválida). */
+  status: number;
+  code: string;
+}
+
+export interface WidgetActionDataMap {
+  game_selected: GameSelectedData;
+  channel_selected: ChannelSelectedData;
+  video_selected: VideoSelectedData;
+  loaded: Record<string, never>;
+  error: ErrorActionData;
+}
+
+export interface WidgetAction<T extends WidgetActionType = WidgetActionType> {
+  source: typeof WIDGET_ACTION_SOURCE;
+  version: typeof WIDGET_ACTION_VERSION;
+  type: T;
+  /** O widget salvo no Builder (id) e o tipo dele. */
+  widget: { id: string | null; kind: WidgetKind | null };
+  data: WidgetActionDataMap[T];
+}
+
+export function widgetAction<T extends WidgetActionType>(
+  type: T,
+  data: WidgetActionDataMap[T],
+  widget: { id?: string | null | undefined; kind?: WidgetKind | null | undefined } = {},
+): WidgetAction<T> {
+  return {
+    source: WIDGET_ACTION_SOURCE,
+    version: WIDGET_ACTION_VERSION,
+    type,
+    widget: { id: widget.id ?? null, kind: widget.kind ?? null },
+    data,
+  };
+}
+
+/** Os dados de `game_selected` a partir do jogo da API. */
+export function gameSelectedData(event: GsEvent): GameSelectedData {
+  const { home, away } = sidesOf(event);
+  const team = (p: GsParticipant | undefined) => (p ? { id: p.id, name: p.name } : null);
+  return {
+    event_id: event.id,
+    sport: event.sport,
+    starts_at: event.starts_at,
+    status: event.status,
+    competition: event.competition ? { id: event.competition.id, name: event.competition.name } : null,
+    home: team(home),
+    away: team(away),
+  };
+}
+
+interface ActionBridges {
+  parent?: { postMessage(message: unknown, targetOrigin: string): void } | null;
+  GalaxieBridge?: { postMessage?: (json: string) => void } | null;
+  webkit?: { messageHandlers?: { galaxie?: { postMessage(message: unknown): void } } } | null;
+  ReactNativeWebView?: { postMessage?: (json: string) => void } | null;
+}
+
+/**
+ * Entrega a ação a todas as pontes presentes e devolve por quais foi. A mensagem não leva segredo (só ids e nomes
+ * públicos), então o `postMessage` vai com `'*'`: a página hospedada abre em iframes de parceiros de qualquer origem.
+ * Ponte que lança não impede as outras.
+ */
+export function deliverWidgetAction(
+  action: WidgetAction,
+  win: ActionBridges & object = globalThis as ActionBridges & object,
+): string[] {
+  const json = JSON.stringify(action);
+  const sent: string[] = [];
+  const attempt = (name: string, send: () => void) => {
+    try {
+      send();
+      sent.push(name);
+    } catch {
+      /* ponte quebrada do app não derruba o widget */
+    }
+  };
+  const parent = win.parent;
+  if (parent && parent !== win) attempt('postMessage', () => parent.postMessage(action, '*'));
+  const android = win.GalaxieBridge;
+  if (android && typeof android.postMessage === 'function')
+    attempt('android', () => android.postMessage!(json));
+  const ios = win.webkit?.messageHandlers?.galaxie;
+  if (ios && typeof ios.postMessage === 'function') attempt('ios', () => ios.postMessage(action));
+  const rn = win.ReactNativeWebView;
+  if (rn && typeof rn.postMessage === 'function') attempt('react-native', () => rn.postMessage!(json));
+  return sent;
 }
