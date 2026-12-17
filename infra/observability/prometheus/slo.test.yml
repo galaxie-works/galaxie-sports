@@ -21,6 +21,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: api
               slo: api-disponibilidade
             exp_annotations:
@@ -77,6 +78,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: api
               slo: api-disponibilidade
             exp_annotations:
@@ -98,6 +100,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: api
               slo: api-latencia
             exp_annotations:
@@ -122,6 +125,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               slo: ao-vivo
             exp_annotations:
               summary: 'SLO ao-vivo queimando o orçamento de erro rápido'
@@ -131,6 +135,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               slo: ao-vivo
             exp_annotations:
               summary: 'SLO ao-vivo queimando o orçamento de erro devagar'
@@ -315,6 +320,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               slo: frescor-diario
             exp_annotations:
               summary: 'Orçamento de erro do SLO frescor-diario acabou'
@@ -324,6 +330,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               slo: frescor-diario
             exp_annotations:
               summary: 'Orçamento de erro do SLO frescor-diario acabou'
