@@ -251,3 +251,34 @@ export {
 export { CommunityFeed, type CommunityFeedProps } from './widgets/community-feed.js';
 export { CommunityPlay, type CommunityPlayProps } from './widgets/community-play.js';
 export { CampaignBoard, type CampaignBoardProps } from './widgets/campaign-board.js';
+
+// Screens (docs/17): documento, validação e leitura dos blocos
+export {
+  SCREEN_CONTEXTS,
+  SCREEN_LIMITS,
+  SCREEN_REF_KINDS,
+  SCREEN_SCHEMA,
+  parseScreen,
+  screenLeaves,
+  tabLabel,
+  type ScreenBinding,
+  type ScreenBlock,
+  type ScreenColumnsBlock,
+  type ScreenContext,
+  type ScreenDocument,
+  type ScreenInnerBlock,
+  type ScreenLeafBlock,
+  type ScreenParseResult,
+  type ScreenProblemCode,
+  type ScreenTab,
+  type ScreenTabsBlock,
+  type ScreenWidgetBlock,
+  type ScreenWidgetRefBlock,
+} from './screen/document.js';
+export {
+  ScreenView,
+  blockConfig,
+  screenEventContext,
+  type ScreenEventContext,
+  type ScreenViewProps,
+} from './screen/render.js';

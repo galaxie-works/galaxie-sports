@@ -1,6 +1,6 @@
 {
   "id": "c90ed1d9-fd21-4756-92dc-3d24cb180e26",
-  "prevId": "3c3a74b3-9171-40e2-b960-e09c36718edd",
+  "prevId": "b1651287-b82c-4b78-8603-06e0dd5795d3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -237,6 +237,22 @@
           "method": "btree",
           "with": {}
         },
+        "api_response_live_seen_idx": {
+          "name": "api_response_live_seen_idx",
+          "columns": [
+            {
+              "expression": "coalesce(\"last_seen_at\", \"fetched_at\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"raw\".\"api_response\".\"retention\" = 'live'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "api_response_transfers_team_idx": {
           "name": "api_response_transfers_team_idx",
           "columns": [
@@ -267,22 +283,6 @@
           ],
           "isUnique": false,
           "where": "\"raw\".\"api_response\".\"endpoint\" = '/transfers'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "api_response_live_seen_idx": {
-          "name": "api_response_live_seen_idx",
-          "columns": [
-            {
-              "expression": "coalesce(\"last_seen_at\", \"fetched_at\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"raw\".\"api_response\".\"retention\" = 'live'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -39018,6 +39018,193 @@
           "value": "(\"community\".\"trivia_question\".\"status\" = 'draft') = (\"community\".\"trivia_question\".\"published_at\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "ops.screen": {
+      "name": "screen",
+      "schema": "ops",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "draft": {
+          "name": "draft",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "draft_revision": {
+          "name": "draft_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "published_version": {
+          "name": "published_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "screen_tenant_idx": {
+          "name": "screen_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "archived_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "screen_tenant_id_tenant_id_fk": {
+          "name": "screen_tenant_id_tenant_id_fk",
+          "tableFrom": "screen",
+          "tableTo": "tenant",
+          "schemaTo": "api",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "ops.screen_version": {
+      "name": "screen_version",
+      "schema": "ops",
+      "columns": {
+        "screen_id": {
+          "name": "screen_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document": {
+          "name": "document",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "restored_from": {
+          "name": "restored_from",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_by": {
+          "name": "published_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "screen_version_screen_id_screen_id_fk": {
+          "name": "screen_version_screen_id_screen_id_fk",
+          "tableFrom": "screen_version",
+          "tableTo": "screen",
+          "schemaTo": "ops",
+          "columnsFrom": [
+            "screen_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "screen_version_screen_id_version_pk": {
+          "name": "screen_version_screen_id_version_pk",
+          "columns": [
+            "screen_id",
+            "version"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
