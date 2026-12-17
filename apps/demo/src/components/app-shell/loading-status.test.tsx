@@ -20,7 +20,7 @@ const wrap = (locale: Locale, node: React.ReactElement) => (
   </I18nProvider>
 );
 
-const EXPECTED: Record<Locale, string> = { 'pt-BR': 'Carregando…', en: 'Loading…', 'es-AR': 'Cargando…' };
+const EXPECTED: Record<Locale, string> = { 'pt-BR': 'Carregando…', en: 'Loading…', es: 'Cargando…' };
 
 describe('LoadingStatus', () => {
   it.each(LOCALES)('%s: o aviso entra na região viva depois de montada, no idioma da página', (locale) => {

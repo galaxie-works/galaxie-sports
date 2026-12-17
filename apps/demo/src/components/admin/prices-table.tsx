@@ -15,6 +15,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PRICE_FORM_CURRENCIES, PRICE_FORM_INTERVALS, type PriceRowView } from '@/lib/admin/prices-shared';
 import { useI18n } from '@/lib/i18n/client';
+import { numberFormat } from '@/lib/i18n/format';
 
 /**
  * Ajustes → Comercial → Planos e preços (F4 #1638): os preços ativos e, para o admin, o formulário que grava um preço
@@ -29,7 +30,7 @@ export function PricesTable({
   options: { plan: string[]; capacity: string[]; addon: string[] };
   canEdit: boolean;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.ops.prices;
   const planName = (key: string) =>
     t.client.overview.plans[key as keyof typeof t.client.overview.plans] ?? key;
@@ -40,7 +41,7 @@ export function PricesTable({
         ? `${T.coverage} · ${key.replace(/^coverage\./, '')}`
         : `${T.capacity} · ${key}`;
   const money = (minor: number, currency: string) =>
-    new Intl.NumberFormat(locale, { style: 'currency', currency: currency.toUpperCase() }).format(
+    numberFormat({ locale, region }, { style: 'currency', currency: currency.toUpperCase() }).format(
       minor / 100,
     );
 

@@ -22,7 +22,7 @@ import { fill } from '@/lib/i18n/text';
 import { settleAction } from '@/lib/settle-action';
 
 /** Idioma dos textos do Catálogo (gravados em pt, es e en). */
-const CATALOG_LANG: Record<string, 'pt' | 'es' | 'en'> = { 'pt-BR': 'pt', en: 'en', 'es-AR': 'es' };
+const CATALOG_LANG: Record<string, 'pt' | 'es' | 'en'> = { 'pt-BR': 'pt', en: 'en', es: 'es' };
 
 /**
  * Cliente → Engajamento → Gamificação (#917): os programas por país-alvo, o resumo do programa aberto e as Conquistas

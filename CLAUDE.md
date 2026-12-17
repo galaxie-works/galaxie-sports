@@ -8,6 +8,7 @@ Leia o [CONTRIBUTING.md](CONTRIBUTING.md) antes de mexer no código: stack, coma
 - **Pilha entra com merge commit:** `gh pr merge N --merge`, de baixo para cima. Squash só para PR sozinho; squash numa pilha faz cada filho conflitar no `_journal.json` e esperar outro CI.
 - **Não apague o branch pai antes dos filhos:** primeiro `gh pr edit <filho> --base main`, confira a base, e só então apague o branch. `--delete-branch` no pai fecha os filhos.
 - **Sem merge entre frentes:** não traga o branch de outra frente para o seu. Precisa do código dela? Espere entrar na `main` e traga a `main`.
+- **A `main` só aceita PR:** push direto, force push e exclusão estão bloqueados por ruleset, sem bypass. Hotfix vai por PR como tudo.
 
 ## Migrations (`packages/db/drizzle`)
 
