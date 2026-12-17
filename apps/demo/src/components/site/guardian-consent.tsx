@@ -148,7 +148,7 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
       // sem sessionStorage: o idioma vem do pedido
     }
   }, []);
-  // idioma do conteúdo: fr-CA no pedido em francês; no espanhol, o do país do pedido (es-MX...), não o es-AR do site (#2439)
+  // idioma do conteúdo: fr-CA no pedido em francês; no espanhol, o do país do pedido (es-MX...), não o es do site (#2439)
   const contentLang = guardianContentLang(french, siteLocale, country);
   useEffect(() => {
     if (!contentLang) return;

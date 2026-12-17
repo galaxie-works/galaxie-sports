@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { saveCosmosQuotas } from '@/lib/cosmos/quota-actions';
 import type { CosmosQuotasData } from '@/lib/cosmos/quota-data';
 import { useI18n } from '@/lib/i18n/client';
+import { numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 import { quotaScopeLabel } from './quota-scope';
@@ -41,7 +42,7 @@ export function quotaTotal(rows: readonly { percent: string }[]): number {
  * destino e é avisado quando a soma passa de 100%. Sem `canManage`, só leitura. O servidor valida de novo ao salvar.
  */
 export function CosmosQuotas({ data, canManage }: { data: CosmosQuotasData; canManage: boolean }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.quotas;
   const router = useRouter();
   const ids = useId();
@@ -50,7 +51,7 @@ export function CosmosQuotas({ data, canManage }: { data: CosmosQuotasData; canM
     data.quotas.map((q, key) => ({ key, scope: q.scope, percent: String(q.percent) })),
   );
   const [nextKey, setNextKey] = useState(data.quotas.length);
-  const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const n = numberFormat({ locale, region }, { maximumFractionDigits: 2 });
   const status = new Map(data.quotas.map((q) => [q.scope, q]));
   const total = quotaTotal(rows);
   const used = new Set(rows.map((r) => r.scope));

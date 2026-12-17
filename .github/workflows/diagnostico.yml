@@ -1,9 +1,13 @@
 name: Diagnóstico de alerta
 
-# Diagnóstico SÓ LEITURA da produção para um alerta: o resumo (alertas e contêineres) vai comentado na issue do alerta
-# e o texto completo fica só na VPS, em diagnosticos/ na pasta da stack (o repositório é público; #2227). Quem dispara é o
-# infra/ops/alerta-issue.sh, ao abrir ou reabrir a issue (ou à mão / por uma sessão: gh workflow run diagnostico.yml
-# -f alerta="LiveEventStale sport=football" -f issue=513).
+# Diagnóstico SÓ LEITURA da produção para um alerta (#2227, decisão do dono em 16/12/2026). O repositório é público,
+# então o texto do diagnóstico não sai da VPS: o diagnostico.sh grava o relatório completo em /root/diag/<data>.txt
+# (os 30 mais recentes, só o root lê por SSH) e devolve só um resumo em linhas chave=valor (disco, alertas, serviços com
+# erro, trava do deploy, backup, arquivo). O resumo passa pelo filtro infra/ops/diagnostico-resumo.sh e vai por push
+# (ntfy, secrets ALERT_NTFY_URL e ALERT_NTFY_TOKEN do ambiente producao); a issue recebe só um ponteiro para o arquivo,
+# e o log do job não mostra nem o resumo. Quem dispara é o infra/ops/alerta-issue.sh, ao abrir ou reabrir a issue (ou à
+# mão / por uma sessão: gh workflow run diagnostico.yml -f alerta="LiveEventStale sport=football" -f issue=513).
+# Runbook: docs/runbooks/alertas-e-monitoramento.md#reabertura-e-diagnóstico-automático
 #
 # A chave VPS_DIAG_SSH_KEY (ambiente producao) só roda um comando na VPS: o authorized_keys força
 # $VPS_DIR/diagnostico.sh (infra/vps-telemetry/diagnostico.sh, gravado pelo deploy), com `restrict`. O
@@ -15,7 +19,7 @@ on:
         description: 'Alerta e rótulos (ex.: "JobFailingRepeatedly job=recap-run")'
         required: true
       issue:
-        description: Issue onde comentar o resumo (vazio = só a cópia na VPS)
+        description: Issue onde deixar o ponteiro para o arquivo na VPS (vazio = só o push)
         required: false
 
 permissions:
@@ -37,6 +41,12 @@ jobs:
       # antes do add-mask abaixo; o env do job não é impresso
       VPS: ${{ secrets.VPS_SSH_TARGET || vars.VPS_SSH_TARGET }}
     steps:
+      # só para o filtro do resumo (infra/ops/diagnostico-resumo.sh); nada do repositório vai à VPS
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: infra/ops
+
       # o alvo (root@<ip>) só fica fora do log público como secret do ambiente producao: o runner imprime o `env:` do
       # job e do passo no cabeçalho de cada passo, e variável não é mascarada. Enquanto só existir a var, o cabeçalho
       # mostra o valor (como antes); com o secret criado, sai como *** em todo lugar (#2226)
@@ -54,6 +64,7 @@ jobs:
           [[ -z "$ISSUE" || "$ISSUE" =~ ^[0-9]{1,7}$ ]] || { echo "::error::issue inválida"; exit 1; }
 
       - name: Rodar o diagnóstico
+        id: diag
         env:
           SSH_KEY: ${{ secrets.VPS_DIAG_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
@@ -66,37 +77,93 @@ jobs:
           fi
           mkdir -p ~/.ssh
           (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/id_diag && printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
-          # o comando é ignorado pelo servidor (o authorized_keys força o script); vai só como o pedido
-          ssh -i ~/.ssh/id_diag -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
-            "$VPS" "$ALERTA" > diag.txt 2>&1 || echo "(o diagnóstico terminou com erro: $?)" >> diag.txt
-          # O repositório é público: o diagnóstico inteiro (resultado de SQL, logs, backups, trava do deploy) não vai
-          # para o log do job, para a issue nem para um artefato (artefato de repositório público qualquer conta
-          # baixa) (#2227). Aqui fica só o tamanho; o resumo (as duas primeiras seções, alertas e contêineres) vai para
-          # a issue; a cópia completa fica na VPS, em $VPS_DIR/diagnosticos/, gravada pelo próprio diagnostico.sh.
-          echo "diagnóstico com $(wc -l < diag.txt) linhas; cópia completa na VPS (diagnosticos/)"
-          # sem nenhuma seção (ssh caiu, pedido recusado), o texto é a mensagem de erro, e ela pode trazer o alvo: não vai
-          if grep -q '^== ' diag.txt; then
-            awk '/^== /{n++} n<3' diag.txt > resumo.txt
+          # o comando é ignorado pelo servidor (o authorized_keys força o script); vai só como o pedido. A saída padrão
+          # é só o resumo chave=valor. O stderr (aviso do ssh, que pode trazer o endereço) vai para um temporário e só
+          # vira uma categoria fixa no log, nunca o texto. timeout de 240 s: sobra tempo, nos 5 min do job, para o push
+          # e o comentário saírem mesmo com o ssh pendurado
+          rc=0
+          timeout -k 10 240 ssh -i ~/.ssh/id_diag -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "$VPS" "$ALERTA" > "$RUNNER_TEMP/saida.txt" 2> "$RUNNER_TEMP/ssh-erro.txt" || rc=$?
+          if [ "$rc" != 0 ]; then
+            if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then categoria="tempo esgotado (240 s)"
+            elif grep -q 'Permission denied' "$RUNNER_TEMP/ssh-erro.txt"; then categoria="chave recusada"
+            elif grep -q 'Host key verification' "$RUNNER_TEMP/ssh-erro.txt"; then categoria="host key"
+            elif grep -Eq 'timed out|refused|Could not resolve' "$RUNNER_TEMP/ssh-erro.txt"; then categoria="sem conexão"
+            else categoria="erro de ssh (rc=$rc)"; fi
+            echo "::warning::ssh do diagnóstico: $categoria"
+          fi
+          rm -f "$RUNNER_TEMP/ssh-erro.txt"
+          rm -f ~/.ssh/id_diag
+          # nada da saída vai ao log (o repositório é público, #2227): só as linhas conhecidas passam para o resumo
+          if bash infra/ops/diagnostico-resumo.sh filtrar < "$RUNNER_TEMP/saida.txt" > "$RUNNER_TEMP/resumo.txt"; then
+            echo "arquivo=$(sed -n 's/^arquivo=//p' "$RUNNER_TEMP/resumo.txt")" >> "$GITHUB_OUTPUT"
+            echo "diagnóstico gravado na VPS (ssh saiu com $rc); resumo com $(wc -l < "$RUNNER_TEMP/resumo.txt") linhas, só por push"
           else
-            echo "(o diagnóstico não rodou: o ssh não chegou à VPS ou o pedido foi recusado; veja o log do job)" > resumo.txt
+            echo "arquivo=" >> "$GITHUB_OUTPUT"
+            echo "::warning::o diagnóstico não rodou ou não gravou o arquivo na VPS (ssh saiu com $rc)"
+          fi
+          rm -f "$RUNNER_TEMP/saida.txt"
+
+      # Push no celular pelo mesmo tópico do aviso de deploy (secrets ALERT_NTFY_URL e, opcional, ALERT_NTFY_TOKEN do
+      # ambiente producao), com o resumo em linhas legíveis. Sem o secret, só um aviso no log.
+      - name: Resumo por push
+        id: push
+        env:
+          NTFY_URL: ${{ secrets.ALERT_NTFY_URL }}
+          NTFY_TOKEN: ${{ secrets.ALERT_NTFY_TOKEN }}
+          ALERTA: ${{ inputs.alerta }}
+          ISSUE: ${{ inputs.issue }}
+          ARQUIVO: ${{ steps.diag.outputs.arquivo }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ISSUE_URL: ${{ github.server_url }}/${{ github.repository }}/issues/${{ inputs.issue }}
+        run: |
+          if [ -z "$NTFY_URL" ]; then
+            echo "::notice::sem o secret ALERT_NTFY_URL no ambiente producao: o resumo não foi enviado (leia o arquivo na VPS)"
+            echo "enviado=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          auth=()
+          [ -z "$NTFY_TOKEN" ] || auth=(-H "Authorization: Bearer $NTFY_TOKEN")
+          click="$RUN_URL"
+          alvo=manual
+          [ -z "$ISSUE" ] || { click="$ISSUE_URL"; alvo="#$ISSUE"; }
+          if [ -n "$ARQUIVO" ]; then
+            corpo="$(printf 'Alerta: %s\n%s\n%s' "$ALERTA" "$(bash infra/ops/diagnostico-resumo.sh texto < "$RUNNER_TEMP/resumo.txt")" "$click")"
+          else
+            corpo="$(printf 'Alerta: %s\nO diagnóstico não rodou: o SSH não chegou à VPS, o pedido foi recusado ou o arquivo não foi gravado. Veja o log do job.\n%s' "$ALERTA" "$RUN_URL")"
+          fi
+          # título em ASCII, como os do deploy.yml; o corpo vai pelo stdin (@-), então nunca é lido como @arquivo
+          if printf '%s' "$corpo" | curl -fsS -m 15 "${auth[@]}" \
+            -H "Title: Galaxie Sports: diagnostico $alvo" \
+            -H 'Tags: mag' -H "Click: $click" \
+            --data-binary @- "${NTFY_URL%/}" >/dev/null; then
+            echo "enviado=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::push do resumo do diagnóstico não saiu"
+            echo "enviado=" >> "$GITHUB_OUTPUT"
           fi
 
+      # A issue é pública: só o ponteiro para o arquivo na VPS, sem o resumo
       - name: Comentar na issue
         if: inputs.issue != ''
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ISSUE: ${{ inputs.issue }}
+          ARQUIVO: ${{ steps.diag.outputs.arquivo }}
+          ENVIADO: ${{ steps.push.outputs.enviado }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           {
             echo "### Diagnóstico automático (só leitura)"
             echo
-            echo '```'
-            head -c 8000 resumo.txt
-            echo '```'
-            echo
-            echo "Resumo: alertas disparando e estado dos contêineres. O diagnóstico completo (SQL, logs, backup, trava do deploy) fica só na VPS, em \`diagnosticos/\` na pasta da stack (a linha \"cópia completa\" acima diz o arquivo); a issue é pública (#2227)."
+            if [ -z "$ARQUIVO" ]; then
+              echo "O diagnóstico não rodou (o SSH não chegou à VPS, o pedido foi recusado ou o arquivo não foi gravado); veja o log do job."
+            elif [ -n "$ENVIADO" ]; then
+              echo "Diagnóstico gravado na VPS em \`$ARQUIVO\` (leitura só por SSH). Resumo enviado por push."
+            else
+              echo "Diagnóstico gravado na VPS em \`$ARQUIVO\` (leitura só por SSH). O push do resumo não saiu; leia o arquivo."
+            fi
             echo
             echo "Gerado por [diagnostico.yml]($RUN_URL). Nada foi alterado na produção."
           } > comment.md

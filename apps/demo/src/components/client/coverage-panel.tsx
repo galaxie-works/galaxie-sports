@@ -4,6 +4,7 @@ import { readCoverageSummary } from '@/lib/client/coverage';
 import { canContractModules, canManageBilling } from '@/lib/client/permissions';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import { getLocale } from '@/lib/i18n/server';
+import { formatMoney } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 import type { ClientAreaContext } from './client-area';
@@ -29,9 +30,7 @@ export async function CoveragePanel({ ctx, t }: { ctx: ClientAreaContext; t: Dic
   );
   if (!summary) return null;
   const money = (minor: number, currency: string) =>
-    new Intl.NumberFormat(locale, { style: 'currency', currency: currency.toUpperCase() }).format(
-      minor / 100,
-    );
+    formatMoney(minor / 100, currency, { locale, region: tenant.organizationCountry });
   const canBuy = canManageBilling(ctx) && summary.hasSubscription;
   const included = summary.allowed - summary.extraCountries;
 
