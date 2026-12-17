@@ -39,6 +39,8 @@ export interface TenantInfo extends TenantOption {
   /** Organização que assina e paga (`billing.organization`, F2); null só até a migration de dados rodar. */
   organizationId: string | null;
   organizationName: string | null;
+  /** País da organização (ISO2): o mercado dos números, moeda e datas quando a tela está em `es` (#2207). */
+  organizationCountry: string | null;
   /**
    * Estado do ciclo de vida (F3) que vale agora: a coluna, com o mesmo fallback da API e dos direitos (`effectiveState`:
    * `trial` com `trial_ends_at` vencido conta como `trial_expired` até o job `tenant.lifecycle` gravar a transição). O
@@ -105,7 +107,7 @@ export async function getTenantInfo(id: string): Promise<TenantInfo | null> {
   const [row] = await rows<TenantInfo>(
     `select t.id::text, t.slug, t.name, t.status::text as status, t.plan, t.modules, t.markets, t.sports,
             t.rate_limit_per_minute as "rateLimitPerMinute", t.daily_request_quota as "dailyRequestQuota",
-            t.organization_id::text as "organizationId", o.name as "organizationName",
+            t.organization_id::text as "organizationId", o.name as "organizationName", o.country as "organizationCountry",
             coalesce(o.is_galaxie, false) as "isGalaxie",
             t.state, to_char(t.state_since at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "stateSince",
             to_char(t.trial_ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "trialEndsAt"

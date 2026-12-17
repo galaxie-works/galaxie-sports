@@ -82,7 +82,7 @@ describe('menu de Ajustes (#1068)', () => {
       ],
     ],
     [
-      'es-AR',
+      'es',
       [
         'Canales',
         'Clientes',

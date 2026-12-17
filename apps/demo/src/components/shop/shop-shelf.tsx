@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Section } from '@/components/sport/section';
 import { getShop } from '@/lib/galaxie/api';
 import { getFormatters, getI18n } from '@/lib/i18n/server';
+import { numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 export interface ShopShelfEntity {
@@ -81,7 +82,7 @@ export async function ShopShelf({
   const byId = new Map(columns.flatMap((c) => c.products.map((p) => [p.id, p] as const)));
   const price = (p: Product) =>
     p.price !== null && p.currency
-      ? new Intl.NumberFormat(locale, { style: 'currency', currency: p.currency }).format(p.price)
+      ? numberFormat(locale, { style: 'currency', currency: p.currency }).format(p.price)
       : null;
 
   return (

@@ -13,7 +13,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { CLIENT_STATE, DEMO_URL, seeded } from '../../src/env.ts';
 import { SEED_AWAY_TEAM, SEED_COMPETITION, SEED_HOME_TEAM, type SportsSeed } from '../../src/sports.ts';
 
-const LOCALES = ['pt-BR', 'en', 'es-AR'] as const;
+const LOCALES = ['pt-BR', 'en', 'es'] as const;
 type Locale = (typeof LOCALES)[number];
 
 /** Textos das páginas nos três idiomas (apps/demo/src/lib/i18n/messages). */
@@ -56,11 +56,11 @@ const TEXT: Record<
     standings: 'Standings',
     watch: 'Where to watch',
   },
-  'es-AR': {
+  es: {
     versus: 'vs.',
     finished: 'Finalizado',
     scheduled: 'Programado',
-    halftime: 'Entretiempo 1–0',
+    halftime: 'Medio tiempo 1–0',
     goal: 'Gol',
     stats: 'Estadísticas',
     possession: 'Posesión',
@@ -91,7 +91,7 @@ const sports = () => JSON.parse(seeded('E2E_SPORTS')) as SportsSeed;
  * Hora do jogo de amanhã como a página mostra: o seed marca às 22:00 UTC, 19:00 em America/Sao_Paulo (sem horário de
  * verão desde 2019); o inglês usa 12 horas.
  */
-const KICKOFF_TIME: Record<Locale, string> = { 'pt-BR': '19:00', en: '7:00 PM', 'es-AR': '19:00' };
+const KICKOFF_TIME: Record<Locale, string> = { 'pt-BR': '19:00', en: '7:00 PM', es: '19:00' };
 
 /**
  * Dia da semana do jogo agendado do seed (amanhã, 22:00 UTC) no fuso do contexto (UTC−3 nos três idiomas): calculado

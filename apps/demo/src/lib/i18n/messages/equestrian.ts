@@ -478,7 +478,7 @@ export default defineMessages(
         note: 'Equestrian is outside the commercial offer until licensing; every row carries its source.',
       },
     },
-    'es-AR': {
+    es: {
       title: 'Hípica',
       intro:
         'Salto con atletas sudamericanos: perfiles, caballos, pruebas, clasificaciones, rondas documentadas y rankings observados.',
@@ -542,7 +542,7 @@ export default defineMessages(
       },
       athletes: {
         title: 'Atletas',
-        description: 'Buscá por nombre o ID FEI y filtrá por país y cobertura del historial.',
+        description: 'Busca por nombre o ID FEI y filtra por país y cobertura del historial.',
         search: 'Nombre o ID FEI',
         allCountries: 'Todos los países',
         anyCoverage: 'Cualquier cobertura',

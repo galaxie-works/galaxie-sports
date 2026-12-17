@@ -10,7 +10,7 @@ import type { Locale } from './config';
  */
 export function defineMessages<T extends object>(
   ptBR: T,
-  translations: { en: NoInfer<T>; 'es-AR': NoInfer<T> },
+  translations: { en: NoInfer<T>; es: NoInfer<T> },
 ): Record<Locale, T> {
   return { 'pt-BR': ptBR, ...translations };
 }

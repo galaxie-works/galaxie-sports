@@ -4,7 +4,7 @@ import type { Locale } from './i18n/config';
 import { SHARE_IMAGE, SITE_NAME } from './site';
 
 /** Locale do Open Graph (`pt_BR`), a partir do idioma da tela. */
-const OG_LOCALE: Record<Locale, string> = { 'pt-BR': 'pt_BR', en: 'en_US', 'es-AR': 'es_AR' };
+const OG_LOCALE: Record<Locale, string> = { 'pt-BR': 'pt_BR', en: 'en_US', es: 'es_LA' };
 
 /**
  * Metadados de uma página pública: título, descrição, endereço canônico e Open Graph. As URLs saem
