@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { useI18n } from '@/lib/i18n/client';
+import { dateTimeFormat, numberFormat } from '@/lib/i18n/format';
 
 /**
  * Créditos usados por dia: o gráfico de barras do exemplo ReUI c-chart-1 (original no registro
@@ -22,11 +23,11 @@ export function UsageChart({
   data: { day: string; credits: number }[];
   empty: string;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.usage;
-  const n = new Intl.NumberFormat(locale);
-  const short = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
-  const long = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+  const n = numberFormat({ locale, region });
+  const short = dateTimeFormat({ locale, region }, { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+  const long = dateTimeFormat({ locale, region }, { dateStyle: 'medium', timeZone: 'UTC' });
   const date = (day: string) => new Date(`${day}T00:00:00Z`);
   const chartConfig = { credits: { label: T.credits, color: 'var(--chart-1)' } } satisfies ChartConfig;
   const total = data.reduce((sum, d) => sum + d.credits, 0);

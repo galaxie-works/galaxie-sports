@@ -1,18 +1,20 @@
 /**
  * Datas dos e-mails (convite, boas-vindas): o e-mail não sabe o fuso de quem lê, então usa o fuso de referência do
- * país (`@galaxie/geo`): o da organização quando há, senão o do próprio idioma (pt-BR → Brasil, es-AR → Argentina).
+ * país (`@galaxie/geo`): o da organização quando há, senão o do idioma de conteúdo (pt-BR → Brasil, es → es-AR → Argentina).
  * O inglês não diz país e, sem organização, cai no fuso padrão (#2151, #2118).
  */
 import { referenceTimeZone } from '@galaxie/geo/country';
 
-import type { Locale } from './config';
+import { apiLocale, type Locale } from './config';
 
 /** Fuso quando nem a organização nem o idioma dão um país conhecido na config geo. */
 export const FALLBACK_EMAIL_TIME_ZONE = 'America/Sao_Paulo';
 
 export function emailTimeZone(locale: Locale, country: string | null | undefined): string {
   return (
-    referenceTimeZone(country) ?? referenceTimeZone(locale.split('-')[1] ?? null) ?? FALLBACK_EMAIL_TIME_ZONE
+    referenceTimeZone(country) ??
+    referenceTimeZone(apiLocale(locale).split('-')[1] ?? null) ??
+    FALLBACK_EMAIL_TIME_ZONE
   );
 }
 
