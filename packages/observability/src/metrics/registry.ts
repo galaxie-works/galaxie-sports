@@ -612,10 +612,20 @@ export function createMetrics(options: MetricsOptions = {}): GalaxieMetrics {
     registry,
     replication,
     'galaxie_db_replication_slot_info',
-    'Estado do slot de replicação: 1 por slot, com wal_status e active',
-    ['slot', 'wal_status', 'active'],
+    'Estado do slot de replicação: 1 por slot, com o wal_status',
+    ['slot', 'wal_status'],
     (g, rows) => {
-      for (const r of rows) g.set({ slot: r.slot, wal_status: r.walStatus, active: String(r.active) }, 1);
+      for (const r of rows) g.set({ slot: r.slot, wal_status: r.walStatus }, 1);
+    },
+  );
+  dbGauge(
+    registry,
+    replication,
+    'galaxie_db_replication_slot_active',
+    'Slot de replicação com conexão (1) ou sem (0)',
+    ['slot'],
+    (g, rows) => {
+      for (const r of rows) g.set({ slot: r.slot }, r.active ? 1 : 0);
     },
   );
 

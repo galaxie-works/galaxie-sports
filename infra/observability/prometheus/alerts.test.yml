@@ -959,12 +959,14 @@ tests:
               summary: 'Slot nas_replica segura mais da metade do teto de WAL'
               description: 'O slot retém 62.5% do max_slot_wal_keep_size: a réplica do NAS está atrasada ou desconectada (docs/runbooks/replica-no-nas.md).'
 
-  - name: slot de replicação fora de reserved (#2248)
+  - name: slot de replicação unreserved ou lost; extended não alerta (#2248)
     interval: 1m
     input_series:
-      - series: 'galaxie_db_replication_slot_info{slot="nas_replica",wal_status="reserved",active="true"}'
+      - series: 'galaxie_db_replication_slot_info{slot="nas_replica",wal_status="reserved"}'
         values: '1x20'
-      - series: 'galaxie_db_replication_slot_info{slot="velho",wal_status="lost",active="false"}'
+      - series: 'galaxie_db_replication_slot_info{slot="cheio",wal_status="extended"}'
+        values: '1x20'
+      - series: 'galaxie_db_replication_slot_info{slot="velho",wal_status="lost"}'
         values: '1x20'
     alert_rule_test:
       - eval_time: 16m
@@ -974,10 +976,9 @@ tests:
               severity: warning
               slot: velho
               wal_status: lost
-              active: 'false'
             exp_annotations:
               summary: 'Slot velho com wal_status lost'
-              description: 'extended: passou do wal_keep_size e segura WAL além dele; unreserved ou lost: WAL já removido, a réplica do NAS precisa de novo basebackup (docs/runbooks/replica-no-nas.md).'
+              description: 'unreserved: o slot passou do max_slot_wal_keep_size e o WAL vai ser removido; lost: já foi. A réplica do NAS precisa de novo basebackup (docs/runbooks/replica-no-nas.md).'
 
   - name: job sem sucesso há mais de 2 intervalos da agenda (piso de 30 min)
     interval: 1m
