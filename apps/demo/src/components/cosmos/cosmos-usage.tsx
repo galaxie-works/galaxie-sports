@@ -32,6 +32,7 @@ import type { CosmosStatementData } from '@/lib/cosmos/data';
 import { olderCosmosEntries } from '@/lib/cosmos/statement-actions';
 import { initials } from '@/lib/format';
 import { useI18n } from '@/lib/i18n/client';
+import { dateTimeFormat, numberFormat } from '@/lib/i18n/format';
 import { fill, plural } from '@/lib/i18n/text';
 
 import { PeriodPicker } from './period-picker';
@@ -165,12 +166,12 @@ function StatementFilters({ data }: { data: CosmosStatementData }) {
 }
 
 function useColumns(timeZone: string): ColumnDef<DataGridFeatures, Entry>[] {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.usage;
   const c = T.columns;
   return useMemo(() => {
-    const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
-    const when = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short', timeZone });
+    const n = numberFormat({ locale, region }, { maximumFractionDigits: 3 });
+    const when = dateTimeFormat({ locale, region }, { dateStyle: 'short', timeStyle: 'short', timeZone });
     return [
       {
         id: 'date',
@@ -332,9 +333,9 @@ function UsageTable({
   title: string;
   rows: { key: string; label: React.ReactNode; credits: number; calls: number }[];
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.usage;
-  const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
+  const n = numberFormat({ locale, region }, { maximumFractionDigits: 3 });
   return (
     <Frame>
       <FramePanel>
@@ -378,10 +379,10 @@ function UsageTable({
 }
 
 function Purchases({ data, timeZone }: { data: CosmosStatementData; timeZone: string }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.usage;
-  const n = new Intl.NumberFormat(locale);
-  const when = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone });
+  const n = numberFormat({ locale, region });
+  const when = dateTimeFormat({ locale, region }, { dateStyle: 'medium', timeZone });
   return (
     <Frame>
       <FramePanel>
@@ -399,7 +400,7 @@ function Purchases({ data, timeZone }: { data: CosmosStatementData; timeZone: st
                       <span className="text-sm font-medium">
                         {fill(t.cosmos.purchase.summary, {
                           credits: n.format(p.credits),
-                          price: formatPrice(locale, p.amountCents, p.currency),
+                          price: formatPrice({ locale, region }, p.amountCents, p.currency),
                         })}
                       </span>
                       <span className="text-muted-foreground text-xs">

@@ -10,7 +10,7 @@ import { auth, isAccessExpired } from '@/lib/auth/server';
 import { FAN_PROFILE_PARAM, requestCommunityHandoff, safeAppReturn } from '@/lib/fan/community-app';
 import { storedFanProfile } from '@/lib/fan/profile';
 import { DemoFanTokenError, issueDemoFanToken } from '@/lib/fan/token';
-import { isLocale, DEFAULT_LOCALE } from '@/lib/i18n/config';
+import { toLocale, DEFAULT_LOCALE } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/dictionary';
 
 const noStore = (res: NextResponse) => {
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   }
 
   // a resposta é uma página de texto: sai no idioma da conta (#2172)
-  const locale = isLocale(session.user.locale) ? session.user.locale : DEFAULT_LOCALE;
+  const locale = toLocale(session.user.locale) ?? DEFAULT_LOCALE;
   const messages = getDictionary(locale).communities.handoff;
 
   const profile = storedFanProfile(session.user as Parameters<typeof storedFanProfile>[0]);

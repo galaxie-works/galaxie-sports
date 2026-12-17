@@ -392,7 +392,7 @@ export default defineMessages(
         period_ended: 'This Campaign period has already ended. Choose a period that is not over yet.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Campañas y Premios · Cliente' },
       title: 'Campañas y Premios',
       link: 'Campañas y Premios',
@@ -590,7 +590,7 @@ export default defineMessages(
         codes_not_allowed: 'Solo los premios de cupón o entrada llevan código.',
         campaign_closed: 'La Campaña ya cerró o fue cancelada: no recibe más códigos.',
         period_ended:
-          'El período de esta Campaña ya terminó. Elegí un período que todavía no haya terminado.',
+          'El período de esta Campaña ya terminó. Elige un período que todavía no haya terminado.',
       },
     },
   },

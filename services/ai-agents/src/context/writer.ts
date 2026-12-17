@@ -17,7 +17,8 @@ import { callOptions } from '../llm/call-options.js';
  * 2. cada locale passa pelos guardrails (fatos, termos, tamanho, idioma);
  * 3. os reprovados voltam ao LLM **uma** vez, com o motivo da reprovação;
  * 4. o que continuar reprovado (ou se o LLM falhar/estiver indisponível) usa o texto
- *    determinístico do agente — nunca se publica texto reprovado.
+ *    determinístico do agente — nunca se publica texto reprovado. O texto reprovado não se perde: vai para a
+ *    revisão humana (`enrich.event_context_review`, #2062).
  */
 
 export interface LocalizedWriteRequest {
@@ -44,6 +45,8 @@ export interface LocalizedWriteRequest {
 export interface RejectedAttempt {
   attempt: number;
   violations: Violation[];
+  /** As frases reprovadas (#2062): vão para a revisão humana quando o locale cai no determinístico. */
+  sentences?: string[];
 }
 
 export interface LocaleText {
@@ -232,7 +235,7 @@ export async function writeLocalizedTexts(req: LocalizedWriteRequest): Promise<L
         });
       } else {
         const list = rejected.get(locale) ?? [];
-        list.push({ attempt, violations });
+        list.push({ attempt, violations, sentences });
         rejected.set(locale, list);
         still.push(locale);
       }
