@@ -22,14 +22,17 @@ const WIDGET_MODULE: Readonly<Partial<Record<WidgetKind, ApiModule>>> = {
 const MAX_PER_KIND = 10;
 const MAX_PER_SIGNAL = 30;
 
-/** Lê `v=match_card:2,standings:1` em contagens por widget conhecido, com os tetos. */
-export function parseViewSignal(raw: unknown): Map<WidgetKind, number> {
-  const out = new Map<WidgetKind, number>();
+/** O que o sinal conta: um widget conhecido ou uma Screen aberta (uma visualização por abertura, docs/17 §7). */
+export type ViewSignalKind = WidgetKind | 'screen';
+
+/** Lê `v=match_card:2,standings:1,screen:1` em contagens por widget conhecido (ou Screen), com os tetos. */
+export function parseViewSignal(raw: unknown): Map<ViewSignalKind, number> {
+  const out = new Map<ViewSignalKind, number>();
   if (typeof raw !== 'string' || raw.length > 2_000) return out;
   let total = 0;
   for (const part of raw.split(',')) {
     const [kind, n] = part.split(':');
-    if (!isWidgetKind(kind)) continue;
+    if (kind !== 'screen' && !isWidgetKind(kind)) continue;
     const already = out.get(kind) ?? 0;
     const count = Math.min(MAX_PER_KIND - already, Math.max(0, Math.floor(Number(n ?? 1)) || 0));
     const take = Math.min(count, MAX_PER_SIGNAL - total);
@@ -54,7 +57,13 @@ export async function widgetViewRoutes(app: FastifyInstance): Promise<void> {
       const views = parseViewSignal((request.query as Record<string, unknown> | undefined)?.v);
       for (const [kind, n] of views)
         meterRequest(request, (m, tenantId) =>
-          m.add(tenantId, WIDGET_MODULE[kind] ?? 'core_data', 'widget_views', n),
+          // a Screen é do core_data: os módulos dos widgets dentro dela já limitam o que ela mostra
+          m.add(
+            tenantId,
+            (kind === 'screen' ? undefined : WIDGET_MODULE[kind]) ?? 'core_data',
+            'widget_views',
+            n,
+          ),
         );
       return reply.header('cache-control', 'no-store').code(204).send();
     },

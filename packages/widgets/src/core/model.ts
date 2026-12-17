@@ -701,6 +701,8 @@ export interface GsEvent {
     nickname?: string | null | undefined;
     country?: { code: string; name: string; flag: string | null } | null | undefined;
   } | null;
+  /** Temporada do jogo (ausente em API antiga): a tabela de um jogo passado usa esta, não a atual. */
+  season?: { year: number; label: string; current: boolean } | null | undefined;
   stage: { name: string | null } | null;
   starts_at: string;
   status: GsEventStatus;
