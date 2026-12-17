@@ -40,6 +40,7 @@ import {
   AUXILIARY_TABLE_NAME,
   renamedGroups,
   RESERVE_TABLE_NAME,
+  subTablesOfOurs,
   UNNAMED_GROUP_PREFIX,
   type TableSet,
 } from './phases-auto.js';
@@ -345,6 +346,7 @@ export async function recomputeSeasonStandings(
       results,
       dropEmpty: true,
       renamed,
+      ...(plan.aliases ? { aliases: plan.aliases } : {}),
       maxRound:
         info.tier >= PARTIAL_MIN_TIER ? maxRoundNumber(all.map((m) => labels.get(m.id!)?.label)) : null,
     });
@@ -380,6 +382,11 @@ export async function recomputeSeasonStandings(
       .filter(([, ts]) => ts.filter((t) => inComputed.has(t)).length * 2 > ts.length)
       .map(([g]) => g),
   );
+  // recorte de uma tabela nossa sem rodada própria (o "Top 4" do Pernambucano): também é reserva (#1930)
+  const ours = new Map<string, Set<string>>();
+  for (const r of liveRows)
+    if (computedNamed.has(r.group)) ours.set(r.group, (ours.get(r.group) ?? new Set()).add(r.participantId));
+  for (const g of subTablesOfOurs(teamsOfGroup, ours)) shadow.add(g);
   const groupOfTeam = new Map<string, string>();
   for (const [team, set] of groupsOfTeam) {
     const named = [...set].filter((g) => g !== '' && !shadow.has(g));
@@ -458,6 +465,8 @@ async function writeTables(
     maxRound?: number | null;
     /** Grupos com o nome antigo de um grupo renomeado pelo fornecedor: saem do core depois da gravação (#1930). */
     renamed?: readonly string[];
+    /** Outro nome do fornecedor para um grupo nosso: a trava do #880 compara as linhas dele com a nossa tabela. */
+    aliases?: ReadonlyMap<string, string>;
   },
 ): Promise<SeasonStandingsReport> {
   // o banco só tem as últimas rodadas da temporada (liga sem carga histórica): a tabela sairia com 1 ou 2 jogos
@@ -475,7 +484,7 @@ async function writeTables(
       detail: `só parte da temporada no banco: rodada ${extra.maxRound}, no máximo ${maxPlayed} jogos por time`,
     });
   }
-  const ahead = await providerAheadGroups(db, seasonId, tables);
+  const ahead = await providerAheadGroups(db, seasonId, tables, extra.aliases);
   if (ahead.length) {
     tables = tables.filter((t) => !ahead.includes(t.group));
     if (!tables.length)
@@ -532,24 +541,28 @@ async function providerAheadGroups(
   db: Database,
   seasonId: string,
   tables: readonly StandingsTable[],
+  aliases?: ReadonlyMap<string, string>,
 ): Promise<string[]> {
   const provider = await db
     .select({ group: standing.group, participantId: standing.participantId, played: standing.played })
     .from(standing)
     .where(and(eq(standing.seasonId, seasonId), eq(standing.source, 'provider')));
-  return providerAhead(provider, tables);
+  return providerAhead(provider, tables, aliases);
 }
 
 /** Grupos calculados que ficam atrás da linha do fornecedor no mesmo grupo (função pura, para teste). */
 export function providerAhead(
   provider: readonly { group: string; participantId: string; played: number | null }[],
   tables: readonly { group: string; rows: readonly { teamId: string; played: number }[] }[],
+  /** Outro nome do fornecedor → o grupo nosso (o mesmo grupo com dois nomes na fase, #1930). */
+  aliases?: ReadonlyMap<string, string>,
 ): string[] {
   const out: string[] = [];
   for (const t of tables) {
     const ours = new Map(t.rows.map((r) => [r.teamId, r.played]));
     const behind = provider.some(
-      (p) => p.group === t.group && (p.played ?? 0) > (ours.get(p.participantId) ?? 0),
+      (p) =>
+        (aliases?.get(p.group) ?? p.group) === t.group && (p.played ?? 0) > (ours.get(p.participantId) ?? 0),
     );
     if (behind) out.push(t.group);
   }

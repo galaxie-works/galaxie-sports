@@ -54,7 +54,10 @@ export interface TableSet {
 }
 
 export type PhasePlan =
-  { kind: 'single' } | { kind: 'error'; detail: string } | { kind: 'multi'; sets: TableSet[] };
+  | { kind: 'single' }
+  | { kind: 'error'; detail: string }
+  /** `aliases`: o outro nome de um grupo da fase → o nome que ficou (a trava do #880 compara pelos dois). */
+  | { kind: 'multi'; sets: TableSet[]; aliases?: Map<string, string> };
 
 /** Para comparar nome de grupo e de fase: sem caixa nem pontuação ("Apertura - Quadrangular" = "Apertura Quadrangular"). */
 const norm = (s: string) =>
@@ -140,6 +143,7 @@ export function planPhases(
   // o mesmo grupo com dois nomes na mesma fase (o fornecedor chama de "Segunda División" a nossa "first_phase", e
   // de "National Division 1" o grupo ACFF, #1930): exatamente os mesmos times da fase. Fica um nome só: o nosso,
   // depois o que tem o nome da fase. O outro continua no core como reserva; só não define grupo
+  const aliases = new Map<string, string>();
   for (const [phase, groups] of groupsOfPhase) {
     const inPhase = (g: string) =>
       [...members.get(g)!]
@@ -157,6 +161,10 @@ export function planPhases(
       if (key && !kept.has(key)) kept.set(key, g);
     }
     const keep = new Set(kept.values());
+    for (const g of groups) {
+      const winner = kept.get(inPhase(g));
+      if (winner !== undefined && winner !== g) aliases.set(g, winner);
+    }
     groupsOfPhase.set(
       phase,
       groups.filter((g) => keep.has(g) || !inPhase(g)),
@@ -201,7 +209,11 @@ export function planPhases(
     const name = annualName ?? ANNUAL_GROUP;
     sets.push({ matches: full.flatMap((p) => byPhase.get(p)!.map((m) => ({ ...m, group: name }))) });
   }
-  return { kind: 'multi', sets: sets.filter((s) => s.matches.length > 0) };
+  return {
+    kind: 'multi',
+    sets: sets.filter((s) => s.matches.length > 0),
+    ...(aliases.size ? { aliases } : {}),
+  };
 }
 
 /**
@@ -368,4 +380,32 @@ export function renamedGroups(
     if ([...teams.get(older)!].every(([t, played]) => kept.has(t) && kept.get(t)! >= played)) out.add(older);
   }
   return [...out].sort();
+}
+
+/**
+ * Recorte de uma tabela nossa (#1930, Pernambucano 2027): "Pernambucano: First stage - Top 4" do fornecedor,
+ * com 4 dos 24 times de "Pernambucano: First stage", sem rodada própria (a semifinal e a final são mata-mata). O
+ * nome começa pelo de um grupo nosso calculado seguido de separador, e os times são parte dos dele. Fica no core
+ * como reserva e não define grupo; sem isso, os quatro ficavam em dois grupos e o recálculo parava.
+ * `teamsOfGroup`: grupos que não são nossos → times; `ours`: grupos nossos → times.
+ */
+export function subTablesOfOurs(
+  teamsOfGroup: ReadonlyMap<string, readonly string[]>,
+  ours: ReadonlyMap<string, ReadonlySet<string>>,
+): Set<string> {
+  const out = new Set<string>();
+  for (const [group, teams] of teamsOfGroup)
+    for (const [mine, members] of ours) {
+      const rest = group.slice(mine.length);
+      if (
+        group.startsWith(mine) &&
+        /^\s*[-:–·|/]\s*\S/.test(rest) &&
+        teams.length < members.size &&
+        teams.every((t) => members.has(t))
+      ) {
+        out.add(group);
+        break;
+      }
+    }
+  return out;
 }
