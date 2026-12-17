@@ -171,7 +171,8 @@ describe('Traefik', () => {
       // com o prefixo de idioma, que o proxy aceita (o 301 de /pt-BR/ajustes/usuarios sai do console)
       '/pt-BR/settings/users',
       '/en/client',
-      '/es-AR/client/builder/new',
+      '/es/client/builder/new',
+      '/es-AR/settings',
       '/pt-BR/ajustes/usuarios',
       '/en/cliente',
     ])

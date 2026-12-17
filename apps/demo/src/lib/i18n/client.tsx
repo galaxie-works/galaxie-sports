@@ -10,11 +10,15 @@ import { createContext, useContext, useEffect, useMemo } from 'react';
 
 import { COOKIE_MAX_AGE, LOCALE_COOKIE, TIME_ZONE_COOKIE, type Locale } from './config';
 import type { ClientDictionary } from './dictionary';
-import { createFormatters, type Formatters } from './format';
+import { createFormatters, formatLocale, type Formatters } from './format';
 
 interface I18nContext {
   locale: Locale;
   t: ClientDictionary;
+  /** Mercado dos formatos em espanhol (locale de conteúdo `es-AR` ou país `AR`); null = `es-419`. */
+  region: string | null;
+  /** Locale do `Intl` para números, moeda e datas (`formatLocale`). */
+  intlLocale: string;
 }
 
 const Ctx = createContext<I18nContext | null>(null);
@@ -22,13 +26,32 @@ const Ctx = createContext<I18nContext | null>(null);
 export function I18nProvider({
   locale,
   messages,
+  region = null,
   children,
 }: {
   locale: Locale;
   messages: ClientDictionary;
+  /** Mercado dos formatos quando a tela está em `es` (tenant, página); sem ele, `es-419`. */
+  region?: string | null;
   children: React.ReactNode;
 }) {
-  const value = useMemo(() => ({ locale, t: messages }), [locale, messages]);
+  const value = useMemo(
+    () => ({ locale, t: messages, region, intlLocale: formatLocale(locale, region) }),
+    [locale, messages, region],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/**
+ * Troca o mercado dos formatos para um trecho da tela (a marca em foco no painel do cliente): o texto segue o mesmo,
+ * os números, a moeda e as datas saem no formato regional (`es-AR`, `es-MX`…) quando a tela está em `es`.
+ */
+export function I18nRegion({ region, children }: { region: string | null; children: React.ReactNode }) {
+  const parent = useI18n();
+  const value = useMemo(
+    () => ({ ...parent, region, intlLocale: formatLocale(parent.locale, region) }),
+    [parent, region],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -43,8 +66,8 @@ export function useI18n(): I18nContext {
  * HTML do servidor e o da hidratação baterem.
  */
 export function useFormatters(timeZone: string): Formatters {
-  const { locale } = useI18n();
-  return createFormatters(locale, timeZone);
+  const { locale, region } = useI18n();
+  return createFormatters(locale, timeZone, region);
 }
 
 function readCookie(name: string) {

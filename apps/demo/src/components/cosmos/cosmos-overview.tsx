@@ -23,6 +23,7 @@ import { disableCosmosAction, enableCosmosAction, saveAutoRecharge } from '@/lib
 import type { CosmosOverviewData } from '@/lib/cosmos/data';
 import { balanceNotice } from '@/lib/cosmos/data-utils';
 import { useI18n } from '@/lib/i18n/client';
+import { dateTimeFormat, numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 import { formatPrice, PurchaseDialog } from './purchase-dialog';
@@ -36,11 +37,11 @@ const cycleTotal = (w: Wallet) => Math.max(w.cycleBase, w.available + w.reserved
 
 /** `onRecharge` ausente = cargo sem `cosmos.manage`: o aviso aparece, sem o botão de recarregar. */
 function BalanceNotice({ wallet, onRecharge }: { wallet: Wallet; onRecharge?: () => void }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.overview.notices;
   const kind = balanceNotice(wallet);
   if (!kind) return null;
-  const n = new Intl.NumberFormat(locale);
+  const n = numberFormat({ locale, region });
   const recharge = onRecharge ? (
     <Button size="sm" onClick={onRecharge}>
       {t.cosmos.overview.recharge}
@@ -52,7 +53,9 @@ function BalanceNotice({ wallet, onRecharge }: { wallet: Wallet; onRecharge?: ()
         {fill(T.trial, {
           credits: n.format(wallet.trialRemaining),
           date: wallet.trialExpiresAt
-            ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(wallet.trialExpiresAt))
+            ? dateTimeFormat({ locale, region }, { dateStyle: 'long' }).format(
+                new Date(wallet.trialExpiresAt),
+              )
             : '',
         })}
       </ActionNotice>
@@ -77,7 +80,7 @@ function BalanceNotice({ wallet, onRecharge }: { wallet: Wallet; onRecharge?: ()
 }
 
 export function AutoRechargeOption({ data, readOnly }: { data: CosmosOverviewData; readOnly: boolean }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.autoRecharge;
   const router = useRouter();
   const ids = useId();
@@ -87,10 +90,10 @@ export function AutoRechargeOption({ data, readOnly }: { data: CosmosOverviewDat
   const [threshold, setThreshold] = useState(String(current?.thresholdCredits ?? ''));
   const [accepted, setAccepted] = useState(false);
   const [pending, startTransition] = useTransition();
-  const n = new Intl.NumberFormat(locale);
+  const n = numberFormat({ locale, region });
   const items = data.packages.map((p) => ({
     value: p.id,
-    label: `${p.name} · ${fill(t.cosmos.purchase.credits, { credits: n.format(p.credits) })} · ${formatPrice(locale, p.priceCents, p.currency)}`,
+    label: `${p.name} · ${fill(t.cosmos.purchase.credits, { credits: n.format(p.credits) })} · ${formatPrice({ locale, region }, p.priceCents, p.currency)}`,
   }));
 
   const save = (nextEnabled: boolean) =>
@@ -175,7 +178,7 @@ export function AutoRechargeOption({ data, readOnly }: { data: CosmosOverviewDat
               {current?.hasCard ? T.hasCard : T.noCard}
               {current?.acceptedAt
                 ? ` ${fill(T.acceptedBy, {
-                    date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
+                    date: dateTimeFormat({ locale, region }, { dateStyle: 'medium' }).format(
                       new Date(current.acceptedAt),
                     ),
                   })}`
@@ -217,14 +220,14 @@ export function CosmosOverview({
   /** O cargo tem `cosmos.manage` (#1019): comprar, recarga automática, ligar e desligar. Sem ele, só leitura. */
   canManage: boolean;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.overview;
   const router = useRouter();
   const [buying, setBuying] = useState(false);
   const [pending, startTransition] = useTransition();
   const wallet = data.wallet;
   const on = Boolean(wallet?.enabled);
-  const n = new Intl.NumberFormat(locale);
+  const n = numberFormat({ locale, region });
 
   const toggle = (next: boolean) =>
     startTransition(async () => {

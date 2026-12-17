@@ -6,6 +6,7 @@ import { canManageBilling } from '@/lib/client/permissions';
 import { readSubscriptionSummary } from '@/lib/client/subscription';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import { getFormatters, getLocale } from '@/lib/i18n/server';
+import { formatMoney } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 import type { ClientAreaContext } from './client-area';
@@ -43,9 +44,7 @@ export async function SubscriptionPanel({ ctx, t }: { ctx: ClientAreaContext; t:
   ]);
   if (!summary || summary.isGalaxie) return null;
   const money = (minor: number, currency: string) =>
-    new Intl.NumberFormat(locale, { style: 'currency', currency: currency.toUpperCase() }).format(
-      minor / 100,
-    );
+    formatMoney(minor / 100, currency, { locale, region: tenant.organizationCountry });
   const planName = (plan: string) =>
     t.client.overview.plans[plan as keyof typeof t.client.overview.plans] ?? plan;
   const sub = summary.subscription;
