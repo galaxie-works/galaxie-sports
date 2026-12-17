@@ -51,7 +51,7 @@ describe('resposta em fluxo no navegador', () => {
 describe('contexto da tela', () => {
   it('rota sem idioma e grupo de sugestões', () => {
     expect(routeOf('/en/client/cosmos')).toBe('/client/cosmos');
-    expect(routeOf('/es-AR')).toBe('/');
+    expect(routeOf('/es')).toBe('/');
     expect(routeOf('/docs/webhooks')).toBe('/docs/webhooks');
     expect(suggestionGroup('/client/cosmos/uso')).toBe('cosmos');
     expect(suggestionGroup('/docs')).toBe('docs');

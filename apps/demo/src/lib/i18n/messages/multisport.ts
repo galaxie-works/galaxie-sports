@@ -161,7 +161,7 @@ export default defineMessages(
         schedule: "The edition's schedule, with the filters on screen.",
       },
     },
-    'es-AR': {
+    es: {
       title: 'Juegos Olímpicos y Panamericanos',
       intro:
         'Juegos Olímpicos, Panamericanos y Paralímpicos, con el medallero y la agenda de cada edición, desde las primeras hasta las próximas.',
