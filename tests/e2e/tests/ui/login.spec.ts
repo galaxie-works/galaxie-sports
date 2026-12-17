@@ -32,7 +32,7 @@ const TEXT = {
     keys: 'Publishable keys',
     signOut: 'Sign out',
   },
-  'es-AR': {
+  es: {
     clientNav: 'Secciones del panel del cliente',
     overview: 'Resumen',
     keys: 'Claves publicables',
@@ -41,7 +41,7 @@ const TEXT = {
 } as const;
 
 /** Nome do idioma no seletor (sempre no próprio idioma). */
-const LANGUAGE_LABEL = { 'pt-BR': 'Português (Brasil)', en: 'English', 'es-AR': 'Español' } as const;
+const LANGUAGE_LABEL = { 'pt-BR': 'Português (Brasil)', en: 'English', es: 'Español' } as const;
 
 /** Abre o login com `next`, informa o e-mail e pede o código; devolve o código que chegou no Mailpit. */
 async function requestCode(page: Page, email: string, next: string): Promise<string> {
@@ -170,14 +170,14 @@ async function expectLanguage(page: Page, locale: keyof typeof TEXT) {
   expect(cookies.find((c) => c.name === 'galaxie-idioma')?.value).toBe(locale);
 }
 
-test('troca de idioma para en e es-AR vale no menu, na navegação e ao recarregar', async ({ page }) => {
+test('troca de idioma para en e es vale no menu, na navegação e ao recarregar', async ({ page }) => {
   const email = await newClient('login-idioma');
   const code = await requestCode(page, email, '/client');
   await typeCode(page, code);
   await page.waitForURL(pathIs('/client'));
   await expectLanguage(page, 'pt-BR');
 
-  for (const locale of ['en', 'es-AR'] as const) {
+  for (const locale of ['en', 'es'] as const) {
     await switchLanguage(page, email, locale);
     await expectLanguage(page, locale);
     // URL sem prefixo de idioma: o proxy reescreve por dentro
@@ -204,7 +204,7 @@ test('troca de idioma para en e es-AR vale no menu, na navegação e ao recarreg
 
   // o menu da pessoa também mudou
   await openUserMenu(page, email);
-  await expect(page.getByRole('menuitem', { name: TEXT['es-AR'].signOut })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: TEXT.es.signOut })).toBeVisible();
 });
 
 test('sair encerra a sessão e /client volta a pedir login', async ({ page }) => {

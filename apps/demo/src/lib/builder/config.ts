@@ -98,7 +98,7 @@ export const WIDGET_LOCALES = ['pt-BR', 'es', 'en', 'fr'] as const satisfies rea
 export type WidgetLocale = (typeof WIDGET_LOCALES)[number];
 
 /** Idioma da tela da demo → idioma dos rótulos do Builder (catálogo, opções, temas). */
-export const toWidgetLocale = (locale: Locale): BuilderLocale => (locale === 'es-AR' ? 'es' : locale);
+export const toWidgetLocale = (locale: Locale): BuilderLocale => locale;
 
 export const isWidgetLocale = (v: unknown): v is WidgetLocale =>
   typeof v === 'string' && (WIDGET_LOCALES as readonly string[]).includes(v);

@@ -106,15 +106,14 @@ json="$(diag "$T/diag" alertas-json)"
 [[ "$json" == '{"ok": '* ]] || fail "alertas-json: $json"
 [ "$(ls -A "$T/diag" | wc -l)" = "$before" ] || fail "alertas-json gravou arquivo"
 
-# dois diagnósticos no mesmo segundo: o nome já existe, o segundo ganha o PID e o primeiro fica intacto
+# dois diagnósticos no mesmo segundo: o nome já existe, o segundo ganha o PID e o primeiro fica intacto. O carimbo vem
+# fixo (DIAGNOSTICO_AGORA): com o relógio, o teste falhava de vez em quando no CI
 mkdir -p "$T/diag2"
-for s in 0 1 2 3; do
-  echo ocupado > "$T/diag2/$(date -u -d "@$(($(date +%s) + s))" +%Y%m%dT%H%M%SZ).txt"
-done
-out="$(diag "$T/diag2" geral)"
+echo ocupado > "$T/diag2/20261216T210000Z.txt"
+out="$(DIAGNOSTICO_AGORA=20261216T210000Z diag "$T/diag2" geral)"
 arq="$(sed -n 's/^arquivo=//p' <<<"$out")"
 [[ "$arq" =~ ^$T/diag2/[0-9]{8}T[0-9]{6}Z-[0-9]+\.txt$ ]] || fail "colisão sem sufixo: $out"
-[ "$(grep -l ocupado "$T"/diag2/*.txt | wc -l | tr -d ' ')" = 4 ] || fail "a colisão sobrescreveu um arquivo"
+[ "$(cat "$T/diag2/20261216T210000Z.txt")" = ocupado ] || fail "a colisão sobrescreveu o arquivo"
 
 # pasta que não dá para criar: resumo com arquivo=nao_gravado (o filtro recusa e o workflow avisa)
 touch "$T/arquivo-no-lugar"
