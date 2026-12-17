@@ -15,15 +15,15 @@ describe('idioma na URL (#2153)', () => {
       expect(localeFromLangParam(v)).toBeNull();
   });
 
-  it('o português fica sem parâmetro; inglês e espanhol ganham ?lang=', () => {
-    expect(localizedPath('/terms', 'pt-BR')).toBe('/terms');
+  it('cada idioma ganha ?lang=, o português também', () => {
+    expect(localizedPath('/terms', 'pt-BR')).toBe('/terms?lang=pt');
     expect(localizedPath('/terms', 'en')).toBe('/terms?lang=en');
     expect(localizedPath('/terms', 'es')).toBe('/terms?lang=es');
   });
 
   it('liga os três idiomas e o x-default pelo hreflang', () => {
     expect(languageAlternates('/about')).toEqual({
-      'pt-BR': '/about',
+      'pt-BR': '/about?lang=pt',
       en: '/about?lang=en',
       es: '/about?lang=es',
       'x-default': '/about',
@@ -34,7 +34,7 @@ describe('idioma na URL (#2153)', () => {
     for (const [locale, path] of Object.entries(languageAlternates('/privacy'))) {
       if (locale === 'x-default') continue;
       const lang = new URL(path, 'https://x.test').searchParams.get('lang');
-      expect(localeFromLangParam(lang) ?? 'pt-BR').toBe(locale);
+      expect(localeFromLangParam(lang)).toBe(locale);
     }
   });
 });

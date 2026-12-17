@@ -14,9 +14,11 @@ test('a home pública abre sem login', async ({ page }) => {
 
 test('cada idioma da página pública tem endereço próprio, ligado pelo hreflang (#2153)', async ({ page }) => {
   const href = (sel: string) => page.locator(`head ${sel}`).getAttribute('href');
+  // O primeiro acesso grava o inglês no cookie; o ?lang=pt do fim tem de vencer esse cookie.
   for (const [lang, html] of [
     ['en', 'en'],
     ['es', 'es'],
+    ['pt', 'pt-BR'],
   ] as const) {
     const res = await page.goto(`/terms?lang=${lang}`);
     expect(res?.status()).toBe(200);
@@ -24,7 +26,7 @@ test('cada idioma da página pública tem endereço próprio, ligado pelo hrefla
     expect(await href('link[rel="canonical"]')).toMatch(new RegExp(`/terms\\?lang=${lang}$`));
     expect(await href('link[rel="alternate"][hreflang="en"]')).toMatch(/\/terms\?lang=en$/);
     expect(await href('link[rel="alternate"][hreflang="es"]')).toMatch(/\/terms\?lang=es$/);
-    expect(await href('link[rel="alternate"][hreflang="pt-BR"]')).toMatch(/\/terms$/);
+    expect(await href('link[rel="alternate"][hreflang="pt-BR"]')).toMatch(/\/terms\?lang=pt$/);
     expect(await href('link[rel="alternate"][hreflang="x-default"]')).toMatch(/\/terms$/);
   }
   const sitemap = await (await page.request.get('/sitemap.xml')).text();
