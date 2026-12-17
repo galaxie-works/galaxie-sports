@@ -7,7 +7,7 @@ import { TablePanelSkeleton } from '@/components/app-shell/skeletons';
 import { ClientArea } from '@/components/client/client-area';
 import { ScreensPanel } from '@/components/client/screens-panel';
 import { marketsFor, toWidgetLocale } from '@/lib/builder/config';
-import { sameDocument } from '@/lib/builder/screens';
+import { sameDocument, screenContextOf } from '@/lib/builder/screens';
 import { builderDb, getScreenVersion, listScreens } from '@/lib/builder/store';
 import { getI18n, getT, getTimeZone } from '@/lib/i18n/server';
 
@@ -37,6 +37,7 @@ async function Screens() {
             screens={screens.map((s, i) => ({
               id: s.id,
               name: s.name,
+              context: screenContextOf(s.draft),
               updatedAt: s.updatedAt.toISOString(),
               publishedVersion: s.publishedVersion,
               changed: sameDocument(s.draft, published[i]?.document) === false,

@@ -293,6 +293,9 @@ test('Screens: o Dono monta a tela com o placar e abas, arrasta um widget para a
 }) => {
   await owner.goto('/client/builder/screens');
   await owner.getByRole('textbox', { name: 'Nome' }).fill('Painel do jogo');
+  // este teste monta do zero; o modelo pronto é o padrão (#2537) e tem o teste dele
+  await owner.getByRole('combobox', { name: 'Começar de' }).click();
+  await owner.getByRole('option', { name: 'Tela vazia' }).click();
   await owner.getByRole('button', { name: 'Nova Screen' }).click();
   await owner.waitForURL(/\/client\/builder\/screens\/[0-9a-f-]{36}$/);
   screenId = new URL(owner.url()).pathname.split('/').pop()!;
@@ -317,6 +320,26 @@ test('Screens: o Dono monta a tela com o placar e abas, arrasta um widget para a
   await owner.getByRole('button', { name: 'Publicar' }).click();
   await expect(owner.getByText('Versão 1 publicada').first()).toBeVisible();
   await expect(owner.getByText(/<galaxie-screen screen="/)).toBeVisible();
+});
+
+test('Screens: o modelo pronto de campeonato já abre com as abas e ligado à Screen de jogo (#2537)', async ({
+  owner,
+}) => {
+  await owner.goto('/client/builder/screens');
+  await owner.getByRole('textbox', { name: 'Nome' }).fill('Campeonato navegável');
+  await owner.getByRole('combobox', { name: 'Tipo' }).click();
+  await owner.getByRole('option', { name: 'De campeonato' }).click();
+  await owner.getByRole('button', { name: 'Nova Screen' }).click();
+  await owner.waitForURL(/\/client\/builder\/screens\/[0-9a-f-]{36}$/);
+  // a prévia desenha o campeonato de exemplo, aberto na rodada, com a tabela numa aba
+  await expect(owner.getByRole('tab', { name: 'Rodada' }).last()).toBeVisible({ timeout: 20_000 });
+  await expect(owner.getByRole('tab', { name: 'Tabela' }).last()).toBeVisible();
+  // a Screen de jogo do modelo nasceu junto, publicada, e é a que abre ao tocar num jogo
+  await expect(owner.getByRole('combobox', { name: 'Ao tocar num jogo' })).toContainText(
+    'Campeonato navegável · De jogo',
+  );
+  await owner.getByRole('button', { name: 'Publicar' }).click();
+  await expect(owner.getByText('Versão 1 publicada').first()).toBeVisible();
 });
 
 test('Screens: /s/<id>.json traz só a versão publicada, e o portal desenha o jogo do event-id', async ({

@@ -280,6 +280,9 @@ export {
   ScreenView,
   blockConfig,
   screenEventContext,
+  screenCompetitionContext,
+  screenTeamContext,
+  type ScreenEventTarget,
   type ScreenEventContext,
   type ScreenViewProps,
 } from './screen/render.js';

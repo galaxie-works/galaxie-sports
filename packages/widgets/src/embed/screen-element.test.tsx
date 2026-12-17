@@ -5,6 +5,7 @@ import { DEFAULT_THEMES, PUBLISHABLE_KEY_HEADER } from '../core/model.js';
 import { PREVIEW_IDS, createPreviewFetch } from '../fixtures.js';
 import {
   SCREEN_ERROR_EVENT,
+  SCREEN_NAVIGATE_EVENT,
   SCREEN_READY_EVENT,
   SCREEN_TAB_EVENT,
   SCREEN_TAG,
@@ -14,6 +15,21 @@ import {
 
 const SCREEN = '01a16029-9283-77d0-b2e5-1d89336b2e01';
 const EVIL = '01a16029-9283-77d0-b2e5-1d89336b2e02';
+const LEAGUE = '01a16029-9283-77d0-b2e5-1d89336b2e03';
+
+/** Screen de campeonato que abre a Screen de jogo acima ao tocar num jogo (#2545). */
+const leagueDocument = {
+  schema: 1,
+  context: 'competition',
+  sport: null,
+  locale: 'pt-BR',
+  market: 'BR',
+  eventScreenId: SCREEN,
+  blocks: [
+    { id: 'f', type: 'widget', kind: 'competition_fixtures' },
+    { id: 'm', type: 'widget', kind: 'match_card' },
+  ],
+};
 
 const document_ = {
   schema: 1,
@@ -56,6 +72,8 @@ const preview = createPreviewFetch();
 const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
   const url = String(input);
   if (url === `https://sports.exemplo.test/s/${SCREEN}.json`) return Response.json(screenConfig());
+  if (url === `https://sports.exemplo.test/s/${LEAGUE}.json`)
+    return Response.json(screenConfig({ id: LEAGUE, screen: leagueDocument }));
   if (url === `https://sports.exemplo.test/s/${EVIL}.json`)
     return Response.json(screenConfig({ id: EVIL, apiBaseUrl: 'https://coletor.terceiro.test' }));
   if (url.includes('/s/')) return Response.json({ error: 'not_found' }, { status: 404 });
@@ -75,7 +93,7 @@ function mount(attrs: Record<string, string>) {
   const el = document.createElement(SCREEN_TAG);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   const events: { type: string; detail: unknown }[] = [];
-  for (const type of [SCREEN_READY_EVENT, SCREEN_TAB_EVENT, SCREEN_ERROR_EVENT])
+  for (const type of [SCREEN_READY_EVENT, SCREEN_TAB_EVENT, SCREEN_ERROR_EVENT, SCREEN_NAVIGATE_EVENT])
     document.addEventListener(type, (e) => events.push({ type, detail: (e as CustomEvent).detail }), {
       once: false,
     });
@@ -116,6 +134,38 @@ describe('<galaxie-screen> (#2533)', () => {
     const configReads = fetchMock.mock.calls.filter(([u]) => String(u).includes(`/s/${SCREEN}.json`));
     // a configuração fica 60 s em cache na página (pode já ter vindo do teste anterior)
     expect(configReads.length).toBeLessThanOrEqual(1);
+  });
+
+  it('Screen de campeonato: abre os jogos, o jogo abre dentro dela e "Voltar" retorna à lista (#2545)', async () => {
+    const { el, events } = mount({
+      screen: LEAGUE,
+      'competition-id': PREVIEW_IDS.competition,
+      key: 'pk_test_site',
+    });
+    await waitFor(() => expect(el.shadowRoot?.querySelectorAll('.gs-row-button').length).toBeGreaterThan(0));
+    // bloco que exige um jogo (cartão da partida) não é montado sem jogo no contexto
+    expect(el.shadowRoot!.querySelector('[data-gs-screen-block="m"]')).toBeNull();
+    await waitFor(() =>
+      expect(events).toContainEqual({
+        type: SCREEN_READY_EVENT,
+        detail: { screen: LEAGUE, version: 3, eventId: null, competitionId: PREVIEW_IDS.competition },
+      }),
+    );
+    const row = el.shadowRoot!.querySelector('.gs-row-button')!;
+    const eventId = row.closest('[data-gs-event]')!.getAttribute('data-gs-event');
+    (row as HTMLElement).click();
+    await waitFor(() => expect(el.shadowRoot?.querySelectorAll('[role="tab"]').length).toBe(2));
+    expect(el.shadowRoot!.querySelector(`[data-gs-screen-event="${eventId}"]`)).not.toBeNull();
+    expect(events).toContainEqual({
+      type: SCREEN_NAVIGATE_EVENT,
+      detail: { screen: LEAGUE, eventId: null, competitionId: PREVIEW_IDS.competition, openEventId: eventId },
+    });
+    (el.shadowRoot!.querySelector('.gs-screen-back') as HTMLElement).click();
+    await waitFor(() => expect(el.shadowRoot?.querySelector('[data-gs-screen-event]')).toBeNull());
+    expect(el.shadowRoot!.querySelector('.gs-row-button')).not.toBeNull();
+    expect(events.filter((e) => e.type === SCREEN_NAVIGATE_EVENT).at(-1)?.detail).toMatchObject({
+      openEventId: null,
+    });
   });
 
   it('clicar numa aba avisa a página com galaxie:screen-tab', async () => {

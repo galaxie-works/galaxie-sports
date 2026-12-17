@@ -25,6 +25,7 @@ import {
   WidgetFrame,
   useFormatters,
   useGalaxieQuery,
+  useScreenNav,
   useGalaxieWidget,
 } from '../core/react.js';
 
@@ -132,6 +133,7 @@ export function CompetitionFixtures({
   const canNext =
     (index >= 0 && index < rounds.length - 1) || !season?.end_date || windowTo < season.end_date;
   const link = linkTemplate(eventLink);
+  const nav = useScreenNav();
 
   const go = (step: -1 | 1) => {
     // janela nova vazia e a pessoa volta: retorna à rodada de onde saiu, não à vizinha dela
@@ -226,6 +228,7 @@ export function CompetitionFixtures({
               shortNames={shortNames}
               link={link}
               newTab={eventLinkNewTab}
+              open={nav}
             />
           ))}
         </ul>
@@ -266,27 +269,38 @@ function FixtureRow({
   shortNames,
   link,
   newTab,
+  open,
 }: {
   event: GsEvent;
   when: string;
   shortNames: boolean;
   link: string | null;
   newTab: boolean;
+  /** Screen que navega (#2545): o jogo abre dentro dela, no lugar do link. */
+  open?: ((eventId: string) => void) | null | undefined;
 }) {
   const { home, away } = sidesOf(event);
   const started = STARTED_STATUSES.has(event.status);
   const badge = started || PROBLEM_STATUSES.has(event.status) || event.status === 'starting';
   const content = (
     <>
-      <div className="gs-row-status">
+      <span className="gs-row-status">
         {badge ? <StatusBadge event={event} /> : <time dateTime={event.starts_at}>{when}</time>}
-      </div>
-      <div className="gs-row-teams">
+      </span>
+      <span className="gs-row-teams">
         <Side p={home} short={shortNames} goals={started ? event.score.home : null} />
         <Side p={away} short={shortNames} goals={started ? event.score.away : null} />
-      </div>
+      </span>
     </>
   );
+  if (open)
+    return (
+      <li className="gs-row" data-gs-event={event.id} data-linked="">
+        <button type="button" className="gs-row-link gs-row-button" onClick={() => open(event.id)}>
+          {content}
+        </button>
+      </li>
+    );
   if (!link)
     return (
       <li className="gs-row" data-gs-event={event.id}>
@@ -312,12 +326,12 @@ function Side({ p, short, goals }: { p: GsParticipant | undefined; short: boolea
   if (!p) return null;
   const name = short ? p.short_name || p.name : p.name;
   return (
-    <div className="gs-line" data-lost={p.winner === false || undefined}>
+    <span className="gs-line" data-lost={p.winner === false || undefined}>
       <Crest decorative={name === p.name} src={p.logo} name={p.name} size="sm" />
       <span className="gs-truncate" title={name === p.name ? undefined : p.name}>
         {name}
       </span>
       {goals !== null ? <span className="gs-line-score">{goals}</span> : null}
-    </div>
+    </span>
   );
 }

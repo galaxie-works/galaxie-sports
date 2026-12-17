@@ -55,7 +55,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -80,14 +80,14 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { NAME_MAX, REGISTRY_BASE_URL, WIDGET_LOCALES, type WidgetLocale } from '@/lib/builder/config';
 import {
   ROOT,
-  SCREEN_PALETTE_KINDS,
+  paletteKinds,
   addTab,
   bindingChoices,
   columnContainer,
@@ -133,8 +133,14 @@ export interface ScreenEditorProps {
   versions: ScreenVersionItem[];
   markets: string[];
   savedWidgets: SavedWidgetChoice[];
+  /** Screens de jogo publicadas da marca, para a de campeonato ou de time abrir os jogos nelas (#2545). */
+  eventScreens: { id: string; name: string; document: unknown }[];
+  /** Widgets de módulo que a marca não contratou: o bloco avisa, e no portal o widget não mostra nada (#2537). */
+  outsidePlan?: readonly WidgetKind[];
   timeZone: string;
 }
+
+const OutsidePlanContext = createContext<readonly WidgetKind[]>([]);
 
 /** O que a paleta solta na tela: um bloco novo, montado na hora do soltar (cada um com id próprio). */
 type PaletteData = { source: 'palette'; make: () => ScreenBlock };
@@ -158,7 +164,7 @@ const innermost: CollisionDetection = (args) => {
 const previewFetch = createPreviewFetch();
 
 export function ScreenEditor(props: ScreenEditorProps) {
-  const { id, revision, published, versions, markets, savedWidgets, timeZone } = props;
+  const { id, revision, published, versions, markets, savedWidgets, eventScreens, timeZone } = props;
   const router = useRouter();
   const { t, locale: uiLocale } = useI18n();
   const s = t.screens;
@@ -236,299 +242,356 @@ export function ScreenEditor(props: ScreenEditorProps) {
     });
   }
 
+  const context = draft.context;
+  const palette = paletteKinds(context);
+  const openItems = [
+    { value: '', label: e.openEvents.none },
+    ...eventScreens.map((sc) => ({ value: sc.id, label: sc.name })),
+    // a escolhida foi arquivada ou saiu do ar: aparece como indisponível (publicar pede outra)
+    ...(draft.eventScreenId && !eventScreens.some((sc) => sc.id === draft.eventScreenId)
+      ? [{ value: draft.eventScreenId, label: e.openEvents.unavailable }]
+      : []),
+  ];
+  // Screen de jogo escolhida, na versão publicada, para a prévia abrir o jogo como no portal
+  const eventTarget = useMemo(() => {
+    const doc = eventScreens.find((sc) => sc.id === draft.eventScreenId)?.document;
+    const r = doc ? parseScreen(doc) : null;
+    return r?.ok && r.screen.context === 'event' ? { screen: r.screen, refKinds } : null;
+  }, [eventScreens, draft.eventScreenId, refKinds]);
   const marketItems = markets.map((m) => ({ value: m, label: countryName(t, uiLocale, m) }));
   const localeItems = WIDGET_LOCALES.map((l) => ({ value: l, label: l }));
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          nativeButton={false}
-          render={<Link href="/client/builder/screens" />}
-        >
-          <ArrowLeft />
-          {e.back}
-        </Button>
-        <div className="flex items-center gap-2">
-          {dirty ? <Badge variant="warning-light">{e.unsaved}</Badge> : null}
-          <Button onClick={save} disabled={pending || !dirty || !name.trim()}>
-            {busy === 'save' ? <Spinner /> : <Save aria-hidden />}
-            {busy === 'save' ? e.saving : e.save}
+    <OutsidePlanContext.Provider value={props.outsidePlan ?? []}>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            nativeButton={false}
+            render={<Link href="/client/builder/screens" />}
+          >
+            <ArrowLeft />
+            {e.back}
           </Button>
+          <div className="flex items-center gap-2">
+            {dirty ? <Badge variant="warning-light">{e.unsaved}</Badge> : null}
+            <Button onClick={save} disabled={pending || !dirty || !name.trim()}>
+              {busy === 'save' ? <Spinner /> : <Save aria-hidden />}
+              {busy === 'save' ? e.saving : e.save}
+            </Button>
+          </div>
         </div>
-      </div>
 
-      <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <DndContext sensors={sensors} collisionDetection={innermost} onDragEnd={onDragEnd}>
-          <aside className="flex flex-col gap-4">
-            <Frame>
-              <FramePanel className="flex flex-col gap-2">
-                <FrameHeader className="p-0">
-                  <FrameTitle>{e.layout}</FrameTitle>
-                </FrameHeader>
-                <PaletteItem
-                  id="layout:tabs"
-                  icon={<PanelTop className="size-4" aria-hidden />}
-                  label={e.addTabs}
-                  addLabel={e.addTabs}
-                  make={() => tabsBlock(draft.locale, e.tabDefault)}
-                  onAdd={add}
-                />
-                <PaletteItem
-                  id="layout:columns"
-                  icon={<Columns2 className="size-4" aria-hidden />}
-                  label={e.addColumns}
-                  addLabel={e.addColumns}
-                  make={() => columnsBlock(2)}
-                  onAdd={add}
-                />
-              </FramePanel>
-            </Frame>
-            <Frame>
-              <FramePanel className="flex flex-col gap-2">
-                <FrameHeader className="p-0">
-                  <FrameTitle>{e.palette}</FrameTitle>
-                  <FrameDescription>{e.paletteHint}</FrameDescription>
-                </FrameHeader>
-                <div className="flex max-h-[28rem] flex-col gap-1 overflow-y-auto pr-1">
-                  {SCREEN_PALETTE_KINDS.map((kind) => {
-                    const Icon = KIND_ICONS[kind];
-                    return (
-                      <PaletteItem
-                        key={kind}
-                        id={`palette:${kind}`}
-                        icon={<Icon className="size-4" aria-hidden />}
-                        label={kindTexts(kind).name}
-                        addLabel={kindTexts(kind).name}
-                        make={() => widgetBlock(kind)}
-                        onAdd={add}
-                      />
-                    );
-                  })}
-                </div>
-              </FramePanel>
-            </Frame>
-            {savedWidgets.length ? (
+        <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <DndContext sensors={sensors} collisionDetection={innermost} onDragEnd={onDragEnd}>
+            <aside className="flex flex-col gap-4">
               <Frame>
                 <FramePanel className="flex flex-col gap-2">
                   <FrameHeader className="p-0">
-                    <FrameTitle>{e.saved}</FrameTitle>
-                    <FrameDescription>{e.savedHint}</FrameDescription>
+                    <FrameTitle>{e.layout}</FrameTitle>
                   </FrameHeader>
-                  {savedWidgets.map((w) => {
-                    const Icon = KIND_ICONS[w.kind];
-                    return (
-                      <PaletteItem
-                        key={w.id}
-                        id={`ref:${w.id}`}
-                        icon={<Icon className="size-4" aria-hidden />}
-                        label={w.name}
-                        addLabel={w.name}
-                        make={() => ({
-                          id: `r${crypto.randomUUID().slice(0, 8)}`,
-                          type: 'widget_ref',
-                          widgetId: w.id,
-                        })}
-                        onAdd={add}
-                      />
-                    );
-                  })}
+                  <PaletteItem
+                    id="layout:tabs"
+                    icon={<PanelTop className="size-4" aria-hidden />}
+                    label={e.addTabs}
+                    addLabel={e.addTabs}
+                    make={() => tabsBlock(draft.locale, e.tabDefault)}
+                    onAdd={add}
+                  />
+                  <PaletteItem
+                    id="layout:columns"
+                    icon={<Columns2 className="size-4" aria-hidden />}
+                    label={e.addColumns}
+                    addLabel={e.addColumns}
+                    make={() => columnsBlock(2)}
+                    onAdd={add}
+                  />
                 </FramePanel>
               </Frame>
-            ) : null}
-          </aside>
+              <Frame>
+                <FramePanel className="flex flex-col gap-2">
+                  <FrameHeader className="p-0">
+                    <FrameTitle>{e.palette}</FrameTitle>
+                    <FrameDescription>{e.paletteHint}</FrameDescription>
+                  </FrameHeader>
+                  <div className="flex max-h-[28rem] flex-col gap-1 overflow-y-auto pr-1">
+                    {palette.map((kind) => {
+                      const Icon = KIND_ICONS[kind];
+                      return (
+                        <PaletteItem
+                          key={kind}
+                          id={`palette:${kind}`}
+                          icon={<Icon className="size-4" aria-hidden />}
+                          label={kindTexts(kind).name}
+                          addLabel={kindTexts(kind).name}
+                          make={() => widgetBlock(kind, context)}
+                          onAdd={add}
+                        />
+                      );
+                    })}
+                  </div>
+                </FramePanel>
+              </Frame>
+              {savedWidgets.length ? (
+                <Frame>
+                  <FramePanel className="flex flex-col gap-2">
+                    <FrameHeader className="p-0">
+                      <FrameTitle>{e.saved}</FrameTitle>
+                      <FrameDescription>{e.savedHint}</FrameDescription>
+                    </FrameHeader>
+                    {savedWidgets.map((w) => {
+                      const Icon = KIND_ICONS[w.kind];
+                      return (
+                        <PaletteItem
+                          key={w.id}
+                          id={`ref:${w.id}`}
+                          icon={<Icon className="size-4" aria-hidden />}
+                          label={w.name}
+                          addLabel={w.name}
+                          make={() => ({
+                            id: `r${crypto.randomUUID().slice(0, 8)}`,
+                            type: 'widget_ref',
+                            widgetId: w.id,
+                          })}
+                          onAdd={add}
+                        />
+                      );
+                    })}
+                  </FramePanel>
+                </Frame>
+              ) : null}
+            </aside>
 
-          <div className="flex min-w-0 flex-col gap-4">
-            <Frame>
-              <FramePanel className="flex flex-col gap-3">
-                <FieldGroup className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-                  <Field>
-                    <FieldLabel htmlFor="screen-name">{e.name}</FieldLabel>
-                    <Input
-                      id="screen-name"
-                      value={name}
-                      maxLength={NAME_MAX}
-                      onChange={(ev) => setName(ev.target.value)}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="screen-locale">{e.locale}</FieldLabel>
-                    <Select
-                      items={localeItems}
-                      value={draft.locale}
-                      onValueChange={(v) => setDraft((d) => ({ ...d, locale: v as WidgetLocale }))}
-                    >
-                      <SelectTrigger id="screen-locale" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {localeItems.map((l) => (
-                          <SelectItem key={l.value} value={l.value}>
-                            {l.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="screen-market">{e.market}</FieldLabel>
-                    <Select
-                      items={marketItems}
-                      value={draft.market}
-                      onValueChange={(v) => setDraft((d) => ({ ...d, market: String(v) }))}
-                    >
-                      <SelectTrigger id="screen-market" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {marketItems.map((m) => (
-                          <SelectItem key={m.value} value={m.value}>
-                            {m.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                </FieldGroup>
-              </FramePanel>
-            </Frame>
+            <div className="flex min-w-0 flex-col gap-4">
+              <Frame>
+                <FramePanel className="flex flex-col gap-3">
+                  <FieldGroup className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                    <Field>
+                      <FieldLabel htmlFor="screen-name">{e.name}</FieldLabel>
+                      <Input
+                        id="screen-name"
+                        value={name}
+                        maxLength={NAME_MAX}
+                        onChange={(ev) => setName(ev.target.value)}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="screen-locale">{e.locale}</FieldLabel>
+                      <Select
+                        items={localeItems}
+                        value={draft.locale}
+                        onValueChange={(v) => setDraft((d) => ({ ...d, locale: v as WidgetLocale }))}
+                      >
+                        <SelectTrigger id="screen-locale" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {localeItems.map((l) => (
+                            <SelectItem key={l.value} value={l.value}>
+                              {l.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="screen-market">{e.market}</FieldLabel>
+                      <Select
+                        items={marketItems}
+                        value={draft.market}
+                        onValueChange={(v) => setDraft((d) => ({ ...d, market: String(v) }))}
+                      >
+                        <SelectTrigger id="screen-market" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {marketItems.map((m) => (
+                            <SelectItem key={m.value} value={m.value}>
+                              {m.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    {context !== 'event' ? (
+                      <Field className="sm:col-span-2">
+                        <FieldLabel htmlFor="screen-open-events">{e.openEvents.label}</FieldLabel>
+                        <Select
+                          items={openItems}
+                          value={draft.eventScreenId ?? ''}
+                          onValueChange={(v) =>
+                            setDraft((d) => {
+                              const { eventScreenId: _old, ...rest } = d;
+                              return v ? { ...rest, eventScreenId: String(v) } : rest;
+                            })
+                          }
+                        >
+                          <SelectTrigger id="screen-open-events" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {openItems.map((o) => (
+                              <SelectItem key={o.value || 'none'} value={o.value}>
+                                {o.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FieldDescription>{e.openEvents.hint}</FieldDescription>
+                      </Field>
+                    ) : null}
+                  </FieldGroup>
+                </FramePanel>
+              </Frame>
 
-            <Frame>
-              <FramePanel className="flex flex-col gap-3">
-                <FrameHeader className="flex-row items-center justify-between p-0">
-                  <FrameTitle>{e.canvas}</FrameTitle>
-                  <span className="text-muted-foreground text-xs">
-                    {fill(e.widgets, { n: widgets, max: SCREEN_LIMITS.widgets })}
-                  </span>
-                </FrameHeader>
-                <Container
-                  id={ROOT}
-                  blocks={draft.blocks}
-                  empty={e.canvasEmpty}
-                  render={(b) => (
-                    <BlockCard
-                      key={b.id}
-                      block={b}
-                      draft={draft}
-                      setDraft={setDraft}
-                      nudge={nudge}
-                      savedWidgets={savedWidgets}
-                    />
-                  )}
-                />
-              </FramePanel>
-            </Frame>
-          </div>
-        </DndContext>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <Frame>
-          <FramePanel className="flex flex-col gap-3">
-            <FrameHeader className="p-0">
-              <FrameTitle>{e.preview}</FrameTitle>
-              <FrameDescription>{e.previewHint}</FrameDescription>
-            </FrameHeader>
-            {parsed.ok ? (
-              <div className="rounded-lg border p-4" style={{ background: DEFAULT_THEMES.light.background }}>
-                <GalaxieWidgetProvider
-                  baseUrl="/api/galaxie"
-                  publishableKey=""
-                  fetch={previewFetch}
-                  theme={DEFAULT_THEMES.light}
-                  locale={parsed.screen.locale}
-                  market={parsed.screen.market}
-                >
-                  <ScreenView
-                    key={JSON.stringify(parsed.screen)}
-                    screen={parsed.screen}
-                    eventId={PREVIEW_IDS.finishedEvent}
-                    refKinds={refKinds}
+              <Frame>
+                <FramePanel className="flex flex-col gap-3">
+                  <FrameHeader className="flex-row items-center justify-between p-0">
+                    <FrameTitle>{e.canvas}</FrameTitle>
+                    <span className="text-muted-foreground text-xs">
+                      {fill(e.widgets, { n: widgets, max: SCREEN_LIMITS.widgets })}
+                    </span>
+                  </FrameHeader>
+                  <Container
+                    id={ROOT}
+                    blocks={draft.blocks}
+                    empty={e.canvasEmpty}
+                    render={(b) => (
+                      <BlockCard
+                        key={b.id}
+                        block={b}
+                        draft={draft}
+                        setDraft={setDraft}
+                        nudge={nudge}
+                        savedWidgets={savedWidgets}
+                      />
+                    )}
                   />
-                </GalaxieWidgetProvider>
-              </div>
-            ) : (
-              <Alert variant="warning">
-                <AlertDescription>
-                  {fill(e.previewInvalid, { reason: e.problems[parsed.code] })}
-                </AlertDescription>
-              </Alert>
-            )}
-          </FramePanel>
-        </Frame>
+                </FramePanel>
+              </Frame>
+            </div>
+          </DndContext>
+        </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <Frame>
             <FramePanel className="flex flex-col gap-3">
               <FrameHeader className="p-0">
-                <FrameTitle>{e.publish.title}</FrameTitle>
+                <FrameTitle>{e.preview}</FrameTitle>
                 <FrameDescription>
-                  {published
-                    ? fill(e.publish.live, {
-                        version: published.version,
-                        date: f.dateTime(published.publishedAt),
-                      })
-                    : e.publish.none}
+                  {context === 'event' ? e.previewHint : e.previewHints[context]}
                 </FrameDescription>
               </FrameHeader>
-              {published && pendingPublish ? (
-                <p className="text-muted-foreground text-sm">{e.publish.pending}</p>
-              ) : null}
-              {dirty ? <p className="text-muted-foreground text-sm">{e.publish.needSave}</p> : null}
-              <Button onClick={publish} disabled={pending || dirty || !parsed.ok || !pendingPublish}>
-                {busy === 'publish' ? <Spinner /> : <Rocket aria-hidden />}
-                {busy === 'publish' ? e.publish.publishing : e.publish.action}
-              </Button>
-            </FramePanel>
-          </Frame>
-
-          <Frame>
-            <FramePanel className="flex flex-col gap-2">
-              <FrameHeader className="p-0">
-                <FrameTitle>{e.versions.title}</FrameTitle>
-              </FrameHeader>
-              {versions.length === 0 ? (
-                <p className="text-muted-foreground text-sm">{e.versions.empty}</p>
+              {parsed.ok ? (
+                <div
+                  className="rounded-lg border p-4"
+                  style={{ background: DEFAULT_THEMES.light.background }}
+                >
+                  <GalaxieWidgetProvider
+                    baseUrl="/api/galaxie"
+                    publishableKey=""
+                    fetch={previewFetch}
+                    theme={DEFAULT_THEMES.light}
+                    locale={parsed.screen.locale}
+                    market={parsed.screen.market}
+                  >
+                    <ScreenView
+                      key={JSON.stringify(parsed.screen)}
+                      screen={parsed.screen}
+                      eventId={context === 'event' ? PREVIEW_IDS.finishedEvent : null}
+                      competitionId={context === 'competition' ? PREVIEW_IDS.competition : null}
+                      teamId={context === 'team' ? PREVIEW_IDS.team : null}
+                      eventScreen={eventTarget}
+                      refKinds={refKinds}
+                    />
+                  </GalaxieWidgetProvider>
+                </div>
               ) : (
-                <ul className="flex flex-col gap-1">
-                  {versions.map((v) => (
-                    <li key={v.version} className="flex items-center justify-between gap-2 text-sm">
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        {fill(e.versions.item, { version: v.version, date: f.dateTime(v.publishedAt) })}
-                        {v.restoredFrom ? (
-                          <span className="text-muted-foreground text-xs">
-                            {fill(e.versions.restored, { from: v.restoredFrom })}
-                          </span>
-                        ) : null}
-                      </span>
-                      {published?.version === v.version ? (
-                        <Badge variant="success-light">{e.versions.current}</Badge>
-                      ) : (
-                        <RestoreButton id={id} version={v.version} revision={revision} disabled={pending} />
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                <Alert variant="warning">
+                  <AlertDescription>
+                    {fill(e.previewInvalid, { reason: e.problems[parsed.code] })}
+                  </AlertDescription>
+                </Alert>
               )}
             </FramePanel>
           </Frame>
 
-          <Frame>
-            <FramePanel className="flex flex-col gap-3">
-              <FrameHeader className="p-0">
-                <FrameTitle>{e.install.title}</FrameTitle>
-                <FrameDescription>
-                  {published ? e.install.description : e.install.needPublish}
-                </FrameDescription>
-              </FrameHeader>
-              {published ? <CodeSnippet code={screenSnippet(id, REGISTRY_BASE_URL)} /> : null}
-            </FramePanel>
-          </Frame>
+          <div className="flex flex-col gap-4">
+            <Frame>
+              <FramePanel className="flex flex-col gap-3">
+                <FrameHeader className="p-0">
+                  <FrameTitle>{e.publish.title}</FrameTitle>
+                  <FrameDescription>
+                    {published
+                      ? fill(e.publish.live, {
+                          version: published.version,
+                          date: f.dateTime(published.publishedAt),
+                        })
+                      : e.publish.none}
+                  </FrameDescription>
+                </FrameHeader>
+                {published && pendingPublish ? (
+                  <p className="text-muted-foreground text-sm">{e.publish.pending}</p>
+                ) : null}
+                {dirty ? <p className="text-muted-foreground text-sm">{e.publish.needSave}</p> : null}
+                <Button onClick={publish} disabled={pending || dirty || !parsed.ok || !pendingPublish}>
+                  {busy === 'publish' ? <Spinner /> : <Rocket aria-hidden />}
+                  {busy === 'publish' ? e.publish.publishing : e.publish.action}
+                </Button>
+              </FramePanel>
+            </Frame>
+
+            <Frame>
+              <FramePanel className="flex flex-col gap-2">
+                <FrameHeader className="p-0">
+                  <FrameTitle>{e.versions.title}</FrameTitle>
+                </FrameHeader>
+                {versions.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">{e.versions.empty}</p>
+                ) : (
+                  <ul className="flex flex-col gap-1">
+                    {versions.map((v) => (
+                      <li key={v.version} className="flex items-center justify-between gap-2 text-sm">
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {fill(e.versions.item, { version: v.version, date: f.dateTime(v.publishedAt) })}
+                          {v.restoredFrom ? (
+                            <span className="text-muted-foreground text-xs">
+                              {fill(e.versions.restored, { from: v.restoredFrom })}
+                            </span>
+                          ) : null}
+                        </span>
+                        {published?.version === v.version ? (
+                          <Badge variant="success-light">{e.versions.current}</Badge>
+                        ) : (
+                          <RestoreButton id={id} version={v.version} revision={revision} disabled={pending} />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </FramePanel>
+            </Frame>
+
+            <Frame>
+              <FramePanel className="flex flex-col gap-3">
+                <FrameHeader className="p-0">
+                  <FrameTitle>{e.install.title}</FrameTitle>
+                  <FrameDescription>
+                    {!published
+                      ? e.install.needPublish
+                      : context === 'event'
+                        ? e.install.description
+                        : e.install.descriptions[context]}
+                  </FrameDescription>
+                </FrameHeader>
+                {published ? <CodeSnippet code={screenSnippet(id, REGISTRY_BASE_URL, context)} /> : null}
+              </FramePanel>
+            </Frame>
+          </div>
         </div>
       </div>
-    </div>
+    </OutsidePlanContext.Provider>
   );
 }
 
@@ -623,6 +686,7 @@ function BlockCard({
     data,
   });
   const [activeTab, setActiveTab] = useState(0);
+  const outsidePlan = useContext(OutsidePlanContext);
 
   const header = (title: ReactNode, icon: ReactNode, extra?: ReactNode) => (
     <div className="flex items-center gap-1.5">
@@ -675,11 +739,23 @@ function BlockCard({
       block.type === 'widget'
         ? kindTexts(block.kind).name
         : (savedWidgets.find((w) => w.id === block.widgetId)?.name ?? block.widgetId);
-    const choices = block.type === 'widget' ? bindingChoices(block.kind) : [];
+    const choices = block.type === 'widget' ? bindingChoices(block.kind, draft.context) : [];
     const current = block.bind && block.bind.from !== 'fixed' ? block.bind.from : (choices[0] ?? 'event');
-    const bindItems = choices.map((c) => ({ value: c, label: e.binds[c] }));
+    const bindItems = choices.map((c) => ({
+      value: c,
+      label: c === 'competition' && draft.context === 'competition' ? e.binds.competitionSelf : e.binds[c],
+    }));
     body = header(
-      title,
+      kind && outsidePlan.includes(kind) ? (
+        <span className="flex items-center gap-1.5">
+          <span className="truncate">{title}</span>
+          <Badge variant="warning-light" title={e.outsidePlanHint}>
+            {e.outsidePlan}
+          </Badge>
+        </span>
+      ) : (
+        title
+      ),
       <Icon className="text-muted-foreground size-4" aria-hidden />,
       choices.length > 1 ? (
         <Select
@@ -693,7 +769,9 @@ function BlockCard({
               const { bind: _old, ...rest } = found;
               return replaceBlock(
                 d,
-                from === choices[0] && from === 'event' ? rest : { ...rest, bind: { from } },
+                from === choices[0] && from === 'event' && draft.context === 'event'
+                  ? rest
+                  : { ...rest, bind: { from } },
               );
             });
           }}

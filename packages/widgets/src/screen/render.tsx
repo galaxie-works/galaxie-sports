@@ -19,12 +19,13 @@ import {
   type ReactNode,
 } from 'react';
 
-import { widgetKindSupportsSport } from '../catalog.js';
-import type { GsEvent, WidgetKind, WidgetLocale } from '../core/model.js';
+import { WIDGET_CATALOG, widgetKindSupportsSport } from '../catalog.js';
+import type { GsCompetition, GsEvent, GsTeam, WidgetKind, WidgetLocale } from '../core/model.js';
 import {
   ErrorState,
   GalaxieWidgetError,
   LoadingState,
+  ScreenNavContext,
   ScreenSlotContext,
   reportWidgetView,
   useGalaxieQuery,
@@ -41,9 +42,13 @@ import {
   type ScreenTabsBlock,
 } from './document.js';
 
-/** O que a Screen sabe do jogo e repassa aos blocos. */
+/** O que a Screen sabe do jogo (ou do campeonato, ou do time) e repassa aos blocos. */
 export interface ScreenEventContext {
+  /** Contexto da Screen; ausente = jogo (o formato de antes). */
+  kind?: 'event' | 'competition' | 'team' | undefined;
   eventId: string;
+  /** Time do snippet (Screen de time). */
+  teamId?: string | null | undefined;
   sport: string | null;
   competitionId: string | null;
   homeId: string | null;
@@ -64,6 +69,39 @@ export function screenEventContext(eventId: string, event: GsEvent | null): Scre
   };
 }
 
+/** Contexto da Screen de campeonato: o campeonato do snippet; o esporte vem dele (ou da Screen). */
+export function screenCompetitionContext(
+  competitionId: string,
+  competition: GsCompetition | null,
+): ScreenEventContext {
+  return {
+    kind: 'competition',
+    eventId: '',
+    sport: competition?.sport ?? null,
+    competitionId: competition?.id ?? competitionId,
+    homeId: null,
+    awayId: null,
+    season: competition?.seasons?.find((s) => s.current)?.year ?? null,
+  };
+}
+
+/** Contexto da Screen de time: o time do snippet. */
+export function screenTeamContext(teamId: string, team: GsTeam | null): ScreenEventContext {
+  return {
+    kind: 'team',
+    eventId: '',
+    teamId: team?.id ?? teamId,
+    sport: team?.sport ?? null,
+    competitionId: null,
+    homeId: null,
+    awayId: null,
+    season: null,
+  };
+}
+
+/** Prop de entidade que cada tipo de widget exige, para não montar bloco sem ela (Screen de campeonato ou time). */
+const REQUIRED_ENTITY_PROPS = ['eventId', 'competitionId', 'teamId', 'personId'] as const;
+
 /**
  * Configuração do widget de um bloco, com a entidade tirada do jogo (docs/17 §5). null quando o bloco não vale
  * para o esporte do jogo ou aponta para um widget salvo de tipo desconhecido.
@@ -80,10 +118,14 @@ export function blockConfig(
   const bind = block.bind;
   const defaults: WidgetSlotConfig['defaults'] = { ...(ctx.sport ? { sport: ctx.sport } : {}) };
   if (!bind) {
-    defaults.eventId = ctx.eventId;
+    if (ctx.eventId) defaults.eventId = ctx.eventId;
     if (ctx.competitionId) defaults.competitionId = ctx.competitionId;
-  } else if (bind.from === 'event') defaults.eventId = ctx.eventId;
-  else if (bind.from === 'competition') {
+    if (ctx.teamId) defaults.teamId = ctx.teamId;
+  } else if (bind.from === 'event') {
+    if (ctx.eventId) defaults.eventId = ctx.eventId;
+  } else if (bind.from === 'team') {
+    if (ctx.teamId) defaults.teamId = ctx.teamId;
+  } else if (bind.from === 'competition') {
     if (ctx.competitionId) defaults.competitionId = ctx.competitionId;
   } else if (bind.from === 'home' || bind.from === 'away') {
     const team = bind.from === 'home' ? ctx.homeId : ctx.awayId;
@@ -92,6 +134,12 @@ export function blockConfig(
   else if (bind.entity === 'team') defaults.teamId = bind.id;
   else if (bind.entity === 'person') defaults.personId = bind.id;
   else defaults.eventId = bind.id;
+
+  // bloco sem a entidade que o tipo exige (jogo numa Screen de campeonato, por exemplo) não é montado
+  const required = (WIDGET_CATALOG[kind].requiredProps as readonly string[]).filter((p) =>
+    (REQUIRED_ENTITY_PROPS as readonly string[]).includes(p),
+  );
+  if (required.some((p) => !defaults[p as keyof typeof defaults])) return null;
 
   let options = block.type === 'widget' ? block.options : undefined;
   // tabela do campeonato do jogo: a temporada do jogo, salvo se o bloco fixou outra
@@ -151,13 +199,15 @@ interface RenderCtx {
   onTabChange?: ((tabId: string) => void) | undefined;
   /** Blocos que não vão ser montados (esporte, tipo desconhecido): contam como vazios. */
   skipped: ReadonlySet<string>;
+  /** A Screen inteira está escondida (o detalhe de um jogo aberto por cima): nada atualiza sozinho. */
+  covered: boolean;
 }
 
 function Leaf({ block, r, inactive }: { block: ScreenLeafBlock; r: RenderCtx; inactive: boolean }) {
   const config = blockConfig(block, r.ctx, r.screen, r.refKinds);
   if (!config) return null;
   return (
-    <Slot blockId={block.id} inactive={inactive} setEmpty={r.setEmpty}>
+    <Slot blockId={block.id} inactive={inactive || r.covered} setEmpty={r.setEmpty}>
       <div data-gs-screen-block={block.id}>
         <EmbeddedWidget config={config} overrides={{}} />
       </div>
@@ -268,26 +318,78 @@ function Block({ block, r, locale }: { block: ScreenBlock; r: RenderCtx; locale:
   );
 }
 
+/** A Screen de jogo que abre ao tocar num jogo (Screen de campeonato ou de time, #2545). */
+export interface ScreenEventTarget {
+  screen: ScreenDocument;
+  refKinds?: Readonly<Record<string, WidgetKind>> | undefined;
+}
+
 export interface ScreenViewProps {
   screen: ScreenDocument;
   /** Jogo do snippet (`event-id`), já cruzado com a programação da operadora. */
-  eventId: string | null | undefined;
+  eventId?: string | null | undefined;
+  /** Campeonato do snippet (`competition-id`), na Screen de campeonato. */
+  competitionId?: string | null | undefined;
+  /** Time do snippet (`team-id`), na Screen de time. */
+  teamId?: string | null | undefined;
   /** Tipo de cada widget salvo que a Screen referencia (`widget_ref`), como `/s/<id>.json` entrega. */
   refKinds?: Readonly<Record<string, WidgetKind>> | undefined;
-  /** Aba aberta pelo torcedor (o embed vira o evento `galaxie:screen-tab`). */
-  onTabChange?: ((tabId: string) => void) | undefined;
-  /** O jogo carregou (`ok`) ou não existe (`not_found`): o embed vira `screen-ready` ou `screen-error`. */
+  /** Screen de jogo que abre ao tocar num jogo (`eventScreenId`, já carregada). Ausente = o jogo não abre. */
+  eventScreen?: ScreenEventTarget | null | undefined;
+  /** Aba aberta pelo torcedor (o embed vira o evento `galaxie:screen-tab`); no jogo aberto por dentro, com o jogo. */
+  onTabChange?: ((tabId: string, openEventId?: string) => void) | undefined;
+  /**
+   * Conta a visualização da Screen (padrão). A Screen de jogo aberta dentro da de campeonato ou de time não conta à
+   * parte: é a mesma Screen aberta pelo torcedor.
+   */
+  countView?: boolean | undefined;
+  /** A entidade carregou (`ok`) ou não existe (`not_found`): o embed vira `screen-ready` ou `screen-error`. */
   onStatus?: ((status: 'ok' | 'not_found') => void) | undefined;
+  /** Jogo aberto (ou null, ao voltar), na Screen que navega: o embed vira `galaxie:screen-navigate`. */
+  onNavigate?: ((eventId: string | null) => void) | undefined;
 }
 
-/** A Screen inteira para um jogo, dentro de um `GalaxieWidgetProvider`. */
-export function ScreenView({ screen, eventId, refKinds = {}, onTabChange, onStatus }: ScreenViewProps) {
+const NAV_CSS = `
+.gs-screen-back{align-self:flex-start;font:inherit;color:var(--gs-primary);background:none;border:0;padding:4px 0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.gs-screen-back:focus-visible{outline:2px solid var(--gs-primary);outline-offset:2px}
+.gs-screen-layer[hidden]{display:none}
+`;
+
+/** Caminho da entidade que a Screen pede, conforme o contexto (jogo, campeonato ou time). */
+function contextPath(
+  screen: ScreenDocument,
+  ids: { event: string | null; competition: string | null; team: string | null },
+) {
+  const at = (base: string, id: string | null) => (id ? `${base}/${encodeURIComponent(id)}` : null);
+  if (screen.context === 'competition') return at('/v1/competitions', ids.competition);
+  if (screen.context === 'team') return at('/v1/teams', ids.team);
+  return at('/v1/events', ids.event);
+}
+
+/** A Screen inteira para um jogo, um campeonato ou um time, dentro de um `GalaxieWidgetProvider`. */
+export function ScreenView({
+  screen,
+  eventId,
+  competitionId,
+  teamId,
+  refKinds = {},
+  eventScreen,
+  onTabChange,
+  onStatus,
+  onNavigate,
+  countView = true,
+}: ScreenViewProps) {
   const widgetCtx = useGalaxieWidget();
-  const { locale } = widgetCtx;
-  const id = eventId?.trim() || null;
-  const { data, error, loading, retry } = useGalaxieQuery<GsEvent>(
-    id ? `/v1/events/${encodeURIComponent(id)}` : null,
-  );
+  const { locale, texts } = widgetCtx;
+  const ids = {
+    event: eventId?.trim() || null,
+    competition: competitionId?.trim() || null,
+    team: teamId?.trim() || null,
+  };
+  const path = contextPath(screen, ids);
+  const id =
+    screen.context === 'competition' ? ids.competition : screen.context === 'team' ? ids.team : ids.event;
+  const { data, error, loading, retry } = useGalaxieQuery<GsEvent | GsCompetition | GsTeam>(path);
   const [empty, setEmptySet] = useState<ReadonlySet<string>>(() => new Set());
   const setEmpty = useCallback((blockId: string, isEmpty: boolean) => {
     setEmptySet((prev) => {
@@ -306,15 +408,49 @@ export function ScreenView({ screen, eventId, refKinds = {}, onTabChange, onStat
   useEffect(() => {
     if (status) onStatusRef.current?.(status);
   }, [status, id]);
-  // uma visualização por Screen aberta para um jogo (decisão do dono de 15/12/2026): os widgets dentro não contam
+  // uma visualização por Screen aberta (decisão do dono de 15/12/2026): os widgets dentro não contam
   const counted = useRef<string | null>(null);
   useEffect(() => {
-    if (status !== 'ok' || !id || counted.current === id) return;
+    if (!countView || status !== 'ok' || !id || counted.current === id) return;
     counted.current = id;
     reportWidgetView(widgetCtx, 'screen');
-  }, [status, id, widgetCtx]);
+  }, [countView, status, id, widgetCtx]);
 
-  const ctx = useMemo(() => screenEventContext(id ?? '', data), [id, data]);
+  // navegação (#2545): o jogo abre por cima da lista, que fica montada (volta na mesma rodada e aba)
+  const [openEvent, setOpenEvent] = useState<string | null>(null);
+  const onNavigateRef = useRef(onNavigate);
+  onNavigateRef.current = onNavigate;
+  const canNavigate = screen.context !== 'event' && !!eventScreen && eventScreen.screen.context === 'event';
+  const open = useCallback((event: string) => {
+    setOpenEvent(event);
+    onNavigateRef.current?.(event);
+  }, []);
+  // foco (#2694): ao abrir, no "Voltar"; ao voltar, na linha do jogo que estava aberto
+  const root = useRef<HTMLDivElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (openEvent) {
+      backButton.current?.focus();
+      return;
+    }
+    const id = returnTo.current;
+    if (!id) return;
+    returnTo.current = null;
+    root.current?.querySelector<HTMLElement>(`[data-gs-event="${CSS.escape(id)}"] .gs-row-button`)?.focus();
+  }, [openEvent]);
+  const back = () => {
+    returnTo.current = openEvent;
+    setOpenEvent(null);
+    onNavigateRef.current?.(null);
+  };
+
+  const ctx = useMemo(() => {
+    if (screen.context === 'competition')
+      return screenCompetitionContext(ids.competition ?? '', (data as GsCompetition | null) ?? null);
+    if (screen.context === 'team') return screenTeamContext(ids.team ?? '', (data as GsTeam | null) ?? null);
+    return screenEventContext(ids.event ?? '', (data as GsEvent | null) ?? null);
+  }, [screen.context, ids.event, ids.competition, ids.team, data]);
   const skipped = useMemo(() => {
     const out = new Set<string>();
     const visit = (b: ScreenBlock) => {
@@ -326,18 +462,38 @@ export function ScreenView({ screen, eventId, refKinds = {}, onTabChange, onStat
     return out;
   }, [ctx, screen, refKinds]);
 
+  const covered = !!openEvent && canNavigate;
   let body: ReactNode;
   if (notFound)
     body = <ErrorState error={error ?? new GalaxieWidgetError(404, 'not_found')} onRetry={retry} />;
   else if (!data) body = loading ? <LoadingState lines={4} /> : <ErrorState error={error} onRetry={retry} />;
   else {
-    const r: RenderCtx = { ctx, screen, refKinds, empty, setEmpty, onTabChange, skipped };
+    const r: RenderCtx = { ctx, screen, refKinds, empty, setEmpty, onTabChange, skipped, covered };
     body = screen.blocks.map((b) => <Block key={b.id} block={b} r={r} locale={locale} />);
   }
   return (
-    <div className="gs-screen" data-gs-screen="">
-      <style>{SCREEN_CSS}</style>
-      {body}
+    <div className="gs-screen" data-gs-screen="" ref={root}>
+      <style>{SCREEN_CSS + NAV_CSS}</style>
+      <ScreenNavContext.Provider value={canNavigate ? open : null}>
+        <div className="gs-screen gs-screen-layer" hidden={covered}>
+          {body}
+        </div>
+      </ScreenNavContext.Provider>
+      {covered && eventScreen ? (
+        <div className="gs-screen gs-screen-layer" data-gs-screen-event={openEvent}>
+          <button type="button" className="gs-screen-back" onClick={back} ref={backButton}>
+            <span aria-hidden="true">‹</span> {texts.screen.back}
+          </button>
+          <ScreenView
+            key={openEvent}
+            screen={eventScreen.screen}
+            eventId={openEvent}
+            refKinds={eventScreen.refKinds}
+            countView={false}
+            onTabChange={(tab) => onTabChange?.(tab, openEvent!)}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

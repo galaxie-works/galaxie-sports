@@ -96,7 +96,20 @@ O snippet manda só o `event_id`. A Screen lê `/v1/events/{id}` uma vez e monta
 
 Assim, "Tabela" mostra o campeonato daquele jogo e "Elenco do mandante" mostra o time certo, sem a operadora mandar mais nada.
 
-O primeiro contexto é `event`. `competition`, `team` e `none` (por exemplo, uma tela de "Jogos do dia") cabem no mesmo formato e ficam para depois.
+Os contextos são `event`, `competition` e `team` (#2545). Um contexto `none` (por exemplo, uma tela de "Jogos do dia") cabe no mesmo formato e fica para depois.
+
+### 5.1 Screen de campeonato e de time (#2545)
+
+- **Screen de campeonato:** o snippet manda `competition-id`. A Screen lê `/v1/competitions/{id}` uma vez, e os blocos de campeonato (Jogos do campeonato, tabela, chaveamento) recebem esse id. Bloco que exige um jogo não é montado.
+- **Screen de time:** o snippet manda `team-id`. Os blocos de time recebem o time (vínculo `{ "from": "team" }`).
+- **O jogo abre dentro da Screen** (decisão do dono, 16/12/2026). O documento leva `eventScreenId`, que aponta para uma Screen de jogo publicada da mesma marca (a publicação confere isso). Na Screen de campeonato ou de time, tocar num jogo de Jogos do campeonato abre essa Screen de jogo no lugar, com "Voltar". A lista fica montada e escondida, então a volta cai na mesma rodada e aba, e nada dela atualiza enquanto o jogo está aberto.
+- **Rodada atual primeiro, tabela em aba** (decisão do dono, 16/12/2026). Jogos do campeonato abre na rodada da data corrente; o modelo pronto de campeonato (#2537) põe a tabela numa aba.
+- Sem `eventScreenId`, os jogos não abrem (ou seguem o link do widget, se a marca configurou um).
+- Quem abre o jogo: Jogos do campeonato (Screen de campeonato) e Agenda do time (Screen de time).
+- A Screen de jogo aberta por dentro **não conta outra visualização**: é a mesma Screen aberta pelo torcedor (regra de 15/12, uma por Screen aberta). Se o dono preferir contar cada jogo aberto, é uma troca de um parâmetro (`countView`).
+- Abrir um jogo não entra no histórico do navegador: o voltar do navegador sai da página. A página que quiser isso ouve `galaxie:screen-navigate` e cuida do histórico.
+- `eventScreenId` é conferido ao publicar e de novo ao servir `/s/<id>.json`: Screen de jogo de outra marca, arquivada ou fora do ar sai do documento, e os jogos param de abrir (a Screen continua no ar).
+- **Deploy:** o `embed.js` antigo em cache não conhece os contextos novos e mostra "indisponível" para Screens de campeonato ou de time. Purgar o `/embed.js` na Cloudflare logo depois do deploy.
 
 **Como a operadora chega ao `event_id`:** `GET /v1/events` com data, time ou campeonato devolve o id, que não muda. O cruzamento com a programação continua do lado dela: não pedimos a grade de programação (docs/05 §4.1.3).
 
@@ -111,7 +124,8 @@ O primeiro contexto é `event`. `competition`, `team` e `none` (por exemplo, uma
 - O mesmo `embed.js` registra os dois elementos; quem usa `<galaxie-widget>` não muda nada.
 - `locale`, `market`, `fan-token` e `guardian-request` valem como no widget.
 - Trocar `event-id` no elemento atualiza a Screen sem recarregar a página: a plataforma pode manter um painel só e trocar o jogo a cada clique.
-- Eventos para a página, que sobem até o documento: `galaxie:screen-ready`, `galaxie:screen-tab` (aba aberta) e `galaxie:screen-error` (com o motivo).
+- Screen de campeonato: `<galaxie-screen screen="SCREEN_ID" competition-id="COMPETITION_ID" …>`; Screen de time: `team-id="TEAM_ID"`.
+- Eventos para a página, que sobem até o documento: `galaxie:screen-ready`, `galaxie:screen-tab` (aba aberta), `galaxie:screen-error` (com o motivo) e `galaxie:screen-navigate` (jogo aberto dentro da Screen de campeonato ou de time, em `openEventId`; `null` ao voltar). O detalhe leva `eventId` e, quando houver, `competitionId` ou `teamId`. A aba trocada dentro do jogo aberto leva também `openEventId`. Motivos de `galaxie:screen-error`: `screen_unavailable`, `event_not_found`, `competition_not_found` e `team_not_found` (este também quando falta o atributo do tipo da Screen).
 - Jogo ausente ou inexistente mostra **um** aviso na Screen, não um por bloco.
 
 **Configuração:** `GET /s/<id>.json` devolve só a versão publicada, no molde de `/e/<id>.json`: pública, sem segredo, cache de 60 s. Screen sem publicação ou arquivada responde 404. A base da API passa pela mesma conferência (`trustedApiBase`) do widget.
@@ -136,7 +150,12 @@ O Builder ganha a área **Screens** ao lado de **Widgets**, com três partes: ca
 - Arrastar do catálogo para a tela, entre colunas e para dentro de uma aba, com `@dnd-kit`, que a demo já usa. Tudo também funciona pelo teclado.
 - As opções de cada bloco reaproveitam o `WidgetOptionsEditor`.
 - A prévia escolhe um jogo real e mostra a Screen em painel lateral, página e celular.
-- Modelos prontos: **Jogo encerrado** (o exemplo de §1), **Ao vivo** e **Antes do jogo**. Um bloco de abas pronto traz os três widgets do exemplo já configurados.
+- Modelos prontos (#2537, revisto com o dono em 15/12/2026): ao criar a Screen, **Começar de** vem em **Modelo pronto** (ou **Tela vazia**), um por tipo:
+  - **Campeonato** (o principal): abas Rodada (Jogos do campeonato, aberto na rodada da data corrente), Tabela, Artilharia e Mata-mata. Cria junto a Screen de jogo do modelo, já publicada e ligada em "Ao tocar num jogo".
+  - **Jogo**: placar no topo e abas Minuto a minuto (lance a lance e chat), Estatísticas, Escalações e Pré-jogo (contagem, confronto direto, desfalques e onde assistir). A aba sem dado some, então a mesma tela serve antes, durante e depois do jogo.
+  - **Time**: cartão do time no topo e abas Agenda (os jogos abrem a Screen de jogo, se houver uma ligada), Elenco e Estatísticas.
+  - Os rótulos das abas vêm dos textos do widget (`screen.tabs`), nos quatro idiomas. Os modelos só usam vínculos automáticos, sem id fixo nem widget salvo, então valem para qualquer campeonato, jogo ou time.
+- Bloco de widget que depende de um módulo de engajamento que a marca não contratou (Chat ao vivo, Comunidades, Gamificação, Shopping) ganha o aviso **Fora do plano** no editor. O modelo pronto já sai sem esses widgets (e sem a aba que ficaria vazia). No portal, o chat sem a sala da marca conta como bloco sem dado: a aba some quando é o único bloco dela.
 
 ## 9. Decisões do dono do produto (15/12/2026)
 

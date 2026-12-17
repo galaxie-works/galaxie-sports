@@ -1,5 +1,6 @@
 'use client';
 
+import type { ScreenContext } from '@galaxie/widgets';
 import { LayoutPanelTop, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -23,13 +24,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { NAME_MAX } from '@/lib/builder/config';
+import { SCREEN_KINDS } from '@/lib/builder/screens';
 import { useFormatters, useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
 
 export interface ScreenRow {
   id: string;
   name: string;
+  /** Tipo da Screen: de jogo, de campeonato ou de time (#2545). */
+  context: ScreenContext;
   updatedAt: string;
   publishedVersion: number | null;
   /** O rascunho mudou depois da última publicação. */
@@ -90,11 +95,22 @@ export function ScreensPanel({
   const s = t.screens;
   const f = useFormatters(timeZone);
   const [name, setName] = useState('');
+  const [kind, setKind] = useState<ScreenContext>('event');
+  // começar de um modelo pronto é o padrão (#2537); "Tela vazia" continua a um clique
+  const [start, setStart] = useState<'template' | 'blank'>('template');
+  const startItems = (['template', 'blank'] as const).map((v) => ({ value: v, label: s.list.starts[v] }));
+  const kindItems = SCREEN_KINDS.map((k) => ({ value: k, label: s.list.kinds[k] }));
   const [pending, startTransition] = useTransition();
 
   const create = () =>
     startTransition(async () => {
-      const res = await createScreenAction({ name, locale, market });
+      const res = await createScreenAction({
+        name,
+        locale,
+        market,
+        context: kind,
+        template: start === 'template',
+      });
       if (!res.ok || !res.id) return void toast.error(res.error ?? s.errors.generic);
       router.push(`/client/builder/screens/${res.id}`);
     });
@@ -125,6 +141,34 @@ export function ScreensPanel({
               aria-label={s.editor.name}
               className="sm:max-w-sm"
             />
+            <Select items={kindItems} value={kind} onValueChange={(v) => setKind(v as ScreenContext)}>
+              <SelectTrigger aria-label={s.list.kind} className="sm:w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {kindItems.map((k) => (
+                  <SelectItem key={k.value} value={k.value}>
+                    {k.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              items={startItems}
+              value={start}
+              onValueChange={(v) => setStart(v as 'template' | 'blank')}
+            >
+              <SelectTrigger aria-label={s.list.start} className="sm:w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {startItems.map((k) => (
+                  <SelectItem key={k.value} value={k.value}>
+                    {k.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button type="submit" disabled={pending || !name.trim()}>
               {pending ? <Spinner /> : <Plus aria-hidden />}
               {s.list.create}
@@ -157,6 +201,9 @@ export function ScreensPanel({
                       <Link href={`/client/builder/screens/${row.id}`} className="hover:underline">
                         {row.name}
                       </Link>
+                      <span className="text-muted-foreground ms-2 text-xs font-normal">
+                        {s.list.kinds[row.context]}
+                      </span>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1.5">

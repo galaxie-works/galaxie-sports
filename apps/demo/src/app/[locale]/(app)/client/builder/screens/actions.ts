@@ -24,7 +24,14 @@ import {
   ScreenVersionNotFoundError,
   type ScreenDocumentJson,
 } from '@/lib/builder/store';
-import { checkDraft, emptyScreen } from '@/lib/builder/screens';
+import { screenTemplate } from '@/lib/builder/screen-templates';
+import {
+  SCREEN_KINDS,
+  checkDraft,
+  emptyScreen,
+  kindsOutsidePlan,
+  screenContextOf,
+} from '@/lib/builder/screens';
 import { can } from '@/lib/client/permissions';
 import { readClientContext } from '@/lib/client/session';
 import { withStaffAudit } from '@/lib/client/staff';
@@ -62,10 +69,20 @@ function cleanName(raw: unknown): string | null {
   return name.length >= 1 && name.length <= NAME_MAX ? name : null;
 }
 
-/** Cria uma Screen vazia no idioma e no mercado padrão da marca; devolve o id para abrir o editor. */
+/**
+ * Cria uma Screen no idioma e no mercado padrão da marca, vazia ou a partir do modelo pronto do tipo (#2537); devolve
+ * o id para abrir o editor. O modelo de campeonato (e o de time) cria junto a Screen de jogo que abre ao tocar num
+ * jogo, já ligada e publicada (a de campeonato ou de time nasce em rascunho).
+ */
 export const createScreenAction = withStaffAudit(
   'builder.screen.create',
-  async (input: { name: unknown; locale: string; market: string }): Promise<ScreenActionResult> => {
+  async (input: {
+    name: unknown;
+    locale: string;
+    market: string;
+    context?: string;
+    template?: boolean;
+  }): Promise<ScreenActionResult> => {
     const t = (await texts()).screens;
     const r = await tenantOrError();
     if ('error' in r) return { ok: false, error: r.error };
@@ -74,17 +91,55 @@ export const createScreenAction = withStaffAudit(
     const locale = (WIDGET_LOCALES as readonly string[]).includes(input.locale)
       ? (input.locale as WidgetLocale)
       : 'pt-BR';
-    const doc = emptyScreen(locale, /^[A-Z]{2}$/.test(input.market) ? input.market : 'BR');
+    const context = SCREEN_KINDS.find((k) => k === input.context) ?? 'event';
+    const market = /^[A-Z]{2}$/.test(input.market) ? input.market : 'BR';
+    // modelo: sem os widgets de módulo que a marca não contratou (a aba que fica vazia sai junto)
+    const exclude = kindsOutsidePlan(r.tenant.modules);
+    const asDraft = (d: unknown) => {
+      // grava o documento normalizado, como o salvar do editor
+      const parsed = parseScreen(d);
+      return (parsed.ok ? parsed.screen : d) as unknown as ScreenDocumentJson;
+    };
+    let createdEventId: string | null = null;
     try {
+      let doc = emptyScreen(locale, market, context);
+      if (input.template === true) {
+        let eventScreenId: string | undefined;
+        if (context !== 'event') {
+          const suffix = ` · ${t.list.kinds.event}`;
+          const base = Array.from(name)
+            .slice(0, NAME_MAX - suffix.length)
+            .join('')
+            .trimEnd();
+          const event = await createScreen(builderDb(), {
+            tenantId: r.tenant.id,
+            name: `${base}${suffix}`,
+            draft: asDraft(screenTemplate('event', locale, market, undefined, exclude)),
+            createdBy: r.ctx.userId,
+          });
+          createdEventId = event.id;
+          // a Screen de jogo do modelo já vai publicada: sem isso o campeonato não publica (a que abre os jogos
+          // precisa estar no ar) e o Builder mostraria o vínculo como indisponível
+          await publishScreen(builderDb(), {
+            tenantId: r.tenant.id,
+            id: event.id,
+            publishedBy: r.ctx.userId,
+          });
+          eventScreenId = event.id;
+        }
+        doc = screenTemplate(context, locale, market, eventScreenId, exclude);
+      }
       const screen = await createScreen(builderDb(), {
         tenantId: r.tenant.id,
         name,
-        draft: doc as unknown as ScreenDocumentJson,
+        draft: asDraft(doc),
         createdBy: r.ctx.userId,
       });
       revalidate();
       return { ok: true, id: screen.id, revision: screen.draftRevision };
     } catch (err) {
+      // a Screen de jogo do modelo não fica sozinha (nem ocupa a vaga) se a principal não nasceu
+      if (createdEventId) await archiveScreen(builderDb(), r.tenant.id, createdEventId).catch(() => false);
       if (err instanceof ScreenLimitError)
         return { ok: false, error: fill(t.errors.limit, { max: MAX_SCREENS_PER_TENANT }) };
       return { ok: false, error: t.errors.generic };
@@ -151,6 +206,20 @@ export const publishScreenAction = withStaffAudit(
     const parsed = parseScreen(current.draft);
     if (!parsed.ok)
       return { ok: false, error: fill(t.errors.publishInvalid, { reason: t.editor.problems[parsed.code] }) };
+    // a Screen que abre os jogos (#2545): de jogo, da mesma marca e publicada
+    const target = parsed.screen.eventScreenId;
+    if (target) {
+      const other = await getScreen(builderDb(), target);
+      if (
+        !other ||
+        other.tenantId !== r.tenant.id ||
+        other.archivedAt ||
+        !other.publishedVersion ||
+        other.id === current.id ||
+        screenContextOf(other.draft) !== 'event'
+      )
+        return { ok: false, error: t.errors.eventScreen };
+    }
     try {
       const { screen, version } = await publishScreen(builderDb(), {
         tenantId: r.tenant.id,
