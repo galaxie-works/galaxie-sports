@@ -18,7 +18,7 @@ import type { Dictionary } from '@/lib/i18n/dictionary';
 import type { Formatters } from '@/lib/i18n/format';
 import { getFormatters, getI18n } from '@/lib/i18n/server';
 import { equestrianParent } from '@/lib/navigation';
-import { fill } from '@/lib/i18n/text';
+import { fill, ordinal } from '@/lib/i18n/text';
 
 /** Título da aba do navegador (e do histórico): o nome da página, não só "Galaxie Sports". */
 export async function generateMetadata({
@@ -98,7 +98,7 @@ function RoundsTable({ rows, t, f }: { rows: EqChampionship['rounds']; t: T; f: 
               </TableCell>
               <TableCell className="text-right">
                 <Published
-                  value={r.time_seconds !== null ? r.time_seconds.toFixed(2) : null}
+                  value={r.time_seconds !== null ? f.decimal(r.time_seconds, 2) : null}
                   t={t}
                   suffix=" s"
                 />
@@ -126,6 +126,9 @@ async function Content({ params, searchParams }: Props) {
   const api = equestrianChampionshipRequest(key, locale);
   const stageNames = te.championship.stages as Record<string, string>;
   const semantics = te.championship.semantics as Record<string, string>;
+  // colocação publicada: número vira ordinal do idioma (1º, 1st, 1.º); código (EL, RET) fica como veio (#2217)
+  const place = (raw: string | number | null | undefined) =>
+    raw == null || raw === '' ? '—' : /^\d+$/.test(String(raw)) ? ordinal(locale, Number(raw)) : String(raw);
   const rounds = athlete ? c.rounds.filter((r) => r.athlete?.id === athlete) : c.rounds;
   const focus = athlete ? c.rounds.find((r) => r.athlete?.id === athlete)?.athlete : null;
   const byStage = c.stages
@@ -198,7 +201,7 @@ async function Content({ params, searchParams }: Props) {
                   <Card key={team.id} size="sm">
                     <CardContent className="flex flex-col gap-2">
                       <span className="flex items-center gap-2 font-medium">
-                        <span className="tabular-nums">{team.position_raw ?? '—'}º</span>
+                        <span className="tabular-nums">{place(team.position_raw)}</span>
                         <Flag country={team.country} className="h-4 w-6" />
                         {team.country.name ?? team.country.code}
                         {ar?.published?.total ? (
@@ -209,7 +212,7 @@ async function Content({ params, searchParams }: Props) {
                         {team.members.map((m) => (
                           <li key={`${m.athlete_fei_id}-${m.horse_name}`}>
                             {m.athlete_name ?? '—'} · 🐴 {m.horse_name ?? '—'}
-                            {m.individual_position_raw ? ` · ${m.individual_position_raw}º` : ''}
+                            {m.individual_position_raw ? ` · ${place(m.individual_position_raw)}` : ''}
                             {m.scores
                               ? ` · ${Object.entries(m.scores)
                                   .map(([k, v]) => `${k} ${v ?? '—'}`)

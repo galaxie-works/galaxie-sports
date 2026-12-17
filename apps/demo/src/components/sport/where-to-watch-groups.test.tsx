@@ -348,7 +348,7 @@ describe('onde assistir agrupado (página do jogo)', () => {
     expect(html).toContain('border-dashed');
     expect(cards(html)).toBe(1);
     expect(render(wtw)).not.toContain('data-testid="channel-to-confirm"');
-    expect(render(probable, getDictionary('es-AR').event.whereToWatch)).toContain(
+    expect(render(probable, getDictionary('es').event.whereToWatch)).toContain(
       'Canal de este partido a confirmar',
     );
   });
@@ -374,8 +374,8 @@ describe('onde assistir agrupado (página do jogo)', () => {
     const es = renderToStaticMarkup(
       <WhereToWatchGroups
         groups={groupWhereToWatch(at('pre'))}
-        t={getDictionary('es-AR').event.whereToWatch}
-        listLocale="es-AR"
+        t={getDictionary('es').event.whereToWatch}
+        listLocale="es"
       />,
     );
     expect(es).toContain('Se ve por Canal Aberto Exemplo y Canal Exemplo');
@@ -472,7 +472,7 @@ describe('onde assistir agrupado (página do jogo)', () => {
 
   it.each([
     ['en', 'Also available on', 'Included'],
-    ['es-AR', 'Disponible también en', 'Incluido'],
+    ['es', 'Disponible también en', 'Incluido'],
   ] as const)('%s', (locale, alsoOn, included) => {
     const html = render(wtw, getDictionary(locale).event.whereToWatch);
     expect(html).toContain(alsoOn);

@@ -46,13 +46,26 @@ export interface RawLiveRetentionReport {
   dryRun: boolean;
 }
 
-/** Candidatas: ao vivo, velhas, e com uma resposta de sucesso mais nova da mesma requisição (ou elas mesmas com erro). */
-function liveVictims(cutoff: Date) {
+/** Posição da varredura: o último (visto em, id) examinado. */
+interface LiveCursor {
+  seen: string;
+  id: number;
+}
+
+/**
+ * Candidatas: ao vivo, velhas, e com uma resposta de sucesso mais nova da mesma requisição (ou elas mesmas com erro).
+ * `after` continua a varredura do lote anterior (#2037): as linhas protegidas (a última resposta boa de cada
+ * requisição) ficam para trás em vez de serem relidas em todo lote.
+ */
+function liveVictims(cutoff: Date, after?: LiveCursor | null) {
+  const from = after
+    ? sql` and (coalesce(c.last_seen_at, c.fetched_at), c.id) > (${after.seen}::timestamptz, ${after.id}::bigint)`
+    : sql``;
   return sql`
-    select c.id, pg_column_size(c.body) as bytes
+    select c.id, coalesce(c.last_seen_at, c.fetched_at) as seen, pg_column_size(c.body) as bytes
       from raw.api_response c
      where c.retention = 'live'
-       and coalesce(c.last_seen_at, c.fetched_at) < ${cutoff.toISOString()}::timestamptz
+       and coalesce(c.last_seen_at, c.fetched_at) < ${cutoff.toISOString()}::timestamptz${from}
        and (not ${SUCCESS('c')} or exists (
              select 1 from raw.api_response n
               where n.provider = c.provider and n.sport = c.sport and n.endpoint = c.endpoint
@@ -83,15 +96,21 @@ export async function pruneRawLive(
     report.bodyBytes = Number(row?.bytes ?? 0);
     return report;
   }
+  let after: LiveCursor | null = null;
   for (let i = 0; i < (options.maxBatches ?? 2000); i++) {
-    const [row] = await db.execute<{ n: number; bytes: string | null }>(sql`
-      with v as (${liveVictims(cutoff)} order by coalesce(c.last_seen_at, c.fetched_at) limit ${batch}),
-      d as (delete from raw.api_response r using v where r.id = v.id returning v.bytes)
-      select count(*)::int as n, sum(bytes)::text as bytes from d`);
+    const [row]: { n: number; bytes: string | null; seen: string | null; id: string | null }[] =
+      await db.execute(sql`
+      with v as (${liveVictims(cutoff, after)} order by coalesce(c.last_seen_at, c.fetched_at), c.id limit ${batch}),
+      d as (delete from raw.api_response r using v where r.id = v.id returning v.id, v.seen, v.bytes),
+      l as (select seen, id from d order by seen desc, id desc limit 1)
+      select (select count(*)::int from d) as n, (select sum(bytes)::text from d) as bytes,
+             (select seen::text from l) as seen, (select id::text from l) as id`);
     const n = Number(row?.n ?? 0);
     report.deleted += n;
     report.bodyBytes += Number(row?.bytes ?? 0);
     if (n < batch) break;
+    // o próximo lote começa depois da última apagada: o que ficou antes dela foi examinado e é protegido
+    after = { seen: row!.seen!, id: Number(row!.id) };
     if (options.pauseMs !== 0) await sleep(options.pauseMs ?? 200);
   }
   return report;

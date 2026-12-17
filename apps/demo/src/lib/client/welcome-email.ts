@@ -10,7 +10,6 @@
 import { and, eq } from 'drizzle-orm';
 
 import type { Database } from '@galaxie/db/client';
-import { referenceTimeZone } from '@galaxie/geo/country';
 import { tenant } from '@galaxie/db/schema';
 import {
   claimTenantNotification,
@@ -23,10 +22,11 @@ import { AUTH_SCHEMA } from '@/lib/auth/db';
 import { renderNotice, sendMail } from '@/lib/auth/email';
 import { isLocale, negotiateLocale, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/dictionary';
+import { emailLongDate } from '@/lib/i18n/email-date';
 import { fill } from '@/lib/i18n/text';
 import { SITE_URL } from '@/lib/site';
 
-/** Idioma gravado na organização (`pt-BR`, `en`, `es-AR`, ou uma tag solta como `es`) → idioma da demo. */
+/** Idioma gravado na organização (`pt-BR`, `en`, `es`, ou uma tag solta como `es-AR`) → idioma da demo. */
 export function organizationLocale(locale: string | null | undefined): Locale {
   return isLocale(locale) ? locale : negotiateLocale(locale ?? '');
 }
@@ -38,19 +38,6 @@ export interface WelcomeEmailResult {
   /** Por que nada saiu: já registrado antes, sem destinatário, marca inexistente, ou SMTP ausente (o worker tenta). */
   skipped?: 'already' | 'no_recipients' | 'not_found' | 'no_smtp';
 }
-
-/** Fuso quando a organização não tem país conhecido na config geo (marca legada, sem organização). */
-const FALLBACK_TIME_ZONE = 'America/Sao_Paulo';
-
-/**
- * Data longa no idioma da organização, no fuso de referência do país dela (`@galaxie/geo`, #2118): o e-mail não sabe
- * o fuso de cada pessoa, e o idioma não diz o país (inglês não é Brasil, espanhol não é só Argentina).
- */
-export const longDate = (locale: Locale, country: string | null | undefined, date: Date) =>
-  new Intl.DateTimeFormat(locale, {
-    dateStyle: 'long',
-    timeZone: referenceTimeZone(country) ?? FALLBACK_TIME_ZONE,
-  }).format(date);
 
 /**
  * Manda as boas-vindas da marca, uma vez. `consoleUrl` é o endereço do console (padrão: o da plataforma, `/client`).
@@ -78,7 +65,7 @@ export async function sendWelcomeEmail(
   const consoleUrl = input.consoleUrl ?? `${SITE_URL}/client`;
   const vars = { brand: audience.tenantName };
   const intro = row?.trialEndsAt
-    ? fill(t.intro, { ...vars, date: longDate(locale, audience.country, row.trialEndsAt) })
+    ? fill(t.intro, { ...vars, date: emailLongDate(locale, audience.country, row.trialEndsAt) })
     : fill(t.introNoDate, vars);
 
   const deliveredTo: string[] = [];

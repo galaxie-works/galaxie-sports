@@ -20,7 +20,7 @@ Mudou `infra/observability` ou o `compose.obs.yml`? O deploy automático não pu
 
 ```bash
 gh workflow run deploy.yml -f project=obs
-gh workflow run deploy.yml -f project=obs -f sha=<sha> -f force=1   # um SHA específico
+gh workflow run deploy.yml -f project=obs -f sha=<sha> -f force=1 -f chave="$(cat <arquivo da chave>)"   # um SHA específico
 ```
 
 É o mesmo roteiro (`deploy-gh.sh --project obs`), com o plano e a volta por serviço, sem banco, candidato, pós-deploy, smoke e

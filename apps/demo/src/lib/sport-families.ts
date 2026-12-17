@@ -13,7 +13,7 @@ import type { CompetitionSummary, MirrorSport } from '@galaxie/contracts';
 
 import { LOCALES } from '@/lib/i18n/config';
 
-/** Prefixo de idioma no começo do caminho (/pt-BR, /en, /es-AR), como a pessoa digitou. */
+/** Prefixo de idioma no começo do caminho (/pt-BR, /en, /es), como a pessoa digitou. */
 const LOCALE_PREFIX = new RegExp(`^/(${LOCALES.join('|')})(?=/)`, 'i');
 
 export interface SportFamilyDef {
