@@ -222,8 +222,11 @@ Regra operacional que continua valendo: no máximo um deploy com migration por d
 - **Alertas** (`backup-disco`, push): `BackupCheckFailed` (verificador da VPS: sem prova de backup com até 26 h, ou dump
   semanal local com mais de 8 dias), `NasDumpStale` (sem recibo novo do NAS há 26 h, só enquanto
   `BACKUP_DUMP_SOURCE=nas`: o verificador registra o job `backup-mode-nas` a cada 6 h e o alerta exige um com menos de
-  12 h), `BackupStale` (nem o NAS nem a VPS dumparam em 26 h). O slot e a conexão de replicação não têm exporter: a
-  consulta está em [Paradas](#paradas) e o `--status` a imprime; conferir uma vez por semana enquanto não houver alerta.
+  12 h), `BackupStale` (nem o NAS nem a VPS dumparam em 26 h). O slot tem métricas na API desde o #2248
+  (`galaxie_db_replication_slot_retained_bytes`, `…_safe_bytes` e `…_info` com o `wal_status`) e dois avisos:
+  `ReplicationSlotWalRetained` (mais da metade do `max_slot_wal_keep_size` retida por 15 min) e
+  `ReplicationSlotWalStatus` (slot fora de `reserved` por 15 min). A consulta à mão está em [Paradas](#paradas), e o
+  `--status` a imprime.
 - **Onde ver**: logs dos três contêineres no Portainer; na VPS, `preparar-replica.sh --status`.
 
 ## Paradas

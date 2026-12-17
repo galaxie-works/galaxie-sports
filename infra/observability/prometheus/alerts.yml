@@ -85,6 +85,29 @@ groups:
       # este alerta é para ir ao NAS antes que o semanal seja a única cópia. Só vale com o modo ligado: o backup-check.sh
       # registra o job backup-mode-nas a cada verificação (6 h) enquanto BACKUP_DUMP_SOURCE=nas; voltar para vps deixa
       # a série nas-dump no banco, mas sem o backup-mode-nas recente (12 h) o alerta desarma sozinho.
+      # Slot de replicação (#2248): o da réplica do NAS segura WAL enquanto a réplica não lê, e o disco da VPS é apertado.
+      # Metade do teto (max_slot_wal_keep_size, 4 GB; docs/runbooks/replica-no-nas.md) já é aviso; slot que saiu de
+      # reserved (extended passa do wal_keep_size; unreserved/lost perdeu WAL e a réplica precisa ser refeita) também.
+      - alert: ReplicationSlotWalRetained
+        expr: >-
+          galaxie_db_replication_slot_retained_bytes
+          / (galaxie_db_replication_slot_retained_bytes + galaxie_db_replication_slot_safe_bytes) > 0.5
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Slot {{ $labels.slot }} segura mais da metade do teto de WAL'
+          description: 'O slot retém {{ $value | humanizePercentage }} do max_slot_wal_keep_size: a réplica do NAS está atrasada ou desconectada (docs/runbooks/replica-no-nas.md).'
+
+      - alert: ReplicationSlotWalStatus
+        expr: galaxie_db_replication_slot_info{wal_status!~"reserved|"} == 1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Slot {{ $labels.slot }} com wal_status {{ $labels.wal_status }}'
+          description: 'extended: passou do wal_keep_size e segura WAL além dele; unreserved ou lost: WAL já removido, a réplica do NAS precisa de novo basebackup (docs/runbooks/replica-no-nas.md).'
+
       - alert: NasDumpStale
         expr: >-
           (time() - galaxie_job_last_success_timestamp_seconds{job_name="nas-dump"} > 26 * 3600)
