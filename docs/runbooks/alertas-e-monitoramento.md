@@ -319,7 +319,7 @@ ssh "$VPS" 'cat /root/diag/20261216T210000Z.txt'
 Entre 30/10 e 02/11/2026 os deploys terminaram verdes sem publicar e ninguém soube até olhar a VPS. Este alerta avisa
 quando a produção fica para trás da main por mais de 2 h com o deploy parado. Não é pelo Prometheus: o alertador da VPS
 cairia junto com ela. Quem vigia é o workflow **Produção atrasada** (`.github/workflows/producao-atrasada.yml`), no
-GitHub, a cada 2 h (`infra/ops/producao-atrasada.mjs`, testes em `producao-atrasada.test.mjs`).
+GitHub, a cada 2 h (`infra/ops/producao-atrasada.mjs`, testes em `producao-atrasada.test.mjs`). Com o limite de 2 h e a checagem a cada 2 h, o aviso chega até cerca de 4 h depois do merge que ficou de fora (#2264).
 
 **Como decide:**
 

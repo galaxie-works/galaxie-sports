@@ -74,7 +74,7 @@ jobs:
           ALERTA_PAYLOAD: ${{ steps.verificar.outputs.payload }}
         run: bash infra/ops/alerta-issue.sh
 
-  # Push só quando o alerta é novo (sem issue aberta): a checagem seguinte, 30 min depois, acha a issue aberta e cala. Num
+  # Push só quando o alerta é novo (sem issue aberta): a checagem seguinte, 2 h depois, acha a issue aberta e cala. Num
   # job à parte para o ambiente producao (e o deployment dele) só aparecer quando há o que avisar.
   push:
     name: Aviso por push
