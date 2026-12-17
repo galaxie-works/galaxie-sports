@@ -17,6 +17,8 @@ import {
   type WidgetKind,
 } from '@galaxie/widgets';
 
+import type { EngageModule } from '@galaxie/db/engage-modules';
+
 import { ENTITY_TYPES, OFFERED_WIDGET_KINDS, type WidgetLocale } from './config';
 
 /** Lugar onde blocos ficam: a raiz, uma aba ou uma coluna. */
@@ -368,4 +370,25 @@ export function checkDraft(
     }
   const filled = parseScreen(copy);
   return filled.ok ? { ok: true, incomplete: true } : { ok: false, code: filled.code };
+}
+
+/**
+ * Widgets que dependem de um módulo de engajamento contratado à parte (#2537): sem o módulo, o Builder avisa no bloco
+ * e, no portal, o widget não mostra nada (a aba que fica vazia some).
+ */
+export const KIND_MODULE: Partial<Record<WidgetKind, EngageModule>> = {
+  live_chat: 'live_chat',
+  community_feed: 'communities',
+  community_play: 'communities',
+  fan_achievements: 'gamification',
+  fan_cards: 'gamification',
+  fan_campaigns: 'gamification',
+  shop_the_game: 'shopping',
+};
+
+/** Tipos de widget fora do plano da marca, pelos módulos que ela contratou. */
+export function kindsOutsidePlan(modules: readonly string[]): WidgetKind[] {
+  return (Object.entries(KIND_MODULE) as [WidgetKind, EngageModule][])
+    .filter(([, m]) => !modules.includes(m))
+    .map(([k]) => k);
 }

@@ -96,12 +96,21 @@ export function ScreensPanel({
   const f = useFormatters(timeZone);
   const [name, setName] = useState('');
   const [kind, setKind] = useState<ScreenContext>('event');
+  // começar de um modelo pronto é o padrão (#2537); "Tela vazia" continua a um clique
+  const [start, setStart] = useState<'template' | 'blank'>('template');
+  const startItems = (['template', 'blank'] as const).map((v) => ({ value: v, label: s.list.starts[v] }));
   const kindItems = SCREEN_KINDS.map((k) => ({ value: k, label: s.list.kinds[k] }));
   const [pending, startTransition] = useTransition();
 
   const create = () =>
     startTransition(async () => {
-      const res = await createScreenAction({ name, locale, market, context: kind });
+      const res = await createScreenAction({
+        name,
+        locale,
+        market,
+        context: kind,
+        template: start === 'template',
+      });
       if (!res.ok || !res.id) return void toast.error(res.error ?? s.errors.generic);
       router.push(`/client/builder/screens/${res.id}`);
     });
@@ -138,6 +147,22 @@ export function ScreensPanel({
               </SelectTrigger>
               <SelectContent>
                 {kindItems.map((k) => (
+                  <SelectItem key={k.value} value={k.value}>
+                    {k.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              items={startItems}
+              value={start}
+              onValueChange={(v) => setStart(v as 'template' | 'blank')}
+            >
+              <SelectTrigger aria-label={s.list.start} className="sm:w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {startItems.map((k) => (
                   <SelectItem key={k.value} value={k.value}>
                     {k.label}
                   </SelectItem>

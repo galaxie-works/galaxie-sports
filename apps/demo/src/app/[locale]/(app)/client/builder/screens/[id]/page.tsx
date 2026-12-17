@@ -10,7 +10,7 @@ import { ClientArea } from '@/components/client/client-area';
 import { ScreenEditor } from '@/components/client/screen-editor';
 import { Skeleton } from '@/components/ui/skeleton';
 import { marketsFor } from '@/lib/builder/config';
-import { SCREEN_REF_WIDGET_KINDS, screenContextOf } from '@/lib/builder/screens';
+import { SCREEN_REF_WIDGET_KINDS, kindsOutsidePlan, screenContextOf } from '@/lib/builder/screens';
 import {
   builderDb,
   getScreen,
@@ -102,6 +102,7 @@ async function Editor({ params }: { params: Params }) {
               }))}
               markets={marketsFor(tenant.markets)}
               eventScreens={eventScreens}
+              outsidePlan={kindsOutsidePlan(tenant.modules)}
               savedWidgets={widgets
                 .filter((w) => (SCREEN_REF_WIDGET_KINDS as readonly string[]).includes(w.kind))
                 .map((w) => ({ id: w.id, kind: w.kind, name: w.name }))}

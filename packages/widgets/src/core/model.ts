@@ -2515,7 +2515,23 @@ export interface WidgetTexts {
     nextDay: string;
   };
   /** Screen que navega (#2545): voltar do detalhe do jogo para a lista. */
-  screen: { back: string };
+  screen: {
+    back: string;
+    /** Rótulos das abas dos modelos prontos de Screen (#2537). */
+    tabs: Record<
+      | 'round'
+      | 'table'
+      | 'leaders'
+      | 'bracket'
+      | 'live'
+      | 'stats'
+      | 'lineups'
+      | 'preview'
+      | 'schedule'
+      | 'squad',
+      string
+    >;
+  };
   /** Cartão do time: escudo, forma recente, próximo jogo e campeonatos. */
   teamCard: {
     title: string;
@@ -3565,7 +3581,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       away: 'Fora',
       result: { W: 'V', D: 'E', L: 'D' },
     },
-    screen: { back: 'Voltar' },
+    screen: {
+      back: 'Voltar',
+      tabs: {
+        round: 'Rodada',
+        table: 'Tabela',
+        leaders: 'Artilharia',
+        bracket: 'Mata-mata',
+        live: 'Minuto a minuto',
+        stats: 'Estatísticas',
+        lineups: 'Escalações',
+        preview: 'Pré-jogo',
+        schedule: 'Agenda',
+        squad: 'Elenco',
+      },
+    },
     fixtures: {
       title: 'Jogos do campeonato',
       previous: 'Rodada anterior',
@@ -4569,7 +4599,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       away: 'Visitante',
       result: { W: 'G', D: 'E', L: 'P' },
     },
-    screen: { back: 'Volver' },
+    screen: {
+      back: 'Volver',
+      tabs: {
+        round: 'Fecha',
+        table: 'Tabla',
+        leaders: 'Goleadores',
+        bracket: 'Eliminatorias',
+        live: 'Minuto a minuto',
+        stats: 'Estadísticas',
+        lineups: 'Alineaciones',
+        preview: 'Previa',
+        schedule: 'Calendario',
+        squad: 'Plantel',
+      },
+    },
     fixtures: {
       title: 'Partidos de la competición',
       previous: 'Fecha anterior',
@@ -5577,7 +5621,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       away: 'Away',
       result: { W: 'W', D: 'D', L: 'L' },
     },
-    screen: { back: 'Back' },
+    screen: {
+      back: 'Back',
+      tabs: {
+        round: 'Fixtures',
+        table: 'Table',
+        leaders: 'Top scorers',
+        bracket: 'Knockout',
+        live: 'Live',
+        stats: 'Stats',
+        lineups: 'Lineups',
+        preview: 'Preview',
+        schedule: 'Schedule',
+        squad: 'Squad',
+      },
+    },
     fixtures: {
       title: 'Competition matches',
       previous: 'Previous round',
@@ -6592,7 +6650,21 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       away: 'Extérieur',
       result: { W: 'V', D: 'N', L: 'D' },
     },
-    screen: { back: 'Retour' },
+    screen: {
+      back: 'Retour',
+      tabs: {
+        round: 'Journée',
+        table: 'Classement',
+        leaders: 'Buteurs',
+        bracket: 'Phase finale',
+        live: 'En direct',
+        stats: 'Statistiques',
+        lineups: 'Compositions',
+        preview: 'Avant-match',
+        schedule: 'Calendrier',
+        squad: 'Effectif',
+      },
+    },
     fixtures: {
       title: 'Matchs de la compétition',
       previous: 'Journée précédente',

@@ -201,7 +201,7 @@ export function useScreenInactive(): boolean {
 }
 
 /** Avisa a Screen, enquanto montado, que o bloco está sem dado (só dentro de uma Screen). */
-function useReportEmpty(empty: boolean): void {
+export function useReportEmpty(empty: boolean): void {
   const slot = useContext(ScreenSlotContext);
   const report = slot?.reportEmpty;
   useEffect(() => {

@@ -24,6 +24,7 @@ import {
   ScreenVersionNotFoundError,
   type ScreenDocumentJson,
 } from '@/lib/builder/store';
+import { screenTemplate } from '@/lib/builder/screen-templates';
 import { SCREEN_KINDS, checkDraft, emptyScreen, screenContextOf } from '@/lib/builder/screens';
 import { can } from '@/lib/client/permissions';
 import { readClientContext } from '@/lib/client/session';
@@ -62,7 +63,11 @@ function cleanName(raw: unknown): string | null {
   return name.length >= 1 && name.length <= NAME_MAX ? name : null;
 }
 
-/** Cria uma Screen vazia no idioma e no mercado padrão da marca; devolve o id para abrir o editor. */
+/**
+ * Cria uma Screen no idioma e no mercado padrão da marca, vazia ou a partir do modelo pronto do tipo (#2537); devolve
+ * o id para abrir o editor. O modelo de campeonato (e o de time) cria junto a Screen de jogo que abre ao tocar num
+ * jogo, já ligada e publicada (a de campeonato ou de time nasce em rascunho).
+ */
 export const createScreenAction = withStaffAudit(
   'builder.screen.create',
   async (input: {
@@ -70,6 +75,7 @@ export const createScreenAction = withStaffAudit(
     locale: string;
     market: string;
     context?: string;
+    template?: boolean;
   }): Promise<ScreenActionResult> => {
     const t = (await texts()).screens;
     const r = await tenantOrError();
@@ -80,8 +86,30 @@ export const createScreenAction = withStaffAudit(
       ? (input.locale as WidgetLocale)
       : 'pt-BR';
     const context = SCREEN_KINDS.find((k) => k === input.context) ?? 'event';
-    const doc = emptyScreen(locale, /^[A-Z]{2}$/.test(input.market) ? input.market : 'BR', context);
+    const market = /^[A-Z]{2}$/.test(input.market) ? input.market : 'BR';
     try {
+      let doc = emptyScreen(locale, market, context);
+      if (input.template === true) {
+        let eventScreenId: string | undefined;
+        if (context !== 'event') {
+          const suffix = ` · ${t.list.kinds.event}`;
+          const event = await createScreen(builderDb(), {
+            tenantId: r.tenant.id,
+            name: `${name.slice(0, NAME_MAX - suffix.length)}${suffix}`,
+            draft: screenTemplate('event', locale, market) as unknown as ScreenDocumentJson,
+            createdBy: r.ctx.userId,
+          });
+          // a Screen de jogo do modelo já vai publicada: sem isso o campeonato não publica (a que abre os jogos
+          // precisa estar no ar) e o Builder mostraria o vínculo como indisponível
+          await publishScreen(builderDb(), {
+            tenantId: r.tenant.id,
+            id: event.id,
+            publishedBy: r.ctx.userId,
+          });
+          eventScreenId = event.id;
+        }
+        doc = screenTemplate(context, locale, market, eventScreenId);
+      }
       const screen = await createScreen(builderDb(), {
         tenantId: r.tenant.id,
         name,

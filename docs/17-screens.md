@@ -150,7 +150,12 @@ O Builder ganha a área **Screens** ao lado de **Widgets**, com três partes: ca
 - Arrastar do catálogo para a tela, entre colunas e para dentro de uma aba, com `@dnd-kit`, que a demo já usa. Tudo também funciona pelo teclado.
 - As opções de cada bloco reaproveitam o `WidgetOptionsEditor`.
 - A prévia escolhe um jogo real e mostra a Screen em painel lateral, página e celular.
-- Modelos prontos: **Jogo encerrado** (o exemplo de §1), **Ao vivo** e **Antes do jogo**. Um bloco de abas pronto traz os três widgets do exemplo já configurados.
+- Modelos prontos (#2537, revisto com o dono em 15/12/2026): ao criar a Screen, **Começar de** vem em **Modelo pronto** (ou **Tela vazia**), um por tipo:
+  - **Campeonato** (o principal): abas Rodada (Jogos do campeonato, aberto na rodada da data corrente), Tabela, Artilharia e Mata-mata. Cria junto a Screen de jogo do modelo, já publicada e ligada em "Ao tocar num jogo".
+  - **Jogo**: placar no topo e abas Minuto a minuto (lance a lance e chat), Estatísticas, Escalações e Pré-jogo (contagem, confronto direto, desfalques e onde assistir). A aba sem dado some, então a mesma tela serve antes, durante e depois do jogo.
+  - **Time**: cartão do time no topo e abas Agenda (os jogos abrem a Screen de jogo, se houver uma ligada), Elenco e Estatísticas.
+  - Os rótulos das abas vêm dos textos do widget (`screen.tabs`), nos quatro idiomas. Os modelos só usam vínculos automáticos, sem id fixo nem widget salvo, então valem para qualquer campeonato, jogo ou time.
+- Bloco de widget que depende de um módulo de engajamento que a marca não contratou (Chat ao vivo, Comunidades, Gamificação, Shopping) ganha o aviso **Fora do plano** no editor. No portal o widget não mostra nada, e a aba que fica vazia some.
 
 ## 9. Decisões do dono do produto (15/12/2026)
 

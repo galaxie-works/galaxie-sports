@@ -45,6 +45,7 @@ import {
   useFanJson,
   useGalaxieWidget,
   useScreenInactive,
+  useReportEmpty,
 } from '../core/react.js';
 
 export interface LiveChatProps {
@@ -265,6 +266,8 @@ function LiveChatRoom({
   }, []);
   useEffect(() => () => clearTimeout(crowdTimer.current), []);
   const [unavailable, setUnavailable] = useState(false);
+  // numa Screen, a sala que a marca não tem (módulo fora do plano) não ocupa a aba: a aba que ficar vazia some (#2537)
+  useReportEmpty(unavailable);
 
   // a leitura da sala (e a releitura depois de um `chat.reset`) é a base; o stream soma por cima
   useEffect(() => {
