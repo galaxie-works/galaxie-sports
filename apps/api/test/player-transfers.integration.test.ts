@@ -104,14 +104,18 @@ describe('playerTransfers (#2773)', () => {
     expect(await playerTransfers(db, '448620', [])).toEqual([]);
   });
 
-  it('a consulta por time usa o índice parcial de transferências', async () => {
-    await db.execute(sql`set enable_seqscan = off`);
-    const plan = await db.execute<{ 'QUERY PLAN': string }>(sql`
-      explain select r.body from raw.api_response r
-       where r.provider = 'api-sports' and r.sport = 'football' and r.endpoint = '/transfers'
-         and r.params->>'team' = '856'
-       order by r.fetched_at desc limit 1`);
-    await db.execute(sql`reset enable_seqscan`);
-    expect(plan.map((r) => r['QUERY PLAN']).join('\n')).toContain('api_response_transfers_team_idx');
+  it('a consulta por time desce no índice parcial, sem ordenar', async () => {
+    // mesma conexão: set local, explain e o fim da transação juntos
+    const plan = await db.transaction(async (tx) => {
+      await tx.execute(sql`set local enable_seqscan = off`);
+      return tx.execute<{ 'QUERY PLAN': string }>(sql`
+        explain select r.body from raw.api_response r
+         where r.provider = 'api-sports' and r.sport = 'football' and r.endpoint = '/transfers'
+           and r.params->>'team' = '856'
+         order by r.fetched_at desc nulls last limit 1`);
+    });
+    const text = plan.map((r) => r['QUERY PLAN']).join('\n');
+    expect(text).toContain('api_response_transfers_team_idx');
+    expect(text).not.toContain('Sort');
   });
 });

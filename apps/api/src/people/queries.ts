@@ -275,7 +275,8 @@ export async function playerTransfers(
   teamPids: string[],
 ): Promise<ApiTransfer[]> {
   if (!teamPids.length) return [];
-  // a resposta mais nova de cada time por uma descida em api_response_transfers_team_idx (#2773): o distinct on
+  // a resposta mais nova de cada time por uma descida em api_response_transfers_team_idx (#2773; o `nulls last`
+  // casa com a ordem do índice e tira o sort): o distinct on
   // sobre o raw inteiro varria todas as respostas /transfers e estourava o statement_timeout
   const rows = await db.execute<{ transfers: ApiTransfer[] | null }>(sql`
     select x->'transfers' as transfers
@@ -287,7 +288,7 @@ export async function playerTransfers(
                            from raw.api_response r
                           where r.provider = ${PROVIDER} and r.sport = 'football' and r.endpoint = '/transfers'
                             and r.params->>'team' = team.id
-                          order by r.fetched_at desc
+                          order by r.fetched_at desc nulls last
                           limit 1) latest
      cross join lateral jsonb_array_elements(case when jsonb_typeof(latest.body->'response') = 'array'
                                                   then latest.body->'response' else '[]'::jsonb end) x
