@@ -155,7 +155,7 @@ O Builder ganha a área **Screens** ao lado de **Widgets**, com três partes: ca
   - **Jogo**: placar no topo e abas Minuto a minuto (lance a lance e chat), Estatísticas, Escalações e Pré-jogo (contagem, confronto direto, desfalques e onde assistir). A aba sem dado some, então a mesma tela serve antes, durante e depois do jogo.
   - **Time**: cartão do time no topo e abas Agenda (os jogos abrem a Screen de jogo, se houver uma ligada), Elenco e Estatísticas.
   - Os rótulos das abas vêm dos textos do widget (`screen.tabs`), nos quatro idiomas. Os modelos só usam vínculos automáticos, sem id fixo nem widget salvo, então valem para qualquer campeonato, jogo ou time.
-- Bloco de widget que depende de um módulo de engajamento que a marca não contratou (Chat ao vivo, Comunidades, Gamificação, Shopping) ganha o aviso **Fora do plano** no editor. No portal o widget não mostra nada, e a aba que fica vazia some.
+- Bloco de widget que depende de um módulo de engajamento que a marca não contratou (Chat ao vivo, Comunidades, Gamificação, Shopping) ganha o aviso **Fora do plano** no editor. O modelo pronto já sai sem esses widgets (e sem a aba que ficaria vazia). No portal, o chat sem a sala da marca conta como bloco sem dado: a aba some quando é o único bloco dela.
 
 ## 9. Decisões do dono do produto (15/12/2026)
 

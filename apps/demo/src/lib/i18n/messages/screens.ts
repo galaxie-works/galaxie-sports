@@ -33,7 +33,7 @@ export default defineMessages(
       palette: 'Widgets',
       outsidePlan: 'Fora do plano',
       outsidePlanHint:
-        'Este widget depende de um módulo que a marca não contratou: no portal ele não aparece, e a aba que ficar vazia some.',
+        'Este widget depende de um módulo que a marca não contratou: no portal ele não funciona. Tire o bloco ou contrate o módulo.',
       paletteHint: 'Arraste para a tela ou clique em + para pôr no fim.',
       layout: 'Estrutura',
       addTabs: 'Grupo de abas',
@@ -168,7 +168,7 @@ export default defineMessages(
         palette: 'Widgets',
         outsidePlan: 'Not in plan',
         outsidePlanHint:
-          'This widget needs a module the brand has not signed up for: it does not show on the site, and a tab left empty is hidden.',
+          'This widget needs a module the brand has not signed up for: it does not work on the site. Remove the block or add the module.',
         paletteHint: 'Drag onto the view or click + to add at the end.',
         layout: 'Layout',
         addTabs: 'Tab group',
@@ -272,7 +272,7 @@ export default defineMessages(
         generic: 'That did not work. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { list: 'Screens', editor: 'Editar Screen' },
       title: 'Screens',
       intro:
@@ -280,7 +280,7 @@ export default defineMessages(
       openFromBuilder: 'Screens',
       list: {
         empty: 'Todavía no hay Screens.',
-        emptyHint: 'Creá la primera y arrastrá los widgets adentro.',
+        emptyHint: 'Crea la primera y arrastra los widgets adentro.',
         create: 'Nueva Screen',
         namePlaceholder: 'Nombre de la Screen (ej.: Panel del partido)',
         published: 'Publicada (v{version})',
@@ -303,21 +303,21 @@ export default defineMessages(
         palette: 'Widgets',
         outsidePlan: 'Fuera del plan',
         outsidePlanHint:
-          'Este widget depende de un módulo que la marca no contrató: no aparece en el portal, y la pestaña que quede vacía se oculta.',
-        paletteHint: 'Arrastrá a la pantalla o hacé clic en + para ponerlo al final.',
+          'Este widget depende de un módulo que la marca no contrató: no funciona en el portal. Quita el bloque o contrata el módulo.',
+        paletteHint: 'Arrastra a la pantalla o haz clic en + para ponerlo al final.',
         layout: 'Estructura',
         addTabs: 'Grupo de pestañas',
         addColumns: 'Dos columnas',
         saved: 'Widgets guardados',
-        savedHint: 'Shopping y la grilla de canales entran con la configuración que guardaste en el Builder.',
+        savedHint: 'Shopping y la guía de canales entran con la configuración que guardaste en el Builder.',
         canvas: 'Pantalla',
-        canvasEmpty: 'Arrastrá widgets acá.',
-        dropHere: 'Soltá acá',
+        canvasEmpty: 'Arrastra widgets aquí.',
+        dropHere: 'Suelta aquí',
         tabDefault: 'Nueva pestaña',
         addTab: 'Pestaña',
         tabLabel: 'Nombre de la pestaña',
         removeTab: 'Sacar pestaña',
-        tabEmpty: 'Arrastrá widgets a esta pestaña.',
+        tabEmpty: 'Arrastra widgets a esta pestaña.',
         column: 'Columna {n}',
         remove: 'Sacar',
         moveUp: 'Subir',
@@ -358,7 +358,7 @@ export default defineMessages(
           action: 'Publicar',
           publishing: 'Publicando…',
           done: 'Versión {version} publicada',
-          needSave: 'Guardá el borrador antes de publicar.',
+          needSave: 'Guarda el borrador antes de publicar.',
         },
         versions: {
           title: 'Versiones',
@@ -374,8 +374,8 @@ export default defineMessages(
         install: {
           title: 'Usar en el portal',
           description:
-            'Pegalo en el portal y cambiá ID_DO_JOGO por el id del partido que muestra la página. La clave publicable es la de tu sitio, en Claves.',
-          needPublish: 'Publicá la Screen para usarla en el portal.',
+            'Pega el código en el portal y cambia ID_DO_JOGO por el id del partido que muestra la página. La clave publicable es la de tu sitio, en Claves.',
+          needPublish: 'Publica la Screen para usarla en el portal.',
           descriptions: {
             competition:
               'Pega el código en el portal y cambia ID_DO_CAMPEONATO por el id del torneo que muestra la página. La clave publicable es la de tu sitio, en Claves.',
@@ -396,14 +396,14 @@ export default defineMessages(
         },
       },
       errors: {
-        name: 'Usá un nombre de 1 a 80 caracteres.',
+        name: 'Usa un nombre de 1 a 80 caracteres.',
         notFound: 'Screen no encontrada.',
-        conflict: 'Otra persona guardó esta Screen antes. Recargá la página para ver su versión.',
+        conflict: 'Otra persona guardó esta Screen antes. Recarga la página para ver su versión.',
         limit: 'Hasta {max} Screens por marca.',
         invalid: 'No se pudo guardar el borrador: {reason}',
         publishInvalid: 'Todavía no se puede publicar: {reason}',
         eventScreen: 'La Screen que abre los partidos debe ser de partido, de esta marca y estar publicada.',
-        generic: 'No funcionó. Probá de nuevo.',
+        generic: 'No funcionó. Inténtalo de nuevo.',
       },
     },
   },

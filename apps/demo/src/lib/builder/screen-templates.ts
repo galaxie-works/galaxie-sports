@@ -77,26 +77,32 @@ function block(kind: WidgetKind, context: ScreenContext) {
 }
 
 /**
- * Documento do modelo. `eventScreenId` liga o campeonato (ou o time) à Screen de jogo que abre ao tocar num jogo.
+ * Documento do modelo. `eventScreenId` liga o campeonato (ou o time) à Screen de jogo que abre ao tocar num jogo;
+ * `exclude` tira os widgets que a marca não pode usar (módulo fora do plano), e a aba que fica sem nada sai junto.
  */
 export function screenTemplate(
   template: ScreenTemplate,
   locale: WidgetLocale,
   market: string,
   eventScreenId?: string,
+  exclude: readonly WidgetKind[] = [],
 ): ScreenDocument {
   const spec = SPECS[template];
+  const keep = (k: WidgetKind) => !exclude.includes(k);
   const context: ScreenContext = template;
   const blocks: ScreenBlock[] = [
-    ...spec.top.map((k) => block(k, context)),
+    ...spec.top.filter(keep).map((k) => block(k, context)),
     {
       id: newBlockId('g'),
       type: 'tabs',
-      tabs: spec.tabs.map((tab) => ({
-        id: newBlockId('t'),
-        label: Object.fromEntries(WIDGET_LOCALES.map((l) => [l, textsFor(l).screen.tabs[tab.label]])),
-        blocks: tab.kinds.map((k) => block(k, context)),
-      })),
+      tabs: spec.tabs
+        .map((tab) => ({ ...tab, kinds: tab.kinds.filter(keep) }))
+        .filter((tab) => tab.kinds.length > 0)
+        .map((tab) => ({
+          id: newBlockId('t'),
+          label: Object.fromEntries(WIDGET_LOCALES.map((l) => [l, textsFor(l).screen.tabs[tab.label]])),
+          blocks: tab.kinds.map((k) => block(k, context)),
+        })),
     },
   ];
   return {

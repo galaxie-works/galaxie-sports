@@ -47,4 +47,19 @@ describe('modelos prontos de Screen (#2537)', () => {
     const ids = JSON.stringify(doc).match(/"id":"[^"]+"/g) ?? [];
     expect(new Set(ids).size).toBe(ids.length);
   });
+
+  it('sem o módulo, o modelo de jogo sai sem o chat e mantém a aba que ainda tem dado', () => {
+    const doc = screenTemplate('event', 'pt-BR', 'BR', undefined, ['live_chat']);
+    expect(JSON.stringify(doc)).not.toContain('live_chat');
+    expect(parseScreen(doc).ok).toBe(true);
+  });
+
+  it('aba que fica sem nenhum widget sai do modelo', () => {
+    const doc = screenTemplate('team', 'pt-BR', 'BR', EVENT_SCREEN, ['team_squad']);
+    const tabs = doc.blocks.find((b) => b.type === 'tabs');
+    expect(tabs?.type === 'tabs' ? tabs.tabs.map((t) => t.label['pt-BR']) : []).toEqual([
+      'Agenda',
+      'Estatísticas',
+    ]);
+  });
 });
