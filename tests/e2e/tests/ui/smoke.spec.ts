@@ -12,6 +12,25 @@ test('a home pública abre sem login', async ({ page }) => {
   await expect(page.locator('main')).toBeVisible();
 });
 
+test('cada idioma da página pública tem endereço próprio, ligado pelo hreflang (#2153)', async ({ page }) => {
+  const href = (sel: string) => page.locator(`head ${sel}`).getAttribute('href');
+  for (const [lang, html] of [
+    ['en', 'en'],
+    ['es', 'es'],
+  ] as const) {
+    const res = await page.goto(`/terms?lang=${lang}`);
+    expect(res?.status()).toBe(200);
+    await expect(page.locator('html')).toHaveAttribute('lang', html);
+    expect(await href('link[rel="canonical"]')).toMatch(new RegExp(`/terms\\?lang=${lang}$`));
+    expect(await href('link[rel="alternate"][hreflang="en"]')).toMatch(/\/terms\?lang=en$/);
+    expect(await href('link[rel="alternate"][hreflang="es"]')).toMatch(/\/terms\?lang=es$/);
+    expect(await href('link[rel="alternate"][hreflang="pt-BR"]')).toMatch(/\/terms$/);
+    expect(await href('link[rel="alternate"][hreflang="x-default"]')).toMatch(/\/terms$/);
+  }
+  const sitemap = await (await page.request.get('/sitemap.xml')).text();
+  expect(sitemap).toContain('/terms?lang=es');
+});
+
 test.describe('admin logado', () => {
   test.use({ storageState: ADMIN_STATE });
 
