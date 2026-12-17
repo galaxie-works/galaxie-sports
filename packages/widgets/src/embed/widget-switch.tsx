@@ -53,6 +53,7 @@ import { RaceWeekend } from '../widgets/race-weekend.js';
 import { RelatedVideos } from '../widgets/related-videos.js';
 import { ScoreTicker } from '../widgets/score-ticker.js';
 import { SeasonCalendar } from '../widgets/season-calendar.js';
+import { CompetitionFixtures } from '../widgets/competition-fixtures.js';
 import { StandingsTable } from '../widgets/standings-table.js';
 import { TeamCard } from '../widgets/team-card.js';
 import { TeamSchedule } from '../widgets/team-schedule.js';
@@ -148,6 +149,8 @@ export function EmbeddedWidget({
       return <RaceResult {...o} eventId={eventId ?? ''} />;
     case 'race_weekend':
       return <RaceWeekend {...o} eventId={eventId ?? ''} />;
+    case 'competition_fixtures':
+      return <CompetitionFixtures {...o} competitionId={competitionId ?? ''} />;
     case 'season_calendar':
       return <SeasonCalendar {...o} competitionId={competitionId ?? ''} />;
     case 'athlete_profile':

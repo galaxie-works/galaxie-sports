@@ -93,6 +93,8 @@ export const WIDGET_KIND_MODULES: Record<WidgetKind, readonly ApiModule[]> = {
   community_play: ['core_data', 'communities'],
   // Campanhas e Prêmios do torcedor (#941, #945)
   fan_campaigns: ['core_data', 'gamification'],
+  // Jogos do campeonato rodada a rodada (#2552)
+  competition_fixtures: ['core_data'],
 };
 
 export function isWidgetKind(value: unknown): value is WidgetKind {

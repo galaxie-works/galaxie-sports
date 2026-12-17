@@ -45,6 +45,7 @@ import {
   TeamStats,
   Bracket,
   UpcomingDerbies,
+  CompetitionFixtures,
   ShopTheGame,
   LiveChat,
   PREVIEW_FAN_TOKEN,
@@ -368,6 +369,8 @@ function PreviewWidget({
         return <FanShelfPreview o={o} sport={sport} play />;
       case 'fan_campaigns':
         return <FanShelfPreview o={o} sport={sport} campaigns />;
+      case 'competition_fixtures':
+        return <CompetitionFixtures {...o} {...WIDGET_CATALOG.competition_fixtures.exampleProps} />;
     }
   }
   switch (kind) {
@@ -405,6 +408,8 @@ function PreviewWidget({
       return <RaceWeekend {...o} eventId={entity.id} />;
     case 'season_calendar':
       return <SeasonCalendar {...o} competitionId={entity.id} />;
+    case 'competition_fixtures':
+      return <CompetitionFixtures {...o} competitionId={entity.id} />;
     case 'champions_gallery':
       return <ChampionsGallery {...o} competitionId={entity.id} />;
     case 'athlete_profile':

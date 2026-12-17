@@ -55,6 +55,7 @@ export const WIDGET_KINDS = [
   'community_feed',
   'community_play',
   'fan_campaigns',
+  'competition_fixtures',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -1993,6 +1994,7 @@ button.gs-row-link:hover,button.gs-row-link:focus-visible{background:color-mix(i
 .gs-state{display:flex;flex-direction:column;align-items:center;gap:10px;padding:calc(var(--gs-pad)*1.2) var(--gs-pad);text-align:center;color:var(--gs-muted-foreground)}
 .gs-button{appearance:none;padding:4px 14px;border:1px solid var(--gs-border);border-radius:999px;background:transparent;color:var(--gs-foreground);font:inherit;font-size:.85em;font-weight:600;cursor:pointer}
 .gs-button:hover{border-color:var(--gs-primary)}
+.gs-button:disabled{opacity:.4;cursor:default;border-color:var(--gs-border)}
 .gs-skeleton{display:block;height:12px;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--gs-foreground) 6%,transparent) 0%,color-mix(in srgb,var(--gs-foreground) 13%,transparent) 50%,color-mix(in srgb,var(--gs-foreground) 6%,transparent) 100%);background-size:200% 100%;animation:gs-shimmer 1.3s linear infinite}
 @keyframes gs-shimmer{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.gs-dot,.gs-skeleton{animation:none}}
@@ -2498,6 +2500,18 @@ export interface WidgetTexts {
     home: string;
     away: string;
     result: { W: string; D: string; L: string };
+  };
+  /** Jogos do campeonato (#2552): rodadas ou dias, aberto na rodada da data corrente. */
+  fixtures: {
+    title: string;
+    previous: string;
+    next: string;
+    current: string;
+    empty: string;
+    emptyRound: string;
+    /** Navegação quando agrupado por dia. */
+    previousDay: string;
+    nextDay: string;
   };
   /** Cartão do time: escudo, forma recente, próximo jogo e campeonatos. */
   teamCard: {
@@ -3548,6 +3562,16 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       away: 'Fora',
       result: { W: 'V', D: 'E', L: 'D' },
     },
+    fixtures: {
+      title: 'Jogos do campeonato',
+      previous: 'Rodada anterior',
+      next: 'Próxima rodada',
+      current: 'Agora',
+      empty: 'Nenhum jogo nesta temporada.',
+      emptyRound: 'Nenhum jogo neste período.',
+      previousDay: 'Dia anterior',
+      nextDay: 'Próximo dia',
+    },
     teamCard: {
       title: 'Cartão do time',
       form: 'Forma recente',
@@ -4540,6 +4564,16 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       home: 'Local',
       away: 'Visitante',
       result: { W: 'G', D: 'E', L: 'P' },
+    },
+    fixtures: {
+      title: 'Partidos de la competición',
+      previous: 'Fecha anterior',
+      next: 'Próxima fecha',
+      current: 'Ahora',
+      empty: 'No hay partidos en esta temporada.',
+      emptyRound: 'No hay partidos en este período.',
+      previousDay: 'Día anterior',
+      nextDay: 'Día siguiente',
     },
     teamCard: {
       title: 'Ficha del equipo',
@@ -5537,6 +5571,16 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       home: 'Home',
       away: 'Away',
       result: { W: 'W', D: 'D', L: 'L' },
+    },
+    fixtures: {
+      title: 'Competition matches',
+      previous: 'Previous round',
+      next: 'Next round',
+      current: 'Now',
+      empty: 'No matches this season.',
+      emptyRound: 'No matches in this period.',
+      previousDay: 'Previous day',
+      nextDay: 'Next day',
     },
     teamCard: {
       title: 'Team card',
@@ -6541,6 +6585,16 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       home: 'Domicile',
       away: 'Extérieur',
       result: { W: 'V', D: 'N', L: 'D' },
+    },
+    fixtures: {
+      title: 'Matchs de la compétition',
+      previous: 'Journée précédente',
+      next: 'Journée suivante',
+      current: 'Maintenant',
+      empty: 'Aucun match cette saison.',
+      emptyRound: 'Aucun match pendant cette période.',
+      previousDay: 'Jour précédent',
+      nextDay: 'Jour suivant',
     },
     teamCard: {
       title: 'Fiche de l’équipe',
@@ -9946,6 +10000,112 @@ export function teamScheduleRequest(
         ? TEAM_SCHEDULE_LIVE_MS
         : TEAM_SCHEDULE_REFRESH_MS,
   };
+}
+
+// ─── Jogos do campeonato (#2552) ────────────────────────────────────────────────────────────────
+
+export const FIXTURES_REFRESH_MS = 15 * 60_000;
+const FIXTURES_LIVE_MS = 30_000;
+/** Dias de cada lado da data de referência pedidos de uma vez: ~3 rodadas semanais para cada lado. */
+export const FIXTURES_WINDOW_DAYS = 21;
+
+/** Pedido dos jogos do campeonato em volta de `anchor` (data corrente, ou a que a pessoa navegou). */
+export function competitionFixturesRequest(
+  competitionId: string | undefined,
+  anchor: number,
+  timeZone: string | undefined,
+) {
+  const day = 24 * 60 * 60_000;
+  return {
+    path: competitionId ? '/v1/events' : null,
+    params: {
+      competition: competitionId,
+      from: isoDate(new Date(anchor - FIXTURES_WINDOW_DAYS * day), timeZone),
+      to: isoDate(new Date(anchor + FIXTURES_WINDOW_DAYS * day), timeZone),
+      limit: 200,
+    },
+    refreshMs: (list: GsEventList) =>
+      list.data.some((e) => LIVE_STATUSES.has(e.status) || e.status === 'starting')
+        ? FIXTURES_LIVE_MS
+        : FIXTURES_REFRESH_MS,
+  };
+}
+
+export interface FixtureRound {
+  /** Rodada/fase (`stage.name`) ou o dia, no fuso do torcedor, quando o campeonato não tem rodada. */
+  key: string;
+  /** Nome da rodada; `null` = agrupado por dia (o widget escreve a data). */
+  label: string | null;
+  /** Dia do primeiro jogo (YYYY-MM-DD no fuso), para o rótulo por data e a ordem. */
+  day: string;
+  events: GsEvent[];
+}
+
+/** Rodada que passa disso não é rodada de verdade (a fase regular inteira com o mesmo nome): agrupa por dia. */
+const FIXTURES_ROUND_MAX_DAYS = 10;
+
+/**
+ * Agrupa os jogos por rodada (ou por dia, `byDay` ou jogo sem rodada) em ordem de início. Cancelados saem; a
+ * rodada fica na posição do seu primeiro jogo. A chave leva a temporada (a "Final" de duas temporadas não se
+ * junta); se uma "rodada" tem boa parte dos jogos espalhados por mais de {@link FIXTURES_ROUND_MAX_DAYS} dias, o
+ * fornecedor não manda a rodada de verdade e o agrupamento cai para dia.
+ */
+export function fixtureRounds(
+  events: GsEvent[],
+  timeZone: string | undefined,
+  byDay = false,
+): FixtureRound[] {
+  const sorted = events
+    .filter((e) => e.status !== 'cancelled')
+    .slice()
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id.localeCompare(b.id));
+  const rounds = new Map<string, FixtureRound>();
+  for (const e of sorted) {
+    const day = isoDate(new Date(e.starts_at), timeZone);
+    const name = byDay ? null : e.stage?.name?.trim() || null;
+    const key = name ? `r:${e.season?.year ?? ''}:${name}` : `d:${day}`;
+    const round = rounds.get(key);
+    if (round) round.events.push(e);
+    else rounds.set(key, { key, label: name, day, events: [e] });
+  }
+  const out = [...rounds.values()];
+  // rodada de verdade tem quase todos os jogos em poucos dias (um jogo remarcado é exceção); a "Fase regular"
+  // inteira com um nome só tem os jogos espalhados pela janela
+  const fake = (r: FixtureRound) => {
+    const times = r.events.map((e) => Date.parse(e.starts_at));
+    const mid = times[Math.floor(times.length / 2)]!;
+    const far = times.filter((t) => Math.abs(t - mid) > (FIXTURES_ROUND_MAX_DAYS / 2) * 86_400_000).length;
+    return far * 3 > times.length;
+  };
+  if (!byDay && out.some((r) => r.label && r.events.length > 2 && fake(r)))
+    return fixtureRounds(events, timeZone, true);
+  return out;
+}
+
+/** Jogo marcado que começou há mais disso e não saiu de "marcado" está parado no fornecedor: não conta. */
+const FIXTURES_STALE_MS = 3 * 60 * 60_000;
+
+/**
+ * A rodada da data corrente: a que tem jogo ao vivo; senão a do próximo jogo marcado (jogo remarcado de uma rodada
+ * antiga não a prende, porque conta o jogo mais perto de agora); com tudo encerrado, a última.
+ */
+export function currentRoundIndex(rounds: FixtureRound[], now = Date.now()): number {
+  if (rounds.length === 0) return -1;
+  const live = rounds.findIndex((r) => r.events.some((e) => LIVE_STATUSES.has(e.status)));
+  if (live >= 0) return live;
+  let best = -1;
+  let bestAt = Infinity;
+  rounds.forEach((r, i) => {
+    for (const e of r.events) {
+      if (e.status !== 'scheduled' && e.status !== 'starting') continue;
+      const at = Date.parse(e.starts_at);
+      if (at >= now - FIXTURES_STALE_MS && at < bestAt) {
+        best = i;
+        bestAt = at;
+      }
+    }
+  });
+  return best >= 0 ? best : rounds.length - 1;
 }
 
 /** Próximos jogos (o ao vivo no topo, sem cancelados), últimos resultados (do mais recente) e o próprio time. */
