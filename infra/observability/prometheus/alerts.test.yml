@@ -937,6 +937,85 @@ tests:
               summary: 'API fora do ar para o Prometheus'
               description: 'O alvo api:8080 não responde ao /metrics há 2 minutos.'
 
+  - name: site fora do ar dispara depois de 5 minutos (#2247)
+    interval: 1m
+    input_series:
+      - series: 'up{job="galaxie-services",service="site",instance="site:9464"}'
+        values: '1 0 0 0 0 0 0 0'
+      - series: 'up{job="galaxie-services",service="console",instance="console:9464"}'
+        values: '1x8'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: WebDown
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: WebDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              sinal: api
+              owner: ops
+              job: galaxie-services
+              service: site
+              instance: site:9464
+            exp_annotations:
+              summary: 'site fora do ar para o Prometheus'
+              description: 'O alvo site:9464 (site) não responde ao /metrics há 5 minutos.'
+
+  - name: worker fora do ar alerta; webhooks pausado fica calado (#2247)
+    interval: 1m
+    input_series:
+      - series: 'up{job="galaxie-services",service="worker",instance="worker:8080"}'
+        values: '0x8'
+      - series: 'up{job="galaxie-services",service="webhooks",instance="webhooks:8080"}'
+        values: '0x8'
+      - series: 'galaxie_service_paused{service="webhooks"}'
+        values: '1x8'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              owner: ops
+              job: galaxie-services
+              service: worker
+              instance: worker:8080
+            exp_annotations:
+              summary: 'worker fora do ar para o Prometheus'
+              description: 'O alvo worker:8080 (worker) não responde há 5 minutos e não está na lista de pausados (ALERT_PAUSED_SERVICES).'
+
+  - name: nenhuma cópia do live alerta, a não ser pausado (#2247)
+    interval: 1m
+    input_series:
+      - series: 'up{job="galaxie-services",service="live",instance="10.0.0.5:9464"}'
+        # some aos 2 min; a série vale até 5 min depois (staleness do Prometheus) e o alerta espera mais 5
+        values: '1 1 _x16'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: LiveDown
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: LiveDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              owner: ops
+              service: live
+            exp_annotations:
+              summary: 'nenhuma cópia do live no ar'
+              description: 'Nenhum alvo do live responde há 5 minutos e o live não está na lista de pausados (ALERT_PAUSED_SERVICES).'
+
+  - name: live pausado não alerta (#2247)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_service_paused{service="live"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: LiveDown
+        exp_alerts: []
+
   - name: job sem sucesso há mais de 2 intervalos da agenda (piso de 30 min)
     interval: 1m
     input_series:
