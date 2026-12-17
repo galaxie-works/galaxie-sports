@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Teste da poda das imagens antigas (prune-images.sh) contra o Docker de verdade, no CI (docker.yml › valida stack):
 # imagens mínimas (docker import de um arquivo só) com o nome e a tag da stack, um .env e .env.bak-* como os do
-# deploy. Ficam a versão no ar, as KEEP anteriores de cada imagem, a tag em uso por contêiner parado, o lineup-render e o
-# que não é do IMAGE_PREFIX; sai o resto.
+# deploy. Ficam a versão no ar, as KEEP anteriores de cada imagem, a tag em uso por contêiner parado, o lineup-render da versão
+# do compose.yml (todos, sem o compose) e o que não é do IMAGE_PREFIX; sai o resto.
 #
 #   bash infra/vps-telemetry/prune-images.test.sh
 set -euo pipefail

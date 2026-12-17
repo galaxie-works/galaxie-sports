@@ -125,11 +125,13 @@ services:
       RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?defina S3_SECRET_KEY}
       RUSTFS_CONSOLE_ENABLE: 'true'
     ports: ['9000:9000', '9001:9001']
-    # pronto de verdade (#2255): o /health do RustFS responde 200 quando o S3 aceita pedido; o s3-init espera por ele
+    # pronto de verdade (#2255): o /health do RustFS responde 200 quando o S3 aceita pedido; o s3-init espera por ele.
+    # O Traefik só roteia contêiner healthy: o timeout folgado (CPU limitada na VPS) evita derrubar a rota dos assets
+    # por um /health lento; só 6 falhas seguidas (~1 min) tiram a rota
     healthcheck:
       test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:9000/health']
       interval: 10s
-      timeout: 5s
+      timeout: 10s
       retries: 6
       start_period: 20s
     volumes: ['s3data:/data']

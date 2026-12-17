@@ -92,7 +92,7 @@ done < <(docker images --format '{{.Repository}}:{{.Tag}}')
 
 # lineup-render (#2258): a tag é a versão do Playwright fixada no compose.yml; as de versões anteriores saem. Sem o
 # compose ou sem a linha da imagem, ficam todas.
-render="$(sed -n 's/^[[:space:]]*image:.*-lineup-render:\([^[:space:]]*\)[[:space:]]*$/\1/p' compose.yml 2>/dev/null | head -n 1)"
+render="$(sed -n "s/^[[:space:]]*image:.*-lineup-render:\([^[:space:]\"']*\)[\"']*[[:space:]]*\$/\1/p" compose.yml 2>/dev/null | head -n 1)"
 if [ -n "$render" ]; then
   while IFS= read -r ref; do
     [ "${ref%:*}" = "$prefix-lineup-render" ] && [ "${ref##*:}" != "$render" ] || continue
