@@ -215,6 +215,10 @@ services:
       BETTER_AUTH_URL: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}
       # proxies confiáveis além do Traefik (ex.: faixas da Cloudflare), para o IP do cliente: infra/traefik/README.md
       DEMO_TRUSTED_PROXIES: ${DEMO_TRUSTED_PROXIES:-}
+      # App de smart TV (#710): o endereço próprio abre direto em /tv; vazio = só pelo caminho /tv do site.
+      # SMARTTV_COMPETITION_ID liga o atalho "Campeonato" do menu (id do campeonato na API)
+      SMARTTV_DOMAIN: ${SMARTTV_DOMAIN:-}
+      SMARTTV_COMPETITION_ID: ${SMARTTV_COMPETITION_ID:-}
       # Login das docs (galaxie-sports-docs, #1484): o mesmo segredo vai no contêiner das docs; vazio = /docs-handoff responde 503
       DOCS_SSO_SECRET: ${DOCS_SSO_SECRET:-}
       DOCS_DOMAIN: ${DOCS_DOMAIN:-docs.galaxiesports.com}
@@ -282,6 +286,14 @@ services:
       - traefik.http.routers.gsports-site.priority=1000
       - traefik.http.routers.gsports-site.service=gsports-site
       - traefik.http.services.gsports-site.loadbalancer.server.port=3000
+      # app de smart TV (#709/#710): smarttv.<domínio> cai no mesmo site, que abre /tv. Sem SMARTTV_DOMAIN no .env o
+      # router fica inerte
+      - traefik.http.routers.gsports-smarttv.rule=Host(`${SMARTTV_DOMAIN:-smarttv.invalid}`)
+      - traefik.http.routers.gsports-smarttv.entrypoints=websecure
+      - traefik.http.routers.gsports-smarttv.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-smarttv.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-smarttv.priority=1000
+      - traefik.http.routers.gsports-smarttv.service=gsports-site
       # domínio antigo da plataforma (#627): 301 para o novo, mesmo caminho e query, por 12 meses (até 11/2027). O
       # app traduz o caminho antigo (#630) no salto seguinte. Sem LEGACY_DEMO_DOMAIN no .env o router fica inerte.
       - traefik.http.routers.gsports-site-legacy.rule=Host(`${LEGACY_DEMO_DOMAIN:-legacy-platform.invalid}`)

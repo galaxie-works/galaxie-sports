@@ -8,7 +8,7 @@
 import { EXAMPLE_PAGES } from './example/pages';
 
 /** Páginas públicas com conteúdo (entram no sitemap). A primeira é a apresentação. */
-export const PUBLIC_PAGES = ['/about', '/terms', '/api-terms', '/privacy'] as const;
+export const PUBLIC_PAGES = ['/about', '/terms', '/api-terms', '/privacy', '/tv'] as const;
 
 /** Página que a raiz mostra para quem não tem sessão. */
 export const LANDING_PAGE = PUBLIC_PAGES[0];
@@ -36,7 +36,8 @@ export const DOCS_LOGOUT_ROUTE = '/docs-logout';
  * Login, o cadastro em autoatendimento (`/signup`, com o assistente em `/signup/organization`, que exige sessão por
  * conta própria) e a API do próprio auth: públicos com tudo o que vem abaixo deles.
  */
-const PUBLIC_PREFIXES = ['/login', '/signup', '/api/auth', GUARDIAN_PAGE, GUARDIAN_API];
+// '/api/tv': proxy de leitura do app de smart TV (#710), sem sessão e com teto por IP
+const PUBLIC_PREFIXES = ['/login', '/signup', '/api/auth', '/api/tv', GUARDIAN_PAGE, GUARDIAN_API];
 
 /**
  * Exemplo público (cópia gravada das páginas do app, sem a API): só as quatro páginas e as imagens

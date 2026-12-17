@@ -128,8 +128,23 @@ function legacyRedirect(request: NextRequest): NextResponse | null {
   }
   return NextResponse.redirect(url, legacyRedirectStatus(request.method));
 }
+/** App de smart TV (#710): o endereço próprio (`SMARTTV_DOMAIN`) abre direto na tela da TV. */
+export function smartTvRedirect(
+  request: NextRequest,
+  tvHost = process.env.SMARTTV_DOMAIN,
+): NextResponse | null {
+  if (!tvHost || request.nextUrl.pathname !== '/') return null;
+  const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '').split(':')[0];
+  if (host?.toLowerCase() !== tvHost.toLowerCase()) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = '/tv';
+  return NextResponse.redirect(url, 307);
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const tv = smartTvRedirect(request);
+  if (tv) return tv;
   const legacy = legacyRedirect(request);
   if (legacy) return legacy;
   if (!servesPath(appRole(), pathname)) return notServedHere(request);

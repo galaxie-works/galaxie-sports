@@ -7,7 +7,7 @@ vi.mock('@/lib/auth/server', () => ({
   isAccessExpired: () => false,
 }));
 
-const { proxy } = await import('./proxy');
+const { proxy, smartTvRedirect } = await import('./proxy');
 
 const get = (path: string) => proxy(new NextRequest(new URL(path, 'http://demo.test')));
 const admin = { user: { id: 'u1', role: 'admin', email: 'a@galaxie.test' }, session: { id: 's1' } };
@@ -258,5 +258,25 @@ describe('página do responsável no idioma do pedido (#1983)', () => {
     expect(
       (await open('/about?lang=es', { 'accept-language': 'en-US' })).headers.get('x-middleware-rewrite'),
     ).toBe('http://demo.test/en/about?lang=es');
+  });
+});
+
+describe('app de smart TV (#710)', () => {
+  const at = (url: string) => new NextRequest(new URL(url), { headers: { host: new URL(url).host } });
+
+  it('o endereço da TV abre na tela da TV', () => {
+    const res = smartTvRedirect(at('https://smarttv.exemplo.test/'), 'smarttv.exemplo.test');
+    expect(res?.status).toBe(307);
+    expect(res?.headers.get('location')).toBe('https://smarttv.exemplo.test/tv');
+  });
+
+  it('outro endereço, outro caminho ou sem SMARTTV_DOMAIN: segue', () => {
+    expect(smartTvRedirect(at('https://plataforma.exemplo.test/'), 'smarttv.exemplo.test')).toBeNull();
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/about'), 'smarttv.exemplo.test')).toBeNull();
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/'), undefined)).toBeNull();
+  });
+
+  it('a tela da TV e o proxy dela são públicos', async () => {
+    expect((await get('/tv')).headers.get('location') ?? '').not.toContain('/login');
   });
 });
