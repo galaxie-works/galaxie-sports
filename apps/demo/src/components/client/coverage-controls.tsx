@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
+import { dateTimeFormat } from '@/lib/i18n/format';
 
 const NONE = '__none__';
 
@@ -105,7 +106,7 @@ export function CoveragePackageButton({
   action: 'add' | 'remove';
   label: string;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const c = t.client.planStore.coverage;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -121,7 +122,9 @@ export function CoveragePackageButton({
       else
         toast.success(
           fill(c.removed, {
-            date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(res.effectiveAt!)),
+            date: dateTimeFormat({ locale, region }, { dateStyle: 'medium' }).format(
+              new Date(res.effectiveAt!),
+            ),
           }),
         );
     });

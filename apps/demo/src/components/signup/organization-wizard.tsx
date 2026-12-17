@@ -19,6 +19,7 @@ import { Spinner } from '@/components/ui/spinner';
 import type { CapacityTier } from '@/lib/client/organizations-shared';
 import { PUBLIC_API_URL } from '@/lib/galaxie/request';
 import { useI18n } from '@/lib/i18n/client';
+import { dateTimeFormat, numberFormat } from '@/lib/i18n/format';
 import { fill, rich } from '@/lib/i18n/text';
 import { normalizeUsage, recommendCapacityTier } from '@/lib/signup/capacity';
 import {
@@ -54,13 +55,17 @@ const STEPS = ['organization', 'brand', 'capacity', 'done'] as const;
 const DEFAULT_COLOR = '#7c6cff';
 type Step = (typeof STEPS)[number];
 
-function Price({ price, label, locale }: { price: StartingPrice; label: string; locale: string }) {
-  const { t } = useI18n();
-  const amount = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: price.currency.toUpperCase(),
-    maximumFractionDigits: price.amountMinor % 100 === 0 ? 0 : 2,
-  }).format(price.amountMinor / 100);
+function Price({ price, label, region }: { price: StartingPrice; label: string; region: string }) {
+  const { t, locale } = useI18n();
+  // preço no formato do país escolhido no cadastro quando a tela está em es (#2207)
+  const amount = numberFormat(
+    { locale, region },
+    {
+      style: 'currency',
+      currency: price.currency.toUpperCase(),
+      maximumFractionDigits: price.amountMinor % 100 === 0 ? 0 : 2,
+    },
+  ).format(price.amountMinor / 100);
   return (
     <li className="flex items-center justify-between gap-3 text-sm">
       <span className="text-muted-foreground">{label}</span>
@@ -105,7 +110,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
  * bastante para a pessoa não esbarrar.
  */
 export function OrganizationWizard({ termsVersion, tiers, prices, sports }: Props) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const W = t.signup.wizard;
   const [step, setStep] = useState<Step>('organization');
   const [organizationName, setOrganizationName] = useState('');
@@ -187,7 +192,7 @@ export function OrganizationWizard({ termsVersion, tiers, prices, sports }: Prop
     const proposal = !created.selfService;
     const testKey = created.keys.test ?? 'gs_test_…';
     const curl = firstCallCurl(testKey, PUBLIC_API_URL);
-    const dateFmt = new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'long', year: 'numeric' });
+    const dateFmt = dateTimeFormat({ locale, region }, { day: '2-digit', month: 'long', year: 'numeric' });
     return (
       <div className="flex flex-col gap-5 text-left">
         {header}
@@ -559,13 +564,13 @@ export function OrganizationWizard({ termsVersion, tiers, prices, sports }: Prop
                 <span className="text-muted-foreground text-xs font-medium">{W.capacity.priceTitle}</span>
                 <ul className="flex flex-col gap-1">
                   {marketPrices.plan ? (
-                    <Price price={marketPrices.plan} label={W.capacity.planPrice} locale={locale} />
+                    <Price price={marketPrices.plan} label={W.capacity.planPrice} region={country} />
                   ) : null}
                   {tierPrice ? (
                     <Price
                       price={tierPrice}
                       label={fill(W.capacity.tierPrice, { tier: recommended.tier })}
-                      locale={locale}
+                      region={country}
                     />
                   ) : null}
                 </ul>

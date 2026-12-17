@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/app-shell/empty-state';
 import { Badge } from '@/components/reui/badge';
 import { requireClientContext, type ClientContext } from '@/lib/client/session';
 import type { TenantInfo } from '@/lib/client/tenants';
+import { I18nRegion } from '@/lib/i18n/client';
 import { getFormatters, getT } from '@/lib/i18n/server';
 import { fill } from '@/lib/i18n/text';
 
@@ -59,8 +60,9 @@ export async function ClientArea({
   section: ClientSection;
   children: (ctx: ClientAreaContext) => ReactNode | Promise<ReactNode>;
 }) {
-  const [ctx, t, fmt] = await Promise.all([requireClientContext(), getT(), getFormatters()]);
+  const [ctx, t] = await Promise.all([requireClientContext(), getT()]);
   const { tenant } = ctx;
+  const fmt = await getFormatters(tenant?.organizationCountry);
   const staff = isStaffRole(ctx.role);
   // a equipe Galaxie entra em toda área de qualquer tenant, em qualquer estado da conta (regra do dono, 19/11: corrigir,
   // configurar e monitorar o app todo); o aviso do estado continua aparecendo para ela
@@ -142,7 +144,8 @@ export async function ClientArea({
             }
           />
         ) : tenant ? (
-          await children({ ...ctx, tenant })
+          // números, moeda e datas no formato do mercado da organização quando a tela está em `es` (#2207)
+          <I18nRegion region={tenant.organizationCountry}>{await children({ ...ctx, tenant })}</I18nRegion>
         ) : (
           <EmptyState
             title={t.client.title}

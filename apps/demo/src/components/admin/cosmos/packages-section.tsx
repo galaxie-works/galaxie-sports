@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useI18n } from '@/lib/i18n/client';
+import { numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 import { ReasonDialog } from './reason-dialog';
@@ -155,11 +156,11 @@ function PackageDialog({ pkg }: { pkg?: StaffPackage }) {
 
 /** Gestão dos pacotes de créditos (todos os mercados, ativos ou não). */
 export function PackagesSection({ packages }: { packages: StaffPackage[] }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmosStaff.packages;
-  const n = new Intl.NumberFormat(locale);
+  const n = numberFormat({ locale, region });
   const price = (p: StaffPackage) =>
-    new Intl.NumberFormat(locale, { style: 'currency', currency: p.currency.toUpperCase() }).format(
+    numberFormat({ locale, region }, { style: 'currency', currency: p.currency.toUpperCase() }).format(
       p.priceCents / 100,
     );
   return (
