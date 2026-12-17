@@ -15,6 +15,7 @@ import { countryName } from '@/lib/navigation';
 
 import { EngageModules } from './engage-modules';
 import { TierUsage } from './tier-usage';
+import { numberFormat } from '@/lib/i18n/format';
 
 type Texts = Dictionary['client']['overview'];
 
@@ -51,13 +52,14 @@ export async function TenantOverview({
     getEngageModules(tenant),
     // falha da leitura das faixas não derruba a visão geral: o painel some
     getTierUsage(tenant.id).catch(() => null),
-    getFormatters(),
+    getFormatters(tenant.organizationCountry),
   ]);
   // a cota e os dias do gráfico seguem o dia UTC, como a API conta (#2160): a tela diz a hora local da virada
   const now = new Date();
   const utcMidnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
   const o: Texts = t.client.overview;
-  const num = new Intl.NumberFormat(locale);
+  const region = tenant.organizationCountry;
+  const num = numberFormat({ locale, region });
   const plan = o.plans[tenant.plan as keyof Texts['plans']] ?? tenant.plan;
   const sports = tenant.sports.map((s) => t.nav.sports[s as keyof Dictionary['nav']['sports']] ?? s);
   const markets = tenant.markets.map((m) => countryName(t, locale, m));
@@ -152,9 +154,9 @@ export async function TenantOverview({
         </FramePanel>
       </Frame>
 
-      <TierUsage view={tiers} locale={locale} t={t} />
+      <TierUsage view={tiers} locale={locale} region={region} t={t} />
 
-      <EngageModules modules={engage} locale={locale} t={t} />
+      <EngageModules modules={engage} locale={locale} region={region} t={t} />
 
       <Frame className="lg:col-span-3">
         <FramePanel className="flex flex-col gap-3">

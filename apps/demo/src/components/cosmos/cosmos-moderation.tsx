@@ -34,6 +34,7 @@ import {
 } from '@/lib/cosmos/moderation-utils';
 import { useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
+import { dateTimeFormat } from '@/lib/i18n/format';
 
 const MUTE_HOURS = [1, 2, 3, 6, 12, 24];
 const first = (v: number | readonly number[]) => (Array.isArray(v) ? (v[0] ?? 0) : (v as number));
@@ -43,7 +44,7 @@ const first = (v: number | readonly number[]) => (Array.isArray(v) ? (v[0] ?? 0)
  * sinaliza, texto do conteúdo escondido, exceções e histórico. Sem `canEdit`, só leitura. O servidor valida de novo.
  */
 export function CosmosModeration({ data, canEdit }: { data: CosmosModerationData; canEdit: boolean }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.moderation;
   const roles = t.client.members.roles;
   const router = useRouter();
@@ -54,7 +55,7 @@ export function CosmosModeration({ data, canEdit }: { data: CosmosModerationData
   // o texto só de espaços vale como vazio (o servidor grava null): sem isto o formulário ficaria sempre "mudado"
   const payload: ModerationConfig = { ...config, hiddenNotice: config.hiddenNotice?.trim() || null };
   const dirty = JSON.stringify(payload) !== JSON.stringify(data.config);
-  const when = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
+  const when = dateTimeFormat({ locale, region }, { dateStyle: 'short', timeStyle: 'short' });
   // o teto e o valor gravado entram na lista mesmo fora dos degraus comuns (teto de 8 h, por exemplo)
   const muteOptions = [...new Set([...MUTE_HOURS, data.ceiling.muteHours, config.muteHours])]
     .filter((h) => h <= data.ceiling.muteHours)

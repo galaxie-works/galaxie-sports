@@ -214,7 +214,7 @@ Em ordem de prioridade. Cada cenário vira uma issue do épico, com os passos e 
 
 1. **Login por código e troca de idioma.** Pedir código em `/login`, ler no SMTP falso, entrar, cair na área certa
    (equipe em Ajustes, cliente no console). Código errado mostra erro sem entrar. Trocar o idioma no seletor muda os textos
-   (pt-BR, en, es-AR) e a escolha persiste ao navegar e ao recarregar (a URL não leva prefixo de idioma: o proxy
+   (pt-BR, en, es) e a escolha persiste ao navegar e ao recarregar (a URL não leva prefixo de idioma: o proxy
    reescreve por dentro e o idioma fica no cookie `galaxie-idioma`).
 2. **Cadastro `/signup` com a calculadora e provisionamento.** Com `SIGNUP_ENABLED` ligado: e-mail de trabalho, código,
    organização (país, termos), marca (nome, identificador, esportes, domínio, cor), calculadora de capacidade,
@@ -236,7 +236,7 @@ Em ordem de prioridade. Cada cenário vira uma issue do épico, com os passos e 
 6. **Painel da equipe.** Ajustes › Organizações: aprovar a revisão de uma marca `pending_review` (vai a `trial`, chaves
    emitidas), recusar, suspender, reativar, cancelar e estender o trial, sempre com motivo; cada ação aparece no
    histórico e muda a resposta da API (cenário 5) e o menu do console (cenário 3).
-7. **Páginas públicas de esporte nos três idiomas.** Jogo, time e campeonato do seed em pt-BR, en e es-AR: título,
+7. **Páginas públicas de esporte nos três idiomas.** Jogo, time e campeonato do seed em pt-BR, en e es: título,
    placar ou tabela, links entre elas, sem termo interno e sem erro no console do navegador. As rotas antigas em
    português redirecionam para as em inglês.
 8. **Visual.** Capturas das telas principais comparadas com `toHaveScreenshot` (ver abaixo).
@@ -249,7 +249,7 @@ Em ordem de prioridade. Cada cenário vira uma issue do épico, com os passos e 
 - **Telas**: home pública, página de jogo, time e campeonato (as quatro páginas de `/example` usam um snapshot gravado e
   não mudam com o dado do dia: são a base mais estável), login, `/signup` em cada passo, visão geral do console, Chaves,
   Planos e módulos, Builder com um widget, Ajustes › Organizações e o widget embutido. Em pt-BR e, para as públicas,
-  também em en e es-AR; desktop (1440×900) e celular (390×844).
+  também em en e es; desktop (1440×900) e celular (390×844).
 - **Estabilidade**: fonte e fuso fixos no contexto, `page.clock` congelado, animações desligadas
   (`animations: 'disabled'`), regiões que mudam sozinhas (relógio, "há N minutos", ao vivo) mascaradas com `mask`.
 - **Tolerância**: `maxDiffPixelRatio: 0.01` e `threshold: 0.2` por padrão; mais apertado nas telas de marca (cores do

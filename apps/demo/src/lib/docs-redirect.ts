@@ -6,7 +6,7 @@
 import { isLocale, type Locale } from './i18n/config';
 
 /** Prefixo de idioma do site de docs: inglês sem prefixo, `/pt` e `/es`. */
-const DOCS_LOCALE_PREFIX: Record<Locale, string> = { 'pt-BR': '/pt', en: '', 'es-AR': '/es' };
+const DOCS_LOCALE_PREFIX: Record<Locale, string> = { 'pt-BR': '/pt', en: '', es: '/es' };
 
 /** Páginas do app que têm a mesma página no site de docs; as outras caem na página inicial do idioma. */
 const SAME_PAGE = new Set(['concepts', 'realtime', 'authentication', 'modules-and-plans', 'reference']);

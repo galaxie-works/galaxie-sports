@@ -10,7 +10,7 @@
  *
  * Puro: serve ao proxy, aos testes e à guarda das pastas de `app/` (`legacy-routes.test.ts`).
  */
-import { LOCALES } from '@/lib/i18n/config';
+import { LEGACY_LOCALES, LOCALES } from '@/lib/i18n/config';
 
 /**
  * Caminho antigo → caminho novo. Vale o prefixo mais longo que casar segmento a segmento (`/hipismo/atletas/1` usa a
@@ -127,8 +127,22 @@ export const LEGACY_ROUTES: readonly (readonly [string, string])[] = [
 /** Pares do mais longo para o mais curto: o primeiro que casar é o mais específico. */
 const BY_LENGTH = [...LEGACY_ROUTES].sort((a, b) => b[0].length - a[0].length);
 
-/** Prefixo de idioma no começo do caminho (`/pt-BR`, `/en`, `/es-AR`), como a pessoa digitou. */
+/** Prefixo de idioma no começo do caminho (`/pt-BR`, `/en`, `/es`), como a pessoa digitou. */
 const LOCALE_PREFIX = new RegExp(`^/(${LOCALES.join('|')})(?=/|$)`, 'i');
+
+/** Prefixo de um idioma que saiu da interface (`/es-AR`, #2207), em qualquer caixa. */
+const LEGACY_LOCALE_PREFIX = new RegExp(`^/(${Object.keys(LEGACY_LOCALES).join('|')})(?=/|$)`, 'i');
+
+/**
+ * Caminho com o prefixo de idioma antigo trocado pelo atual (`/es-AR/teams/1` → `/es/teams/1`); null quando o caminho
+ * não começa por um idioma que saiu. O resto do caminho e a query ficam como estão.
+ */
+export function legacyLocaleTarget(pathname: string): string | null {
+  const match = LEGACY_LOCALE_PREFIX.exec(pathname);
+  if (!match) return null;
+  const legacy = Object.keys(LEGACY_LOCALES).find((l) => l.toLowerCase() === match[1]!.toLowerCase())!;
+  return `/${LEGACY_LOCALES[legacy]}${pathname.slice(match[0].length)}`;
+}
 
 /**
  * Caminho novo de um caminho antigo, com o mesmo prefixo de idioma e o resto do caminho; null quando não é rota
