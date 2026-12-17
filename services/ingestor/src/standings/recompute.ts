@@ -501,7 +501,13 @@ async function writeTables(
   }
   // empate que só o sorteio desfaz: fica a ordem do fornecedor, que traz o resultado do sorteio (lots.ts)
   const current = await providerStandingOrder(db, seasonId);
-  tables = settleLotsByCurrent(tables, current);
+  // a ordem do fornecedor no grupo com o outro nome (#1930) vale para o nosso; a linha com o nome igual, se houver,
+  // vem depois e prevalece
+  const aliased = current.flatMap((c) => {
+    const kept = extra.aliases?.get(c.group);
+    return kept === undefined ? [] : [{ ...c, group: kept }];
+  });
+  tables = settleLotsByCurrent(tables, [...aliased, ...current]);
   const renamed = extra.renamed ?? [];
   // gravação, limpeza e aviso numa transação só: quem lê nunca vê grupos velhos junto com os novos, e uma queda no
   // meio não deixa linha obsoleta até o próximo recálculo (#2035)
