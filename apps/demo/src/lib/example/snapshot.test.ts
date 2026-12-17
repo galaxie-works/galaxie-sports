@@ -13,7 +13,7 @@ const text = JSON.stringify(SNAPSHOT);
 
 describe('cópia gravada do exemplo público', () => {
   it('tem as leituras principais das quatro páginas de cada versão', () => {
-    for (const locale of ['pt-BR', 'es-AR'] as const) {
+    for (const locale of ['pt-BR', 'es'] as const) {
       const ids = exampleIds(locale);
       expect(keys.some((k) => k.startsWith(`getEvent("${ids.match}",`))).toBe(true);
       expect(keys.some((k) => k.startsWith(`getTeamOverview("${ids.team}",`))).toBe(true);
@@ -31,10 +31,11 @@ describe('cópia gravada do exemplo público', () => {
       player: ['getPersonOverview'],
     };
     // a versão em espanhol mostra a Argentina e as outras, o Brasil; a gravação base é a do idioma da amostra
-    for (const locale of ['pt-BR', 'es-AR', 'en'] as const) {
+    // (a gravação do espanhol ficou em es-AR, o idioma de conteúdo que a tela `es` pede à API, #2207)
+    for (const locale of ['pt-BR', 'es', 'en'] as const) {
       const ids = exampleIds(locale);
-      const base = locale === 'es-AR' ? 'es-AR' : 'pt-BR';
-      const content = contentLocale(locale, locale === 'es-AR' ? 'AR' : 'BR');
+      const base = locale === 'es' ? 'es-AR' : 'pt-BR';
+      const content = contentLocale(locale, locale === 'es' ? 'AR' : 'BR');
       for (const [page, names] of Object.entries(READS)) {
         const id = ids[page as keyof typeof READS];
         for (const name of names) {

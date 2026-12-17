@@ -18,6 +18,78 @@ function leaves(tree: Tree, prefix = ''): Map<string, string> {
   return out;
 }
 
+/**
+ * Espanhol neutro de interface (decisão de 16/12/2026, #2207): tratamento por "tú", plural "ustedes", sem voseo e sem
+ * termo de um país só. A lista pega as formas que mais apareciam; nome próprio que caia aqui vai para PROPER_NAMES.
+ * `word`: palavra inteira, com fronteira que entende acento (o `\b` do JavaScript não entende).
+ */
+const word = (w: string, flags = 'iu') => new RegExp(`(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, flags);
+
+const VOSEO = [
+  // voseo (presente e imperativo)
+  ...[
+    'probá',
+    'elegí',
+    'usá',
+    'podés',
+    'querés',
+    'tenés',
+    'sabés',
+    'hablá',
+    'escribí',
+    'revisá',
+    'mirá',
+    'fijate',
+  ],
+  ...[
+    'creá',
+    'guardá',
+    'enviá',
+    'mandá',
+    'contanos',
+    'pedí',
+    'esperá',
+    'recargá',
+    'ingresá',
+    'completá',
+    'marcá',
+  ],
+  ...['subí', 'armá', 'cifrá', 'corré', 'respondé', 'registrá'],
+  // termos de um país só (rioplatense, Espanha) e o glossário dos esportes (Baloncesto, Voleibol, Balonmano)
+  ...[
+    'acá',
+    'grilla',
+    'alargue',
+    'entretiempo',
+    'campera',
+    'celu',
+    'vosotros',
+    'ordenador',
+    'móvil',
+    'coger',
+  ],
+  ...['básquet', 'basquet', 'vóley', 'voley', 'handball'],
+]
+  .map((w) => word(w))
+  // "vos" e "sos" só em minúscula: "SOS" (pedido de socorro) não é voseo
+  .concat([word('vos', 'u'), word('sos', 'u')]);
+
+/** Formas de "tú" que não se confundem com a 3ª pessoa: a página do responsável fala com um adulto por "usted". */
+const TUTEO = [
+  'tú',
+  'tu',
+  'tus',
+  'te',
+  'ti',
+  'contigo',
+  'puedes',
+  'tienes',
+  'quieres',
+  'sabes',
+  'eres',
+  'estás',
+].map((w) => word(w));
+
 const namespaces = Object.entries(NAMESPACES) as [string, Record<(typeof LOCALES)[number], Tree>][];
 const translations = LOCALES.filter((l) => l !== 'pt-BR');
 
@@ -53,6 +125,30 @@ describe.each(namespaces)('dicionário %s', (_name, messages) => {
       .filter(([, text]) => /[ãõçÃÕÇ]/.test(text.replace(PROPER_NAMES, '')))
       .map(([key, text]) => `${key}: ${text}`);
     expect(leftovers).toEqual([]);
+  });
+
+  it('es é neutro: sem voseo nem regionalismo rioplatense (#2207, #2208)', () => {
+    const voseo = [...leaves(messages.es)]
+      .filter(([, text]) => VOSEO.some((re) => re.test(text)))
+      .map(([key, text]) => `${key}: ${text}`);
+    expect(voseo).toEqual([]);
+  });
+});
+
+describe('página do responsável legal em usted (#2208)', () => {
+  const guardian = leaves(NAMESPACES.guardian.es as Tree);
+
+  it('não tem forma de tú no es', () => {
+    const tuteo = [...guardian]
+      .filter(([, text]) => TUTEO.some((re) => re.test(text)))
+      .map(([key, text]) => `${key}: ${text}`);
+    expect(tuteo).toEqual([]);
+  });
+
+  it('fala por usted (usted, su, Indique, Elija, Confirme, Marque…)', () => {
+    const usted =
+      /(?<![\p{L}])(usted|su|sus|Indique|Elija|Hable|Intente|Ingrese|Confirme|Marque|Recargue|Espere)(?![\p{L}])/u;
+    expect([...guardian.values()].filter((text) => usted.test(text)).length).toBeGreaterThan(10);
   });
 });
 
