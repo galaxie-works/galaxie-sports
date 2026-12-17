@@ -21,7 +21,9 @@ const PRIZE = 'Camisa oficial autografada';
 
 /** O quadro da tela pelo título (Frame com FrameTitle). */
 const frame = (page: Page, title: string) =>
-  page.locator('[data-slot="frame"]').filter({ has: page.getByText(title, { exact: true }) });
+  page
+    .locator('[data-slot="frame"]')
+    .filter({ has: page.locator('[data-slot="frame-panel-title"]').getByText(title, { exact: true }) });
 
 test.beforeAll(async () => {
   await createPerson({
@@ -71,8 +73,10 @@ test('o Dono monta e publica uma Campanha de Ranking com Prêmio, sem sorteio (#
   await page.locator('#prize-value').fill('150');
   await page.getByRole('button', { name: 'Acrescentar Prêmio' }).click();
   await expect(page.getByText('Prêmio salvo.')).toBeVisible();
-  await expect(page.getByText(PRIZE)).toBeVisible();
-  await expect(page.getByText('1º lugar', { exact: false })).toBeVisible();
+  // o regulamento em rascunho também cita o Prêmio: a conferência fica na lista de Prêmios
+  const prize = frame(page, 'Prêmios').getByRole('listitem').filter({ hasText: PRIZE });
+  await expect(prize).toBeVisible();
+  await expect(prize).toContainText('1º lugar');
 
   // a lista de checagem gerada da ficha do país diz que sorteio não se aplica
   const checklist = frame(page, 'Lista de checagem do país');
