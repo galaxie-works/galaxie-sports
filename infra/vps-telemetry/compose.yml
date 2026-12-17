@@ -21,7 +21,8 @@ x-logging: &logging
 
 x-node-env: &node-env
   NODE_ENV: production
-  APP_ENV: staging
+  # production (#2259); o código aceita staging também, o valor de antes
+  APP_ENV: production
   LOG_LEVEL: ${LOG_LEVEL:-info}
   # Dono do banco (POSTGRES_USER): só o migrate usa. Cada serviço sobrescreve com o papel dele (DB_URL_<SERVIÇO>,
   # docs/runbooks/papeis-do-banco.md); sem a variável, o serviço segue com o dono (troca sem downtime, um por vez).
