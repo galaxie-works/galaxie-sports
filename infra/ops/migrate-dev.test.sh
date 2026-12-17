@@ -115,6 +115,13 @@ out="$(env -u DEV_DATABASE_HOST GALAXIE_ENV="$TMP/env-dev" DATABASE_URL='postgre
 contains "host do .env: aceito como dev" "$out" "docker run"
 out="$(env -u DEV_DATABASE_HOST GALAXIE_ENV="$TMP/nada" DATABASE_URL='postgres://galaxie:segredo@192.0.2.99:5433/galaxie_sports' bash "$SCRIPT" --plan 2>&1)"
 contains "porta 5433: aceita como dev" "$out" "docker run"
+printf 'DATABASE_URL=postgres://galaxie:segredo@192.0.2.99:5433/galaxie_sports\n' > "$TMP/env-sem-host"
+set +e
+out="$(env -u DEV_DATABASE_HOST GALAXIE_ENV="$TMP/env-sem-host" bash "$SCRIPT" --plan 2>&1)"
+code=$?
+set -e
+check ".env sem DEV_DATABASE_HOST: não morre" "$code" 0
+contains ".env sem DEV_DATABASE_HOST: porta 5433 vale" "$out" "docker run"
 
 [ "$fail" = 0 ] && echo "PASS  migrate-dev.sh"
 exit "$fail"

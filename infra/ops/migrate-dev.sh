@@ -65,7 +65,7 @@ dev=0
 # não fica no repositório, #2253); a porta 5433 é a do Postgres da stack de dev, como lá
 DEV_DB_HOST="${DEV_DATABASE_HOST:-}"
 if [ -z "$DEV_DB_HOST" ] && [ -f "$ENV_FILE" ]; then
-  DEV_DB_HOST="$(grep -E '^DEV_DATABASE_HOST=' "$ENV_FILE" | tail -n1 | cut -d= -f2- | sed -E "s/^[\"']//; s/[\"']\$//")"
+  DEV_DB_HOST="$({ grep -E '^DEV_DATABASE_HOST=' "$ENV_FILE" || true; } | tail -n1 | cut -d= -f2- | sed -E "s/^[\"']//; s/[\"']\$//")"
 fi
 for h in ${DEV_HOSTS:-$DEV_DB_HOST localhost 127.0.0.1}; do
   [ "$host" = "$h" ] && dev=1
