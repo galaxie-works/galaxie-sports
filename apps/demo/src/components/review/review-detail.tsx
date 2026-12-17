@@ -556,7 +556,9 @@ export function ReviewDetail({ item, preview, serving, timeZone }: Props) {
 
       {item.override ? <OverrideCard item={item} override={item.override} timeZone={timeZone} /> : null}
 
-      {item.kind === 'editorial' ? <EditorialFindings content={item.content} /> : null}
+      {item.kind === 'editorial' || item.kind === 'team' ? (
+        <EditorialFindings content={item.content} />
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card>

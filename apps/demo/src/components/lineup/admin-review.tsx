@@ -239,7 +239,7 @@ function Actions({
     <Button
       size="icon-sm"
       variant={variant}
-      aria-label={`${label}: ${row.name}`}
+      aria-label={fill(t.common.labelFor, { label: label, name: row.name })}
       title={label}
       // Aprovar de novo um item aprovado com mudança encontrada aplica a mudança.
       disabled={pending || (row.status === status && !(status === 'approved' && changed))}
@@ -270,7 +270,7 @@ function Actions({
               size="icon-sm"
               variant="ghost"
               disabled={pending}
-              aria-label={`${A.actions.more}: ${row.name}`}
+              aria-label={fill(t.common.labelFor, { label: A.actions.more, name: row.name })}
               title={A.actions.more}
             />
           }

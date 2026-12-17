@@ -372,7 +372,21 @@ await runCli(async () => {
     process.once('SIGINT', () => stop('SIGINT'));
 
     if (!leader.enabled) {
-      await runTerm(controller.signal);
+      // sem liderança, uma cópia só (#2051): a trava do líder marca a cópia no ar; achou outra, avisa alto e segue
+      const solo = jobLockContender(process.env.DATABASE_URL!, LIVE_LEADER_LOCK, {
+        applicationName: liveLeaderSessionName(leader.instance),
+      });
+      try {
+        const held = await solo.tryAcquire();
+        if (!held)
+          log.warn(
+            { instance: leader.instance },
+            'outra cópia do ao vivo está no ar e LIVE_LEADER=off: com duas cópias, ligue LIVE_LEADER=on em todas',
+          );
+        await runTerm(controller.signal);
+      } finally {
+        await solo.close();
+      }
       return;
     }
     const lock = jobLockContender(process.env.DATABASE_URL!, LIVE_LEADER_LOCK, {

@@ -62,7 +62,7 @@ export default defineMessages(
         action: 'See the request',
       },
     },
-    'es-AR': {
+    es: {
       greeting: '¡Hola, {name}!',
       greetingNoName: '¡Hola!',
       signature: 'Galaxie Works',
@@ -70,23 +70,23 @@ export default defineMessages(
         subject: 'Te invitaron a la demo de Galaxie Sports',
         intro:
           'Te invitaron a la demo de Galaxie Sports: metadatos deportivos navegables, desde países y competencias hasta equipos, clásicos y partidos.',
-        how: 'Para ingresar, escribí este e-mail en la pantalla de acceso y poné el código de 6 dígitos que te mandamos en el momento. No hace falta crear contraseña.',
+        how: 'Para ingresar, escribe este e-mail en la pantalla de acceso y pon el código de 6 dígitos que te mandamos en el momento. No hace falta crear contraseña.',
         validUntil: 'Tu acceso vale hasta el {date}.',
         noExpiry: 'Tu acceso no tiene fecha de vencimiento.',
         action: 'Entrar a la demo',
-        ignore: 'Si no esperabas este e-mail, podés ignorarlo.',
+        ignore: 'Si no esperabas este e-mail, puedes ignorarlo.',
       },
       otp: {
         subject: '{code} es tu código de acceso · Galaxie Sports',
-        intro: 'Usá este código para ingresar a la demo de Galaxie Sports:',
+        intro: 'Usa este código para ingresar a la demo de Galaxie Sports:',
         validity: 'El código vale por {minutes} minutos y se puede usar una sola vez.',
-        ignore: 'Si no fuiste vos, ignorá este e-mail: nadie entra sin el código.',
+        ignore: 'Si no fuiste tú, ignora este e-mail: nadie entra sin el código.',
       },
       creditRequest: {
         subject: 'Nuevo pedido de créditos de Cosmos AI',
         intro: '{requester} pidió más créditos de Cosmos AI para {tenant}.',
         reason: 'Justificación escrita por quien pidió: “{reason}”',
-        how: 'Aprobá para abrir la compra o rechazá con una nota. Quien pidió ve tu respuesta en la pantalla de Cosmos.',
+        how: 'Aprueba para abrir la compra o rechaza con una nota. Quien pidió ve tu respuesta en la pantalla de Cosmos.',
         action: 'Ver el pedido',
       },
     },

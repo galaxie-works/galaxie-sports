@@ -53,6 +53,13 @@ export default defineMessages(
       FR: 'França',
       PT: 'Portugal',
     },
+    /** Nações do Reino Unido no futebol (códigos da API), que o `Intl.DisplayNames` não conhece (#2168). */
+    ukNations: {
+      'GB-ENG': 'Inglaterra',
+      'GB-SCT': 'Escócia',
+      'GB-WLS': 'País de Gales',
+      'GB-NIR': 'Irlanda do Norte',
+    },
     groups: {
       CONMEBOL: 'América do Sul',
       CONCACAF: 'América do Norte',
@@ -130,9 +137,6 @@ export default defineMessages(
         },
       },
     },
-    multisportPage: {
-      description: 'Quadro de medalhas, agenda e atletas por país.',
-    },
   },
   {
     en: {
@@ -185,6 +189,12 @@ export default defineMessages(
         DE: 'Germany',
         FR: 'France',
         PT: 'Portugal',
+      },
+      ukNations: {
+        'GB-ENG': 'England',
+        'GB-SCT': 'Scotland',
+        'GB-WLS': 'Wales',
+        'GB-NIR': 'Northern Ireland',
       },
       groups: {
         CONMEBOL: 'South America',
@@ -265,35 +275,32 @@ export default defineMessages(
           },
         },
       },
-      multisportPage: {
-        description: 'Medal table, schedule and athletes by country.',
-      },
     },
-    'es-AR': {
+    es: {
       sports: {
         football: 'Fútbol',
-        basketball: 'Básquet',
+        basketball: 'Baloncesto',
         nba: 'NBA',
-        volleyball: 'Vóley',
+        volleyball: 'Voleibol',
         'formula-1': 'Fórmula 1',
         mma: 'MMA',
         'american-football': 'Fútbol americano',
         baseball: 'Béisbol',
         hockey: 'Hockey',
-        handball: 'Handball',
+        handball: 'Balonmano',
         rugby: 'Rugby',
         afl: 'Fútbol australiano',
       },
       families: {
         futebol: 'Fútbol',
-        basquete: 'Básquet',
-        volei: 'Vóley',
+        basquete: 'Baloncesto',
+        volei: 'Voleibol',
         automobilismo: 'Automovilismo',
         lutas: 'Deportes de combate',
         'futebol-americano': 'Fútbol americano',
         beisebol: 'Béisbol',
         hoquei: 'Hockey',
-        handebol: 'Handball',
+        handebol: 'Balonmano',
         rugbi: 'Rugby',
         'futebol-australiano': 'Fútbol australiano',
         hipismo: 'Hípica',
@@ -319,6 +326,12 @@ export default defineMessages(
         DE: 'Alemania',
         FR: 'Francia',
         PT: 'Portugal',
+      },
+      ukNations: {
+        'GB-ENG': 'Inglaterra',
+        'GB-SCT': 'Escocia',
+        'GB-WLS': 'Gales',
+        'GB-NIR': 'Irlanda del Norte',
       },
       groups: {
         CONMEBOL: 'Sudamérica',
@@ -375,7 +388,7 @@ export default defineMessages(
             'Los países de la navegación, con las competiciones locales, la liga principal y los partidos de los próximos 7 días.',
           agendaTitle: 'Agenda',
           agendaIntro:
-            'Los partidos de los próximos 7 días, los mismos que cuenta la portada. Filtrá por deporte, país y competición.',
+            'Los partidos de los próximos 7 días, los mismos que cuenta la portada. Filtra por deporte, país y competición.',
           sport: 'Deporte',
           country: 'País',
           competition: 'Competición',
@@ -398,9 +411,6 @@ export default defineMessages(
             other: '{count} partidos en los próximos 7 días',
           },
         },
-      },
-      multisportPage: {
-        description: 'Medallero, agenda y atletas por país.',
       },
     },
   },

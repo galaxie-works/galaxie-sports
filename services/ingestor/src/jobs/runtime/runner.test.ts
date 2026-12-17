@@ -212,6 +212,23 @@ describe('runJob', () => {
     expect(h.cursors.rows.size).toBe(0);
   });
 
+  it('afterRun com degraded: termina partial (normalize), sem pendentes, e soma as estatísticas', async () => {
+    const h = harness();
+    await h.dayWithoutLive();
+    const r = await runJob(
+      spec(() => teams(2)),
+      h.deps,
+      { afterRun: () => ({ stats: { normalize: { errors: 1 } }, degraded: '1 resposta não normalizou' }) },
+    );
+    expect(r).toMatchObject({
+      status: 'partial',
+      stoppedBy: 'normalize',
+      reason: '1 resposta não normalizou',
+    });
+    expect(r.totals.pending).toBe(0);
+    expect(h.runs.runs.at(-1)).toMatchObject({ status: 'partial', stats: { normalize: { errors: 1 } } });
+  });
+
   it('pedido em andamento noutro processo fica pendente e o job segue', async () => {
     const h = harness();
     await h.dayWithoutLive();

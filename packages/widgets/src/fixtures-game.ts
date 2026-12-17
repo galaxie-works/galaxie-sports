@@ -8,6 +8,8 @@ import type {
   GsFanPrize,
   GsFanAchievement,
   GsFanCard,
+  GsFanCollection,
+  GsFanCosmetic,
   GsFanMe,
   GsMyRanking,
   GsRanking,
@@ -208,6 +210,109 @@ export const PREVIEW_FAN_CARDS: GsFanCard[] = [
   },
 ];
 
+const owned = new Set(PREVIEW_FAN_CARDS.map((c) => c.card_key));
+const collectionCards = (keys: string[], rarity = 'common', available = true) =>
+  keys.map((card_key) => ({ card_key, rarity, owned: owned.has(card_key), available, art: null }));
+
+/**
+ * Coleções do torcedor de exemplo (#922): uma pela metade, uma completa (destravou o título) e uma com Conquista
+ * desligada no programa, que aparece como silhueta e não completa. As outras Cartas ficam fora de Coleção.
+ */
+export const PREVIEW_FAN_COLLECTIONS: GsFanCollection[] = [
+  {
+    collection_id: 'preview.loyal',
+    sport: null,
+    name: { pt: 'Fiel de carteirinha', es: 'Fiel de siempre', en: 'Faithful fan' },
+    description: {
+      pt: 'Os cinco Degraus de quem não perde um jogo.',
+      es: 'Los cinco niveles de quien no se pierde un partido.',
+      en: 'The five steps of a fan who never misses a game.',
+    },
+    unlock: { kind: 'frame', id: 'frame.preview_loyal' },
+    cards_total: 5,
+    cards_owned: 3,
+    completable: true,
+    completed_at: null,
+    cards: collectionCards(['1', '2', '3', '4', '5'].map((n) => `loyalty.watched.${n}`)),
+  },
+  {
+    collection_id: 'preview.last_minute',
+    sport: 'football',
+    name: { pt: 'No último minuto', es: 'En el último minuto', en: 'At the death' },
+    description: {},
+    unlock: { kind: 'title', id: 'title.preview_last_minute' },
+    cards_total: 1,
+    cards_owned: 1,
+    completable: true,
+    completed_at: '2026-11-08T21:52:00Z',
+    cards: collectionCards(['football.moments.stoppage_time_goal.1'], 'rare'),
+  },
+  {
+    collection_id: 'preview.oracle',
+    sport: null,
+    name: { pt: 'Vidente', es: 'Adivino', en: 'Oracle' },
+    description: {},
+    unlock: { kind: 'background', id: 'background.preview_oracle' },
+    cards_total: 3,
+    cards_owned: 0,
+    completable: false,
+    completed_at: null,
+    cards: [
+      ...collectionCards(['predictions.correct.1', 'predictions.correct.2']),
+      ...collectionCards(['preview.retired.1'], 'special', false),
+    ],
+  },
+];
+
+/** Cosméticos do torcedor de exemplo (#922): os das Coleções e os de Nível; nada é vendido. */
+export const PREVIEW_FAN_COSMETICS: GsFanCosmetic[] = [
+  {
+    id: 'frame.preview_loyal',
+    kind: 'frame',
+    name: { pt: 'Arquibancada', es: 'Tribuna', en: 'Grandstand' },
+    animated: true,
+    unlock: { kind: 'collection', ref: 'preview.loyal', step: null },
+    owned: false,
+    equipped: false,
+  },
+  {
+    id: 'frame.preview_level_3',
+    kind: 'frame',
+    name: { pt: 'Prata', es: 'Plata', en: 'Silver' },
+    animated: false,
+    unlock: { kind: 'level', ref: '3', step: null },
+    owned: true,
+    equipped: true,
+  },
+  {
+    id: 'title.preview_last_minute',
+    kind: 'title',
+    name: { pt: 'Coração forte', es: 'Corazón fuerte', en: 'Nerves of steel' },
+    animated: false,
+    unlock: { kind: 'collection', ref: 'preview.last_minute', step: null },
+    owned: true,
+    equipped: false,
+  },
+  {
+    id: 'background.preview_oracle',
+    kind: 'background',
+    name: { pt: 'Bola de cristal', es: 'Bola de cristal', en: 'Crystal ball' },
+    animated: false,
+    unlock: { kind: 'collection', ref: 'preview.oracle', step: null },
+    owned: false,
+    equipped: false,
+  },
+  {
+    id: 'background.preview_night_game',
+    kind: 'background',
+    name: { pt: 'Jogo à noite', es: 'Partido nocturno', en: 'Night game' },
+    animated: false,
+    unlock: { kind: 'achievement', ref: 'loyalty.watched', step: 2 },
+    owned: true,
+    equipped: false,
+  },
+];
+
 const NAMES = [
   'Ana_FC',
   'Joao10',
@@ -373,6 +478,22 @@ export function gamePreviewBody(url: URL, init?: RequestInit): unknown {
   if (path.endsWith('/v1/fans/me')) return { data: PREVIEW_FAN };
   if (path.endsWith('/v1/fans/me/cards'))
     return { data: { program_country: 'BR', cards: PREVIEW_FAN_CARDS } };
+  if (path.endsWith('/v1/fans/me/collections')) {
+    const sport = url.searchParams.get('sport');
+    const list = PREVIEW_FAN_COLLECTIONS.filter((c) => !sport || c.sport === null || c.sport === sport);
+    return { data: { program_country: 'BR', collections: list } };
+  }
+  if (path.endsWith('/v1/fans/me/cosmetics')) {
+    const equipped = (kind: GsFanCosmetic['kind']) =>
+      PREVIEW_FAN_COSMETICS.find((c) => c.kind === kind && c.equipped)?.id ?? null;
+    return {
+      data: {
+        program_country: 'BR',
+        equipped: { frame: equipped('frame'), background: equipped('background'), title: equipped('title') },
+        cosmetics: PREVIEW_FAN_COSMETICS,
+      },
+    };
+  }
   if (path.endsWith('/v1/fans/me/achievements'))
     return { data: { program_country: 'BR', achievements: PREVIEW_FAN_ACHIEVEMENTS } };
   if (path.endsWith('/v1/achievements')) {

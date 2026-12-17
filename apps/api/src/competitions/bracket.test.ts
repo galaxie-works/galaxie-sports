@@ -203,7 +203,7 @@ describe('chaveamento do mata-mata', () => {
       tz: 'UTC',
     });
     expect(rounds.map((r) => [r.kind, r.name, r.ties.length])).toEqual([
-      ['semi_final', 'Semifinal', 2],
+      ['semi_final', 'Semifinais', 2],
       ['final', 'Final', 1],
     ]);
     expect(rounds[0]!.ties[0]!.wins).toEqual({ home: 2, away: 0 });

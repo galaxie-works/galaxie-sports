@@ -35,12 +35,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import type { CampaignRow, CampaignsOverview } from '@/lib/client/campaigns';
 import { useFormatters, useI18n } from '@/lib/i18n/client';
+import { numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 type Lang = 'pt' | 'es' | 'en';
 const LANGS: readonly Lang[] = ['pt', 'es', 'en'];
 /** Idioma dos textos da Campanha (gravados em pt, es e en). */
-const UI_LANG: Record<string, Lang> = { 'pt-BR': 'pt', en: 'en', 'es-AR': 'es' };
+const UI_LANG: Record<string, Lang> = { 'pt-BR': 'pt', en: 'en', es: 'es' };
 const BASES = ['ranking_month', 'ranking_year', 'achievements'] as const;
 const KINDS = ['physical', 'coupon', 'ticket', 'experience', 'badge'] as const;
 const STATUS_VARIANT = {
@@ -106,7 +107,7 @@ function Field({
  * exportação. O servidor confere tudo de novo ao gravar e gera o regulamento publicado.
  */
 export function CampaignsPanel({ data }: { data: CampaignsOverview }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.campaigns;
   const selected = data.selected;
   // datas no fuso do país do programa (o mesmo do regulamento)
@@ -118,7 +119,7 @@ export function CampaignsPanel({ data }: { data: CampaignsOverview }) {
   const pick = (v: Partial<Record<Lang, string>>) => v[lang] ?? v.pt ?? v.es ?? v.en ?? '';
   const money = (v: number, currency: string) => {
     try {
-      return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(v);
+      return numberFormat({ locale, region }, { style: 'currency', currency }).format(v);
     } catch {
       return `${currency} ${v}`;
     }
