@@ -66,7 +66,7 @@ O CI cobra isso (`pnpm lint:deps`): o PR que viola é reprovado com o nome da re
 7. **Segredos**: só em `.env` (ignorado pelo Git). Nunca commite chaves.
 8. **Commits**: mensagem em português, convencional (`feat(escopo): ...`), com `Closes #N` quando fechar issue.
 9. **Contrato da API**: mudou `packages/contracts`? O check "contrato OpenAPI" falha com quebra do `/v1` (docs/05 §8); quebra de propósito leva o rótulo `quebra-de-contrato`.
-10. **PRs**: um PR por conjunto coeso de issues, descrição com resumo, como testar e o que ficou fora; `Closes #N` para cada issue concluída.
+10. **PRs**: um PR por conjunto coeso de issues, descrição com resumo, como testar e o que ficou fora; `Closes #N` para cada issue concluída. A `main` só aceita pull request: push direto, force push e exclusão são bloqueados por ruleset no GitHub (sem bypass, nem para admin), e hotfix também vai por PR ([runbook](docs/runbooks/deploy-pelo-github.md#proteção-da-main)).
 11. **PRs empilhados** (um branch criado a partir de outro ainda aberto):
     - No máximo **3** na pilha. Precisa de mais? Mergeie a base antes.
     - A pilha entra na `main` de baixo para cima com **merge commit** (`gh pr merge N --merge`). Squash só para PR sozinho: o squash cria um commit sem parentesco com o branch, e o filho seguinte conflita (sempre no `_journal.json`) e precisa de outro CI.

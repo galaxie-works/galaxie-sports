@@ -86,7 +86,7 @@ test('demo: /api/version com a imagem publicada', async ({ request }) => {
 const PUBLIC_PAGES = [
   { locale: 'pt-BR', team: 'Palmeiras' },
   { locale: 'en', team: 'Palmeiras' },
-  { locale: 'es-AR', team: 'Estudiantes' },
+  { locale: 'es', team: 'Estudiantes' },
 ] as const;
 
 for (const { locale, team } of PUBLIC_PAGES) {

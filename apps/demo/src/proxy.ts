@@ -24,7 +24,12 @@ import { REVALIDATE_HEADER, REVALIDATE_ROUTE } from '@/lib/cache/signature';
 import { auth, isAccessExpired } from '@/lib/auth/server';
 import { COOKIE_MAX_AGE, LOCALE_COOKIE, type Locale, isLocale, resolveLocale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/dictionary';
-import { legacyQueryTarget, legacyRedirectStatus, legacyTarget } from '@/lib/legacy-routes';
+import {
+  legacyLocaleTarget,
+  legacyQueryTarget,
+  legacyRedirectStatus,
+  legacyTarget,
+} from '@/lib/legacy-routes';
 import { SMOKE_HEADER } from '@/lib/ops/smoke';
 import { legacySettingsRedirect } from '@/lib/ops/system-routes';
 import { GUARDIAN_PAGE, LANDING_PAGE, isPublicPath } from '@/lib/public-routes';
@@ -59,7 +64,7 @@ const localeOf = (request: NextRequest) =>
  * Idioma do pedido na página do responsável (#1983): o link do e-mail leva `?lang=` com o idioma do adolescente, que
  * vale mais que o navegador de quem abre. `fr` não tem tela própria aqui: a página troca para fr-CA sozinha.
  */
-const GUARDIAN_LANGS: Record<string, Locale> = { pt: 'pt-BR', en: 'en', es: 'es-AR' };
+const GUARDIAN_LANGS: Record<string, Locale> = { pt: 'pt-BR', en: 'en', es: 'es' };
 const guardianLocaleOf = (request: NextRequest): Locale | null =>
   request.nextUrl.pathname === GUARDIAN_PAGE
     ? (GUARDIAN_LANGS[request.nextUrl.searchParams.get('lang') ?? ''] ?? null)
@@ -105,10 +110,13 @@ function notServedHere(request: NextRequest) {
  * Links antigos, antes do papel do processo: o caminho antigo pode ser de um papel e o novo, do outro, e o Traefik ainda
  * manda os prefixos antigos do console para ele. Tudo num salto só: caminho, slug da família e query em português
  * (`/pt-BR/esportes/futebol?aba=jogos` → `/pt-BR/sports/football?tab=matches`). 301 para GET/HEAD e 308 para o resto,
- * por 12 meses, até 15/11/2027 (lib/legacy-routes.ts). Null quando não há nada antigo no endereço.
+ * por 12 meses, até 15/11/2027 (lib/legacy-routes.ts). O prefixo de idioma que saiu da interface entra no mesmo salto
+ * (`/es-AR/ajustes` → `/es/settings`, #2207). Null quando não há nada antigo no endereço.
  */
 function legacyRedirect(request: NextRequest): NextResponse | null {
-  const { pathname, searchParams } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  const localeMoved = legacyLocaleTarget(request.nextUrl.pathname);
+  const pathname = localeMoved ?? request.nextUrl.pathname;
   const page = isPage(pathname);
   // esporte por API do fornecedor (`/sports/nba`, `/pt-BR/esportes/formula-1`) → página da família
   const sport = legacySportRedirect(pathname);
@@ -123,8 +131,8 @@ function legacyRedirect(request: NextRequest): NextResponse | null {
   } else {
     // rotas, slugs de família e parâmetros em português de antes do #630 (`/times/1?temporada=2025` → `/teams/1?season=2025`)
     const target = legacyTarget(pathname, searchParams, page);
-    if (!target) return null;
-    url = new URL(target, request.url);
+    if (!target && !localeMoved) return null;
+    url = new URL(target ?? `${pathname}${request.nextUrl.search}`, request.url);
   }
   return NextResponse.redirect(url, legacyRedirectStatus(request.method));
 }

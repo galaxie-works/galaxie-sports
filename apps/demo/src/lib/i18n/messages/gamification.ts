@@ -191,7 +191,7 @@ export default defineMessages(
         notFound: 'Program or achievement not found.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Gamificación · Cliente' },
       title: 'Gamificación',
       programs: {
