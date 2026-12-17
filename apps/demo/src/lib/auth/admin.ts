@@ -6,7 +6,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { listTenantOptions, type TenantOption } from '@/lib/client/tenants';
-import { isLocale, type Locale } from '@/lib/i18n/config';
+import { toLocale, type Locale } from '@/lib/i18n/config';
 
 import { pool } from './db';
 import { otpFailureSummary } from './otp-guard';
@@ -140,7 +140,7 @@ function toDemoUser(
     company: u.company ?? null,
     phone: u.phone ?? null,
     notes: u.notes ?? null,
-    locale: isLocale(u.locale) ? u.locale : null,
+    locale: toLocale(u.locale),
     accessExpiresAt: iso(u.accessExpiresAt),
     createdAt: iso(u.createdAt)!,
     status: statusOf(u, act),

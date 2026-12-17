@@ -44,9 +44,10 @@ export async function getTimeZone(locale?: Locale): Promise<string> {
   return isTimeZone(value) ? value : defaultTimeZone(locale ?? (await getLocale()));
 }
 
-export async function getFormatters() {
+/** `region`: mercado dos formatos quando a tela está em `es` (locale de conteúdo ou país); sem ele, `es-419`. */
+export async function getFormatters(region?: string | null) {
   const locale = await getLocale();
-  return createFormatters(locale, await getTimeZone(locale));
+  return createFormatters(locale, await getTimeZone(locale), region);
 }
 
 /** Idioma da requisição fora das páginas (Server Actions, Route Handlers): cookie ou `Accept-Language`. */

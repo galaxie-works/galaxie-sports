@@ -2,7 +2,7 @@
  * Convite de acesso à demo: um e-mail com o link da tela de login e a validade do acesso. Não há senha
  * nem token no link — para entrar, a pessoa pede um código de acesso no próprio e-mail convidado.
  */
-import { DEFAULT_LOCALE, isLocale } from '@/lib/i18n/config';
+import { DEFAULT_LOCALE, toLocale } from '@/lib/i18n/config';
 
 import { pool } from './db';
 import { sendAccessEmail } from './email';
@@ -47,7 +47,7 @@ export async function sendInvite(userId: string): Promise<InviteResult> {
     url,
     accessExpiresAt: user.access_expires_at,
     // O convite sai no idioma escolhido para a pessoa (no convite ou depois, por ela mesma).
-    locale: isLocale(user.locale) ? user.locale : DEFAULT_LOCALE,
+    locale: toLocale(user.locale) ?? DEFAULT_LOCALE,
     country: user.country,
   });
   await pool.query('insert into invite (user_id, kind, delivered, error) values ($1, $2, $3, $4)', [
