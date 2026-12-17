@@ -281,7 +281,7 @@ export default defineMessages(
         date: 'Enter a date in the future.',
       },
     },
-    'es-AR': {
+    es: {
       title: 'Organizaciones y marcas',
       description:
         'Quién firma y paga por cada marca: país, moneda y entidad, franja de capacidad, revisión del registro y el cliente cero. Cada cambio pide un motivo y queda registrado.',
@@ -344,7 +344,7 @@ export default defineMessages(
         button: 'Nueva organización',
         title: 'Nueva organización',
         description:
-          'Crea la organización, la primera marca y el Dueño con el mismo aprovisionamiento del registro, ya aprobada, y envía la invitación al Dueño. Así el equipo crea clientes mientras el registro público está apagado.',
+          'Crea la organización, la primera marca y al Dueño con el mismo aprovisionamiento del registro, ya aprobada, y envía la invitación al Dueño. Así el equipo crea clientes mientras el registro público está apagado.',
         ownerEmail: 'E-mail del Dueño',
         ownerName: 'Nombre del Dueño',
         organizationName: 'Nombre de la organización',
@@ -356,7 +356,7 @@ export default defineMessages(
         submit: 'Crear',
         done: 'Organización creada; invitación enviada al Dueño.',
         doneNoEmail:
-          'Organización creada. El e-mail de la invitación no salió: envíe el enlace de acceso por otro canal.',
+          'Organización creada. El e-mail de la invitación no salió: envía el enlace de acceso por otro canal.',
       },
       keys: {
         title: 'Claves emitidas',
@@ -407,20 +407,20 @@ export default defineMessages(
       },
       errors: {
         notFound: 'Organización no encontrada.',
-        reason: 'Indique el motivo (al menos 5 caracteres).',
+        reason: 'Indica el motivo (al menos 5 caracteres).',
         invalid: 'Valor inválido.',
         unchanged: 'Nada cambió.',
         galaxieAdminOnly: 'Solo el admin marca o desmarca el cliente cero (la propia Galaxie).',
-        generic: 'No funcionó. Intente de nuevo.',
-        email: 'Indique un e-mail válido para el Dueño.',
-        name: 'Indique el nombre (2 a 120 caracteres).',
+        generic: 'No funcionó. Intenta de nuevo.',
+        email: 'Indica un e-mail válido para el Dueño.',
+        name: 'Indica el nombre (2 a 120 caracteres).',
         slug: 'Identificador inválido: minúsculas, números y guion, de 2 a 63 caracteres.',
         slugTaken: 'Este identificador ya es de otra organización o marca.',
         otherAccount:
           'Este e-mail es de una cuenta del equipo o de un invitado de la demo, no de un cliente.',
         transition:
-          'Este cambio no vale para el estado actual de la marca. Recargue la página y revise el estado.',
-        date: 'Indique una fecha en el futuro.',
+          'Este cambio no vale para el estado actual de la marca. Recarga la página y revisa el estado.',
+        date: 'Indica una fecha en el futuro.',
       },
     },
   },

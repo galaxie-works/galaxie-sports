@@ -2,6 +2,11 @@
  * Páginas públicas: moldura (cabeçalho, rodapé, empresa), metadados, termos de uso, termos padrão
  * da API e política de privacidade. O conteúdo da apresentação fica em `landing.ts`. Texto real e indexável: é o que filtros web corporativos e buscadores leem para
  * classificar o domínio. Só no servidor (não vai ao navegador).
+ *
+ * MASTER EM INGLÊS (#2218) na moldura, nos metadados e no texto de apresentação: mudança de copy entra primeiro no
+ * bloco `en`, e o pt-BR e o espanhol neutro (com tú) saem dele. Termos de uso, termos da API e política de
+ * privacidade seguem o texto aprovado pelo jurídico em cada idioma, não uma tradução livre do inglês. O pt-BR
+ * continua no primeiro argumento só porque define o tipo do dicionário.
  */
 import { defineMessages } from '../define';
 
@@ -325,7 +330,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       meta: {
         title: 'Galaxie Sports · Capa de experiencia del hincha para medios deportivos',
         description:
@@ -360,7 +365,7 @@ export default defineMessages(
           title: 'Términos de uso',
           description: 'Condiciones de uso del sitio y de la demo de la API Galaxie Sports.',
           intro:
-            'Estos términos se aplican al sitio {site} y a la demo de la API Galaxie Sports, ofrecidos por Galaxie Works. Al ingresar, los aceptás.',
+            'Estos términos se aplican al sitio {site} y a la demo de la API Galaxie Sports, ofrecidos por Galaxie Works. Al ingresar, los aceptas.',
           sections: {
             access: {
               title: 'Acceso por invitación',
@@ -384,7 +389,7 @@ export default defineMessages(
             },
             youtube: {
               title: 'Videos de YouTube',
-              body: 'Los videos de contenido relacionado vienen de YouTube y se reproducen en el reproductor oficial. Galaxie Sports usa los servicios de API de YouTube: al usar Galaxie Sports, aceptás las <ytterms>Condiciones del Servicio de YouTube</ytterms>.',
+              body: 'Los videos de contenido relacionado vienen de YouTube y se reproducen en el reproductor oficial. Galaxie Sports usa los servicios de API de YouTube: al usar Galaxie Sports, aceptas las <ytterms>Condiciones del Servicio de YouTube</ytterms>.',
             },
           },
         },
@@ -458,7 +463,7 @@ export default defineMessages(
             },
             cookies: {
               title: 'Cookies',
-              body: 'Usamos solo cookies necesarias: la de sesión, que te mantiene conectado, y las de preferencia de idioma y huso horario. No usamos cookies publicitarias ni de seguimiento de terceros. El reproductor de YouTube solo guarda cookies de YouTube cuando reproducís un video.',
+              body: 'Usamos solo cookies necesarias: la de sesión, que te mantiene conectado, y las de preferencia de idioma y huso horario. No usamos cookies publicitarias ni de seguimiento de terceros. El reproductor de YouTube solo guarda cookies de YouTube cuando reproduces un video.',
             },
             use: {
               title: 'Para qué los usamos',
@@ -478,7 +483,7 @@ export default defineMessages(
             },
             rights: {
               title: 'Tus derechos',
-              body: 'Podés pedir acceso, corrección o eliminación de tus datos, o el fin de tu acceso, en cualquier momento, escribiendo a <email>{email}</email>. Atendemos los pedidos según la LGPD de Brasil y las demás leyes de protección de datos aplicables.',
+              body: 'Puedes pedir acceso, corrección o eliminación de tus datos, o el fin de tu acceso, en cualquier momento, escribiendo a <email>{email}</email>. Atendemos los pedidos según la LGPD de Brasil y las demás leyes de protección de datos aplicables.',
             },
           },
         },

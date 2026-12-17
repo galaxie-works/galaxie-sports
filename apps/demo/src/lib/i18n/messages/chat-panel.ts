@@ -614,7 +614,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       title: 'Chat en vivo',
       description:
         'Las salas de los partidos, en vivo: saca mensajes, congela la sala, activa el modo lento y sanciona a quien se pase.',
@@ -710,7 +710,7 @@ export default defineMessages(
         autoPolls: 'Encuestas automáticas del partido (quién anota primero y figura)',
         cosmosHost: 'Cosmos como anfitriona de las salas',
         cosmosHostHint:
-          'Publica el destacado del anfitrión en las jugadas (inicio, gol, roja, VAR, entretiempo y final) y, con las encuestas automáticas activadas, lanza una encuesta corta al inicio, en cada gol y en el entretiempo. En el entretiempo y al final, escribe un resumen corto del partido en el tono de tu marca, solo con las jugadas del partido; el resumen usa créditos de Cosmos y, sin saldo, la sala queda solo con el destacado de la jugada. Cuando alguien del equipo publica un destacado o lanza una encuesta en la sala, Cosmos espera 10 minutos.',
+          'Publica el destacado del anfitrión en las jugadas (inicio, gol, roja, VAR, medio tiempo y final) y, con las encuestas automáticas activadas, lanza una encuesta corta al inicio, en cada gol y en el medio tiempo. En el medio tiempo y al final, escribe un resumen corto del partido en el tono de tu marca, solo con las jugadas del partido; el resumen usa créditos de Cosmos y, sin saldo, la sala queda solo con el destacado de la jugada. Cuando alguien del equipo publica un destacado o lanza una encuesta en la sala, Cosmos espera 10 minutos.',
         kinds: {
           kickoff: 'Inicio',
           goal: 'Gol',
@@ -770,12 +770,12 @@ export default defineMessages(
         note: 'Observación (opcional)',
         submit: 'Pedir la exportación',
         sent: 'Pedido registrado. Los registros del período quedan preservados.',
-        invalid: 'Revisá los campos marcados.',
+        invalid: 'Revisa los campos marcados.',
         issues: {
-          caseRef: 'Ingresá el número (hasta 120 caracteres).',
-          authority: 'Ingresá el organismo (hasta 200 caracteres).',
+          caseRef: 'Ingresa el número (hasta 120 caracteres).',
+          authority: 'Ingresa el organismo (hasta 200 caracteres).',
           period: 'Período inválido: la fecha inicial va antes de la final, y la final no pasa de hoy.',
-          note: 'Usá hasta 1.000 caracteres.',
+          note: 'Usa hasta 1.000 caracteres.',
         },
         requests: 'Pedidos',
         noRequests: 'Ningún pedido sobre este hincha.',
@@ -798,16 +798,16 @@ export default defineMessages(
         rejectedAlready: 'Este pedido fue rechazado.',
         notPending: 'Este pedido ya fue decidido.',
         tooMany:
-          'El período tiene demasiados registros para un solo archivo. Pedile al Dueño períodos más cortos.',
-        reasonRequired: 'Escribí el motivo del rechazo.',
-        noteTooLong: 'Usá hasta 1.000 caracteres.',
+          'El período tiene demasiados registros para un solo archivo. Pídele al Dueño períodos más cortos.',
+        reasonRequired: 'Escribe el motivo del rechazo.',
+        noteTooLong: 'Usa hasta 1.000 caracteres.',
         pendingTitle: 'Pedidos de exportación judicial',
         pendingDescription:
-          'Pedidos de los Dueños esperando al equipo Galaxie. Elegí el cliente en el selector de tenant y abrí la ficha del hincha para generar el archivo.',
+          'Pedidos de los Dueños esperando al equipo Galaxie. Elige el cliente en el selector de tenant y abre la ficha del hincha para generar el archivo.',
         pendingEmpty: 'Ningún pedido esperando.',
         pendingItem: '{tenant} · {case} · {fan} · pedido el {date}',
         otherTenant:
-          'Esta ficha es del cliente {tenant}. Cambiá a él en el selector de tenant y abrí la ficha de nuevo.',
+          'Esta ficha es del cliente {tenant}. Cambia a él en el selector de tenant y abre la ficha de nuevo.',
         openFile: 'Abrir la ficha',
       },
       sponsorship: {
@@ -819,7 +819,7 @@ export default defineMessages(
         empty: 'Ningún patrocinio en las salas todavía.',
         emptyRoom: 'Esta sala usa el patrocinio de la competencia o el de todas las salas, si hay.',
         noSponsors: 'Ningún patrocinador registrado',
-        noSponsorsHint: 'Registra primero el patrocinador; después elige acá dónde aparece.',
+        noSponsorsHint: 'Registra primero el patrocinador; después elige aquí dónde aparece.',
         goSponsors: 'Ir a Patrocinadores',
         add: 'Agregar patrocinio',
         edit: 'Editar',
@@ -892,7 +892,7 @@ export default defineMessages(
           goal: 'gol',
           red_card: 'tarjeta roja',
           var: 'VAR',
-          half_time: 'entretiempo',
+          half_time: 'medio tiempo',
           full_time: 'final del partido',
         },
         playMinute: '{play} a los {minute}′',
@@ -902,7 +902,7 @@ export default defineMessages(
         spendNone: 'Cosmos no leyó nada en esta sala.',
         none: 'Nada bloqueado en esta sala.',
         reasons: {
-          link: 'Link',
+          link: 'Enlace',
           personal_data: 'Datos personales',
           contact: 'Contacto fuera de la sala',
           betting: 'Apuestas',
@@ -917,7 +917,7 @@ export default defineMessages(
           minors: 'Menores',
           bot_cadence: 'Bot: ritmo de máquina',
           bot_shared_account: 'Bot: cuenta compartida',
-          bot_shared_link: 'Bot: mismo link en varias cuentas',
+          bot_shared_link: 'Bot: mismo enlace en varias cuentas',
           other: 'Otro',
         },
       },

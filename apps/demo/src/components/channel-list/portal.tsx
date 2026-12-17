@@ -269,7 +269,15 @@ function CorrectDialog({ right, view }: { right: RightView; view: ChannelListVie
         if (o) setSelected(new Set(right.channels));
       }}
     >
-      <DialogTrigger render={<Button size="xs" variant="ghost" aria-label={`${C.trigger}: ${right.name}`} />}>
+      <DialogTrigger
+        render={
+          <Button
+            size="xs"
+            variant="ghost"
+            aria-label={fill(t.common.labelFor, { label: C.trigger, name: right.name })}
+          />
+        }
+      >
         <Pencil />
         {C.trigger}
       </DialogTrigger>
@@ -419,7 +427,8 @@ function ReviewCard({ view, timeZone }: { view: ChannelListView; timeZone: strin
     view.rights
       .filter((r) => r.country === c)
       .sort(
-        (a, b) => KIND_ORDER.indexOf(a.match) - KIND_ORDER.indexOf(b.match) || a.name.localeCompare(b.name),
+        (a, b) =>
+          KIND_ORDER.indexOf(a.match) - KIND_ORDER.indexOf(b.match) || a.name.localeCompare(b.name, locale),
       );
   const linked = (c: string) => view.rights.filter((r) => r.country === c && r.channels.length).length;
 

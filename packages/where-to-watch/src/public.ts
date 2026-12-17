@@ -14,6 +14,19 @@ import {
   type MatchPhase,
 } from './match-channel.js';
 import { isHttpUrl } from './normalize.js';
+
+/**
+ * Host da fonte como o portal mostra (hostname do URL, sem tirar o www); null para URL que não abre (#2046): uma fonte
+ * malformada sai da lista em vez de derrubar a resposta inteira.
+ */
+export function publisherOf(url: string): string | null {
+  if (!isHttpUrl(url)) return null;
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return null;
+  }
+}
 import { channelKey } from './official-logos.js';
 import { currentResearchedRights, ResearchedRightsIndex } from './rights-research.js';
 import { effectiveRights, NO_MATCH_FACTS, rightsAnswer } from './rights.js';
@@ -162,7 +175,10 @@ async function rightsToConfirm(
   // ninguém tem todos, senão o Disney+ viria acompanhado de ESPN e CazéTV em todo jogo (#1400).
   const certain = rightsAnswer(entry, NO_MATCH_FACTS).deterministic;
   const ids = certain.length ? certain : entry.holders.length ? entry.holders : entry.uncertainHolders;
-  const sources = entry.sources.map((url) => ({ publisher: new URL(url).hostname, url }));
+  const sources = entry.sources.flatMap((url) => {
+    const publisher = publisherOf(url);
+    return publisher ? [{ publisher, url }] : [];
+  });
   return ids.flatMap((id) => {
     const b = directory.byIdOrNull(id);
     return b
@@ -235,7 +251,8 @@ export async function getPublicWhereToWatch(
     for (const e of row.evidence) {
       if (e.stance === 'denies' || seen.has(e.url)) continue;
       seen.add(e.url);
-      sources.push({ publisher: e.publisher ?? new URL(e.url).hostname, url: e.url });
+      const host = publisherOf(e.url);
+      if (host) sources.push({ publisher: e.publisher ?? host, url: e.url });
     }
     return { row, sources, logo: logoOf(row) };
   };
@@ -519,7 +536,7 @@ function bestEvidence(evidence: Evidence[]): ConfirmedChannelSource | null {
   if (!top) return null;
   return {
     url: top.e.url,
-    publisher: top.e.publisher ?? new URL(top.e.url).hostname,
+    publisher: top.e.publisher ?? publisherOf(top.e.url) ?? top.e.url,
     excerpt: top.e.excerpt,
     kind: top.kind,
   };

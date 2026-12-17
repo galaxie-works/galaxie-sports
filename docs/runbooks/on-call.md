@@ -30,6 +30,24 @@ Convenções dos comandos: a VPS é `root@<vps>` (endereço no [runbook do deplo
    rápido que achar o bug. O conserto vem depois, com calma.
 5. **Anote a hora (UTC) de cada passo.** Vira a linha do tempo do postmortem.
 
+## Push de diagnóstico (`Galaxie Sports: diagnostico #<issue>`)
+
+Todo alerta que abre ou reabre issue dispara um diagnóstico só leitura da produção. Ele chega como um segundo push, logo
+depois do alerta, com o resumo: uso do disco, alertas disparando, serviços com erro (reiniciando ou com
+healthcheck reprovado; parado de propósito não conta), trava do deploy (`livre`/`ocupada`), backup (`ok`/`falha`) e o
+arquivo. `?` é valor que o script não conseguiu ler.
+
+O relatório completo (SQL, logs, backup, dono e SHA da trava) fica só na VPS, porque o repositório e as issues são
+públicos (#2227); a issue recebe só o caminho do arquivo. Para ler, pelo SSH:
+
+```bash
+ssh root@<vps> 'ls -t /root/diag | head'               # os mais recentes primeiro; ficam os 30 últimos
+ssh root@<vps> 'cat /root/diag/<AAAAMMDDTHHMMSSZ>.txt'  # o nome vem no push e na issue
+```
+
+Detalhes (o que vai em cada lugar, as chaves do resumo, retenção) em
+[alertas e monitoramento](alertas-e-monitoramento.md#onde-fica-o-diagnóstico-2227).
+
 ## Sinal por sinal
 
 | Sinal | Alertas | Primeiro passo |
@@ -50,7 +68,7 @@ Convenções dos comandos: a VPS é `root@<vps>` (endereço no [runbook do deplo
   ```
 
   - Contêiner reiniciando em laço: os logs dizem o porquê (banco, variável faltando). Se começou com um deploy,
-    volte a versão: `gh workflow run deploy.yml -f sha=<sha anterior> -f force=1` (o SHA anterior está na release
+    volte a versão: `gh workflow run deploy.yml -f sha=<sha anterior> -f force=1 -f chave="$(cat <arquivo da chave>)"` (o SHA anterior está na release
     anterior).
   - Contêiner `healthy` e `curl` de fora com `200`: o problema é entre o Prometheus e a API (rede da stack,
     `METRICS_TOKEN`). O cliente não está sentindo; siga sem pressa.
@@ -123,8 +141,10 @@ A queima do SLO `ao-vivo` não manda push: ela chega no resumo diário e diz se 
   ssh root@<vps> 'df -h && docker system df'
   ```
 
-  Não rode `docker system prune` nem apague volume: os dumps e o banco estão lá. Imagens antigas saem com
-  `docker image prune` (só imagens sem contêiner); dumps antigos, pela rotação do serviço `backup`.
+  Não rode `docker system prune` nem apague volume: os dumps e o banco estão lá. Imagens antigas dos serviços saem com o
+  [`prune-images.sh`](../../infra/vps-telemetry/prune-images.sh) (fica a no ar e a anterior de cada um); as de terceiros,
+  à mão, com `docker image rm`, só as sem contêiner; dumps antigos, pela rotação do serviço `backup`. O roteiro
+  completo, com o que pode sair e em que ordem: [disco-da-vps.md](disco-da-vps.md).
 
 ### `deploy`: deploy falhou, foi cancelado ou travou
 

@@ -38,6 +38,15 @@ export class RateLimiter {
     return next;
   }
 
+  /**
+   * Devolve a vaga tomada por uma chamada que não saiu (#2053): ex.: o Governor recusou porque outro processo já está
+   * buscando a mesma requisição. O balde nunca passa de uma vaga.
+   */
+  giveBack(key: string): void {
+    const bucket = this.buckets.get(key);
+    if (bucket) bucket.tokens = Math.min(1, bucket.tokens + 1);
+  }
+
   private async acquire(bucket: { tokens: number; updatedAt: number }): Promise<void> {
     const ratePerMs = this.perMinute / 60_000;
     for (;;) {

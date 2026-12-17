@@ -236,7 +236,7 @@ function AreaGrid({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={`${B.edit}: ${row.original.label}`}
+              aria-label={fill(t.common.labelFor, { label: B.edit, name: row.original.label })}
               title={B.edit}
               onClick={() => onEdit(row.original.key)}
             >
