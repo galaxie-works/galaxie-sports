@@ -624,8 +624,8 @@ jobs:
     env:
       E2E_DB: galaxie_backup_e2e
       BACKUP_IMAGE: galaxie-sports-backup:ci
-      # RustFS do ensaio pelo espelho (#2764); a tag acompanha a do compose.dados.yml.
-      E2E_RUSTFS_IMAGE: mirror.gcr.io/rustfs/rustfs:1.0.7
+      # RustFS do ensaio pelo espelho (#2764): o script lê a tag do compose.dados.yml e põe este prefixo.
+      E2E_IMAGE_PREFIX: mirror.gcr.io/
       DOCKER_NETWORK: host
       PGHOST: localhost
       PGPORT: '5432'
