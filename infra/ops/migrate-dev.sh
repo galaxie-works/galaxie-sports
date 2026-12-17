@@ -5,7 +5,8 @@
 # Portainer. Runbook: docs/runbooks/ambiente-de-dev.md › Plano B.
 #
 # Lê DATABASE_URL do ambiente ou do .env do checkout principal (GALAXIE_ENV; padrão: o .env do checkout principal) e RECUSA
-# uma URL que não seja a do dev (DEV_DATABASE_HOST de packages/db, ou localhost; DEV_HOSTS muda a lista), a não ser com --forcar.
+# uma URL que não seja a do dev (o host em DEV_DATABASE_HOST, do ambiente ou do mesmo .env, a porta 5433 ou localhost;
+# DEV_HOSTS muda a lista de hosts), a não ser com --forcar.
 #
 #   infra/ops/migrate-dev.sh                 # a imagem publicada, tag main: docker run …-api:main migrate-cli.js
 #   infra/ops/migrate-dev.sh --tag in-abc1234   # outra tag da imagem (a do SHA ou in-<hash>)
@@ -60,11 +61,17 @@ host="$(printf '%s' "$URL" | sed -E 's#^[a-z]+://([^@/]*@)?([^:/?]+).*#\2#')"
 masked="$(printf '%s' "$URL" | sed -E 's#(://[^:/@]+):[^@]*@#\1:***@#')"
 
 dev=0
-# host do dev: o mesmo DEV_DATABASE_HOST de packages/db/src/dev-database.ts (um lugar só para o IP do NAS)
-DEV_DB_HOST="$(sed -nE "s/^export const DEV_DATABASE_HOST = '([^']+)';/\1/p" "$ROOT/packages/db/src/dev-database.ts")"
+# host do dev: DEV_DATABASE_HOST do ambiente ou do .env, o mesmo que packages/db/src/dev-database.ts lê (o IP do NAS
+# não fica no repositório, #2253); a porta 5433 é a do Postgres da stack de dev, como lá
+DEV_DB_HOST="${DEV_DATABASE_HOST:-}"
+if [ -z "$DEV_DB_HOST" ] && [ -f "$ENV_FILE" ]; then
+  DEV_DB_HOST="$(grep -E '^DEV_DATABASE_HOST=' "$ENV_FILE" | tail -n1 | cut -d= -f2- | sed -E "s/^[\"']//; s/[\"']\$//")"
+fi
 for h in ${DEV_HOSTS:-$DEV_DB_HOST localhost 127.0.0.1}; do
   [ "$host" = "$h" ] && dev=1
 done
+port="$(printf '%s' "$URL" | sed -nE 's#^[a-z]+://([^@/]*@)?[^:/?]+:([0-9]+).*#\2#p')"
+[ -z "${DEV_HOSTS:-}" ] && [ "$port" = 5433 ] && dev=1
 if [ "$dev" != 1 ]; then
   cat >&2 <<EOF
 

@@ -43,7 +43,9 @@ export PATH="$TMP/bin:$PATH"
 calls() { cat "$TMP/calls" 2>/dev/null || true; }
 reset() { rm -f "$TMP/calls"; }
 
-DEV='postgres://galaxie:segredo@192.168.1.34:5433/galaxie_sports'
+# IP de documentação (RFC 5737) no lugar do IP do NAS, que não fica no repositório (#2253)
+export DEV_DATABASE_HOST=192.0.2.34
+DEV='postgres://galaxie:segredo@192.0.2.34:5433/galaxie_sports'
 PROD='postgres://galaxie:segredo@203.0.113.10:5432/galaxie_sports'
 unset DATABASE_URL GALAXIE_ENV IMAGE_PREFIX DEV_HOSTS
 
@@ -105,6 +107,14 @@ GALAXIE_ENV="$TMP/nao-existe" bash "$SCRIPT" >/dev/null 2>&1
 code=$?
 set -e
 check "sem DATABASE_URL: sai 2" "$code" 2
+
+# 5. host do dev lido do .env (GALAXIE_ENV) quando não vem do ambiente; porta 5433 também conta como dev
+reset
+printf 'DEV_DATABASE_HOST=192.0.2.35\n' > "$TMP/env-dev"
+out="$(env -u DEV_DATABASE_HOST GALAXIE_ENV="$TMP/env-dev" DATABASE_URL='postgres://galaxie:segredo@192.0.2.35:5432/galaxie_sports' bash "$SCRIPT" --plan 2>&1)"
+contains "host do .env: aceito como dev" "$out" "docker run"
+out="$(env -u DEV_DATABASE_HOST GALAXIE_ENV="$TMP/nada" DATABASE_URL='postgres://galaxie:segredo@192.0.2.99:5433/galaxie_sports' bash "$SCRIPT" --plan 2>&1)"
+contains "porta 5433: aceita como dev" "$out" "docker run"
 
 [ "$fail" = 0 ] && echo "PASS  migrate-dev.sh"
 exit "$fail"

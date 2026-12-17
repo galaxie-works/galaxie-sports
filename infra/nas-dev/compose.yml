@@ -33,7 +33,8 @@ x-worker-env: &worker-env
   S3_BUCKET: ${S3_BUCKET:-galaxie-sports-assets}
   S3_ACCESS_KEY: ${S3_ACCESS_KEY:?defina S3_ACCESS_KEY}
   S3_SECRET_KEY: ${S3_SECRET_KEY:?defina S3_SECRET_KEY}
-  ASSETS_PUBLIC_BASE_URL: ${ASSETS_PUBLIC_BASE_URL:-http://192.168.1.34:9000/galaxie-sports-assets}
+  # endereço do RustFS do NAS na LAN, de onde o navegador lê as imagens; sem padrão: o IP do NAS não fica no repositório (#2253)
+  ASSETS_PUBLIC_BASE_URL: ${ASSETS_PUBLIC_BASE_URL:?defina ASSETS_PUBLIC_BASE_URL (http://<IP do NAS>:9000/galaxie-sports-assets)}
   # IA: desligada por padrão. Ligada, cada agente tem um teto diário em US$ pequeno (a lista mescla sobre os padrões do
   # código, então cobre todos os agentes) e o dia todo tem teto em tokens e em US$ (o mínimo aceito é 0,5).
   AI_STATUS: ${AI_STATUS:-off}
