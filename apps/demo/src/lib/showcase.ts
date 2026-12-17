@@ -300,7 +300,7 @@ const ARGENTINA: Showcase = {
 };
 
 /** Amostra do idioma da página: espanhol mostra a Argentina; português e inglês, o Brasil. */
-export const showcase = (locale: Locale): Showcase => (locale === 'es-AR' ? ARGENTINA : BRAZIL);
+export const showcase = (locale: Locale): Showcase => (locale === 'es' ? ARGENTINA : BRAZIL);
 
 /** Fusos da agenda: o mesmo jogo no horário de cada mercado. */
 export const ZONES: readonly {

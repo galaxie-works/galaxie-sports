@@ -121,7 +121,7 @@ export default defineMessages(
       timeline:
         'Play by play: incidents weighted as key moments, running score, match milestones and penalty shootout. Instants in UTC.',
     },
-    'es-AR': {
+    es: {
       exploreSummary:
         'La vidriera inicial en una llamada: por deporte y por país, contadores, competencias y clubes destacados, en vivo y el partido de mayor relevancia.',
       exploreSummaryNote:
@@ -136,12 +136,12 @@ export default defineMessages(
       standings: 'Tabla o grupos de la temporada (el año o `current`).',
       competitionEvents: 'Partidos de la competencia en la ventana de la temporada, paginados por cursor.',
       competitionEventsNote:
-        'La página sigue el next_cursor (mandá ?cursor=<next_cursor>) hasta juntar la temporada entera.',
+        'La página sigue el next_cursor (envía ?cursor=<next_cursor>) hasta juntar la temporada entera.',
       teamOverview:
         'La ficha del equipo en una llamada: posición en las competencias, racha, últimos partidos, en vivo y próximo partido.',
       teamSemantic:
         'La tarjeta de identidad del equipo: apodos, mascota, hinchada, cantitos, estadio, rivales y datos.',
-      squad: 'Plantel actual y cuerpo técnico (mandá ?season=AAAA para otra temporada).',
+      squad: 'Plantel actual y cuerpo técnico (envía ?season=AAAA para otra temporada).',
       raceLegends:
         'Leyendas de la Fórmula 1: campeones y los más grandes en victorias y GP, con la temporada clave, el color del equipo, el auto y el retrato.',
       teamCareer:
@@ -159,7 +159,7 @@ export default defineMessages(
       event:
         'Evento completo: participantes, resultado, estado, importancia (con detalle), relevancia en el mercado y en cada país, clásico y lo que está en juego.',
       related:
-        'Videos relacionados con el partido: links directos y embed oficial, por tipo (resumen, goles, conferencia de prensa…), formato y relación de aspecto (16:9/9:16).',
+        'Videos relacionados con el partido: enlaces directos y embed oficial, por tipo (resumen, goles, conferencia de prensa…), formato y relación de aspecto (16:9/9:16).',
       eventCard:
         'Cartelera de MMA de la pelea: todas las peleas de la noche, de la principal a las preliminares iniciales.',
       h2h: 'Historial del cruce entre los dos participantes, con el resumen de victorias y goles.',
@@ -177,9 +177,9 @@ export default defineMessages(
       derby:
         'Clásico con su historia, el historial general curado (con fuente y fecha) y el historial calculado de los partidos de nuestra base.',
       requiresModule: 'Requiere el módulo {module}.',
-      liveEvents: 'Eventos en curso ahora (en vivo, entretiempo, interrumpido), por importancia.',
+      liveEvents: 'Eventos en curso ahora (en vivo, medio tiempo, interrumpido), por importancia.',
       liveEventsNote:
-        'Para cambios en tiempo real, suscribite a GET /v1/stream?events=<ids>&topics=score,status,incidents (SSE).',
+        'Para cambios en tiempo real, suscríbete a GET /v1/stream?events=<ids>&topics=score,status,incidents (SSE).',
       timeline:
         'Minuto a minuto: jugadas con peso de momento clave, resultado parcial, momentos del partido y definición por penales. Instantes en UTC.',
     },

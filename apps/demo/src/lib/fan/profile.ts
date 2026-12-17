@@ -63,8 +63,11 @@ export function storedFanProfile(user: {
   return r.ok ? r.value : null;
 }
 
-/** Idioma do token: o da demo, no formato curto que a API aceita. */
-const API_LOCALES: Record<string, string> = { 'pt-BR': 'pt-BR', en: 'en', 'es-AR': 'es-AR' };
+/**
+ * Idioma do token: o da demo, num locale que a API aceita. O `es` da tela vai como o espanhol padrão do conteúdo
+ * (`es-AR`); o `es-AR` gravado antes de 16/12/2026 (#2207) também.
+ */
+const API_LOCALES: Record<string, string> = { 'pt-BR': 'pt-BR', en: 'en', es: 'es-AR', 'es-AR': 'es-AR' };
 
 export function apiFanLocale(locale: string | null | undefined): string {
   return API_LOCALES[locale ?? ''] ?? 'pt-BR';
