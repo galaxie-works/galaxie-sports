@@ -197,6 +197,8 @@ services:
     mem_limit: 512m
     environment: &demo-env
       APP_ROLE: site
+      # o painel de operação lê a reserva da cota pelo APP_ENV (#2259): sem ele, mostrava a reserva do dev
+      APP_ENV: production
       # /metrics do processo (build_info, memória) numa porta só da rede interna, para o Prometheus; sem router
       DEMO_METRICS_PORT: '9464'
       METRICS_TOKEN: ${METRICS_TOKEN:?defina METRICS_TOKEN (openssl rand -hex 32)}
