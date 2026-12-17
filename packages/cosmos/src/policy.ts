@@ -3,7 +3,13 @@
  * da chamada. Teto de custo (crédito, limites por pessoa) continua no painel. Sem o arquivo, ou com ele inválido, valem
  * os mesmos valores escritos aqui: a Cosmos atende cliente e não para por falta de configuração.
  */
-import { defaultAiPolicyFile, loadAiPolicyOrEmpty, type AiCallStep, type AiPolicy } from '@galaxie/ai-ledger';
+// subpath, não a raiz: a raiz traz o ledger e o @galaxie/db (com o migrate), que a demo não pode empacotar
+import {
+  defaultAiPolicyFile,
+  loadAiPolicyOrEmpty,
+  type AiCallStep,
+  type AiPolicy,
+} from '@galaxie/ai-ledger/policy';
 
 export type CosmosCallStep = Extract<AiCallStep, `cosmos.${string}`>;
 
