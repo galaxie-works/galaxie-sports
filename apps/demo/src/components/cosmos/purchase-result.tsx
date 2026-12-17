@@ -7,6 +7,7 @@ import { ActionNotice } from '@/components/settings';
 import { Button } from '@/components/ui/button';
 import { cosmosPurchaseStatus } from '@/lib/cosmos/actions';
 import { useI18n } from '@/lib/i18n/client';
+import { numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 type Phase = 'processing' | 'success' | 'failed' | 'canceled' | 'timeout';
@@ -29,7 +30,7 @@ export function PurchaseResult({
   returned: 'success' | 'canceled';
   onRetry: () => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.purchase;
   const router = useRouter();
   const pathname = usePathname();
@@ -69,7 +70,7 @@ export function PurchaseResult({
   }, [purchaseId, returned, router, round]);
 
   const dismiss = () => router.replace(pathname, { scroll: false });
-  const n = new Intl.NumberFormat(locale);
+  const n = numberFormat({ locale, region });
 
   if (phase === 'processing')
     return (

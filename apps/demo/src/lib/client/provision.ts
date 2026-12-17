@@ -475,7 +475,7 @@ export async function ensureSampleWidget(db: Database, input: SampleWidgetInput)
   const config: WidgetConfig = {
     theme: DEFAULT_THEMES.dark,
     ...(input.brandThemeId ? { brandThemeId: input.brandThemeId } : {}),
-    // o widget fala pt-BR, es ou en (o Builder reduz `es-AR` a `es`)
+    // o widget fala pt-BR, es ou en (o mesmo `es` da tela)
     locale: toWidgetLocale(locale),
     market: input.market.toUpperCase(),
     defaults: input.sport ? { sport: input.sport } : {},

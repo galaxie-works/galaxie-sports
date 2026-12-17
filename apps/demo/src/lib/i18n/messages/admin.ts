@@ -442,7 +442,7 @@ export default defineMessages(
         sessionNotFound: 'Session not found (it may have already ended).',
       },
     },
-    'es-AR': {
+    es: {
       meta: {
         users: 'Usuarios',
         user: 'Usuario',
@@ -461,7 +461,7 @@ export default defineMessages(
       tenant: {
         label: 'Tenant de la API',
         hint: 'El cliente ve solo el plan, las claves y los widgets de este tenant.',
-        placeholder: 'Elegí el tenant',
+        placeholder: 'Elige el tenant',
         none: 'No hay tenants en la API',
         missing: 'Tenant eliminado',
         suspended: 'suspendido',
@@ -490,7 +490,7 @@ export default defineMessages(
       feedback: {
         failed: 'No se pudo completar.',
         emailNotSent:
-          'No se envió el e-mail: copiamos el link de la invitación para que lo pegues en otro canal.',
+          'No se envió el e-mail: copiamos el enlace de la invitación para que lo pegues en otro canal.',
       },
       fields: {
         name: 'Nombre',
@@ -506,7 +506,7 @@ export default defineMessages(
         title: 'Usuarios',
         people: { one: '{count} persona', other: '{count} personas' },
         pendingInvites: { one: '{count} invitación pendiente', other: '{count} invitaciones pendientes' },
-        search: 'Buscá por nombre, e-mail o empresa',
+        search: 'Busca por nombre, e-mail o empresa',
         searchLabel: 'Buscar usuarios',
         allRoles: 'Todos los roles',
         allStatuses: 'Todos los estados',
@@ -549,12 +549,12 @@ export default defineMessages(
         description:
           'La persona recibe un e-mail con la invitación y entra con un código de acceso que le llega al e-mail, sin contraseña.',
         notSent:
-          'Creamos la cuenta, pero no se envió el e-mail (SMTP sin configurar o con error). Copiá el link de la demo y mandalo por otro canal: la persona entra con el código que le llega al e-mail.',
+          'Creamos la cuenta, pero no se envió el e-mail (SMTP sin configurar o con error). Copia el enlace de la demo y envíalo por otro canal: la persona entra con el código que le llega al e-mail.',
         linkCopied: 'Enlace copiado',
         done: 'Listo',
         access: 'Vigencia del acceso',
         accessHintAdmin: 'Los admins no tienen vencimiento.',
-        accessHint: 'Después se bloquea el ingreso; podés extenderlo en el detalle del usuario.',
+        accessHint: 'Después se bloquea el ingreso; puedes extenderlo en el detalle del usuario.',
         language: 'Idioma de la invitación',
         languageHint: 'La invitación y los próximos e-mails salen en este idioma.',
         notesPlaceholder: 'Ej.: reunión de presentación el 05/11',
@@ -600,12 +600,12 @@ export default defineMessages(
         title: 'Invitación',
         inviteSent: 'Invitación enviada {when}.',
         inviteGenerated: 'Invitación generada (sin e-mail) {when}.',
-        legacySent: 'Link de contraseña (ingreso anterior) enviado {when}.',
-        legacyGenerated: 'Link de contraseña (ingreso anterior) generado (sin e-mail) {when}.',
+        legacySent: 'Enlace de contraseña (ingreso anterior) enviado {when}.',
+        legacyGenerated: 'Enlace de contraseña (ingreso anterior) generado (sin e-mail) {when}.',
         none: 'No hay invitaciones registradas.',
         resend: 'Reenviar invitación',
         resendHint:
-          'El e-mail trae el link de la demo y la vigencia del acceso. Para entrar, la persona pide un código de acceso a su propio e-mail.',
+          'El e-mail trae el enlace de la demo y la vigencia del acceso. Para entrar, la persona pide un código de acceso a su propio e-mail.',
         resent: 'Invitación reenviada por e-mail',
       },
       sessions: {
@@ -639,7 +639,7 @@ export default defineMessages(
         reactivateTitle: 'Reactivar acceso',
         deactivateTitle: 'Desactivar acceso',
         reactivateHint: 'La persona vuelve a poder entrar.',
-        deactivateHint: 'Bloquea el ingreso y cierra las sesiones. Podés reactivarlo después.',
+        deactivateHint: 'Bloquea el ingreso y cierra las sesiones. Puedes reactivarlo después.',
         reactivate: 'Reactivar',
         deactivate: 'Desactivar',
         reactivated: 'Acceso reactivado',
@@ -649,19 +649,19 @@ export default defineMessages(
         remove: 'Eliminar',
         confirmTitle: '¿Eliminar a {name}?',
         confirmDescription:
-          'Se van a borrar la cuenta, las sesiones y el historial de actividad. Si solo querés bloquear el acceso, usá “Desactivar”.',
+          'Se van a borrar la cuenta, las sesiones y el historial de actividad. Si solo quieres bloquear el acceso, usa “Desactivar”.',
         removed: 'Usuario eliminado',
       },
       errors: {
-        nameRequired: 'Ingresá el nombre.',
+        nameRequired: 'Ingresa el nombre.',
         invalidEmail: 'Correo electrónico inválido.',
         userExists: 'Ya existe un usuario con este e-mail.',
-        selfDemote: 'No podés quitarte tu propio rol de admin.',
+        selfDemote: 'No puedes quitarte tu propio rol de admin.',
         notFound: 'Usuario no encontrado.',
-        selfDisable: 'No podés desactivar tu propia cuenta.',
-        selfRemove: 'No podés eliminar tu propia cuenta.',
+        selfDisable: 'No puedes desactivar tu propia cuenta.',
+        selfRemove: 'No puedes eliminar tu propia cuenta.',
         invalidRole: 'Rol inválido.',
-        tenantRequired: 'Elegí el tenant de la API del cliente.',
+        tenantRequired: 'Elige el tenant de la API del cliente.',
         sessionNotFound: 'Sesión no encontrada (quizás ya se cerró).',
       },
     },
