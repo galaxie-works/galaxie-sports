@@ -275,15 +275,22 @@ export async function playerTransfers(
   teamPids: string[],
 ): Promise<ApiTransfer[]> {
   if (!teamPids.length) return [];
+  // a resposta mais nova de cada time por uma descida em api_response_transfers_team_idx (#2773): o distinct on
+  // sobre o raw inteiro varria todas as respostas /transfers e estourava o statement_timeout
   const rows = await db.execute<{ transfers: ApiTransfer[] | null }>(sql`
     select x->'transfers' as transfers
-      from (select distinct on (r.params->>'team') r.body
-              from raw.api_response r
-             where r.provider = ${PROVIDER} and r.sport = 'football' and r.endpoint = '/transfers'
-               and ${inList(sql`r.params->>'team'`, teamPids)}
-             order by r.params->>'team', r.fetched_at desc) latest
-      cross join lateral jsonb_array_elements(case when jsonb_typeof(latest.body->'response') = 'array'
-                                                   then latest.body->'response' else '[]'::jsonb end) x
+      from (values ${sql.join(
+        teamPids.map((t) => sql`(${t}::text)`),
+        sql`, `,
+      )}) as team(id)
+     cross join lateral (select r.body
+                           from raw.api_response r
+                          where r.provider = ${PROVIDER} and r.sport = 'football' and r.endpoint = '/transfers'
+                            and r.params->>'team' = team.id
+                          order by r.fetched_at desc
+                          limit 1) latest
+     cross join lateral jsonb_array_elements(case when jsonb_typeof(latest.body->'response') = 'array'
+                                                  then latest.body->'response' else '[]'::jsonb end) x
      where x->'player'->>'id' = ${personPid}`);
   const seen = new Set<string>();
   const out: ApiTransfer[] = [];

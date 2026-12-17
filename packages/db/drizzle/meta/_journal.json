@@ -1485,6 +1485,13 @@
       "when": 1797430451101,
       "tag": "0299_broadcast_rights_current_uq",
       "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1797546365093,
+      "tag": "0302_api_response_transfers_team_idx",
+      "breakpoints": true
     }
   ]
 }
