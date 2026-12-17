@@ -386,7 +386,12 @@ export async function recomputeSeasonStandings(
   const ours = new Map<string, Set<string>>();
   for (const r of liveRows)
     if (computedNamed.has(r.group)) ours.set(r.group, (ours.get(r.group) ?? new Set()).add(r.participantId));
-  for (const g of subTablesOfOurs(teamsOfGroup, ours)) shadow.add(g);
+  for (const g of subTablesOfOurs(
+    teamsOfGroup,
+    ours,
+    all.map((m) => labels.get(m.id!)?.label),
+  ))
+    shadow.add(g);
   const groupOfTeam = new Map<string, string>();
   for (const [team, set] of groupsOfTeam) {
     const named = [...set].filter((g) => g !== '' && !shadow.has(g));

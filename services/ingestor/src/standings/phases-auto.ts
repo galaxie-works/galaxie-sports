@@ -387,13 +387,19 @@ export function renamedGroups(
  * com 4 dos 24 times de "Pernambucano: First stage", sem rodada própria (a semifinal e a final são mata-mata). O
  * nome começa pelo de um grupo nosso calculado seguido de separador, e os times são parte dos dele. Fica no core
  * como reserva e não define grupo; sem isso, os quatro ficavam em dois grupos e o recálculo parava.
- * `teamsOfGroup`: grupos que não são nossos → times; `ours`: grupos nossos → times.
+ * `teamsOfGroup`: grupos que não são nossos → times; `ours`: grupos nossos → times. Só com todos os jogos em
+ * rodadas numeradas (um recorte não tem jogos próprios).
  */
 export function subTablesOfOurs(
   teamsOfGroup: ReadonlyMap<string, readonly string[]>,
   ours: ReadonlyMap<string, ReadonlySet<string>>,
+  /** Rótulos das rodadas dos jogos da temporada: rodada sem número pode ser a fase do recorte, com jogos próprios. */
+  roundLabels: readonly (string | null | undefined)[],
 ): Set<string> {
   const out = new Set<string>();
+  // um jogo fora das rodadas numeradas ("Championship", estágio de grupos) pode ser do recorte: aí ele é uma fase de
+  // verdade, e o recálculo continua parando em vez de somar esses jogos na tabela de cima (revisão do #2770)
+  if (roundLabels.some((l) => phaseOfRound(l) === null)) return out;
   for (const [group, teams] of teamsOfGroup)
     for (const [mine, members] of ours) {
       const rest = group.slice(mine.length);

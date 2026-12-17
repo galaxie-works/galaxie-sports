@@ -418,10 +418,11 @@ describe('mesmo grupo com dois nomes (#1930)', () => {
 describe('subTablesOfOurs (#1930, Pernambucano 2027)', () => {
   const first = new Set(['A', 'B', 'C', 'D', 'E', 'F']);
   const ours = new Map([['Pernambucano: First stage', first]]);
+  const numbered = ['Regular Season - 1', 'Regular Season - 5'];
 
   it('recorte com o nome do nosso grupo e parte dos times é reserva', () => {
     const provider = new Map([['Pernambucano: First stage - Top 4', ['A', 'B', 'C', 'D']]]);
-    expect([...subTablesOfOurs(provider, ours)]).toEqual(['Pernambucano: First stage - Top 4']);
+    expect([...subTablesOfOurs(provider, ours, numbered)]).toEqual(['Pernambucano: First stage - Top 4']);
   });
 
   it('nome de outro grupo, time de fora ou o grupo inteiro não são recorte', () => {
@@ -431,6 +432,11 @@ describe('subTablesOfOurs (#1930, Pernambucano 2027)', () => {
       ['Pernambucano: First stage - All', ['A', 'B', 'C', 'D', 'E', 'F']],
       ['Pernambucano: First stageX', ['A']],
     ]);
-    expect([...subTablesOfOurs(provider, ours)]).toEqual([]);
+    expect([...subTablesOfOurs(provider, ours, numbered)]).toEqual([]);
+  });
+
+  it('com jogo em rodada sem número (fase do recorte com jogos próprios), nada vira reserva', () => {
+    const provider = new Map([['Pernambucano: First stage - Championship', ['A', 'B']]]);
+    expect([...subTablesOfOurs(provider, ours, [...numbered, 'Championship'])]).toEqual([]);
   });
 });
