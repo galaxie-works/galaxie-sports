@@ -73,7 +73,7 @@ export default async function ClientBuilderPage({ searchParams }: PageProps<'/[l
         kind="cliente"
         parents={[{ path: '/client', label: t.client.title, kind: 'cliente' }]}
       />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         {/* Screens (#2535): telas com vários widgets, colunas e abas, montadas a partir dos widgets daqui */}
         <div className="bg-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
           <p className="text-muted-foreground max-w-2xl text-sm">{t.screens.intro}</p>

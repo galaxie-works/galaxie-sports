@@ -1,9 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { WIDGET_CATALOG } from './catalog.js';
-import { DEFAULT_THEMES } from './core/model.js';
+import { DEFAULT_THEMES, type WidgetDisplay } from './core/model.js';
 import { GalaxieWidgetProvider } from './core/react.js';
 import { PREVIEW_IDS, createPreviewFetch } from './fixtures.js';
 import { AthleteProfile } from './widgets/athlete-profile.js';
@@ -16,7 +16,7 @@ import { StandingsTable } from './widgets/standings-table.js';
 
 afterEach(cleanup);
 
-function setup(ui: ReactNode) {
+function setup(ui: ReactNode, display?: WidgetDisplay) {
   return render(
     <GalaxieWidgetProvider
       baseUrl="https://api.exemplo.test/"
@@ -26,6 +26,7 @@ function setup(ui: ReactNode) {
       market="BR"
       timeZone="America/Sao_Paulo"
       fetch={createPreviewFetch()}
+      display={display}
     >
       {ui}
     </GalaxieWidgetProvider>,
@@ -75,6 +76,28 @@ describe('F1', () => {
     );
     await screen.findByText('Construtores');
     expect(only.container.querySelector('[data-gs-race-standings=drivers]')).toBeNull();
+  });
+
+  it('classificação em páginas: pilotos e depois construtores, sem perder nem repetir linha (#697)', async () => {
+    const ui = <StandingsTable competitionId={PREVIEW_IDS.raceCompetition} />;
+    const names = (root: ParentNode) =>
+      [...root.querySelectorAll('[data-gs-race-standings] tbody tr')].map((r) => cells(r)[1]);
+    const whole = setup(ui);
+    await screen.findByText('Pilotos');
+    const all = names(whole.container);
+    cleanup();
+
+    const { container } = setup(ui, { screen: 'tv', pageSize: 3 });
+    await screen.findByText('Pilotos');
+    const pages = Math.ceil(all.length / 3);
+    expect(pages).toBeGreaterThan(1);
+    const seen: (string | null | undefined)[] = [];
+    for (let i = 1; i <= pages; i++) {
+      expect(screen.getByText(`${i}/${pages}`)).toBeTruthy();
+      seen.push(...names(container));
+      fireEvent.click(screen.getByRole('button', { name: 'Próxima página' }));
+    }
+    expect(seen).toEqual(all);
   });
 
   it('perfil do piloto: temporada atual e carreira', async () => {

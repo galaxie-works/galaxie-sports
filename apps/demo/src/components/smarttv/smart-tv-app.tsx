@@ -270,6 +270,7 @@ function Home({ tab, onTab, t }: { tab: HomeTab; onTab: (tab: HomeTab) => void; 
         key={tab}
         day={tab === 'tomorrow' ? 'tomorrow' : 'today'}
         mode={tab === 'live' ? 'live' : 'all'}
+        order="relevance"
         showCompetitionLogo
       />
     </section>
