@@ -813,11 +813,11 @@ export default defineMessages(
       sponsorship: {
         title: 'Patrocinio de las salas',
         description:
-          'La franja del patrocinador arriba de la sala, con el mensaje fijado y el color de la marca. Vale el más específico: el del partido (en la página de la sala), el de la competencia y el de todas las salas.',
+          'La franja del patrocinador arriba de la sala, con el mensaje fijado y el color de la marca. Vale el más específico: el del partido (en la página de la sala), el de la competición y el de todas las salas.',
         descriptionRoom:
-          'Patrocinio solo de esta sala. Mientras esté vigente, va por delante del de la competencia y del de todas las salas.',
+          'Patrocinio solo de esta sala. Mientras esté vigente, va por delante del de la competición y del de todas las salas.',
         empty: 'Ningún patrocinio en las salas todavía.',
-        emptyRoom: 'Esta sala usa el patrocinio de la competencia o el de todas las salas, si hay.',
+        emptyRoom: 'Esta sala usa el patrocinio de la competición o el de todas las salas, si hay.',
         noSponsors: 'Ningún patrocinador registrado',
         noSponsorsHint: 'Registra primero el patrocinador; después elige aquí dónde aparece.',
         goSponsors: 'Ir a Patrocinadores',
@@ -834,9 +834,9 @@ export default defineMessages(
         sponsor: 'Patrocinador',
         sponsorPlaceholder: 'Elige el patrocinador',
         place: 'Dónde aparece',
-        scope: { tenant: 'Todas las salas', competition: 'Una competencia', room: 'Esta sala' },
-        competition: 'Competencia',
-        competitionPlaceholder: 'Elige la competencia',
+        scope: { tenant: 'Todas las salas', competition: 'Una competición', room: 'Esta sala' },
+        competition: 'Competición',
+        competitionPlaceholder: 'Elige la competición',
         color: 'Color de la marca',
         colorHint: 'En formato #rrggbb. Vacío usa el color del tema.',
         startsAt: 'Inicio',
@@ -849,7 +849,7 @@ export default defineMessages(
         errors: {
           invalid: 'Revisa los campos marcados.',
           sponsor: 'Elige un patrocinador activo del registro.',
-          target: 'Elige la competencia (o el partido) del patrocinio.',
+          target: 'Elige la competición (o el partido) del patrocinio.',
           color: 'Usa el color en formato #rrggbb.',
           dates: 'El fin tiene que ser después del inicio.',
           text: 'El mensaje pasa de 200 caracteres.',
