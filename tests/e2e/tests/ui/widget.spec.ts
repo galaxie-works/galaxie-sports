@@ -334,6 +334,10 @@ test('Screens: o modelo pronto de campeonato já abre com as abas e ligado à Sc
   // a prévia desenha o campeonato de exemplo, aberto na rodada, com a tabela numa aba
   await expect(owner.getByRole('tab', { name: 'Rodada' }).last()).toBeVisible({ timeout: 20_000 });
   await expect(owner.getByRole('tab', { name: 'Tabela' }).last()).toBeVisible();
+  // cenários da prévia (#2557): o tamanho troca sem recarregar
+  await owner.getByRole('combobox', { name: 'Tamanho' }).click();
+  await owner.getByRole('option', { name: 'Celular' }).click();
+  await expect(owner.locator('[data-gs-preview-size="mobile"]')).toBeVisible();
   // a Screen de jogo do modelo nasceu junto, publicada, e é a que abre ao tocar num jogo
   await expect(owner.getByRole('combobox', { name: 'Ao tocar num jogo' })).toContainText(
     'Campeonato navegável · De jogo',

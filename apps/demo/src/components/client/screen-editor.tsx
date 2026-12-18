@@ -26,12 +26,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-  DEFAULT_THEMES,
-  GalaxieWidgetProvider,
-  PREVIEW_IDS,
   SCREEN_LIMITS,
-  ScreenView,
-  createPreviewFetch,
   parseScreen,
   tabLabel,
   type ScreenBlock,
@@ -64,6 +59,7 @@ import {
   saveScreenDraftAction,
 } from '@/app/[locale]/(app)/client/builder/screens/actions';
 import { CodeSnippet } from '@/components/client/code-snippet';
+import { ScreenPreviewPanel } from '@/components/client/screen-preview-panel';
 import { KIND_ICONS, useKindTexts } from '@/components/client/widgets-panel';
 import { Alert, AlertDescription } from '@/components/reui/alert';
 import { Badge } from '@/components/reui/badge';
@@ -160,8 +156,6 @@ const innermost: CollisionDetection = (args) => {
   };
   return [...within].sort((a, b) => area(a.id) - area(b.id));
 };
-
-const previewFetch = createPreviewFetch();
 
 export function ScreenEditor(props: ScreenEditorProps) {
   const { id, revision, published, versions, markets, savedWidgets, eventScreens, timeZone } = props;
@@ -484,29 +478,12 @@ export function ScreenEditor(props: ScreenEditorProps) {
                 </FrameDescription>
               </FrameHeader>
               {parsed.ok ? (
-                <div
-                  className="rounded-lg border p-4"
-                  style={{ background: DEFAULT_THEMES.light.background }}
-                >
-                  <GalaxieWidgetProvider
-                    baseUrl="/api/galaxie"
-                    publishableKey=""
-                    fetch={previewFetch}
-                    theme={DEFAULT_THEMES.light}
-                    locale={parsed.screen.locale}
-                    market={parsed.screen.market}
-                  >
-                    <ScreenView
-                      key={JSON.stringify(parsed.screen)}
-                      screen={parsed.screen}
-                      eventId={context === 'event' ? PREVIEW_IDS.finishedEvent : null}
-                      competitionId={context === 'competition' ? PREVIEW_IDS.competition : null}
-                      teamId={context === 'team' ? PREVIEW_IDS.team : null}
-                      eventScreen={eventTarget}
-                      refKinds={refKinds}
-                    />
-                  </GalaxieWidgetProvider>
-                </div>
+                <ScreenPreviewPanel
+                  screen={parsed.screen}
+                  eventTarget={eventTarget}
+                  refKinds={refKinds}
+                  outsidePlan={props.outsidePlan ?? []}
+                />
               ) : (
                 <Alert variant="warning">
                   <AlertDescription>
