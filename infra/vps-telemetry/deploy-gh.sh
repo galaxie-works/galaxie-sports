@@ -300,7 +300,7 @@ trap 'exit 129' HUP
 # Timeout na porta 22 acontece (10 e 11/12, três vezes, cada uma num executor inteiro; o descarte é antes da VPS, #2445):
 # antes da trava, tenta de novo com espera dobrando (SSH_RETRY_S, 2×, 4×... até SSH_RETRY_MAX_S) até SSH_TRIES vezes.
 # Nada foi tocado até aqui, então desistir é seguro. Em 18/12 o padrão antigo (5 tentativas, ~8,5 min) não bastou duas
-# vezes (#2807): agora são 8, com 20, 40, 80, 160 e depois 180 s de espera, ~25 min no pior caso contando as conexões
+# vezes (#2807): agora são 8, com 20, 40, 80, 160 e depois 180 s de espera, ~22 min no pior caso contando as conexões
 # de 20 s (ConnectionAttempts=3) de cada tentativa.
 ssh_tries="${SSH_TRIES:-8}"
 ssh_retry_max_s="${SSH_RETRY_MAX_S:-180}"
@@ -319,7 +319,8 @@ until ssh "$VPS" true; do
     echo "FAIL  a VPS não respondeu ao SSH em $ssh_tries tentativas; nada foi tocado. Rode o workflow de novo mais tarde"
     exit 1
   fi
-  ssh_wait=$((ssh_retry_s * (1 << (ssh_try - 1))))
+  ssh_shift=$((ssh_try - 1)); [ "$ssh_shift" -le 16 ] || ssh_shift=16
+  ssh_wait=$((ssh_retry_s * (1 << ssh_shift)))
   [ "$ssh_wait" -le "$ssh_retry_max_s" ] || ssh_wait="$ssh_retry_max_s"
   echo "WARN  SSH da VPS não respondeu (tentativa $ssh_try de $ssh_tries); de novo em ${ssh_wait}s"
   sleep "$ssh_wait"
@@ -416,6 +417,7 @@ ENV_NEXT_BUILD="(umask 077 && { grep -vE '^($ENV_TAG_KEYS)=' .env | sed -e 's|^I
 # O SSH pode cair no meio do pull (#2807): exit 255 é a conexão, não o compose nem o GHCR. Nada foi trocado e o pull
 # com --policy missing retoma do que já baixou, então tenta de novo (PULL_TRIES, espera de 30 s, 60 s...).
 pull_tries="${PULL_TRIES:-3}"
+[[ "$pull_tries" =~ ^[1-9][0-9]*$ ]] || { echo "FAIL  PULL_TRIES='$pull_tries' inválido (número)"; exit 1; }
 pull_try=1
 while :; do
   pull_rc=0
@@ -424,11 +426,12 @@ while :; do
     && $PULL -f $CF.new --env-file .env.next pull --policy missing --quiet ${SERVICES[*]} </dev/null" || pull_rc=$?
   [ "$pull_rc" != 0 ] || break
   if [ "$pull_rc" = 255 ] && [ "$pull_try" -lt "$pull_tries" ]; then
-    echo "WARN  a conexão SSH caiu durante o pull (tentativa $pull_try de $pull_tries); de novo em $((${SSH_RETRY_S:-20} * 3 / 2 * pull_try))s"
-    sleep "$((${SSH_RETRY_S:-20} * 3 / 2 * pull_try))"
+    echo "WARN  a conexão SSH caiu durante o pull (tentativa $pull_try de $pull_tries); de novo em $((ssh_retry_s * 3 / 2 * pull_try))s"
+    sleep "$((ssh_retry_s * 3 / 2 * pull_try))"
     pull_try=$((pull_try + 1))
     continue
   fi
+  [ "$pull_rc" != 255 ] || echo "WARN  a conexão SSH caiu nas $pull_tries tentativas do pull"
   echo "FAIL  compose.yml/.env novos inválidos ou pull do GHCR falhou; nada foi trocado na VPS"
   exit 1
 done

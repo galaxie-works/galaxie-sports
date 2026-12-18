@@ -1014,6 +1014,7 @@ before="$(created)"
 echo 99 > "$WORK/ssh-falhas-pull"
 deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS_PULL="$WORK/ssh-falhas-pull" SSH_RETRY_S=0 PULL_TRIES=2 EGRESS_IP_URL=
 expect_rc 1
+expect_log '^WARN  a conexão SSH caiu nas 2 tentativas do pull'
 expect_log '^FAIL  compose.yml/.env novos inválidos ou pull do GHCR falhou; nada foi trocado na VPS'
 expect_eq "só os 2 pulls" "$(cat "$WORK/ssh-falhas-pull")" 97
 expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
