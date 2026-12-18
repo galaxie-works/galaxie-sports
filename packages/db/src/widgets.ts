@@ -6,11 +6,13 @@
  * sha256 da chave; o texto puro aparece uma única vez, no retorno de `createPublishableKey`.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { recordKeyEvent } from './key-events.js';
 import {
   publishableKey,
+  screen,
+  screenVersion,
   tenant,
   widget,
   WIDGET_KINDS,
@@ -572,6 +574,8 @@ export interface CreatePublishableKeyInput {
   allowedOrigins: string[];
   /** Restringe a chave a um widget do mesmo tenant. */
   widgetId?: string | null;
+  /** Restringe a chave a uma Screen do mesmo tenant (#2539); não vale junto com `widgetId`. */
+  screenId?: string | null;
   /** `live` (padrão): origens públicas; `test`: só localhost/127.0.0.1/[::1]. */
   env?: PublishableKeyEnv;
   /** Idioma padrão das respostas desta chave (#1445); null/ausente = o do tenant. */
@@ -619,6 +623,16 @@ export async function createPublishableKey(
     if (!w || w.tenantId !== input.tenantId || w.archivedAt)
       throw new Error(`Widget ${input.widgetId} não encontrado para este tenant.`);
   }
+  if (input.screenId) {
+    if (input.widgetId) throw new Error('A chave fica presa a um widget ou a uma Screen, não aos dois.');
+    const [sc] = await db
+      .select({ tenantId: screen.tenantId, archivedAt: screen.archivedAt })
+      .from(screen)
+      .where(eq(screen.id, input.screenId))
+      .limit(1);
+    if (!sc || sc.tenantId !== input.tenantId || sc.archivedAt)
+      throw new Error(`Screen ${input.screenId} não encontrada para este tenant.`);
+  }
   const generated = generatePublishableKey(env);
   return db.transaction(async (tx) => {
     // trava o tenant: duas criações simultâneas não furam o teto
@@ -639,6 +653,7 @@ export async function createPublishableKey(
         keyHash: generated.keyHash,
         allowedOrigins: origins,
         widgetId: input.widgetId ?? null,
+        screenId: input.screenId ?? null,
         defaultLocale: input.defaultLocale ?? null,
       })
       .returning({ id: publishableKey.id });
@@ -649,7 +664,12 @@ export async function createPublishableKey(
       prefix: generated.prefix,
       action: 'issued',
       actor: input.actor ?? 'panel',
-      detail: { env, name, ...(input.widgetId ? { widgetId: input.widgetId } : {}) },
+      detail: {
+        env,
+        name,
+        ...(input.widgetId ? { widgetId: input.widgetId } : {}),
+        ...(input.screenId ? { screenId: input.screenId } : {}),
+      },
     });
     return { id: row!.id, key: generated.key };
   });
@@ -663,6 +683,8 @@ export interface PublishableKeySummary {
   prefix: string;
   allowedOrigins: string[];
   widgetId: string | null;
+  /** Screen a que a chave está presa (#2539); null = nenhuma. */
+  screenId: string | null;
   /** Idioma padrão das respostas desta chave (#1445); null = o do tenant. */
   defaultLocale: string | null;
   createdAt: Date;
@@ -677,6 +699,7 @@ const summaryColumns = {
   prefix: publishableKey.prefix,
   allowedOrigins: publishableKey.allowedOrigins,
   widgetId: publishableKey.widgetId,
+  screenId: publishableKey.screenId,
   defaultLocale: publishableKey.defaultLocale,
   createdAt: publishableKey.createdAt,
   revokedAt: publishableKey.revokedAt,
@@ -834,6 +857,31 @@ export interface VerifiedPublishableKey {
   widgetId: string | null;
   /** Tipo do widget preso, para a API restringir os módulos (`WIDGET_KIND_MODULES`). */
   widgetKind: WidgetKind | null;
+  /** Screen a que a chave está presa (#2539); null = nenhuma. */
+  screenId?: string | null;
+  /**
+   * Tipos de widget da versão publicada da Screen presa (os blocos e os widgets salvos que ela usa), para a API
+   * restringir os módulos à união dos deles. null = a chave não está presa a uma Screen.
+   */
+  screenKinds?: WidgetKind[] | null;
+}
+
+const UUID_REF = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Tipos de widget e ids de widgets salvos de um documento de Screen (sem depender do parser do pacote de widgets). */
+function screenDocumentRefs(doc: unknown): { kinds: string[]; refs: string[] } {
+  const kinds = new Set<string>();
+  const refs = new Set<string>();
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) return void node.forEach(visit);
+    if (!node || typeof node !== 'object') return;
+    const b = node as Record<string, unknown>;
+    if (b.type === 'widget' && typeof b.kind === 'string') kinds.add(b.kind);
+    if (b.type === 'widget_ref' && typeof b.widgetId === 'string') refs.add(b.widgetId);
+    for (const key of ['blocks', 'columns', 'tabs']) if (key in b) visit(b[key]);
+  };
+  visit((doc as { blocks?: unknown } | null)?.blocks);
+  return { kinds: [...kinds], refs: [...refs] };
 }
 
 /**
@@ -854,6 +902,7 @@ export async function verifyPublishableKey(
       allowedOrigins: publishableKey.allowedOrigins,
       keyLocale: publishableKey.defaultLocale,
       widgetId: publishableKey.widgetId,
+      screenId: publishableKey.screenId,
       widgetKind: widget.kind,
       widgetArchivedAt: widget.archivedAt,
       widgetTenantId: widget.tenantId,
@@ -868,6 +917,39 @@ export async function verifyPublishableKey(
   // o prefixo vale: o ambiente gravado precisa ser o do prefixo
   if (row.env !== publishableKeyEnv(key)) return null;
   if (row.widgetId && (row.widgetArchivedAt || row.widgetTenantId !== row.tenant.id)) return null;
+  // chave presa a uma Screen (#2539): os tipos de widget da versão publicada; arquivada ou de outro tenant não vale
+  let screenKinds: WidgetKind[] | null = null;
+  if (row.screenId) {
+    const [sc] = await db
+      .select({ tenantId: screen.tenantId, archivedAt: screen.archivedAt, document: screenVersion.document })
+      .from(screen)
+      .leftJoin(
+        screenVersion,
+        and(eq(screenVersion.screenId, screen.id), eq(screenVersion.version, screen.publishedVersion)),
+      )
+      .where(eq(screen.id, row.screenId))
+      .limit(1);
+    if (!sc || sc.archivedAt || sc.tenantId !== row.tenant.id) return null;
+    const { kinds, refs } = screenDocumentRefs(sc.document);
+    const refKinds = refs.some((r) => UUID_REF.test(r))
+      ? await db
+          .select({ kind: widget.kind })
+          .from(widget)
+          .where(
+            and(
+              eq(widget.tenantId, row.tenant.id),
+              inArray(
+                widget.id,
+                refs.filter((r) => UUID_REF.test(r)),
+              ),
+            ),
+          )
+      : [];
+    const known = new Set<string>(WIDGET_KINDS);
+    screenKinds = [...new Set([...kinds, ...refKinds.map((r) => r.kind)])].filter((k): k is WidgetKind =>
+      known.has(k),
+    );
+  }
   return {
     keyId: row.keyId,
     prefix: row.prefix,
@@ -890,6 +972,8 @@ export async function verifyPublishableKey(
     defaultLocale: row.keyLocale,
     widgetId: row.widgetId,
     widgetKind: row.widgetId ? (row.widgetKind ?? null) : null,
+    screenId: row.screenId,
+    screenKinds,
   };
 }
 

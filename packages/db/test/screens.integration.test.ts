@@ -5,12 +5,14 @@ import {
   archiveScreen,
   closeDb,
   createDb,
+  createPublishableKey,
   createScreen,
   getPublishedScreen,
   getScreenVersion,
   listScreens,
   listScreenVersions,
   publishScreen,
+  saveWidget,
   restoreScreenVersion,
   runMigrations,
   saveScreenDraft,
@@ -18,6 +20,7 @@ import {
   ScreenRevisionConflictError,
   ScreenVersionNotFoundError,
   tenant,
+  verifyPublishableKey,
   type Database,
   type ScreenDocumentJson,
 } from '../src/index.js';
@@ -206,5 +209,65 @@ describe('screens', () => {
     await expect(
       publishScreen(db, { tenantId: tenantA, id: s.id, publishedBy: 'u1' }),
     ).rejects.toBeInstanceOf(ScreenNotFoundError);
+  });
+
+  it('chave presa à Screen (#2539): tipos da versão publicada, e arquivar revoga a chave', async () => {
+    const shop = await saveWidget(db, {
+      tenantId: tenantA,
+      name: 'Loja',
+      kind: 'shop_the_game',
+      config: {} as never,
+      createdBy: 'u1',
+    });
+    const s = await createScreen(db, {
+      tenantId: tenantA,
+      name: 'Com chave',
+      draft: {
+        ...doc('match_card'),
+        blocks: [
+          { id: 'b1', type: 'widget', kind: 'match_card' },
+          {
+            id: 'g1',
+            type: 'tabs',
+            tabs: [
+              {
+                id: 't1',
+                label: { 'pt-BR': 'Chat' },
+                blocks: [{ id: 'b2', type: 'widget', kind: 'live_chat' }],
+              },
+              {
+                id: 't2',
+                label: { 'pt-BR': 'Loja' },
+                blocks: [{ id: 'r1', type: 'widget_ref', widgetId: shop.id }],
+              },
+            ],
+          },
+        ],
+      },
+      createdBy: 'u1',
+    });
+    await publishScreen(db, { tenantId: tenantA, id: s.id, publishedBy: 'u1' });
+    const { key } = await createPublishableKey(db, {
+      tenantId: tenantA,
+      name: 'Screen',
+      allowedOrigins: ['https://portal.exemplo.com'],
+      screenId: s.id,
+    });
+    const v = await verifyPublishableKey(db, key);
+    expect(v?.screenId).toBe(s.id);
+    expect([...(v?.screenKinds ?? [])].sort()).toEqual(['live_chat', 'match_card', 'shop_the_game']);
+
+    // a chave não fica presa a um widget e a uma Screen ao mesmo tempo, nem a Screen de outro tenant
+    await expect(
+      createPublishableKey(db, {
+        tenantId: tenantB,
+        name: 'Outra',
+        allowedOrigins: ['https://portal.exemplo.com'],
+        screenId: s.id,
+      }),
+    ).rejects.toThrow();
+
+    expect(await archiveScreen(db, tenantA, s.id)).toBe(true);
+    expect(await verifyPublishableKey(db, key)).toBeNull();
   });
 });

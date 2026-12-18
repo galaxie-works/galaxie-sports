@@ -415,7 +415,9 @@ export default defineMessages(
       envTestHint: 'Para desenvolvimento na sua máquina: só vale em localhost.',
       widget: 'Widget',
       widgetAny: 'Qualquer widget do tenant',
-      widgetHint: 'Opcional: limita a chave a um widget salvo.',
+      widgetHint:
+        'Opcional: limita a chave a um widget salvo ou a uma Screen (os módulos dos widgets publicados nela).',
+      screenOption: 'Screen: {name}',
       submit: 'Criar chave',
       createdTitle: 'Chave criada',
       onceWarning: 'Copie a chave agora: ela não aparece de novo. Se perder, revogue e crie outra.',
@@ -1271,6 +1273,7 @@ export default defineMessages(
       language: 'Idioma inválido.',
       privacyUrl: 'Informe um endereço https válido.',
       widgetNotFound: 'Widget não encontrado.',
+      screenNotFound: 'Screen não encontrada.',
       generic: 'Não deu certo. Tente de novo.',
       brandThemes: {
         name: 'Informe um nome de até 80 caracteres para o tema.',
@@ -1711,7 +1714,9 @@ export default defineMessages(
         envTestHint: 'For development on your machine: only works on localhost.',
         widget: 'Widget',
         widgetAny: 'Any widget of the tenant',
-        widgetHint: 'Optional: restricts the key to one saved widget.',
+        widgetHint:
+          'Optional: restricts the key to one saved widget or one Screen (the modules of its published widgets).',
+        screenOption: 'Screen: {name}',
         submit: 'Create key',
         createdTitle: 'Key created',
         onceWarning:
@@ -2571,6 +2576,7 @@ export default defineMessages(
         language: 'Invalid language.',
         privacyUrl: 'Enter a valid https address.',
         widgetNotFound: 'Widget not found.',
+        screenNotFound: 'Screen not found.',
         generic: "That didn't work. Try again.",
         brandThemes: {
           name: 'Enter a theme name of up to 80 characters.',
@@ -3016,7 +3022,9 @@ export default defineMessages(
         envTestHint: 'Para desarrollo en tu máquina: solo funciona en localhost.',
         widget: 'Widget',
         widgetAny: 'Cualquier widget del tenant',
-        widgetHint: 'Opcional: limita la clave a un widget guardado.',
+        widgetHint:
+          'Opcional: limita la clave a un widget guardado o a una Screen (los módulos de sus widgets publicados).',
+        screenOption: 'Screen: {name}',
         submit: 'Crear clave',
         createdTitle: 'Clave creada',
         onceWarning: 'Copia la clave ahora: no vuelve a aparecer. Si la pierdes, revócala y crea otra.',
@@ -3894,6 +3902,7 @@ export default defineMessages(
         language: 'Idioma inválido.',
         privacyUrl: 'Indica una dirección https válida.',
         widgetNotFound: 'Widget no encontrado.',
+        screenNotFound: 'Screen no encontrada.',
         generic: 'No funcionó. Prueba de nuevo.',
         brandThemes: {
           name: 'Ingresa un nombre de hasta 80 caracteres para el tema.',

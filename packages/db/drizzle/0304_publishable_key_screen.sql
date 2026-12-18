@@ -1,0 +1,4 @@
+ALTER TABLE "ops"."publishable_key" ADD COLUMN "screen_id" uuid;--> statement-breakpoint
+ALTER TABLE "ops"."publishable_key" ADD CONSTRAINT "publishable_key_screen_id_screen_id_fk" FOREIGN KEY ("screen_id") REFERENCES "ops"."screen"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "publishable_key_screen_idx" ON "ops"."publishable_key" USING btree ("screen_id");--> statement-breakpoint
+ALTER TABLE "ops"."publishable_key" ADD CONSTRAINT "publishable_key_one_target" CHECK ("ops"."publishable_key"."widget_id" is null or "ops"."publishable_key"."screen_id" is null);
