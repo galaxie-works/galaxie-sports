@@ -45,7 +45,7 @@ Os serviços parados por ordem do dono não alertam: o Prometheus lê `ALERT_PAU
 `live worker webhooks ingestor agents`, no `compose.obs.yml`) e o `entrypoint.sh` grava a série `galaxie_service_paused`
 de cada um. A série cala tudo o que só dispara porque o serviço está parado: `ServiceDown`, `LiveDown`,
 `WebhookWorkerDown`, `LiveEventStale` e `LiveTickGap` (live), `ExploreSummaryStale` (ingestor) e o
-`SchedulerHeartbeatStale` e o `JobOverdue` dos componentes pausados. Falha de job que roda (`JobFailingRepeatedly`)
+`SchedulerHeartbeatStale` e o `JobOverdue` dos componentes pausados. Os SLOs `ao-vivo` (live, sem amostra enquanto pausado) e `frescor-diario` (ingestor, conta o tempo pausado como ok) não gastam orçamento com o serviço pausado e não disparam `SloBurnRateFast`, `SloBurnRateSlow` nem `ErrorBudgetExhausted` enquanto o serviço está na lista. Falha de job que roda (`JobFailingRepeatedly`)
 continua alertando. Religou um serviço? Tire-o da lista (variável no `.env` da VPS) e recrie o Prometheus: com o
 mesmo SHA no ar o deploy termina em SKIP, então rode o deploy do obs com `FORCE=1` ou, na VPS,
 `docker compose -f compose.obs.yml up -d prometheus`. Parou de novo, volte-o à lista do mesmo jeito. Para ver o que

@@ -50,6 +50,31 @@ tests:
               summary: 'Job quota-status falhou 3 vezes seguidas'
               description: 'Veja ops.job_run (coluna error) e os logs com job=quota-status.'
 
+  - name: falha congelada de job que não roda há 7 dias não alerta
+    interval: 1m
+    input_series:
+      # espelho de assets desligado: 5 falhas, a última execução 9 dias antes do teste
+      - series: 'galaxie_job_consecutive_failures{job_name="assets:discover-raw"}'
+        values: '5x5'
+      - series: 'galaxie_job_last_run_timestamp_seconds{job_name="assets:discover-raw"}'
+        values: '-777600x5'
+      # rodou ontem: alerta
+      - series: 'galaxie_job_consecutive_failures{job_name="assets.espelhar"}'
+        values: '3x5'
+      - series: 'galaxie_job_last_run_timestamp_seconds{job_name="assets.espelhar"}'
+        values: '-86400x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: JobFailingRepeatedly
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              owner: ops
+              job_name: assets.espelhar
+            exp_annotations:
+              summary: 'Job assets.espelhar falhou 3 vezes seguidas'
+              description: 'Veja ops.job_run (coluna error) e os logs com job=assets.espelhar.'
+
   - name: evento ao vivo sem atualização por mais de 2 intervalos
     interval: 1m
     input_series:
