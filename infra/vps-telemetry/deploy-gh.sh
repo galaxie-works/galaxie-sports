@@ -61,8 +61,9 @@
 #      em mais de um, ou o pós-deploy ou o smoke com mais de um trocado: volta a stack inteira para o SHA anterior quando
 #      é garantidamente o estado de antes (nenhuma migration nova aplicada, backups na VPS, imagens antigas na VPS ou
 #      no GHCR); senão imprime o rollback manual
-#  11. lineup-render (perfil render): baixa a imagem da versão do Playwright quando a pasta mudou (nunca falha)
-#  12. guarda só os 10 backups mais novos do compose e do .env na VPS
+#  11. lineup-render (perfil render): baixa a imagem da versão do Playwright quando a pasta mudou (nunca falha);
+#      LINEUP_RENDER=off no .env da VPS desliga
+#  12. guarda só a cópia mais nova do .env e dos compose na VPS; das outras ficam as tags, sem segredo (prune-backups.sh)
 #  13. poda as imagens de versões antigas (prune-images.sh: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores, padrão 1; também antes do pull, para a imagem nova caber)
 # As notas de versão são publicadas pelo workflow depois deste script, só com sucesso.
 # Em obs, sem os passos do banco (7), do candidato (7b), do pós-deploy e do smoke (9) e o de apps (11), sem notas de
@@ -288,8 +289,22 @@ on_exit() {
   [ -n "$VPS_REACHED" ] || return 0
   # credencial, trava, .env da versão nova (tem os segredos) e o smoke copiado: saem mesmo com o job cancelado (o
   # runner manda INT/TERM antes de matar)
-  ssh -o ConnectTimeout=20 "$VPS" "rm -rf $CFG $DIR/.env.next $DIR/.smoke-$RUN_ID.mjs; if [ \"\$(cut -d' ' -f1 $LOCK/owner 2>/dev/null)\" = '$LOCK_ID' ]; then rm -rf $LOCK; fi" ||
+  # A conexão pode cair também aqui (#2807): tenta de novo, senão a trava fica e segura o próximo deploy. Apagar de novo
+  # não faz mal, e a trava só sai se ainda for deste deploy.
+  local clean_try=1 clean_rc
+  while :; do
+    clean_rc=0
+    ssh -o ConnectTimeout=20 "$VPS" "rm -rf $CFG $DIR/.env.next $DIR/.smoke-$RUN_ID.mjs; if [ \"\$(cut -d' ' -f1 $LOCK/owner 2>/dev/null)\" = '$LOCK_ID' ]; then rm -rf $LOCK; fi" || clean_rc=$?
+    [ "$clean_rc" != 0 ] || break
+    if [ "$clean_rc" = 255 ] && [ "$clean_try" -lt 3 ]; then
+      echo "WARN  a conexão SSH caiu durante a limpeza (tentativa $clean_try de 3); de novo em $((${ssh_retry_s:-20} * clean_try))s"
+      sleep "$((${ssh_retry_s:-20} * clean_try))"
+      clean_try=$((clean_try + 1))
+      continue
+    fi
     echo "WARN  limpeza na VPS não rodou; confira: ssh \"\$VPS\" 'ls -d $CFG $LOCK'"
+    break
+  done
 }
 trap on_exit EXIT
 trap 'exit 143' TERM
@@ -442,11 +457,22 @@ for svc in "${SERVICES[@]}"; do
   name="${SVC_IMAGE[$svc]}"
   plan_args+=("$svc=$REG-$name:${IMAGE_TAG_OF[$name]}")
 done
-if ! plan="$(ssh "$VPS" "cd $DIR && PLAN_FILE=$CF.new bash -s -- ${plan_args[*]}" < "$HERE/deploy-plan.sh")"; then
+# Só lê, então também roda de novo quando a conexão cai (#2807: foi aqui que o deploy das 22:58 de 18/12 parou)
+plan_try=1
+while :; do
+  plan_rc=0
+  plan="$(ssh "$VPS" "cd $DIR && PLAN_FILE=$CF.new bash -s -- ${plan_args[*]}" < "$HERE/deploy-plan.sh")" || plan_rc=$?
+  [ "$plan_rc" != 0 ] || break
+  if [ "$plan_rc" = 255 ] && [ "$plan_try" -lt "$pull_tries" ]; then
+    echo "WARN  a conexão SSH caiu durante a comparação (tentativa $plan_try de $pull_tries); de novo em $((ssh_retry_s * 3 / 2 * plan_try))s"
+    sleep "$((ssh_retry_s * 3 / 2 * plan_try))"
+    plan_try=$((plan_try + 1))
+    continue
+  fi
   printf '%s\n' "$plan"
   echo "FAIL  não deu para comparar o que está no ar com o que o SHA pede; nada foi trocado na VPS"
   exit 1
-fi
+done
 TROCA="$(sed -n 's/^TROCA=//p' <<< "$plan")"
 echo "plano: $(grep -vE '^(TROCA|SAI)=' <<< "$plan" | paste -sd '|' | sed 's/|/ · /g')"
 in_troca() { case " $TROCA " in *" $1 "*) return 0 ;; esac; return 1; }
@@ -622,10 +648,15 @@ retire_leftovers() {
   done
 }
 
+prune_backups() {
+  ssh "$VPS" "cd $DIR && bash -s" < "$HERE/prune-backups.sh" || echo "WARN  cópias antigas do .env e dos compose não foram podadas"
+}
+
 # Nada mudou (docs, workflow, comentário no compose): compose.yml e .env do SHA gravados acima, e só. Sem pós-deploy
 # (o cache continua valendo) e sem smoke: não há versão nova para conferir.
 if [ -z "$TROCA" ] && [ -z "$FORCE" ]; then
   retire_leftovers
+  prune_backups
   echo "result=skip" >> "${GITHUB_OUTPUT:-/dev/null}"
   echo "SKIP  nada a publicar: ${SHA:0:7} não muda nenhum serviço no ar"
   exit 0
@@ -928,6 +959,11 @@ STAGE=finished
 lr_pull() {
   [ "$PROJECT" = apps ] || return 0
   local tree version image have
+  # LINEUP_RENDER=off no .env da VPS (#2700): o perfil render não está em uso, e a imagem ocupa ~3,6 GB
+  if [ "$(ssh "$VPS" "sed -n 's/^LINEUP_RENDER=//p' $DIR/.env | tail -n 1")" = off ]; then
+    echo "INFO  lineup-render: perfil render desligado (LINEUP_RENDER=off); imagem não baixada nem construída"
+    return 0
+  fi
   tree="$(git -C "$ROOT" rev-parse -q --verify "$SHA:infra/lineup-render")" || return 0
   version="$(git -C "$ROOT" show "$SHA:infra/lineup-render/package.json" |
     sed -n 's/^ *"playwright": *"\([0-9][0-9.]*\)".*/\1/p')"
@@ -947,9 +983,8 @@ lr_pull() {
 }
 lr_pull
 
-# ── backups do compose e do .env: os 10 mais novos de cada ─────────────────────────────────────────────────
-ssh "$VPS" "cd $DIR && for f in compose.yml compose.obs.yml .env; do ls -1t \$f.bak-* 2>/dev/null | tail -n +11 | xargs -r rm -f --; done" ||
-  echo "WARN  backups antigos do compose.yml e do .env não foram podados"
+# ── cópias do .env e dos compose: só a mais nova de cada tipo (#2300) ──────────────────────────────────────────────
+prune_backups
 
 # ── imagens de versões antigas: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores (padrão 1, a da volta) ───────────
 ssh "$VPS" "cd $DIR && bash -s -- ${DEPLOY_KEEP_IMAGES:-1}" < "$HERE/prune-images.sh" ||

@@ -7,7 +7,7 @@
 # Cada troca traz uma tag nova da imagem que mudou, e nada tirava as antigas: com vários deploys por dia o disco enchia
 # (alerta DiskFillingUp, #452). Para cada imagem (api, demo, ingestor, community, backup, prometheus, grafana) ficam a tag no ar
 # (TAG_* do .env) e as KEEP anteriores distintas dela (padrão 1, a da volta; com 3, três deploys num dia levaram o disco a
-# 94%, #1918), lidas dos .env.bak-* mais novos: a volta de um serviço
+# 94%, #1918), lidas das cópias mais novas (.env.bak-* e .tags.bak-*, prune-backups.sh): a volta de um serviço
 # usa a imediatamente anterior, e o deploy.sh (plano B) carrega imagens que podem não estar no GHCR. Um .env de antes das
 # tags por serviço vale pelo IMAGE_TAG, para todas. Sai só tag de deploy (<sha> ou in-<hash>, 40 hex) com o IMAGE_PREFIX
 # do .env; imagens de terceiros ficam. Do lineup-render (tag = versão do Playwright) fica só a do compose.yml (#2258).
@@ -58,8 +58,8 @@ done
 free_mb() { df -Pk /var/lib/docker 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }'; }
 before="$(free_mb)"
 
-mapfile -t backups < <(ls -1t .env.bak-* 2>/dev/null)
-# imagem:tag no ar e as KEEP anteriores distintas de cada imagem, do backup do .env mais novo para o mais velho
+mapfile -t backups < <(ls -1t .env.bak-* .tags.bak-* 2>/dev/null)
+# imagem:tag no ar e as KEEP anteriores distintas de cada imagem, da cópia mais nova para o mais velho
 keep=" "
 for name in "${IMAGES[@]}"; do
   case "$SKIP" in *" $name "*) continue ;; esac
