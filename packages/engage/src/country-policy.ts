@@ -250,7 +250,7 @@ export const INITIAL_COUNTRY_POLICIES: Readonly<Record<PolicyKey, CountryPolicy>
     18,
   ),
   CO: latam('COP', 'America/Bogota', ['Ley 1581 de 2012 (Habeas Data)'], 18, { hearMinor: true }),
-  CL: latam('CLP', 'America/Santiago', ['Ley 19.628', 'Ley 21.719 (vigente desde dic. 2026)'], 14),
+  CL: latam('CLP', 'America/Santiago', ['Ley 19.628', 'Ley 21.719 (vigente desde el 15/10/2027)'], 14),
   PE: latam('PEN', 'America/Lima', ['Ley 29733 de Protección de Datos Personales'], 14),
   [LATAM_POLICY_KEY]: latam(
     'USD',
