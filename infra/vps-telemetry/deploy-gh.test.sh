@@ -130,7 +130,7 @@ echo x | tee "$REPO_T/config/broadcasters/a" "$REPO_T/config/broadcast-rights/a"
 printf '{"entries":[{"idx":0}]}\n' | sed 's/{"idx"/\n{"idx"/' > "$REPO_T/packages/db/drizzle/meta/_journal.json"
 cp "$REPO/infra/ops/image-inputs.mjs" "$REPO/infra/ops/image-hash.sh" "$REPO_T/infra/ops/"
 for f in deploy-gh.sh deploy-plan.sh deploy-verify.sh maintenance.sh migrar-para-tres-projetos.sh rolling-swap.sh candidate.sh \
-  pre-migrate-dump.sh nas-dump-check.sh prune-images.sh ensure-secrets.sh; do
+  pre-migrate-dump.sh nas-dump-check.sh prune-images.sh prune-backups.sh ensure-secrets.sh; do
   cp "$HERE/$f" "$REPO_T/infra/vps-telemetry/"
 done
 # pós-deploy e smoke de faz de conta. O node do contêiner é um sh: o smoke.mjs daqui é shell.
@@ -562,8 +562,9 @@ expect_eq "o que foi gravado no .env durante o deploy fica" "$(env_of NO_DEPLOY)
 expect_eq "backups do .env: o do deploy anterior de cada projeto e o feito à mão" "$(cd "$VPS_D" && ls -d .env.bak-* | sort | xargs)" \
   "$(printf '%s\n' .env.bak-a-mao ".env.bak-${C1:0:7}" .env.bak-obs-bbbbbbb | sort | xargs)"
 expect_eq "backup do compose: só o do deploy anterior" "$(cd "$VPS_D" && ls -d compose.yml.bak-* | xargs)" "compose.yml.bak-${C1:0:7}"
+expect_eq "as tags da cópia apagada ficam" "$(ls "$VPS_D/.tags.bak-aaaaaaa")" "$VPS_D/.tags.bak-aaaaaaa"
 expect_log '^INFO  lineup-render: perfil render desligado'
-rm -f "$VPS_D/.env.bak-a-mao" "$VPS_D/.env.bak-obs-bbbbbbb"
+rm -f "$VPS_D"/.tags.bak-* "$VPS_D/.env.bak-a-mao" "$VPS_D/.env.bak-obs-bbbbbbb"
 sed -i '/^LINEUP_RENDER=/d' "$VPS_D/.env"
 expect_log '^plano:.*demo: troca \(in-[0-9a-f]+ → in-[0-9a-f]+\)'
 expect_log '^plano:.*ingestor: igual, fica'

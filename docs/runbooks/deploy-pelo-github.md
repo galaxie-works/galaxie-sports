@@ -236,12 +236,12 @@ Um `docker compose up -d` à mão, sem nome de serviço, recriaria esse contêin
 
 ### Voltar um serviço só
 
-O `.env.bak-<sha7>` e o `compose.yml.bak-<sha7>` são os do deploy anterior ao `<sha7>`. Para voltar o site e o console, sem tocar
+A cópia do `.env` de antes do último deploy fica em `.env.bak-<sha7>`, e as tags das mais antigas, em `.tags.bak-<sha7>`. Para voltar o site e o console, sem tocar
 nos outros:
 
 ```bash
 cd /docker/galaxie-sports
-grep '^TAG_DEMO=' .env.bak-<sha7>                                  # a tag anterior
+grep '^TAG_DEMO=' $(ls -1t .env.bak-* .tags.bak-*)                 # da mais nova para a mais velha; a tag anterior é a 1ª diferente da do .env
 sed -i 's|^TAG_DEMO=.*|TAG_DEMO=in-<hash anterior>|' .env
 PULL_POLICY=missing docker compose up -d --no-deps site console
 ```

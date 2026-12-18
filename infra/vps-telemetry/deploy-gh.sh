@@ -61,8 +61,9 @@
 #      em mais de um, ou o pós-deploy ou o smoke com mais de um trocado: volta a stack inteira para o SHA anterior quando
 #      é garantidamente o estado de antes (nenhuma migration nova aplicada, backups na VPS, imagens antigas na VPS ou
 #      no GHCR); senão imprime o rollback manual
-#  11. lineup-render (perfil render): baixa a imagem da versão do Playwright quando a pasta mudou (nunca falha)
-#  12. guarda só os 10 backups mais novos do compose e do .env na VPS
+#  11. lineup-render (perfil render): baixa a imagem da versão do Playwright quando a pasta mudou (nunca falha);
+#      LINEUP_RENDER=off no .env da VPS desliga
+#  12. guarda só a cópia mais nova do .env e dos compose na VPS; das outras ficam as tags, sem segredo (prune-backups.sh)
 #  13. poda as imagens de versões antigas (prune-images.sh: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores, padrão 1; também antes do pull, para a imagem nova caber)
 # As notas de versão são publicadas pelo workflow depois deste script, só com sucesso.
 # Em obs, sem os passos do banco (7), do candidato (7b), do pós-deploy e do smoke (9) e o de apps (11), sem notas de
@@ -622,10 +623,15 @@ retire_leftovers() {
   done
 }
 
+prune_backups() {
+  ssh "$VPS" "cd $DIR && bash -s" < "$HERE/prune-backups.sh" || echo "WARN  cópias antigas do .env e dos compose não foram podadas"
+}
+
 # Nada mudou (docs, workflow, comentário no compose): compose.yml e .env do SHA gravados acima, e só. Sem pós-deploy
 # (o cache continua valendo) e sem smoke: não há versão nova para conferir.
 if [ -z "$TROCA" ] && [ -z "$FORCE" ]; then
   retire_leftovers
+  prune_backups
   echo "result=skip" >> "${GITHUB_OUTPUT:-/dev/null}"
   echo "SKIP  nada a publicar: ${SHA:0:7} não muda nenhum serviço no ar"
   exit 0
@@ -952,12 +958,8 @@ lr_pull() {
 }
 lr_pull
 
-# ── backups do compose e do .env: só o do deploy anterior, por projeto (#2300) ────────────────────────────────
-# Cada cópia do .env guarda os segredos da época. Só saem as que o deploy cria (.bak-<sha7> e .bak-obs-<sha7>): cópia feita à
-# mão tem outro nome e fica para quem a fez.
-ssh "$VPS" "cd $DIR && h=[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] \
-  && for p in \"compose.yml.bak-\$h\" \"compose.obs.yml.bak-\$h\" \".env.bak-\$h\" \".env.bak-obs-\$h\"; do ls -1t \$p 2>/dev/null | tail -n +2 | xargs -r rm -f --; done" ||
-  echo "WARN  backups antigos do compose e do .env não foram podados"
+# ── cópias do .env e dos compose: só a mais nova de cada tipo (#2300) ──────────────────────────────────────────────
+prune_backups
 
 # ── imagens de versões antigas: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores (padrão 1, a da volta) ───────────
 ssh "$VPS" "cd $DIR && bash -s -- ${DEPLOY_KEEP_IMAGES:-1}" < "$HERE/prune-images.sh" ||

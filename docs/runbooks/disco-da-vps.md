@@ -105,6 +105,17 @@ imagem do GHCR em todo deploy em que a VPS não tem uma com o rótulo da versão
 `deploy.sh` e no [README da stack › lineup-render](../../infra/vps-telemetry/README.md) (com o fallback da imagem
 oficial e `npx`).
 
+### 5. Cópias do `.env` e dos compose
+
+O deploy deixa só a cópia mais nova de cada tipo ([`prune-backups.sh`](../../infra/vps-telemetry/prune-backups.sh), #2300).
+As feitas à mão não saem sozinhas, e cada cópia do `.env` guarda os segredos da época. Liste:
+
+```bash
+cd /docker/galaxie-sports && ls -lat .env.bak-* compose*.bak-*
+```
+
+Confirme com quem fez cada uma que ela não é mais necessária e apague pelo nome, um a um, nunca com `*`. A apagada não volta.
+
 ## O que NÃO fazer
 
 - Não tocar no volume `pgdata` (nem `VACUUM FULL` para "ganhar espaço": ele precisa de espaço livre do tamanho da

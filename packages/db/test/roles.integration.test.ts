@@ -13,9 +13,11 @@ import {
   ROLE_GRANTS,
   ROLE_SERVICES,
   applyRoles,
+  resolveDbTimeouts,
   roleName,
   rolePasswordsFromEnv,
   runMigrations,
+  sessionParams,
   type RoleService,
 } from '../src/index.js';
 
@@ -531,6 +533,22 @@ describe('papéis por serviço', () => {
         service,
       ).toEqual(timeout ? [`statement_timeout=${timeout}`] : []);
     }
+  });
+
+  it('a sessão sem tempo próprio fica com o do papel; a que pede 0 fica sem teto', async () => {
+    const url = withDb(adminUrl, dbName, { name: roleName('api', prefix), password: passwords.api });
+    const show = async (connection: Record<string, string>) => {
+      const sql = postgres(url, { max: 1, onnotice: () => {}, connection });
+      try {
+        return (await sql<{ statement_timeout: string }[]>`show statement_timeout`)[0]!.statement_timeout;
+      } finally {
+        await sql.end();
+      }
+    };
+    expect(await show({})).toBe('15s');
+    expect(await show(sessionParams(resolveDbTimeouts('job', {}, { DB_STATEMENT_TIMEOUT_MS: '0' })))).toBe(
+      '0',
+    );
   });
 
   it('o limite recusa a conexão que passa dele (53300) e libera quando uma cai', async () => {

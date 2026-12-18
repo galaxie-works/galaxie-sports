@@ -163,7 +163,8 @@ lista:
    do pós-deploy continua valendo. O `worker` da fila troca do mesmo jeito, logo depois do ingestor: o antigo **drena**
    antes de sair (`docker stop -t 75`, com o `/health` acompanhado até dizer `idle`), e o novo retoma a tarefa devolvida
    do checkpoint ([tarefas › O worker](../../docs/runbooks/tarefas.md#o-worker)).
-3. O deploy guarda só os 10 backups mais novos de `compose.yml` e `.env`.
+3. O deploy guarda só a cópia anterior do `.env` e de cada compose. Das cópias apagadas ficam as tags, sem segredo, em
+   `.tags.bak-*` (as 10 mais novas, [`prune-backups.sh`](prune-backups.sh), #2300).
 
 A troca sem erro nenhum na borda depende de `EDGE_MIDDLEWARES` ter o `gsports-retry` ([infra/traefik](../traefik/README.md)).
 No log do Actions: `candidato healthy`, o resultado do smoke do candidato e `ok  <serviço> trocado sem manutenção`. Um SHA
@@ -478,7 +479,8 @@ Um serviço por vez. Cada passo é um `up -d` de um serviço só, e o resto cont
    `docker compose logs -f agents` por um ciclo de jobs (10 min).
    - Erro `permission denied for …` (código 42501): volte (passo 7) e anote a tabela, que falta na matriz.
 4. **Ingestor e live, depois a API e por último a demo**, com `docker compose up -d --no-deps` e os serviços de cada vez:
-   `ingestor worker`, `live`, `api webhooks` e `site console`. Serviço que estava parado continua parado.
+   `ingestor worker`, `live`, `api webhooks` e `site console`. Nomeie só os que estavam no ar: o `up -d` sobe também o
+   serviço nomeado que estava parado.
    - Ingestor: espere um `live-run` e o `normalize`.
    - API: rode `curl -s https://api.sports.galaxie.works/health/db` e confira o `/metrics` pelo Prometheus.
    - Demo: entre no painel, aprove um item na revisão e confira Ajustes → Sistema. Na subida, a demo roda as migrações

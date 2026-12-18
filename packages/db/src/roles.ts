@@ -477,8 +477,8 @@ export const ROLE_CONNECTION_LIMITS: Record<RoleService, number> = {
 
 /**
  * `statement_timeout` padrão de cada papel (#2286): vale para a sessão que não pede o dela (psql, biblioteca sem perfil). Os
- * serviços pedem na conexão (`DB_TIMEOUTS`, client.ts), e o da conexão ganha deste; por isso nenhum é menor que o perfil
- * que o papel usa. O backup fica de fora: o dump lê tabelas grandes por minutos.
+ * serviços pedem na conexão (`DB_TIMEOUTS`, client.ts), e o da conexão ganha deste, inclusive o 0 (sem teto). O
+ * backup fica de fora: o dump lê tabelas grandes por minutos.
  */
 export const ROLE_STATEMENT_TIMEOUT_MS: Partial<Record<RoleService, number>> = {
   api: 15_000,
@@ -584,8 +584,9 @@ export async function applyRoles(url: string, options: ApplyRolesOptions = {}): 
       await sql`alter role ${role(service)} connection limit ${sql.unsafe(String(ROLE_CONNECTION_LIMITS[service]))}`;
       await sql`alter role ${role(service)} ${sql.unsafe(service === 'backup' ? 'createdb' : 'nocreatedb')}`;
       const timeout = ROLE_STATEMENT_TIMEOUT_MS[service];
-      if (timeout)
-        await sql`alter role ${role(service)} set statement_timeout = ${sql.unsafe(String(timeout))}`;
+      await (timeout
+        ? sql`alter role ${role(service)} set statement_timeout = ${sql.unsafe(String(timeout))}`
+        : sql`alter role ${role(service)} reset statement_timeout`);
     }
     await sql`grant pg_read_all_data to ${role('backup')}`;
     await sql`grant pg_monitor to ${role('diag')}`;
