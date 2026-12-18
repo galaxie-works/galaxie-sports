@@ -32,7 +32,7 @@ Só alerta `severity: critical` vira push. Cada um tem o rótulo `sinal`, que ap
 | `ao-vivo` | `LiveTickGap` | Há jogo em andamento (janela do plano aberta) e o último tick do `live-run`, de qualquer cópia, passou de 60 s (ou de 2 intervalos do plano, quando o plano espaça mais) por 1 min. Meio-tempo, orçamento do dia e espera depois de erro da fonte não contam. Olha o runner parado, antes de o jogo ficar atrasado: deploy do `live` que não passou o bastão aparece aqui |
 | `ia` | `AiCreditExhausted` | A checagem horária do crédito voltou `fail`: conta sem crédito (402, cota/billing) ou chave recusada (401/403) |
 | `ia` | `AiSpendNearDailyBudget` | Gasto do dia de orçamento em 80% ou mais do `AI_DAILY_USD_BUDGET` efetivo |
-| `backup-disco` | `BackupStale`, `NasDumpStale`, `BackupCheckFailed`, `RestoreDrillFailed`, `DiskFilling`, `DiskAlmostFull` | Backup atrasado (nem na VPS nem no NAS há 26 h), dump da réplica do NAS sem recibo novo há 26 h, só enquanto `BACKUP_DUMP_SOURCE=nas` ([replica-no-nas.md](replica-no-nas.md)), verificação ou ensaio falhando, disco acima de 80% (aviso) e de 85% (crítico): o que ocupa o disco e como liberar sem perder backup em [disco-da-vps.md](disco-da-vps.md) |
+| `backup-disco` | `BackupStale`, `NasDumpStale`, `BackupCheckFailed`, `RestoreDrillFailed`, `DiskFilling`, `DiskAlmostFull` | Backup atrasado (VPS sem dump há 26 h e NAS há 32 h), dump da réplica do NAS sem recibo novo há 32 h, só enquanto `BACKUP_DUMP_SOURCE=nas` ([replica-no-nas.md](replica-no-nas.md)), verificação ou ensaio falhando, disco acima de 80% (aviso) e de 85% (crítico): o que ocupa o disco e como liberar sem perder backup em [disco-da-vps.md](disco-da-vps.md) |
 | `deploy` | Passo "Aviso por push" do `deploy.yml` | Deploy falhou, foi cancelado ou estourou o teto de 45 min |
 | (alertador cego) | `DatasourceError` do Grafana | O Grafana não consegue consultar o Prometheus |
 
@@ -302,7 +302,7 @@ disco, erros dos serviços, linhas do backup e dono e SHA da trava de deploy, um
   | `servicos_com_erro`       | serviços reiniciando ou com healthcheck reprovado; `?` se algum dos três projetos não respondeu (parado de propósito não conta) |
   | `servicos_com_erro_nomes` | os nomes deles, separados por vírgula (vazio se nenhum)                               |
   | `trava_deploy`            | `livre` ou `ocupada` (sem dono nem SHA)                                               |
-  | `backup`                  | `ok` (pg-backup ou dump do NAS com sucesso em 26 h, a conta do `BackupStale`) ou `falha` |
+  | `backup`                  | `ok` (pg-backup com sucesso em 26 h ou dump do NAS em 32 h, a conta do `BackupStale`) ou `falha` |
   | `arquivo`                 | o caminho em `/root/diag/`                                                            |
 
   Exemplo (fictício) do corpo do push:
@@ -313,7 +313,7 @@ disco, erros dos serviços, linhas do backup e dono e SHA da trava de deploy, um
   Alertas disparando: 1
   Serviços com erro: 0
   Trava do deploy: livre
-  Backup: ok (sucesso nas últimas 26 h)
+  Backup: ok (sucesso recente)
   Arquivo: /root/diag/20261216T210000Z.txt
   ```
 

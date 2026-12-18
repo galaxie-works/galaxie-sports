@@ -38,7 +38,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { txtRecordName, type DomainRow } from '@/lib/client/domains-shared';
+import { domainErrorKey, txtRecordName, type DomainRow } from '@/lib/client/domains-shared';
 import { useFormatters, useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
 
@@ -236,7 +236,9 @@ export function DomainsPanel({
                           </span>
                         ) : null}
                         {row.lastError && !row.verifiedAt ? (
-                          <span className="text-destructive text-xs">{row.lastError}</span>
+                          <span className="text-destructive text-xs">
+                            {d.checkErrors[domainErrorKey(row.lastError)]}
+                          </span>
                         ) : null}
                       </div>
                     </TableCell>

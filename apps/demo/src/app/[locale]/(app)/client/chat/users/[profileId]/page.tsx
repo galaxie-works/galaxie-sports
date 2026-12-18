@@ -98,7 +98,7 @@ async function UserFileView({ profileId, tenant }: { profileId: string; tenant: 
                                 : T.noEnd}{' '}
                           · {T.by[s.decidedByKind]}
                         </p>
-                        <p>{s.reason}</p>
+                        <p className="max-w-3xl">{s.reason}</p>
                         {s.appeals.map((a) => (
                           <p key={a.stage} className="text-muted-foreground text-xs">
                             {fill(T.appeal, { stage: a.stage, status: T.appealStatus[a.status] })}
@@ -125,7 +125,7 @@ async function UserFileView({ profileId, tenant }: { profileId: string; tenant: 
                     {file.notes.map((n) => (
                       <li key={n.id} className="py-2 text-sm">
                         <p className="text-muted-foreground text-xs">{f.dateTime(n.createdAt)}</p>
-                        <p className="whitespace-pre-wrap">{n.body}</p>
+                        <p className="max-w-3xl whitespace-pre-wrap">{n.body}</p>
                       </li>
                     ))}
                   </ul>
@@ -184,7 +184,7 @@ async function UserFilePage({
           { path: '/client/chat', label: t.chatPanel.title, kind: 'cliente' },
         ]}
       />
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         {/* ficha do torcedor: fora do contexto do assistente da Cosmos (#2064) */}
         <div data-cosmos-ignore className="contents">
           <UserFileView profileId={raw.toLowerCase()} tenant={tenant} />
@@ -204,7 +204,7 @@ export default function ClientChatUserFilePage({
   return (
     <Suspense
       fallback={
-        <LoadingStatus className="mx-auto w-full max-w-4xl p-4 md:p-6">
+        <LoadingStatus className="w-full p-4 md:p-6">
           <TablePanelSkeleton rows={4} columns={['flex-1', 'w-16']} />
         </LoadingStatus>
       }
