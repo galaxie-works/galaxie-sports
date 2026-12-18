@@ -1513,6 +1513,13 @@
       "when": 1797556218335,
       "tag": "0305_lista_canais_enum_ingles",
       "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1797556542680,
+      "tag": "0306_esporte_es_glossario",
+      "breakpoints": true
     }
   ]
 }
