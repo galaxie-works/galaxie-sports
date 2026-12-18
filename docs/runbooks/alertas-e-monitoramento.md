@@ -55,9 +55,10 @@ O primeiro passo de cada sinal está no [runbook de on-call](on-call.md).
 ### Alertas abertos há mais de 72 h (#2296)
 
 O painel **Galaxie Sports · SLOs e orçamento de erro** (`galaxie-slo`) termina com a tabela "Alertas abertos há mais de
-72 h": nome, gravidade e há quanto tempo cada um dispara. Alerta que fica vermelho por dias esconde o próximo. Para cada
-linha, resolva a causa, corrija a regra ou, se o serviço está parado por ordem do dono, ponha-o em
-`ALERT_PAUSED_SERVICES`. A tabela vazia é o normal. Recriar o Prometheus sem o volume `promdata` zera a contagem.
+72 h": nome, gravidade, há quanto tempo a condição dura e os rótulos que separam um alvo do outro. Alerta que fica
+vermelho por dias esconde o próximo. Para cada linha, resolva a causa, corrija a regra ou, se o serviço está parado por
+ordem do dono, ponha-o em `ALERT_PAUSED_SERVICES`. A tabela vazia é o normal. A contagem zera se o Prometheus for
+recriado sem o volume `promdata`, se ficar mais de 1 h fora do ar ou se os rótulos do alerta mudarem.
 
 ## Resumo diário (e-mail, 08:00 de Brasília)
 
