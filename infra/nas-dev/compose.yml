@@ -15,7 +15,7 @@
 #   sobem, nascem com tudo desligado: todo SCHEDULE_* em `off`, AI_STATUS=off, YOUTUBE_SEARCH=off, sem APISPORTS_KEY
 #   (o ingestor lê só do raw espelhado) e com um orçamento pequeno declarado para cada serviço que gasta cota.
 # - nenhum serviço recebe APP_ENV: sem ele o Quota Governor trata o ambiente como dev e segura a reserva de pelo menos
-#   70 % da conta (a produção usa APP_ENV=staging; nunca copie essa linha para cá).
+#   70 % da conta (a produção usa APP_ENV=production; nunca copie essa linha para cá).
 # - toda imagem do GHCR fica na tag `main` (IMAGE_TAG): a stack de dev sobe sempre o que acabou de entrar na main.
 # Teste que trava estas regras: services/ingestor/src/scheduler/nas-dev-compose.test.ts.
 # Validar: docker compose -f infra/nas-dev/compose.yml --env-file infra/nas-dev/env.example config -q
@@ -60,7 +60,7 @@ x-logging: &logging
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-galaxie}
@@ -111,7 +111,7 @@ services:
     logging: *logging
 
   valkey:
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:8.1.12-alpine
     restart: unless-stopped
     command:
       ['valkey-server', '--appendonly', 'yes', '--maxmemory', '1gb', '--maxmemory-policy', 'allkeys-lru']
@@ -125,13 +125,23 @@ services:
       RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?defina S3_SECRET_KEY}
       RUSTFS_CONSOLE_ENABLE: 'true'
     ports: ['9000:9000', '9001:9001']
+    # pronto de verdade (#2255): o /health do RustFS responde 200 quando o S3 aceita pedido; o s3-init espera por ele.
+    # O Traefik só roteia contêiner healthy: o timeout folgado (CPU limitada na VPS) evita derrubar a rota dos assets
+    # por um /health lento; só 6 falhas seguidas (~1 min) tiram a rota
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:9000/health']
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 20s
     volumes: ['s3data:/data']
   # Cria o bucket de assets com leitura pública e o privado das tarefas (os mesmos do infra/docker-compose.yml) e encerra. Num s3data novo sem ele
   # o bucket não existe e os jobs de assets falham; num volume que já tem o bucket, só reaplica a mesma política.
   s3-init:
     image: amazon/aws-cli:2.42.6
     depends_on:
-      - s3
+      s3:
+        condition: service_healthy
     environment:
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?defina S3_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?defina S3_SECRET_KEY}
@@ -267,6 +277,7 @@ services:
       SCHEDULE_REVIEW_SUGGESTIONS: ${SCHEDULE_REVIEW_SUGGESTIONS:-off}
       SCHEDULE_LINEUPS_REVISIT: ${SCHEDULE_LINEUPS_REVISIT:-off}
       SCHEDULE_LINEUPS_PAGES: ${SCHEDULE_LINEUPS_PAGES:-off}
+      SCHEDULE_CURATOR_RUN: ${SCHEDULE_CURATOR_RUN:-off}
       SCHEDULE_CHANNEL_LISTS: ${SCHEDULE_CHANNEL_LISTS:-off}
     depends_on:
       migrate:
@@ -283,7 +294,7 @@ services:
   # nada aqui alcança a VPS. Script, SQL, recibo (last_run.txt) e dumps do dev de antes de cada troca ficam em
   # NAS_DEV_PATH. Runbook: docs/runbooks/ambiente-de-dev.md › Espelho semanal produção → dev.
   espelho:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     mem_limit: 512m
     depends_on:

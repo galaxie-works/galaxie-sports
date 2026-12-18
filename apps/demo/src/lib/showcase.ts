@@ -17,7 +17,7 @@ import { MARKET_CODES } from '@galaxie/geo/markets';
 import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
 
 import type { Locale } from './i18n/config';
-import { PROPER_NAMES as N } from './i18n/messages/proper-names';
+import { LOCALIZED_CITY_NAMES, PROPER_NAMES as N } from './i18n/messages/proper-names';
 import { SPORTS } from './navigation';
 
 export interface ShowcaseTeam {
@@ -300,15 +300,23 @@ const ARGENTINA: Showcase = {
 };
 
 /** Amostra do idioma da página: espanhol mostra a Argentina; português e inglês, o Brasil. */
-export const showcase = (locale: Locale): Showcase => (locale === 'es-AR' ? ARGENTINA : BRAZIL);
+export const showcase = (locale: Locale): Showcase => (locale === 'es' ? ARGENTINA : BRAZIL);
 
 /** Fusos da agenda: o mesmo jogo no horário de cada mercado. */
-export const ZONES = [
+export const ZONES: readonly {
+  city: string | Record<Locale, string>;
+  timeZone: string;
+  market: string;
+}[] = [
   { city: N.saoPaulo, timeZone: 'America/Sao_Paulo', market: 'BR' },
   { city: N.buenosAires, timeZone: 'America/Argentina/Buenos_Aires', market: 'AR' },
   { city: N.bogota, timeZone: 'America/Bogota', market: 'CO' },
-  { city: N.mexicoCity, timeZone: 'America/Mexico_City', market: 'MX' },
-] as const;
+  { city: LOCALIZED_CITY_NAMES.mexicoCity, timeZone: 'America/Mexico_City', market: 'MX' },
+];
+
+/** Nome da cidade de um fuso no idioma da página. */
+export const zoneCity = (zone: (typeof ZONES)[number], locale: Locale): string =>
+  typeof zone.city === 'string' ? zone.city : zone.city[locale];
 
 /**
  * Voz do conteúdo no mercado: a variante local do espanhol quando o país tem voz própria; senão o idioma do país

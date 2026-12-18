@@ -127,11 +127,16 @@ export async function shopRoutes(
     if (!opts.offers) throw problems.degraded('Shop unavailable: database not configured.');
     const p = parseInput(WidgetShopParams, request.params);
     const q = parseInput(WidgetShopQuery, request.query);
-    const tenant = (request as FastifyRequest & { tenant?: { tenantId: string; widgetId?: string | null } })
-      .tenant;
+    const tenant = (
+      request as FastifyRequest & {
+        tenant?: { tenantId: string; widgetId?: string | null; screenWidgetIds?: readonly string[] };
+      }
+    ).tenant;
     if (!tenant) throw problems.invalidKey();
     // chave publicável presa a outro widget: o widget não existe para ela
     if (tenant.widgetId && tenant.widgetId !== p.id) throw problems.notFound('Widget');
+    // presa a uma Screen (#2539): só os widgets salvos que a versão publicada usa
+    if (tenant.screenWidgetIds && !tenant.screenWidgetIds.includes(p.id)) throw problems.notFound('Widget');
     const widget = await widgetOf(p.id);
     if (
       !widget ||

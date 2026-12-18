@@ -78,13 +78,19 @@ test('#2127: a volta do Checkout da Cosmos sai de "processando" quando o prazo d
 
 test('#2139: ligar ou desligar a Cosmos numa aba aparece na outra ao recarregar', async ({ browser }) => {
   const ctx = await contextFor(browser, CLIENT_STATE);
+  const sw = (page: Page) => page.getByRole('switch', { name: 'Habilitar Cosmos AI' });
+  // Clicar antes da hidratação não faz nada: espera a página assentar e o interruptor ficar livre.
+  const ready = async (page: Page) => {
+    await page.waitForLoadState('networkidle');
+    await expect(sw(page)).toBeEnabled();
+  };
   const open = async () => {
     const page = await ctx.newPage();
     await ownIp(page);
     await page.goto('/client/cosmos');
+    await ready(page);
     return page;
   };
-  const sw = (page: Page) => page.getByRole('switch', { name: 'Habilitar Cosmos AI' });
   const watcher = await open();
   const actor = await open();
   const before = await sw(watcher).isChecked();
@@ -94,13 +100,16 @@ test('#2139: ligar ou desligar a Cosmos numa aba aparece na outra ao recarregar'
     await expect(
       actor.getByText(to ? 'Cosmos AI ligada' : 'Cosmos AI desligada', { exact: false }),
     ).toBeVisible();
+    await expect(sw(actor)).toBeChecked({ checked: to });
     await watcher.reload();
+    await ready(watcher);
     if (to) await expect(sw(watcher)).toBeChecked();
     else await expect(sw(watcher)).not.toBeChecked();
   };
   await flip(!before);
   // volta ao estado do começo, para os outros testes da marca
   await actor.reload();
+  await ready(actor);
   await flip(before);
   await ctx.close();
 });

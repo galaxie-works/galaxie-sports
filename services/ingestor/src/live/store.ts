@@ -43,8 +43,8 @@ export interface LiveStore {
   /** Eventos que acabaram de terminar (ex.: recalcular a tabela da temporada). */
   onFinished?(changes: readonly LiveChange[]): Promise<void>;
   /**
-   * Retrato, gravação e publicação de um tick como uma coisa só. Com líder e reserva, é uma transação que confere
-   * a época do mandato e lança `TickFencedError` se ele já passou; sem elas, só chama `fn`.
+   * Retrato, gravação e publicação de um tick como uma coisa só, numa transação. Com líder e reserva, ela também
+   * confere a época do mandato e lança `TickFencedError` se ele já passou.
    */
   atomic<T>(fn: (store: LiveStore) => Promise<T>): Promise<T>;
 }
@@ -120,9 +120,9 @@ export class PgLiveStore implements LiveStore {
 
   async atomic<T>(fn: (store: LiveStore) => Promise<T>): Promise<T> {
     const guard = this.options.leaderEpoch;
-    if (!guard) return fn(this);
+    // sempre numa transação (#2051): sem liderança, o core e o change feed do tick ainda mudam juntos
     return (this.db as Pick<Database, 'transaction'>).transaction(async (tx) => {
-      await assertLiveLeaderEpoch(tx, guard);
+      if (guard) await assertLiveLeaderEpoch(tx, guard);
       return fn(new PgLiveStore(tx, { ...this.options, leaderEpoch: undefined }));
     });
   }

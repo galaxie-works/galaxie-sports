@@ -27,6 +27,7 @@
  */
 import { and, eq, gt, inArray, lte } from 'drizzle-orm';
 import { loadCatalog, type Catalog } from '@galaxie/billing';
+import { fill, longDate, MAIL_TEXTS, mailLocale, type MailLocale } from '@galaxie/billing/mail-texts';
 import {
   claimTenantNotification,
   markTenantNotificationSent,
@@ -39,9 +40,9 @@ import {
   type TenantNotificationKind,
   type TenantState,
 } from '@galaxie/db';
+import { referenceTimeZone } from '@galaxie/geo/country';
 import { logger } from '../logger.js';
 import { renderMail } from './render.js';
-import { fill, longDate, MAIL_TEXTS, mailLocale, type MailLocale } from './texts.js';
 import { mailLinks, sendMail, type MailLinks, type MailSender } from './transport.js';
 
 const DAY_MS = 86_400_000;
@@ -195,7 +196,7 @@ export const moduleLabel = (catalog: Pick<Catalog, 'modules'> | null, module: st
 /** Monta um e-mail do ciclo de vida para uma pessoa. */
 export function composeLifecycleMail(
   due: DueNotification,
-  audience: Pick<TenantNotificationAudience, 'tenantName'>,
+  audience: Pick<TenantNotificationAudience, 'tenantName'> & { country?: string | null },
   person: { email: string; name: string | null },
   locale: MailLocale,
   links: MailLinks,
@@ -205,7 +206,8 @@ export function composeLifecycleMail(
   const text = t[due.kind];
   const vars = {
     brand: audience.tenantName,
-    date: longDate(locale, due.vars.date),
+    // a data no fuso de referência do país da organização, com o nome do fuso (#2213)
+    date: longDate(locale, due.vars.date, referenceTimeZone(audience.country)),
     day: due.vars.day ?? '',
     days: due.vars.days ?? '',
     module: moduleName ?? due.vars.module ?? '',
@@ -222,6 +224,7 @@ export function composeLifecycleMail(
     paragraphs: [fill(intro, vars), fill(text.body, vars)],
     steps: text.steps ?? [],
     action: url ? { label: toStore ? t.actions.store : t.actions.console, url } : null,
+    ...(text.footnote ? { footnote: text.footnote } : {}),
   });
 }
 
@@ -350,12 +353,13 @@ export async function sendLifecycleNotifications(
         report.registered.push(outcome);
         continue;
       }
-      const locale = mailLocale(audience.locale);
       const moduleName = d.vars.module ? moduleLabel(deps.catalog(), d.vars.module) : null;
       const deliveredTo: string[] = [];
       let lastError = '';
       for (const person of people) {
         if (!recipients.includes(person.email) || deliveredTo.includes(person.email)) continue;
+        // o idioma de cada pessoa (o da tela dela), senão o da organização (#2213)
+        const locale = mailLocale(person.locale ?? audience.locale);
         const mail = composeLifecycleMail(d, audience, person, locale, deps.links, moduleName);
         const r = await deps.send({ to: [person.email], ...mail });
         if (r.delivered) deliveredTo.push(person.email);

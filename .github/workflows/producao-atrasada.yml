@@ -12,7 +12,8 @@ name: Produção atrasada
 #   gh workflow run producao-atrasada.yml -f limite_min=1    # teste: atraso de 1 min já alerta (abre a issue de verdade)
 on:
   schedule:
-    - cron: '7,37 * * * *'
+    # a cada 2 h (#2264): o limite de atraso é de 2 h, e uma checagem a cada 30 min gastava ~1.400 min de CI por mês
+    - cron: '7 */2 * * *'
   workflow_dispatch:
     inputs:
       limite_min:
@@ -24,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  # uma checagem por vez (a seguinte, 30 min depois, refaz o que uma atrasada deixar para trás)
+  # uma checagem por vez (a seguinte, 2 h depois, refaz o que uma atrasada deixar para trás)
   group: producao-atrasada
   cancel-in-progress: false
 
@@ -49,7 +50,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -73,7 +74,7 @@ jobs:
           ALERTA_PAYLOAD: ${{ steps.verificar.outputs.payload }}
         run: bash infra/ops/alerta-issue.sh
 
-  # Push só quando o alerta é novo (sem issue aberta): a checagem seguinte, 30 min depois, acha a issue aberta e cala. Num
+  # Push só quando o alerta é novo (sem issue aberta): a checagem seguinte, 2 h depois, acha a issue aberta e cala. Num
   # job à parte para o ambiente producao (e o deployment dele) só aparecer quando há o que avisar.
   push:
     name: Aviso por push

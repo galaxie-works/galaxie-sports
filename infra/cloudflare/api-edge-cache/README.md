@@ -14,7 +14,9 @@ a chave ele mesmo e usa a Cache API.
 
 - **Chave de cache:** URL com a query em ordem + SHA-256 da chave da API (secreta e publicável separadas) + o locale
   que a API usaria (o `Accept-Language` reduzido aos 9 locales da API) + o hash da origem da página (`Origin` ou
-  `Referer`, que decidem o CORS e a validade da chave publicável).
+  `Referer`, que decidem o CORS e a validade da chave publicável). Nas rotas cujo handler não lê o fuso
+  (`TZ_FREE_ROUTES` em `src/edge.ts`, #2177) o `?tz` sai da chave; o teste `src/tz-routes.test.ts` confere a lista
+  contra os handlers de `apps/api/src`.
 - **O que vai à borda:** só a resposta 200 que a origem marcou com `x-galaxie-edge-ttl` (regra em
   `apps/api/src/cache/edge.ts`: GET, TTL do recurso ≥ 1 h, nunca ao vivo, agenda do dia, onde assistir, `no-store`,
   erro, `/internal`, admin ou SSE), com tags (`Cache-Tag` ou `surrogate-key`), sem `Set-Cookie`. A cópia dura o

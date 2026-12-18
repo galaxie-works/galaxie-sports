@@ -29,6 +29,11 @@ describe('medição dos módulos de dados (F6, #1138)', () => {
       ['standings', 1],
     ]);
     expect([...parseViewSignal('match_card')]).toEqual([['match_card', 1]]);
+    // a Screen aberta conta como uma visualização (#2534)
+    expect([...parseViewSignal('screen:1,match_card:1')]).toEqual([
+      ['screen', 1],
+      ['match_card', 1],
+    ]);
     expect(parseViewSignal('match_card:999').get('match_card')).toBe(10);
     // repetir o nome não fura o teto por widget
     expect(parseViewSignal('match_card:10,match_card:10').get('match_card')).toBe(10);

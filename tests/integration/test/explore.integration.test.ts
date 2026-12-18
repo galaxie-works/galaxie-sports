@@ -52,7 +52,7 @@ const get = (url: string, k = key) => app.inject({ method: 'GET', url, headers: 
 async function seed() {
   await db.insert(sport).values([
     { slug: 'football', name: { 'pt-BR': 'Futebol', es: 'Fútbol', en: 'Football' } },
-    { slug: 'basketball', name: { 'pt-BR': 'Basquete', es: 'Básquetbol', en: 'Basketball' } },
+    { slug: 'basketball', name: { 'pt-BR': 'Basquete', es: 'Baloncesto', en: 'Basketball' } },
   ]);
   const [flagBr, logoBra, logoLib, crestPal] = await db
     .insert(asset)

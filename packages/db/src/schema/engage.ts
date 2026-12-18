@@ -98,20 +98,6 @@ const MODERATION_LIST_NAMES = [
   // perfis oficiais liberados no filtro de contato (#1373): `@clube`, `@emissora`
   'allowed_handles',
 ];
-/** Idiomas das listas (`LIST_LOCALES` de @galaxie/engage): o espanhol por país entrou com #986. */
-const MODERATION_LIST_LOCALES = [
-  'all',
-  'pt',
-  'es',
-  'en',
-  'es-AR',
-  'es-MX',
-  'es-CO',
-  'es-CL',
-  'es-PE',
-  'es-UY',
-  'es-EC',
-];
 const inList = (col: string, list: readonly string[]) =>
   sql.raw(`${col} in (${list.map((v) => `'${v}'`).join(', ')})`);
 
@@ -148,15 +134,14 @@ export const moderationList = engage.table(
       .on(t.tenantId, t.list, t.locale)
       .where(sql`${t.tenantId} is not null`),
     check('moderation_list_name', inList('list', MODERATION_LIST_NAMES)),
-    check('moderation_list_locale', inList('locale', MODERATION_LIST_LOCALES)),
     check(
       'moderation_list_domain_locale',
       sql`${t.list} not in ('allowed_domains', 'bet_domains', 'exceptions', 'allowed_handles') or ${t.locale} = 'all' or (${t.list} = 'exceptions' and ${t.locale} like 'es-%')`,
     ),
     check('moderation_list_tenant_exceptions', sql`${t.tenantId} is null or ${t.list} <> 'exceptions'`),
     check('moderation_list_size', sql`cardinality(${t.terms}) <= 5000`),
-    // locale por formato (#2109): mercado novo não pede migration. O moderation_list_locale (lista fixa) sai num
-    // `contrair` depois do deploy
+    // locale por formato (#2109): mercado novo não pede migration. Substituiu o moderation_list_locale (lista fixa),
+    // que saiu na 0312
     check(
       'moderation_list_locale_format',
       sql`${t.locale} = 'all' or ${t.locale} ~ '^[a-z]{2}(-[A-Z]{2})?$'`,

@@ -99,8 +99,6 @@ export default defineMessages(
       roundTime: '{round}º round, {time}',
       winBy: 'Vitória por {method}',
       resultPending: 'Desfecho ainda não disponível',
-      redCorner: 'Canto vermelho',
-      blueCorner: 'Canto azul',
     },
     h2h: {
       title: 'Confronto direto',
@@ -172,7 +170,7 @@ export default defineMessages(
         'Audiência da competição no país: até +40 (liga nacional +35; Premier League e LaLiga +20)',
       rules: 'Decisão soma até 20 (título 15, rebaixamento 10, eliminação 8, vaga 6).',
       yourMarket: 'seu idioma',
-      showAll: 'Ver todos os {count} países',
+      showAll: 'Ver todos os {count} {count|país|países}',
       showLess: 'Ver menos',
       noBonus: 'sem bônus',
       globalLabel: 'Relevância global',
@@ -341,8 +339,6 @@ export default defineMessages(
         roundTime: 'Round {round}, {time}',
         winBy: 'Win by {method}',
         resultPending: 'Result not available yet',
-        redCorner: 'Red corner',
-        blueCorner: 'Blue corner',
       },
       h2h: {
         title: 'Head-to-head',
@@ -413,7 +409,7 @@ export default defineMessages(
           'Competition audience in the country: up to +40 (domestic league +35; Premier League and LaLiga +20)',
         rules: 'Decisive adds up to 20 (title 15, relegation 10, elimination 8, qualification 6).',
         yourMarket: 'your language',
-        showAll: 'See all {count} countries',
+        showAll: 'See all {count} {count|country|countries}',
         showLess: 'See less',
         noBonus: 'no bonus',
         globalLabel: 'Global relevance',
@@ -489,10 +485,10 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       scoreboard: {
         dateAtTime: '{date}, {time}',
-        halftime: 'Entretiempo {home}–{away}',
+        halftime: 'Medio tiempo {home}–{away}',
         penalties: 'Penales {home}–{away}',
         aggregate: 'Global {home}–{away}',
         goalsBehinds: 'Goles.behinds {home} – {away}',
@@ -580,8 +576,6 @@ export default defineMessages(
         roundTime: 'Round {round}, {time}',
         winBy: 'Victoria por {method}',
         resultPending: 'Resultado aún no disponible',
-        redCorner: 'Esquina roja',
-        blueCorner: 'Esquina azul',
       },
       h2h: {
         title: 'Historial',
@@ -603,7 +597,7 @@ export default defineMessages(
       },
       about: {
         title: 'Sobre el partido',
-        derbyHistory: 'Mirá la historia del clásico',
+        derbyHistory: 'Mira la historia del clásico',
         importance: 'Importancia editorial',
         context: {
           regular: 'Fase regular',
@@ -620,7 +614,7 @@ export default defineMessages(
       related: {
         title: 'Contenido relacionado',
         description:
-          'Links directos a videos del partido, ordenados por tipo — primero los canales oficiales',
+          'Enlaces directos a videos del partido, ordenados por tipo — primero los canales oficiales',
       },
       chat: {
         moduleOff: {
@@ -634,26 +628,26 @@ export default defineMessages(
         title: 'Relevancia del partido',
         howTo: 'Cómo se calcula la relevancia del partido',
         howWeCompute: 'Cómo la calculamos (0–100)',
-        competition: 'Competencia',
+        competition: 'Competición',
         phase: 'Fase',
         firstLeg: 'la ida vale 75%',
         derby: 'Clásico',
         decisive: 'Definición',
         prestige: 'Prestigio internacional',
         global: 'Global',
-        globalSummary: 'Score global: competencia, fase, clásico y lo que está en juego.',
+        globalSummary: 'Score global: competición, fase, clásico y lo que está en juego.',
         byCountry: 'Por país',
         byCountryHint: 'Global + bonus del país (hasta +10) + audiencia (hasta +40)',
         marketRules: 'Bonus del país',
         marketTeam: 'equipo del país',
-        marketCompetition: 'competencia del país o de la confederación',
+        marketCompetition: 'competición del país o de la confederación',
         marketBracket: 'semifinal que define el rival de un equipo del país',
         marketCap: 'máximo +10 por país',
         marketAudience:
-          'Audiencia de la competencia en el país: hasta +40 (liga nacional +35; Premier League y LaLiga +20)',
+          'Audiencia de la competición en el país: hasta +40 (liga nacional +35; Premier League y LaLiga +20)',
         rules: 'Definición suma hasta 20 (título 15, descenso 10, eliminación 8, clasificación 6).',
         yourMarket: 'tu idioma',
-        showAll: 'Ver los {count} países',
+        showAll: 'Ver los {count} {count|país|países}',
         showLess: 'Ver menos',
         noBonus: 'sin bonus',
         globalLabel: 'Relevancia global',
@@ -666,11 +660,11 @@ export default defineMessages(
         },
         reasons: {
           team_from_market: 'Equipo del país',
-          domestic_competition: 'Competencia del país',
-          continental_competition: 'Competencia de la confederación',
+          domestic_competition: 'Competición del país',
+          continental_competition: 'Competición de la confederación',
           decides_final_opponent: 'Define el rival de {team} en la final',
           decides_third_place_opponent: 'Define el rival de {team} por el 3.er puesto',
-          market_audience: 'Audiencia de la competencia en el país',
+          market_audience: 'Audiencia de la competición en el país',
         },
       },
       whereToWatch: {
@@ -703,7 +697,7 @@ export default defineMessages(
         payTv: 'Canales pagos',
         alsoOn: 'Disponible también en',
         yourOperator: 'Tu operadora',
-        notInYourOperator: 'Este partido no está en la grilla de tu operadora.',
+        notInYourOperator: 'Este partido no está en la guía de canales de tu operadora.',
         included: 'Incluido',
         addon: 'Adicional',
         includedServices: 'Streamings incluidos',

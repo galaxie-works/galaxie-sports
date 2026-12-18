@@ -12,7 +12,7 @@ import {
   setGameAchievementEnabled,
 } from '@galaxie/db/game';
 import { DEFAULT_POINTS_SCALE, countryTimeZone } from '@galaxie/game-rules';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { isStaffRole } from '@/lib/auth/roles';
 import { gameDb } from '@/lib/client/gamification';
@@ -76,7 +76,7 @@ export const reviewFraudSignalAction = withStaffAudit(
         actor: c.actor,
       });
       if (!r) return { ok: false, error: c.t.fraud.gone };
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true, frozen: r.frozen.length };
     } catch (err) {
       console.error('[gamificação] revisão de alerta falhou', err);
@@ -106,7 +106,7 @@ export const releaseFreezeAction = withStaffAudit(
       console.error('[gamificação] liberar Perfil falhou', err);
       return { ok: false, error: c.t.errors.generic };
     }
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );
@@ -134,7 +134,7 @@ export const activateProgramAction = withStaffAudit(
       console.error('[gamificação] ativar programa falhou', err);
       return { ok: false, error: c.t.errors.generic };
     }
-    revalidatePath(PATH);
+    revalidateRoute(PATH);
     return { ok: true };
   },
 );
@@ -168,7 +168,7 @@ export const setAchievementEnabledAction = withStaffAudit(
         ...(immediate ? { immediate: true, reason: c.staffReason ?? 'galaxie' } : {}),
       });
       if (!r) return { ok: false, error: c.t.errors.notFound };
-      revalidatePath(PATH);
+      revalidateRoute(PATH);
       return { ok: true, disableAt: r.disableAt?.toISOString() ?? null };
     } catch (err) {
       console.error('[gamificação] ligar ou desligar Conquista falhou', err);

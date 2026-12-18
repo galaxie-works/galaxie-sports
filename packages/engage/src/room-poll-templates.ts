@@ -95,12 +95,15 @@ export interface RoomPollTemplate {
   options: string[];
 }
 
-/** Idioma do painel no idioma dos modelos (`es-AR` e outros `es-*` usam `es`; o que não tem, `pt-BR`). */
+/**
+ * Idioma do painel no idioma dos modelos (`es-AR` e outros `es-*` usam `es`). Vazio fica em pt-BR; idioma sem
+ * modelo (`fr`, `de`…), inglês (#2212).
+ */
 export function roomPollLocale(locale: string): RoomPollLocale {
   if (locale === 'pt-BR' || locale.startsWith('pt')) return 'pt-BR';
   if (locale.startsWith('es')) return 'es';
   if (locale.startsWith('en')) return 'en';
-  return 'pt-BR';
+  return locale.trim() ? 'en' : 'pt-BR';
 }
 
 /** Modelos do esporte, já com os times do jogo, no idioma do painel. */

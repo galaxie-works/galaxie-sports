@@ -61,8 +61,10 @@ export const REFERENCE_TAGS = {
   Catalog: 'catalog',
   Search: 'search',
   Events: 'events',
+  // i18n-ignore-next-line: tag do OpenAPI como a API publica (identificador)
   'Teams and people': 'teams',
   Semantic: 'semantic',
+  // i18n-ignore-next-line: tag do OpenAPI como a API publica (identificador)
   'Where to watch': 'whereToWatch',
   'Related content': 'related',
   Multisport: 'multisport',

@@ -58,8 +58,8 @@ fan_extra_countries: [PT, ES, IT, DE, FR, GB]
 navigation:
   sports:
     - { slug: football, name: { en: Football, pt-BR: Futebol, es: Fútbol } }
-    - { slug: basketball, name: { en: Basketball, pt-BR: Basquete, es: Básquetbol } }
-    - { slug: volleyball, name: { en: Volleyball, pt-BR: Vôlei, es: Vóleibol } }
+    - { slug: basketball, name: { en: Basketball, pt-BR: Basquete, es: Baloncesto } }
+    - { slug: volleyball, name: { en: Volleyball, pt-BR: Vôlei, es: Voleibol } }
     - { slug: formula-1, name: { en: Formula 1, pt-BR: Fórmula 1, es: Fórmula 1 } }
     - { slug: mma, name: { en: MMA, pt-BR: MMA, es: MMA } }
     - { slug: nba, name: { en: NBA, pt-BR: NBA, es: NBA } }

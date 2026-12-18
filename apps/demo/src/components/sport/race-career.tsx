@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 
 import { Crest } from './crest';
 import { Section } from './section';
+import { safeExternalUrl } from '@/lib/safe-external-url';
 
 /** "Foto: Autor / Wikimedia Commons · CC BY 2.0", com os links que a licença pede. */
 export function PhotoCredit({
@@ -50,7 +51,7 @@ export function PhotoCredit({
           /{' '}
         </>
       ) : null}
-      <a href={c.page_url} target="_blank" rel="noreferrer" className="underline">
+      <a href={safeExternalUrl(c.page_url)} target="_blank" rel="noreferrer" className="underline">
         Wikimedia Commons
       </a>{' '}
       ·{' '}
@@ -203,7 +204,12 @@ function SeasonRow({
       <TableCell className="hidden w-28 lg:table-cell">
         {s.car?.url ? (
           <figure className="flex w-24 flex-col gap-0.5">
-            <a href={s.car.credit.page_url} target="_blank" rel="noreferrer" title={s.car.credit.text}>
+            <a
+              href={safeExternalUrl(s.car.credit.page_url)}
+              target="_blank"
+              rel="noreferrer"
+              title={s.car.credit.text}
+            >
               <img src={s.car.url} alt="" loading="lazy" className="h-12 w-24 rounded object-cover" />
             </a>
             {/* crédito visível em toda foto (CC BY / CC BY-SA), também na miniatura */}

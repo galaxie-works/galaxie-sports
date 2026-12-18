@@ -8,7 +8,7 @@
  * e-mail do admin.
  */
 import { parseLineupTarget } from '@galaxie/db/lineups';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { tenantExists } from '@/lib/client/tenants';
@@ -58,8 +58,8 @@ async function texts() {
 }
 
 const revalidate = () => {
-  revalidatePath('/settings/lineups');
-  revalidatePath('/client/lineup');
+  revalidateRoute('/settings/lineups');
+  revalidateRoute('/client/lineup');
 };
 
 const validTarget = (target: { type: TargetType; id: string } | undefined) =>
@@ -156,7 +156,7 @@ export async function saveTenantOperator(
     return { ok: false, error: t.generic };
   }
   revalidate();
-  revalidatePath('/settings/users');
+  revalidateRoute('/settings/users');
   return { ok: true };
 }
 

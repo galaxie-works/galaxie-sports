@@ -4,7 +4,7 @@
 # docker save | ssh. Roda no runner, a partir do checkout no SHA:
 #
 #   SHA=<sha> infra/vps-telemetry/deploy-gh.sh                  # apps (compose.yml), o deploy automático
-#   SHA=<sha> infra/vps-telemetry/deploy-gh.sh --project obs    # observabilidade (compose.obs.yml), à mão
+#   SHA=<sha> infra/vps-telemetry/deploy-gh.sh --project obs    # observabilidade (compose.obs.yml); o deploy.yml roda depois de apps
 #
 # A stack é três projetos na mesma rede (docs/runbooks/stack-em-tres-projetos.md). Dados (compose.dados.yml) não passam por
 # aqui, só por runbook (docs/runbooks/stack-dados-e-observabilidade.md). VPS ainda num projeto só: recusa.
@@ -353,7 +353,7 @@ OLD="$(ssh "$VPS" "sed -n 's/^$SHA_KEY=//p' $DIR/.env | tail -n 1")"
 OLD="${OLD:-sem-registro}"
 if [ "$OLD" = "$SHA" ] && [ -z "$FORCE" ]; then
   if [ "${ON_SKIP:-pass}" = fail ]; then
-    echo "FAIL  ${SHA:0:7} já está no ar e nada foi publicado; para publicar de novo, dispare com force=1"
+    echo "FAIL  ${SHA:0:7} já está no ar e nada foi publicado; para publicar de novo, dispare com force=1 e a chave de disparo (-f chave=...)"
     exit 1
   fi
   echo "SKIP  ${SHA:0:7} já está no ar; nada a fazer (FORCE=1 publica de novo)"

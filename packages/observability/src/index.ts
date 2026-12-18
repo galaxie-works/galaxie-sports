@@ -16,8 +16,8 @@ export * from './metrics/raw-cadence.js';
 export * from './version.js';
 
 /**
- * A conta da api-sports é a mesma no dev (NAS) e na produção. Produção é APP_ENV `production` ou `staging` (as
- * stacks da VPS e do Portainer fixam `staging`); sem APP_ENV, ou com outro valor, é dev.
+ * A conta da api-sports é a mesma no dev (NAS) e na produção. Produção é APP_ENV `production` (o compose da VPS, desde o
+ * #2259) ou `staging` (o valor de antes, aceito ainda); sem APP_ENV, ou com outro valor, é dev.
  */
 export function isProductionQuota(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.APP_ENV === 'production' || env.APP_ENV === 'staging';
