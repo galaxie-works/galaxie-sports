@@ -281,24 +281,52 @@ tests:
           - labels: 'slo:backup:ok'
             value: 0
 
-  # dump diário na réplica do NAS (job nas-dump, pelo recibo) e semanal na VPS: vale o mais recente dos dois
-  - name: backup bom com o dump do NAS recente e o da VPS velho
+  # Backup (#2786): nas-dump diário até 30 h (o recibo chega pelo backup-check, a cada 6 h) e pg-backup semanal até 8
+  # dias. Idades no eval de 10 min (time() = 600): valor = 600 - idade.
+  - name: backup bom com nas-dump de 29 h e pg-backup de 7 dias (#2786)
     interval: 1m
     input_series:
-      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="pg-backup"}'
-        values: '0x3300'
       - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="nas-dump"}'
-        values: '93600x3300'
+        values: '-103800x20'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="pg-backup"}'
+        values: '-604200x20'
       - series: 'galaxie_job_consecutive_failures{job="galaxie-api",job_name="backup-check"}'
-        values: '0x3300'
+        values: '0x20'
     promql_expr_test:
       - expr: slo:backup:ok
-        eval_time: 27h
+        eval_time: 10m
         exp_samples:
           - labels: 'slo:backup:ok'
             value: 1
+
+  - name: nas-dump de 31 h gasta orçamento do backup (#2786)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="nas-dump"}'
+        values: '-111000x20'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="pg-backup"}'
+        values: '-604200x20'
+      - series: 'galaxie_job_consecutive_failures{job="galaxie-api",job_name="backup-check"}'
+        values: '0x20'
+    promql_expr_test:
       - expr: slo:backup:ok
-        eval_time: 54h
+        eval_time: 10m
+        exp_samples:
+          - labels: 'slo:backup:ok'
+            value: 0
+
+  - name: pg-backup de 9 dias gasta orçamento do backup (#2786)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="nas-dump"}'
+        values: '-103800x20'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="pg-backup"}'
+        values: '-777000x20'
+      - series: 'galaxie_job_consecutive_failures{job="galaxie-api",job_name="backup-check"}'
+        values: '0x20'
+    promql_expr_test:
+      - expr: slo:backup:ok
+        eval_time: 10m
         exp_samples:
           - labels: 'slo:backup:ok'
             value: 0
