@@ -41,7 +41,7 @@ export const SEED_AWAY_TEAM = 'Esporte Clube Teste';
 export async function seedSports(db: Database, now: Date): Promise<SportsSeed> {
   await db.insert(sport).values([
     { slug: 'football', name: { 'pt-BR': 'Futebol', es: 'Fútbol', en: 'Football' } },
-    { slug: 'basketball', name: { 'pt-BR': 'Basquete', es: 'Básquetbol', en: 'Basketball' } },
+    { slug: 'basketball', name: { 'pt-BR': 'Basquete', es: 'Baloncesto', en: 'Basketball' } },
   ]);
   await db
     .insert(country)
