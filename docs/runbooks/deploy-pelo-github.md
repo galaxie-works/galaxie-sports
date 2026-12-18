@@ -335,9 +335,13 @@ chave:
 ## SSH da VPS fora do ar
 
 Antes de pegar a trava, o `deploy-gh.sh` confere se a VPS responde ao SSH. Num timeout na porta 22 (exit 255), ele tenta
-de novo com espera crescente: por padrão 5 tentativas, com 20, 40, 60 e 80 s entre elas (`SSH_TRIES` e `SSH_RETRY_S`).
-Cada tentativa já faz até 3 conexões de 20 s, então o pior caso com o padrão é de uns 8,5 min. Só depois disso desiste, com `FAIL  a VPS não respondeu ao SSH…`, sem ter tocado em nada: basta rodar o workflow de novo.
+de novo com a espera dobrando: por padrão 8 tentativas, com 20, 40, 80, 160 e depois 180 s entre elas (`SSH_TRIES`,
+`SSH_RETRY_S` e o teto `SSH_RETRY_MAX_S`). Cada tentativa já faz até 3 conexões de 20 s, então o pior caso com o padrão
+é de uns 25 min (eram 5 tentativas e ~8,5 min até as três quedas de 18/12, #2807). Só depois disso desiste, com
+`FAIL  a VPS não respondeu ao SSH…`, sem ter tocado em nada: basta rodar o workflow de novo.
 Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `ConnectTimeout=20`), nunca o comando (#2418).
+A exceção é o pull das imagens novas: se a conexão cair no meio dele (exit 255), ele roda de novo até `PULL_TRIES`
+vezes (padrão 3), porque nada foi trocado e o `pull --policy missing` continua do que já baixou (#2807).
 
 Na primeira falha, o log também mostra `WARN  IP de saída deste executor: …`, lido do `/cdn-cgi/trace` da Cloudflare
 (`EGRESS_IP_URL` troca a origem; vazio desliga). Um timeout que dura minutos para um executor, enquanto a VPS responde de
