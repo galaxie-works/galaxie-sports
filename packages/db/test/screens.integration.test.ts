@@ -271,4 +271,33 @@ describe('screens', () => {
     expect(await archiveScreen(db, tenantA, s.id)).toBe(true);
     expect(await verifyPublishableKey(db, key)).toBeNull();
   });
+
+  it('chave de Screen de campeonato inclui a Screen de jogo ligada (#2539)', async () => {
+    const ev = await createScreen(db, {
+      tenantId: tenantA,
+      name: 'Jogo ligado',
+      draft: doc('match_odds'),
+      createdBy: 'u1',
+    });
+    await publishScreen(db, { tenantId: tenantA, id: ev.id, publishedBy: 'u1' });
+    const comp = await createScreen(db, {
+      tenantId: tenantA,
+      name: 'Campeonato',
+      draft: {
+        ...doc('competition_fixtures'),
+        context: 'competition',
+        eventScreenId: ev.id,
+      } as ScreenDocumentJson,
+      createdBy: 'u1',
+    });
+    await publishScreen(db, { tenantId: tenantA, id: comp.id, publishedBy: 'u1' });
+    const { key } = await createPublishableKey(db, {
+      tenantId: tenantA,
+      name: 'Campeonato',
+      allowedOrigins: ['https://portal.exemplo.com'],
+      screenId: comp.id,
+    });
+    const v = await verifyPublishableKey(db, key);
+    expect([...(v?.screenKinds ?? [])].sort()).toEqual(['competition_fixtures', 'match_odds']);
+  });
 });

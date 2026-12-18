@@ -934,6 +934,24 @@ export async function verifyPublishableKey(
       .limit(1);
     if (!sc || sc.archivedAt || sc.tenantId !== row.tenant.id) return null;
     const { kinds, refs } = screenDocumentRefs(sc.document);
+    // campeonato e time abrem a Screen de jogo ligada (eventScreenId) com a mesma chave: os widgets dela também contam
+    const target = (sc.document as { eventScreenId?: unknown } | null)?.eventScreenId;
+    if (typeof target === 'string' && UUID_REF.test(target) && target !== row.screenId) {
+      const [ev] = await db
+        .select({ document: screenVersion.document })
+        .from(screen)
+        .innerJoin(
+          screenVersion,
+          and(eq(screenVersion.screenId, screen.id), eq(screenVersion.version, screen.publishedVersion)),
+        )
+        .where(and(eq(screen.id, target), eq(screen.tenantId, row.tenant.id), isNull(screen.archivedAt)))
+        .limit(1);
+      if (ev) {
+        const linked = screenDocumentRefs(ev.document);
+        kinds.push(...linked.kinds);
+        refs.push(...linked.refs);
+      }
+    }
     const refKinds = refs.some((r) => UUID_REF.test(r))
       ? await db
           .select({ id: widget.id, kind: widget.kind })
