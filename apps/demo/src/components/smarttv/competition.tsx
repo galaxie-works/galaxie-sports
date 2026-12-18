@@ -20,10 +20,10 @@ import {
 } from '@galaxie/widgets';
 
 import { fill } from '@/lib/i18n/text';
-import { railOrder, shortName } from '@/lib/smarttv/view';
+import { byWins, railOrder, shortName } from '@/lib/smarttv/view';
 
 import { GameTile } from './cards';
-import { Badge, Notice, Widgets, useScrollKeys, useTv } from './parts';
+import { Badge, LoadError, Notice, Widgets, useScrollKeys, useTv } from './parts';
 
 export interface CompetitionRef {
   id: string;
@@ -40,7 +40,8 @@ interface TeamRef {
 
 const LIST_MS = 5 * 60_000;
 const NEXT_DAYS = 7;
-const RESULT_DAYS = 30;
+/** A lista vem do mais antigo ao mais novo, até 100: a janela curta basta na liga com jogo todo dia. */
+const RESULT_DAYS = { short: 5, long: 30 };
 const RESULTS = 12;
 
 export function Competition({
@@ -76,16 +77,19 @@ export function Competition({
     },
     () => LIST_MS,
   );
-  const past = useGalaxieQuery<EventList>(
-    '/v1/events',
-    {
-      competition: competition.id,
-      from: addIsoDays(today, -RESULT_DAYS),
-      to: today,
-      status: 'finished',
-      limit: 100,
-      market,
-    },
+  const pastParams = (days: number) => ({
+    competition: competition.id,
+    from: addIsoDays(today, -days),
+    to: today,
+    status: 'finished',
+    limit: 100,
+    market,
+  });
+  const recent = useGalaxieQuery<EventList>('/v1/events', pastParams(RESULT_DAYS.short), () => LIST_MS);
+  const few = recent.data !== null && recent.data.data.length < RESULTS;
+  const month = useGalaxieQuery<EventList>(
+    few ? '/v1/events' : null,
+    pastParams(RESULT_DAYS.long),
     () => LIST_MS,
   );
   const standings = useGalaxieQuery<GsStandings>(`${base}/seasons/current/standings`);
@@ -99,7 +103,7 @@ export function Competition({
 
   const events = railOrder(next.data?.data ?? []);
   // a API lista do mais antigo ao mais novo
-  const results = [...(past.data?.data ?? [])].reverse().slice(0, RESULTS);
+  const results = [...((month.data ?? recent.data)?.data ?? [])].reverse().slice(0, RESULTS);
   const sport = (events[0] ?? results[0])?.sport;
   useEffect(() => {
     if (sport) onBackdrop(sport);
@@ -115,7 +119,7 @@ export function Competition({
           label: t.leader,
           name: shortName(leader.participant),
           image: leader.participant.logo,
-          value: fill(t.points, { n: leader.points ?? 0 }),
+          value: fill(byWins(sport) ? t.wins : t.points, { n: leader.points ?? 0 }),
         }
       : null,
     scorer
@@ -144,7 +148,8 @@ export function Competition({
     { id: 'bracket', label: t.bracket, on: Boolean(bracket.data?.rounds.length) },
     { id: 'champions', label: t.champions, on: Boolean(champions.data?.editions.length) },
   ];
-  const loading = [next, past, standings, leaders, bracket, champions].some((q) => q.loading && !q.data);
+  // o foco espera só o que a aba aberta mostra
+  const loading = tab === 'results' ? recent.loading && !recent.data : next.loading && !next.data;
 
   return (
     <section className="tv-competition" aria-busy={loading}>
@@ -192,7 +197,9 @@ export function Competition({
                   <GameTile key={e.id} event={e} withDay onSelect={onGame} />
                 ))}
               </div>
-            ) : next.loading ? null : (
+            ) : next.loading ? null : next.error ? (
+              <LoadError onRetry={next.retry} />
+            ) : (
               <Notice>{t.noNextGames}</Notice>
             )}
           </div>

@@ -6,6 +6,7 @@ import {
   competitionsOf,
   duelOf,
   hasStakes,
+  byWins,
   headToHeadFact,
   keyMoments,
   ordinal,
@@ -182,5 +183,10 @@ describe('telas do app de smart TV', () => {
     ]);
     expect(moments[0]!.score).toBe('1 – 0');
     expect([scorersOf(moments, 'home'), scorersOf(moments, 'away')]).toEqual(["Silva 5', 45+2'", "Lima 20'"]);
+  });
+
+  it('basquete e beisebol contam vitórias, não pontos', () => {
+    expect(['basketball', 'baseball', 'american-football'].every(byWins)).toBe(true);
+    expect([byWins('football'), byWins(undefined)]).toEqual([false, false]);
   });
 });

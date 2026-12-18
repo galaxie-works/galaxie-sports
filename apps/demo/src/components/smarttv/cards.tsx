@@ -6,7 +6,7 @@
  *
  * Tabela e lances só são pedidos quando o cartão chega perto da tela: o proxy da TV tem teto de pedidos por aparelho.
  */
-import { memo, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import {
   periodLabel,
@@ -19,7 +19,16 @@ import {
 } from '@galaxie/widgets';
 
 import { fill } from '@/lib/i18n/text';
-import { duelOf, keyMoments, ordinal, rankOf, shortName, teamColor, type Moment } from '@/lib/smarttv/view';
+import {
+  duelOf,
+  byWins,
+  keyMoments,
+  ordinal,
+  rankOf,
+  shortName,
+  teamColor,
+  type Moment,
+} from '@/lib/smarttv/view';
 
 import { Badge, hasScore, hasStarted, isLive, useStatus, useTime, useTitle, useTv } from './parts';
 
@@ -28,22 +37,23 @@ const DONE_MS = 60 * 60_000;
 /** Lances que cabem no cartão; os anteriores viram "+n". */
 const CARD_MOMENTS = 5;
 
-/** Vira true quando o item chega perto da tela, e fica assim. */
-export function useNear(ref: RefObject<HTMLElement | null>): boolean {
+/** O item está perto da tela. Com `once`, fica true depois da primeira vez. */
+export function useNear(ref: RefObject<HTMLElement | null>, once = true): boolean {
   const [near, setNear] = useState(false);
+  const done = once && near;
   useEffect(() => {
     const el = ref.current;
-    if (!el || near) return;
+    if (!el || done) return;
     if (typeof IntersectionObserver === 'undefined') {
       setNear(true);
       return;
     }
-    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setNear(true), {
+    const io = new IntersectionObserver((entries) => setNear(entries[entries.length - 1]!.isIntersecting), {
       rootMargin: '10%',
     });
     io.observe(el);
     return () => io.disconnect();
-  }, [ref, near]);
+  }, [ref, done]);
   return near;
 }
 
@@ -53,15 +63,28 @@ export function standingsPath(event: GsEvent): string | null {
     : null;
 }
 
-/** Gols e expulsões do jogo; a leitura para quando o jogo acaba. */
+const NO_MOMENTS: Moment[] = [];
+
+/**
+ * Gols e expulsões do jogo; a leitura para quando o jogo acaba. Com `enabled` false não há pedido e os últimos
+ * lances continuam. Só no futebol: nos outros esportes o cartão mostra os períodos.
+ */
 export function useMoments(event: GsEvent | null | undefined, enabled = true): Moment[] {
-  const on = enabled && event && hasStarted(event) && duelOf(event);
-  const query = useGalaxieQuery<GsTimeline>(
+  const on = enabled && event && event.sport === 'football' && hasStarted(event) && duelOf(event);
+  const { data } = useGalaxieQuery<GsTimeline>(
     on ? `/v1/events/${encodeURIComponent(event.id)}/timeline` : null,
     {},
     () => (event && isLive(event) ? LIVE_MS : DONE_MS),
   );
-  return event && query.data?.event_id === event.id ? keyMoments(query.data, event) : [];
+  const [last, setLast] = useState<GsTimeline | null>(null);
+  useEffect(() => {
+    if (data) setLast(data);
+  }, [data]);
+  const timeline = data ?? last;
+  return useMemo(
+    () => (event && timeline?.event_id === event.id ? keyMoments(timeline, event) : NO_MOMENTS),
+    [event, timeline],
+  );
 }
 
 /** "Bruno Fernandes (pên.)", "Silva (contra)". */
@@ -117,7 +140,8 @@ export const GameTile = memo(function GameTile({
   const note = useNote()(event);
   const { shortDay } = useTime();
   const ref = useRef<HTMLButtonElement>(null);
-  const near = useNear(ref);
+  // ao vivo, o cartão fora da tela para de pedir os lances
+  const near = useNear(ref, !isLive(event));
   const duel = duelOf(event);
   const scored = hasScore(event);
   const competition = event.competition;
@@ -252,6 +276,7 @@ export interface CompetitionCardData {
   country: string | null;
   /** Jogos de hoje e amanhã. */
   games: number;
+  sport?: string | undefined;
 }
 
 /** Campeonato: escudo, país, quantos jogos tem e quem lidera. */
@@ -292,7 +317,9 @@ export function CompetitionCard({
             <span className="tv-mut">{t.leader}</span>
             <Badge src={leader.participant.logo} name={leader.participant.name} size="xs" />
             <span className="tv-cut">{shortName(leader.participant)}</span>
-            {leader.points !== null ? <b>{fill(t.points, { n: leader.points })}</b> : null}
+            {leader.points !== null ? (
+              <b>{fill(byWins(c.sport) ? t.wins : t.points, { n: leader.points })}</b>
+            ) : null}
           </>
         ) : null}
       </span>

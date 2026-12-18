@@ -4,7 +4,7 @@
  * Jogo, sobre a maquete do esporte. Antes: horário, forma recente, confronto e tabela. Depois do apito: placar,
  * estatísticas e os momentos com a foto de quem fez. Os botões abrem os detalhes, com os widgets da Galaxie.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   AiContext,
@@ -50,6 +50,7 @@ export type DetailsTab =
   'watch' | 'timeline' | 'lineups' | 'stats' | 'h2h' | 'prediction' | 'sidelined' | 'context';
 
 const LIVE_MS = 20_000;
+const TABS_MS = 2 * 60_000;
 const IDLE_MS = 5 * 60_000;
 
 function useEvent(eventId: string) {
@@ -60,14 +61,23 @@ function useEvent(eventId: string) {
 }
 
 /** Abas que têm o que mostrar neste jogo, na ordem em que interessam antes e depois do apito inicial. */
-function useDetailTabs(event: GsEvent | null | undefined) {
+function useDetailTabs(event: GsEvent | null | undefined, open?: DetailsTab) {
   const { t } = useTv();
   const base = event && duelOf(event) ? `/v1/events/${encodeURIComponent(event.id)}` : null;
   const started = event ? hasStarted(event) : false;
   const over = event ? event.status === 'finished' || event.status === 'abandoned' : false;
-  const lineups = useGalaxieQuery<{ available: boolean }>(base && `${base}/lineups`);
-  const stats = useGalaxieQuery<GsEventStats>(base && started ? `${base}/stats` : null);
-  const timeline = useGalaxieQuery<{ incidents: unknown[] }>(base && started ? `${base}/timeline` : null);
+  // a escalação sai perto do jogo e os lances aparecem com ele em andamento: a aba nova entra sem reabrir a tela
+  const lineups = useGalaxieQuery<{ available: boolean }>(base && `${base}/lineups`, {}, (d) =>
+    d.available || over ? null : TABS_MS,
+  );
+  const stats = useGalaxieQuery<GsEventStats>(base && started ? `${base}/stats` : null, {}, (d) =>
+    d.available || over ? null : TABS_MS,
+  );
+  const timeline = useGalaxieQuery<{ incidents: unknown[] }>(
+    base && started ? `${base}/timeline` : null,
+    {},
+    (d) => (d.incidents.length || over ? null : TABS_MS),
+  );
   const h2h = useGalaxieQuery<GsHeadToHead>(base && `${base}/h2h`, { limit: 5 });
   const prediction = useGalaxieQuery<{ prediction: unknown }>(
     base && !started ? `${base}/predictions` : null,
@@ -82,7 +92,7 @@ function useDetailTabs(event: GsEvent | null | undefined) {
     (q) => q.loading && !q.data,
   );
   const tabs: { id: DetailsTab; label: string; on: boolean }[] = [
-    { id: 'watch', label: t.whereToWatch, on: !over },
+    { id: 'watch', label: t.whereToWatch, on: Boolean(event) && !over },
     { id: 'timeline', label: t.timeline, on: Boolean(timeline.data?.incidents.length) },
     { id: 'lineups', label: t.lineups, on: Boolean(lineups.data?.available) },
     { id: 'stats', label: t.stats, on: Boolean(stats.data?.available) },
@@ -91,7 +101,17 @@ function useDetailTabs(event: GsEvent | null | undefined) {
     { id: 'sidelined', label: t.sidelined, on: Boolean(sidelined.data?.teams.some((x) => x.players.length)) },
     { id: 'context', label: t.context, on: ai || (stakes && !over) },
   ];
-  return { tabs: tabs.filter((x) => x.on), ai, stakes, loading };
+  // aba que já apareceu fica até sair da tela: o jogo que acaba não tira o foco de quem está nela
+  const on = tabs
+    .filter((x) => x.on)
+    .map((x) => x.id)
+    .join();
+  const [seen, setSeen] = useState('');
+  useEffect(() => {
+    setSeen((s) => [...new Set([...s.split(','), ...on.split(',')])].join());
+  }, [on]);
+  const shown = seen.split(',');
+  return { tabs: tabs.filter((x) => x.on || x.id === open || shown.includes(x.id)), ai, stakes, loading };
 }
 
 export function Game({
@@ -187,11 +207,14 @@ function Moments({ event, moments }: { event: GsEvent; moments: Moment[] }) {
   const { t } = useTv();
   const name = useMomentName();
   const duel = duelOf(event);
+  // cabem oito linhas; a primeira vira o aviso quando há mais
+  const hidden = moments.length > 8 ? moments.length - 7 : 0;
   return (
     <section>
       <h2 className="tv-label">{t.moments}</h2>
       <ol className="tv-story">
-        {moments.slice(-8).map((m) => (
+        {hidden ? <li className="tv-mut">{fill(t.earlierMoments, { n: hidden })}</li> : null}
+        {moments.slice(hidden).map((m) => (
           <li key={m.id} data-kind={m.kind}>
             <b className="tv-story-min">{m.minute}</b>
             <Badge src={m.photo} name={m.name ?? ''} size="t" photo />
@@ -397,7 +420,7 @@ export function Details({
   useEffect(() => {
     if (sport) onBackdrop(sport);
   }, [onBackdrop, sport]);
-  const { tabs, ai, stakes } = useDetailTabs(event);
+  const { tabs, ai, stakes } = useDetailTabs(event, tab);
   const scroller = useRef<HTMLDivElement>(null);
   const onTabsKey = useScrollKeys(scroller);
   return (
@@ -411,6 +434,7 @@ export function Details({
               type="button"
               role="tab"
               aria-selected={tab === x.id}
+              data-main={tab === x.id || undefined}
               className="tv-tab"
               onClick={() => onTab(x.id)}
             >

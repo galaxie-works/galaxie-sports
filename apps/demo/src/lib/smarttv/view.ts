@@ -175,3 +175,9 @@ export function scorersOf(moments: readonly Moment[], side: 'home' | 'away'): st
       by.set(m.name, [...(by.get(m.name) ?? []), m.minute].filter(Boolean));
   return [...by].map(([name, minutes]) => [name, minutes.join(', ')].filter(Boolean).join(' ')).join(', ');
 }
+
+/** Esportes em que a fonte não tem pontos: `points` da tabela traz as vitórias. */
+const BY_WINS = new Set(['basketball', 'baseball', 'american-football']);
+export function byWins(sport: string | null | undefined): boolean {
+  return BY_WINS.has(sport ?? '');
+}

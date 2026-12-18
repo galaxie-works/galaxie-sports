@@ -76,16 +76,19 @@ export function Competitions({
   );
   const pinned = context.data?.competition;
   const games = query.data?.data ?? [];
-  const gamesOf = (id: string) => games.filter((e) => e.competition?.id === id).length;
+  const gamesOf = (id: string) => {
+    const own = games.filter((e) => e.competition?.id === id);
+    return { games: own.length, sport: own[0]?.sport };
+  };
   const list = competitionsOf(games).filter((c) => c.id !== pinned?.id);
   const items = [
-    ...(pinned ? [{ ...pinned, country: null, games: gamesOf(pinned.id) }] : []),
+    ...(pinned ? [{ ...pinned, country: null, ...gamesOf(pinned.id) }] : []),
     ...list.map((c) => ({
       id: c.id,
       name: c.name,
       logo: c.logo,
       country: c.country?.name ?? null,
-      games: gamesOf(c.id),
+      ...gamesOf(c.id),
     })),
   ];
   return (
