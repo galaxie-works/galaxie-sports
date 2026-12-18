@@ -7,7 +7,7 @@ API do Portainer (stacks, variáveis, `exec`); nada aqui pede SSH no NAS.
 
 | Arquivo | O que é |
 | --- | --- |
-| [`compose.yml`](compose.yml) | A stack: `tunnel` (SSH NAS → VPS, só encaminhamento de porta), `postgres` (hot standby `postgres:17-alpine`) e `dumper` (`pg_dump` diário e sob demanda, recibo na VPS, cópia fora de casa opcional) |
+| [`compose.yml`](compose.yml) | A stack: `tunnel` (SSH NAS → VPS, só encaminhamento de porta), `postgres` (hot standby `postgres:17.12-alpine`) e `dumper` (`pg_dump` diário e sob demanda, recibo na VPS, cópia fora de casa opcional) |
 | [`env.example`](env.example) | Todas as variáveis da stack, com os padrões; os segredos sem padrão. Copie para as variáveis da stack no Portainer; nunca commite preenchido |
 | [`replica-entrypoint.sh`](replica-entrypoint.sh) | Entrypoint do `postgres`: na primeira subida apaga um slot inativo que tenha sobrado e faz o `pg_basebackup` pelo túnel (slot `nas_replica`, `-R`) num subdiretório do volume, depois sobe como standby; recusa subir um cluster que saiu da recuperação |
 | [`dump.sh`](dump.sh) | O dump: conferências (em recuperação, replay pausado à mão, atraso, slot, disco), `pg_dump` sem pausar o replay (snapshot próprio + `max_standby_streaming_delay=-1`), mesmo formato do backup da VPS, `daily/` com a rotação 7/4/6 ou `pre-migrate/`, `--pedido` (o pedido do deploy), recibo `.nas_last_dump` na VPS, `rclone` opcional |
