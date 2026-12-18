@@ -10853,7 +10853,7 @@ export function qrPath(matrix: QrMatrix, quiet = 4): string {
  * | `transparent`   | `true` / `false`                | Cartão sem fundo nem borda, sobre o fundo ou vídeo do app. |
  * | `refresh`       | `auto`, `off` ou segundos (≥ 10) | Atualização automática: a do widget, desligada ou um piso. |
  * | `primary-color` | `#rrggbb`                       | Só a cor principal, por cima do tema salvo no Builder.     |
- * | `page-size`     | 1 a 50                          | Itens por página das listas; sem ele, só a TV tem páginas. |
+ * | `page-size`     | 1 a 50                          | Itens por página em jogos do dia, agenda e classificação.  |
  *
  * O modo de tela se chama `display` (e não `screen`, que é o id da Screen em `<galaxie-screen screen>`, docs/17).
  * Parâmetro inválido é ignorado: vale o salvo no Builder (ou o padrão). Puro, sem React: serve ao embed, à página
@@ -10887,7 +10887,7 @@ export interface WidgetDisplay {
   refresh?: WidgetRefresh | undefined;
   /** Cor principal por cima do tema (`#rrggbb`). */
   primaryColor?: string | undefined;
-  /** Itens por página das listas, em qualquer tela. Sem ele, só a TV tem páginas (`TV_PAGE_SIZE`). */
+  /** Itens por página em jogos do dia, agenda do time e classificação, em qualquer tela. Sem ele, só a TV tem páginas (`TV_PAGE_SIZE`). */
   pageSize?: number | undefined;
 }
 

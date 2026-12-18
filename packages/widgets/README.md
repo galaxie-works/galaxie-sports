@@ -115,7 +115,7 @@ a URL da página hospedada `/w/<id>`. Parâmetro inválido é ignorado e vale o 
 | `transparent`   | `transparent`  | presente, `true`, `false`        | Cartão sem fundo nem borda, sobre o fundo/vídeo do app. |
 | `refresh`       | `refresh`      | `auto`, `off` ou segundos (≥ 10) | `off` para a atualização; número é o intervalo mínimo.  |
 | `primary-color` | `primaryColor` | `#rrggbb`                        | Só a cor principal, por cima do tema.                   |
-| `page-size`     | `pageSize`     | 1 a 50                           | Itens por página das listas; sem ele, só a TV pagina.   |
+| `page-size`     | `pageSize`     | 1 a 50                           | Itens por página em jogos do dia, agenda e classificação; sem ele, só a TV pagina.   |
 
 ```html
 <galaxie-widget widget="<id>" key="gs_pk_live_..." display="tv" transparent refresh="60"></galaxie-widget>
@@ -176,7 +176,7 @@ avisa também.
 
 Com `display="tv"`, as listas longas viram páginas em vez de rolar: jogos do dia (6 por página), agenda do time (6) e
 tabela de classificação (10 linhas). Embaixo aparecem "‹ 1/3 ›", que o controle alcança pelas setas e troca com o OK.
-No site e no celular a lista continua inteira. Para listas próprias, use `<TvPaged total={n}>{(start, end) => …}</TvPaged>`
+No site e no celular a lista continua inteira, a não ser com `page-size`. Para listas próprias, use `<TvPaged total={n}>{(start, end) => …}</TvPaged>`
 e `sliceGroups` quando a lista tem grupos.
 
 ## Controle remoto (#698)
