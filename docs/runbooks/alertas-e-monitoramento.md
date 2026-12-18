@@ -52,6 +52,13 @@ mesmo SHA no ar o deploy termina em SKIP, então rode o deploy do obs com `FORCE
 está calado: `galaxie_service_paused` no Prometheus.
 O primeiro passo de cada sinal está no [runbook de on-call](on-call.md).
 
+### Alertas abertos há mais de 72 h (#2296)
+
+O painel **Galaxie Sports · SLOs e orçamento de erro** (`galaxie-slo`) termina com a tabela "Alertas abertos há mais de
+72 h": nome, gravidade e há quanto tempo cada um dispara. Alerta que fica vermelho por dias esconde o próximo. Para cada
+linha, resolva a causa, corrija a regra ou, se o serviço está parado por ordem do dono, ponha-o em
+`ALERT_PAUSED_SERVICES`. A tabela vazia é o normal. Recriar o Prometheus sem o volume `promdata` zera a contagem.
+
 ## Resumo diário (e-mail, 08:00 de Brasília)
 
 O resto é `severity: warning` e sai num e-mail só, uma vez por dia, entre 08:00 e 08:15 de Brasília, com o que está
