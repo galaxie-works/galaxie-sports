@@ -106,7 +106,10 @@ html,body{background:#17191c}
 .tv-moment{display:flex;gap:calc(8*var(--u));min-width:0}
 .tv-moment>span{flex:0 1 auto}
 .tv-moment[data-side=away]{flex-direction:row-reverse;text-align:right}
-:is(.tv-moment,.tv-story li):is([data-kind=red_card],[data-kind=second_yellow])>b:first-child::before{content:"";display:inline-block;width:.5em;height:.72em;margin-right:.3em;border-radius:.1em;background:#ff5a47}
+:is(.tv-moment,.tv-story li)[data-kind$=card]>b:first-child::before,:is(.tv-moment,.tv-story li)[data-kind=second_yellow]>b:first-child::before{content:"";display:inline-block;width:.5em;height:.72em;margin-right:.3em;border-radius:.1em;background:#ff5a47}
+:is(.tv-moment,.tv-story li)[data-kind=yellow_card]>b:first-child::before{background:#f5c843}
+.tv-moment[data-kind=yellow_card]{color:#bdb7ab}
+.tv-moment:not([data-kind=yellow_card])>span{font-weight:600}
 .tv-more{text-align:center;color:#bdb7ab}
 .tv-period{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center}
 .tv-period span{color:#bdb7ab}
@@ -149,14 +152,14 @@ html,body{background:#17191c}
 .gs-tv-app .tv-split .tv-label{margin-bottom:calc(20*var(--u))}
 .tv-empty{display:flex;flex-direction:column;align-items:flex-start;gap:calc(34*var(--u));font-size:calc(40*var(--u));font-weight:500;max-width:calc(1000*var(--u))}
 
-.tv-game{position:relative;display:grid;grid-template-columns:calc(660*var(--u)) calc(600*var(--u));justify-content:space-between;align-content:start;padding-top:calc(44*var(--u))}
+.tv-game{position:relative;display:grid;grid-template-columns:calc(760*var(--u)) calc(600*var(--u));justify-content:space-between;align-content:start;padding-top:calc(44*var(--u))}
 .tv-score-row{justify-content:space-between;gap:calc(20*var(--u))}
 .tv-score-main{font-size:calc(116*var(--u));font-weight:600;letter-spacing:-.045em;line-height:1;white-space:nowrap}
 .tv-score-main[data-long]{font-size:calc(58*var(--u));letter-spacing:-.02em}
 .tv-score>p{text-wrap:balance}
 .gs-tv-app .tv-score>p{margin-top:calc(22*var(--u))}
 .tv-score-state{margin-right:.6em;color:var(--gs-foreground)}
-.gs-tv-app .tv-game-left>section{margin-top:calc(44*var(--u))}
+.gs-tv-app .tv-game-left>section{margin-top:calc(34*var(--u))}
 .tv-h2h-bar{display:flex;gap:calc(8*var(--u));height:calc(20*var(--u));margin:calc(18*var(--u)) 0 calc(14*var(--u))}
 .tv-h2h-bar i{border-radius:calc(10*var(--u));background:#f2ece1}
 .tv-h2h-bar [data-part=draw]{background:#85817a}
@@ -194,6 +197,26 @@ html,body{background:#17191c}
 .tv-form b[data-r=W]{background:#2c7a4b}
 .tv-form b[data-r=L]{background:#a8382b}
 .tv-scorers{display:block}
+.tv-story-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.tv-lead .tv-story-text{-webkit-line-clamp:3;max-width:calc(960*var(--u))}
+.gs-tv-app p.tv-story-text{margin-top:calc(12*var(--u));font-size:calc(27*var(--u));line-height:1.36}
+.tv-story-text+small{display:block;margin-top:calc(8*var(--u));font-size:calc(21*var(--u))}
+.tv-video{display:flex;align-items:center;gap:calc(22*var(--u));min-width:0;border-radius:calc(16*var(--u));background:rgba(36,39,42,.94);overflow:hidden;text-align:left}
+.tv-video-thumb{flex:none;width:calc(256*var(--u));height:calc(144*var(--u));background:#101214}
+.tv-video-thumb img{width:100%;height:100%;object-fit:cover}
+.tv-video-text{display:grid;gap:calc(4*var(--u));min-width:0;padding-right:calc(18*var(--u));line-height:1.2}
+.tv-video-text strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:calc(26*var(--u));font-weight:600}
+.tv-video-text small{font-size:calc(21*var(--u))}
+.tv-game-right .tv-video{width:100%;margin-top:calc(28*var(--u))}
+.tv-videos{display:grid;gap:calc(22*var(--u))}
+.tv-watch{display:grid;grid-template-columns:calc(1240*var(--u)) minmax(0,1fr);gap:calc(54*var(--u));align-items:center}
+.tv-player{display:grid;place-items:center;width:100%;height:calc(698*var(--u));background:#000;font-size:calc(30*var(--u))}
+.tv-player-host{width:100%;height:100%}
+.tv-player[data-vertical] .tv-player-host{width:calc(393*var(--u))}
+.tv-player iframe{display:block;width:100%;height:100%;border:0}
+.gs-tv-app .tv-watch-side h1{margin:calc(10*var(--u)) 0;font-size:calc(38*var(--u));line-height:1.2;font-weight:600;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.tv-watch-side small{font-size:calc(24*var(--u))}
+.tv-watch-actions{display:grid;justify-items:start;gap:calc(20*var(--u));margin-top:calc(40*var(--u))}
 .gs-tv-app .tv-tab{white-space:nowrap}
 .tv-tabs-rail{overflow-x:auto;scrollbar-width:none;padding:calc(12*var(--u));margin:calc(-12*var(--u))}
 

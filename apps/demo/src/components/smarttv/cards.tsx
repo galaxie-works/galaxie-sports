@@ -27,13 +27,25 @@ import {
   rankOf,
   shortName,
   teamColor,
+  topMoments,
   type Moment,
 } from '@/lib/smarttv/view';
 
-import { Badge, hasScore, hasStarted, isLive, useStatus, useTime, useTitle, useTv } from './parts';
+import {
+  Badge,
+  hasScore,
+  hasStarted,
+  isLive,
+  useFightResult,
+  useStatus,
+  useTime,
+  useTitle,
+  useTv,
+} from './parts';
 
 const LIVE_MS = 30_000;
 const DONE_MS = 60 * 60_000;
+const NEAR_MS = 300;
 /** Lances que cabem no cartão; os anteriores viram "+n". */
 const CARD_MOMENTS = 5;
 
@@ -48,11 +60,22 @@ export function useNear(ref: RefObject<HTMLElement | null>, once = true): boolea
       setNear(true);
       return;
     }
-    const io = new IntersectionObserver((entries) => setNear(entries[entries.length - 1]!.isIntersecting), {
-      rootMargin: '10%',
-    });
+    // quem passa depressa pela lista não pede nada: só conta o cartão que ficou na tela
+    let timer = 0;
+    const io = new IntersectionObserver(
+      (entries) => {
+        window.clearTimeout(timer);
+        if (entries[entries.length - 1]!.isIntersecting)
+          timer = window.setTimeout(() => setNear(true), NEAR_MS);
+        else setNear(false);
+      },
+      { rootMargin: '10%' },
+    );
     io.observe(el);
-    return () => io.disconnect();
+    return () => {
+      window.clearTimeout(timer);
+      io.disconnect();
+    };
   }, [ref, done]);
   return near;
 }
@@ -87,19 +110,25 @@ export function useMoments(event: GsEvent | null | undefined, enabled = true): M
   );
 }
 
+const MARKS: Record<string, 'penaltyMark' | 'ownGoalMark' | 'penaltyMissedMark'> = {
+  penalty_goal: 'penaltyMark',
+  own_goal: 'ownGoalMark',
+  penalty_missed: 'penaltyMissedMark',
+};
+
 /** "Bruno Fernandes (pên.)", "Silva (contra)". */
 export function useMomentName() {
   const { t } = useTv();
-  return (m: Moment) =>
-    [m.name ?? '', m.kind === 'penalty_goal' ? t.penaltyMark : m.kind === 'own_goal' ? t.ownGoalMark : null]
-      .filter(Boolean)
-      .join(' ');
+  return (m: Moment) => [m.name ?? '', MARKS[m.kind] ? t[MARKS[m.kind]!] : null].filter(Boolean).join(' ');
 }
 
 /** Última linha: os canais, quando a API já sabe; senão o clássico, ou a rodada e o estádio. */
 function useNote() {
   const { t } = useTv();
+  const fightResult = useFightResult();
   return (e: GsEvent): string => {
+    const fight = fightResult(e);
+    if (fight) return fight;
     const { penalty } = e.score;
     if (penalty && penalty.home !== null && penalty.away !== null)
       return fill(t.shootout, { score: scoreText(penalty) });
@@ -220,7 +249,7 @@ function Result({ event, near }: { event: GsEvent; near: boolean }) {
   const moments = useMoments(event, near);
   const duel = duelOf(event);
   if (!duel) return null;
-  const hidden = Math.max(0, moments.length - CARD_MOMENTS);
+  const { shown, hidden } = topMoments(moments, CARD_MOMENTS);
   const periods = event.score.periods ?? [];
   const side = (key: 'home' | 'away') => {
     const team = duel[key];
@@ -243,7 +272,7 @@ function Result({ event, near }: { event: GsEvent; near: boolean }) {
     middle = (
       <>
         {hidden ? <span className="tv-more">{`+${hidden}`}</span> : null}
-        {moments.slice(hidden ? -(CARD_MOMENTS - 1) : 0).map((m) => (
+        {shown.map((m) => (
           <span key={m.id} className="tv-moment" data-side={m.side} data-kind={m.kind}>
             <b>{m.minute}</b>
             <span className="tv-cut">{name(m)}</span>

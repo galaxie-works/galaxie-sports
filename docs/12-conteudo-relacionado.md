@@ -355,6 +355,8 @@ O clique abre um **painel lateral 9:16** ([related-player.tsx](../apps/demo/src/
 - **Autoplay**: o vídeo começa sozinho ao abrir. Quem decide se pode tocar com som é a política de autoplay de cada navegador; o Safari do iPhone e alguns Android recusam som em player embutido. Se o vídeo não estiver tocando com som 1,5 s depois de pronto, o painel toca mudo (autoplay mudo é sempre permitido) e mostra **"Toque para ativar o som"**. O aviso some ao tocar nele ou quando o som é ativado pelos controles do próprio player. Com o autoplay desligado nas configurações do navegador, nada toca sozinho, e isso não tem como ser contornado.
 - **Futuro**: a fonte do player é escolhida por plataforma (`playerSource`: `youtube` → embed). Vídeo próprio do parceiro (HLS/MP4 licenciado) poderá usar um player nosso, como o Limeplay; isso ainda não foi adicionado.
 
+**App de smart TV** (`/tv`): a tela do jogo mostra o primeiro vídeo e a aba Vídeos, e toca no player oficial, com os botões do controle fora dele. O app não tem login, então o proxy público da TV só responde `related` a pedidos feitos por páginas do próprio site (`isTvOwnPagesOnly`); o módulo continua fechado para clientes da API (§2). Vídeo recusado pelo player não é relatado à API, porque o aviso exige sessão.
+
 ## 12. Métricas e riscos
 
 | Métrica | Meta |

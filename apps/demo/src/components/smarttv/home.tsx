@@ -24,6 +24,7 @@ import { fill } from '@/lib/i18n/text';
 import { duelOf, headToHeadFact, railOrder, scorersOf, shortName, titleSize } from '@/lib/smarttv/view';
 
 import { GameTile, useMoments } from './cards';
+import { useStory } from './story';
 import { Badge, LoadError, Notice, hasScore, isLive, useStatus, useTime, useTitle, useTv } from './parts';
 
 const DAYS = { yesterday: -1, today: 0, tomorrow: 1 } as const;
@@ -163,6 +164,7 @@ function Hero({
   }, [event.id]);
   const ready = settled === event.id && duel !== null;
   const started = hasScore(event);
+  const { story, loading: storyLoading } = useStory(event, settled === event.id);
   const moments = useMoments(event, ready);
   const scorers = duel
     ? (['home', 'away'] as const)
@@ -170,7 +172,7 @@ function Hero({
         .filter((x) => x.text)
     : [];
   const h2h = useGalaxieQuery<GsHeadToHead>(
-    ready && !started ? `/v1/events/${encodeURIComponent(event.id)}/h2h` : null,
+    ready && !started && !story && !storyLoading ? `/v1/events/${encodeURIComponent(event.id)}/h2h` : null,
     {
       limit: 5,
     },
@@ -205,12 +207,13 @@ function Hero({
         {[event.competition?.name, duel ? event.stage?.name : null, event.venue?.name]
           .filter(Boolean)
           .join(', ')}
-        {scorers.map((x) => (
+        {story ? <span className="tv-story-text">{story.text}</span> : null}
+        {(story ? [] : scorers).map((x) => (
           <span key={x.name} className="tv-scorers">
             <b>{x.name}:</b> {x.text}
           </span>
         ))}
-        {fact ? (
+        {fact && !story ? (
           <>
             <br />
             {fill(fact.kind === 'wins' ? t.factWins : t.factEven, { ...fact })}

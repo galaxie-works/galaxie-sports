@@ -103,7 +103,11 @@ export function Competition({
 
   const events = railOrder(next.data?.data ?? []);
   // a API lista do mais antigo ao mais novo
-  const results = [...((month.data ?? recent.data)?.data ?? [])].reverse().slice(0, RESULTS);
+  // o mês cheio para nos 100 mais antigos: as duas janelas juntas mantêm os novos na frente
+  const all = new Map([...(month.data?.data ?? []), ...(recent.data?.data ?? [])].map((e) => [e.id, e]));
+  const results = [...all.values()]
+    .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at))
+    .slice(0, RESULTS);
   const sport = (events[0] ?? results[0])?.sport;
   useEffect(() => {
     if (sport) onBackdrop(sport);

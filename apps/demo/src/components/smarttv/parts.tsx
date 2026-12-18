@@ -21,6 +21,7 @@ import {
 
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import type { Locale } from '@/lib/i18n/config';
+import { fill } from '@/lib/i18n/text';
 import { duelOf, shortName } from '@/lib/smarttv/view';
 
 export type SmartTvTexts = Dictionary['smarttv'];
@@ -142,5 +143,23 @@ export function useScrollKeys(scroller: RefObject<HTMLElement | null>) {
     if (!room || (next && next.getBoundingClientRect().top < box.getBoundingClientRect().bottom)) return;
     e.preventDefault();
     box.scrollBy({ top: (down ? 0.6 : -0.6) * box.clientHeight, behavior: 'smooth' });
+  };
+}
+
+/** Resultado da luta encerrada: quem venceu, como e quando. null nos outros esportes. */
+export function useFightResult() {
+  const { t } = useTv();
+  return (e: GsEvent): string | null => {
+    const result = e.fight?.result;
+    if (!result) return null;
+    const winner = e.participants.find((p) => p.winner);
+    return [
+      winner ? fill(t.winner, { name: shortName(winner) }) : null,
+      result.method_name,
+      result.round ? fill(t.round, { n: result.round }) : null,
+      result.time,
+    ]
+      .filter(Boolean)
+      .join(', ');
   };
 }

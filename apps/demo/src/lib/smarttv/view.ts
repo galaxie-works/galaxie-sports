@@ -130,9 +130,9 @@ export function ordinal(n: number, locale: string): string {
 }
 
 const GOALS = new Set(['goal', 'penalty_goal', 'own_goal']);
-const SENT_OFF = new Set(['red_card', 'second_yellow']);
+const OTHERS = new Set(['red_card', 'second_yellow', 'yellow_card', 'penalty_missed']);
 
-/** Gol ou expulsão, com o lado que ele ocupa no cartão. */
+/** Gol, cartão ou pênalti perdido, com o lado que ele ocupa no cartão. */
 export interface Moment {
   id: number;
   kind: string;
@@ -149,7 +149,7 @@ export function keyMoments(timeline: GsTimeline, event: GsEvent): Moment[] {
   const moments: Moment[] = [];
   for (const i of timeline.incidents) {
     const goal = GOALS.has(i.kind);
-    if (i.disallowed || (!goal && !SENT_OFF.has(i.kind))) continue;
+    if (i.disallowed || (!goal && !OTHERS.has(i.kind))) continue;
     const team = (goal ? i.scoring_team : null) ?? i.team;
     const side = team?.side ?? event.participants.find((p) => p.id === team?.id)?.side;
     if (side !== 'home' && side !== 'away') continue;
@@ -165,6 +165,24 @@ export function keyMoments(timeline: GsTimeline, event: GsEvent): Moment[] {
     });
   }
   return moments;
+}
+
+/**
+ * Os momentos que cabem, na ordem do jogo. O cartão amarelo só entra se sobrar lugar; `hidden` conta os gols,
+ * expulsões e pênaltis perdidos que ficaram de fora (uma linha fica para esse aviso).
+ */
+export function topMoments(moments: readonly Moment[], room: number): { shown: Moment[]; hidden: number } {
+  const minor = (m: Moment) => m.kind === 'yellow_card';
+  const major = moments.filter((m) => !minor(m)).length;
+  const slots = major > room ? room - 1 : room;
+  const keep = new Set(
+    moments
+      .map((m, i) => ({ i, rank: minor(m) ? 1 : 0 }))
+      .sort((a, b) => a.rank - b.rank || b.i - a.i)
+      .slice(0, slots)
+      .map((x) => x.i),
+  );
+  return { shown: moments.filter((_, i) => keep.has(i)), hidden: Math.max(0, major - slots) };
 }
 
 /** Quem marcou por um time, numa linha: "Bruno Fernandes 16', 48'". */

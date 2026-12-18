@@ -6,6 +6,7 @@
 import { API_URL, apiHeaders } from '@/lib/galaxie/server';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
+import { isSameOriginRead } from '@/lib/security/same-origin';
 import {
   TV_PROXY_CACHE_MS,
   TV_PROXY_GLOBAL_PER_MINUTE,
@@ -13,6 +14,7 @@ import {
   clientIp,
   createBoundedLimiter,
   createMicroCache,
+  isTvOwnPagesOnly,
   isTvProxyPathAllowed,
   isTvViewSignal,
 } from '@/lib/smarttv/policy';
@@ -42,6 +44,7 @@ export async function GET(request: Request, ctx: RouteContext<'/api/tv/[...path]
   if (isTvViewSignal(path))
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
   if (!isTvProxyPathAllowed(path)) return refused(404);
+  if (isTvOwnPagesOnly(path) && !isSameOriginRead(request)) return refused(404);
   const retryAfter = perIp(clientIp(request.headers));
   if (retryAfter) return refused(429, retryAfter);
 

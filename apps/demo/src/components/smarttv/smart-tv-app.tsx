@@ -6,8 +6,7 @@
  * navegador do computador (setas do teclado e Esc).
  *
  * Telas (#708), sobre as maquetes dos esportes: Início (destaque e faixa do dia), Ao vivo, Campeonatos, Campeonato
- * (tabela e próximos jogos), Jogo (placar, confronto e tabela), Detalhes (os widgets de onde assistir, contexto e
- * estatísticas) e Ajustes (idioma e país, que define os canais).
+ * (tabela, resultados e artilharia), Jogo (placar, texto da IA e lances), Detalhes (os widgets), Vídeo e Ajustes (idioma e país, que define os canais).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -30,6 +29,7 @@ import { Home, type HomeState } from './home';
 import { Competition, type CompetitionRef, type CompetitionTab } from './competition';
 import { Competitions, Live, Settings } from './lists';
 import { TvContext, useTime, type SmartTvTexts } from './parts';
+import { VideoScreen } from './videos';
 import { TV_CSS, TV_THEME } from './styles';
 
 type Screen =
@@ -39,6 +39,7 @@ type Screen =
   | { kind: 'settings' }
   | { kind: 'game'; eventId: string }
   | { kind: 'details'; eventId: string; tab: DetailsTab }
+  | { kind: 'video'; eventId: string; videoId: string }
   | { kind: 'competition'; competition: CompetitionRef; tab: CompetitionTab };
 
 const ROOTS = ['home', 'live', 'competitions', 'settings'] as const;
@@ -50,6 +51,7 @@ const SHADE: Record<Screen['kind'], string> = {
   home: 'home',
   game: 'game',
   details: 'game',
+  video: 'list',
   live: 'list',
   competitions: 'list',
   competition: 'list',
@@ -239,6 +241,13 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
               />
             ) : null}
             {screen.kind === 'live' ? <Live onGame={openGame} onHome={() => goRoot('home')} /> : null}
+            {screen.kind === 'video' ? (
+              <VideoScreen
+                eventId={screen.eventId}
+                videoId={screen.videoId}
+                onPlay={(videoId) => replaceTop({ ...screen, videoId })}
+              />
+            ) : null}
             {screen.kind === 'competitions' ? (
               <Competitions featured={featured} onCompetition={openCompetition} />
             ) : null}
@@ -255,6 +264,7 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
             {screen.kind === 'game' ? (
               <Game
                 eventId={screen.eventId}
+                onVideo={(videoId) => push({ kind: 'video', eventId: screen.eventId, videoId })}
                 onDetails={(tab) => push({ kind: 'details', eventId: screen.eventId, tab })}
                 onCompetition={openCompetition}
                 onBackdrop={setSport}
@@ -266,6 +276,7 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
                 tab={screen.tab}
                 market={market}
                 zoom={zoom}
+                onVideo={(videoId) => push({ kind: 'video', eventId: screen.eventId, videoId })}
                 onTab={(tab) => replaceTop({ ...screen, tab })}
                 onBackdrop={setSport}
               />

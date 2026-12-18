@@ -13,6 +13,7 @@ import {
   railOrder,
   rankOf,
   scorersOf,
+  topMoments,
   standingsAround,
   teamColor,
   titleSize,
@@ -153,7 +154,7 @@ describe('telas do app de smart TV', () => {
     ]);
   });
 
-  it('momentos: gols e expulsões do lado certo, sem gol anulado nem amarelo', () => {
+  it('momentos: gols e expulsões do lado certo, cartões também, sem gol anulado', () => {
     const at = (sequence: number, kind: string, team: string, name: string, more = {}) => ({
       sequence,
       kind,
@@ -177,11 +178,18 @@ describe('telas do app de smart TV', () => {
     const moments = keyMoments(timeline, event('1', 'finished'));
     expect(moments.map((m) => [m.kind, m.side, m.minute])).toEqual([
       ['goal', 'home', "5'"],
+      ['yellow_card', 'home', "9'"],
       ['own_goal', 'away', "20'"],
       ['penalty_goal', 'home', "45+2'"],
       ['red_card', 'away', "80'"],
     ]);
     expect(moments[0]!.score).toBe('1 – 0');
+    // sem lugar para todos, o amarelo sai primeiro e não conta no aviso
+    const kinds = (room: number) => topMoments(moments, room).shown.map((m) => m.kind);
+    expect(kinds(4)).toEqual(['goal', 'own_goal', 'penalty_goal', 'red_card']);
+    expect(topMoments(moments, 4).hidden).toBe(0);
+    expect(kinds(3)).toEqual(['penalty_goal', 'red_card']);
+    expect(topMoments(moments, 3).hidden).toBe(2);
     expect([scorersOf(moments, 'home'), scorersOf(moments, 'away')]).toEqual(["Silva 5', 45+2'", "Lima 20'"]);
   });
 

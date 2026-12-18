@@ -19,6 +19,7 @@ const EVENT_PARTS = new Set([
   'context',
   'predictions',
   'sidelined',
+  'related',
 ]);
 
 const SEASON_PARTS = new Set(['standings', 'leaders', 'bracket']);
@@ -39,6 +40,14 @@ export function isTvProxyPathAllowed(path: readonly string[]): boolean {
     return path.length === 6 && part === 'seasons' && ID.test(season!) && SEASON_PARTS.has(last!);
   }
   return false;
+}
+
+/**
+ * Vídeos relacionados: o módulo está fechado para clientes da API (termos do YouTube, docs/12 §2) e só alimenta as telas
+ * do próprio site. O proxy da TV é público, então a rota só responde a pedidos feitos por páginas daqui.
+ */
+export function isTvOwnPagesOnly(path: readonly string[]): boolean {
+  return path[1] === 'events' && path[3] === 'related';
 }
 
 /**
