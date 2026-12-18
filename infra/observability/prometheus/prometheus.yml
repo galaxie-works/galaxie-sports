@@ -7,6 +7,8 @@ global:
 
 rule_files:
   - /etc/prometheus/rules/*.yml
+  # serviços parados por ordem do dono (ALERT_PAUSED_SERVICES), gravado pelo entrypoint.sh (#2247)
+  - /tmp/rules/*.yml
 
 scrape_configs:
   - job_name: galaxie-api
@@ -22,7 +24,8 @@ scrape_configs:
 
   # Quem não tem API: só o build_info e as métricas do processo (servidor de operação de @galaxie/observability; no site
   # e no console, os dois serviços da imagem da demo, apps/demo/src/lib/ops/metrics.ts). O ingestor na escala 0 fica como
-  # alvo fora do ar, sem alerta: os alertas de up são do job galaxie-api.
+  # alvo fora do ar, sem alerta. Alertas de up deste job: WebDown (site, console), ServiceDown (worker, webhooks) e LiveDown,
+  # com os parados por ordem do dono calados (ALERT_PAUSED_SERVICES, #2247).
   # O `live` (#535) entra pelo DNS do Docker: cada cópia do serviço é um alvo (`instance` = IP:porta), e uma cópia a
   # mais durante a troca também. Sem o serviço (SCHEDULER_LIVE=internal), o nome não resolve e não há alvo.
   - job_name: galaxie-services
