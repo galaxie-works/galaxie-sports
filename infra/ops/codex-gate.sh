@@ -37,12 +37,20 @@ pushed="$(gh api "repos/$REPO/commits/$head" --jq .commit.committer.date)"
 review_state() {
   local reactions status sha state
   # 👀 = review rodando; 👍 = terminou sem achado
-  # leitura que falha (rede, JSON cortado) não decide nada: conta como rodando, e a próxima volta tenta de novo (#2478)
-  if ! reactions="$(gh api "repos/$REPO/issues/$PR/reactions" --paginate \
-    --jq '.[] | select(.user.login | test("codex")) | .content' | sort -u | tr '\n' ' ')"; then
-    echo "running -"
-    return 0
-  fi
+  # leitura que falha (rede, JSON cortado) não decide nada (#2478): três tentativas aqui, que valem também quando a
+  # espera já venceu; se nenhuma der, conta como rodando, e a próxima volta tenta de novo
+  local try
+  for try in 1 2 3; do
+    if reactions="$(gh api "repos/$REPO/issues/$PR/reactions" --paginate \
+      --jq '.[] | select(.user.login | test("codex")) | .content' | sort -u | tr '\n' ' ')"; then
+      break
+    fi
+    if [ "$try" = 3 ]; then
+      echo "running -"
+      return 0
+    fi
+    sleep 5
+  done
   # estado e commit do último review no comentário-resumo do bot
   read -r status sha < <(gh api "repos/$REPO/issues/$PR/comments" --paginate \
     --jq '.[] | select(.user.login | test("codex")) | .body

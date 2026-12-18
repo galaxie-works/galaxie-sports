@@ -140,8 +140,9 @@ export function tenantVerifyDomain(
       });
     } catch (err) {
       // o host já está comprovado por outra marca (índice parcial): fica registrado, sem nova tentativa
-      const code = (err as { code?: string }).code;
-      if (code !== '23505') throw err;
+      // o drizzle embrulha o erro do banco: o código vem em `cause`
+      const e = err as { code?: string; cause?: { code?: string } };
+      if ((e.cause?.code ?? e.code) !== '23505') throw err;
       await deps.save(db, id, { lastCheckedAt: now, lastError: 'host_taken' });
       return { detail: `${record.host}: já comprovado por outra marca`, stats: { comprovado: 0 } };
     }

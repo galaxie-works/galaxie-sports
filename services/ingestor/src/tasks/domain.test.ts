@@ -109,7 +109,9 @@ describe('tenant.verify_domain', () => {
     const w = world(pending, { '_galaxie-verify.app.exemplo.com': [[TOKEN]] });
     let n = 0;
     w.deps.save = async (_db, _id, patch) => {
-      if (++n === 1) throw Object.assign(new Error('dup'), { code: '23505' });
+      // como o drizzle lança: o código do Postgres fica em `cause`
+      if (++n === 1)
+        throw new Error('Failed query', { cause: Object.assign(new Error('dup'), { code: '23505' }) });
       w.saves.push(patch);
     };
     const out = await tenantVerifyDomain(w.deps)(w.ctx);

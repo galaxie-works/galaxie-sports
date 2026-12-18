@@ -302,7 +302,7 @@ disco, erros dos serviços, linhas do backup e dono e SHA da trava de deploy, um
   | `servicos_com_erro`       | serviços reiniciando ou com healthcheck reprovado; `?` se algum dos três projetos não respondeu (parado de propósito não conta) |
   | `servicos_com_erro_nomes` | os nomes deles, separados por vírgula (vazio se nenhum)                               |
   | `trava_deploy`            | `livre` ou `ocupada` (sem dono nem SHA)                                               |
-  | `backup`                  | `ok` (pg-backup ou dump do NAS com sucesso em 26 h, a conta do `BackupStale`) ou `falha` |
+  | `backup`                  | `ok` (pg-backup com sucesso em 26 h ou dump do NAS em 32 h, a conta do `BackupStale`) ou `falha` |
   | `arquivo`                 | o caminho em `/root/diag/`                                                            |
 
   Exemplo (fictício) do corpo do push:
@@ -313,7 +313,7 @@ disco, erros dos serviços, linhas do backup e dono e SHA da trava de deploy, um
   Alertas disparando: 1
   Serviços com erro: 0
   Trava do deploy: livre
-  Backup: ok (sucesso nas últimas 26 h)
+  Backup: ok (sucesso recente)
   Arquivo: /root/diag/20261216T210000Z.txt
   ```
 

@@ -162,14 +162,14 @@ run sh -c "cd /backups && sha256sum -c -s $(basename "$enc").sha256"
 run env ID="$recovery_id" F="$enc" sh -c 'printf "%s\n" "$ID" > /tmp/r && age -d -i /tmp/r "$F" | pg_restore --list >/dev/null'
 cipher restore.sh --verify latest
 cipher env RESTORE_DRILL_TABLES=ops.job_run RESTORE_DRILL_EVENT_MAX_AGE_H=0 restore-drill.sh
-[ "$(psql_e2e "select status from ops.job_run where job = 'pg-restore-drill' order by started_at desc limit 1")" = ok ]
+confere_ensaio ok
 [ -z "$(run sh -c 'ls /backups/.drill-* /backups/.restore-* 2>/dev/null')" ]
 # sem a chave do ensaio, o ensaio de um dump cifrado falha e registra o erro (não passa em silêncio)
 if run env RESTORE_DRILL_TABLES=ops.job_run RESTORE_DRILL_EVENT_MAX_AGE_H=0 restore-drill.sh >/dev/null 2>&1; then
   echo "ensaio de dump cifrado sem a chave deveria falhar" >&2
   exit 1
 fi
-[ "$(psql_e2e "select status from ops.job_run where job = 'pg-restore-drill' order by started_at desc limit 1")" = error ]
+confere_ensaio error
 # destinatário inválido: o backup falha em vez de gravar sem cifrar
 if run env BACKUP_AGE_RECIPIENTS=nao-e-chave backup.sh >/dev/null 2>&1; then
   echo "BACKUP_AGE_RECIPIENTS inválido deveria falhar" >&2
