@@ -3,7 +3,7 @@
  * app; as teclas de voltar de cada marca já chegam aos widgets pelo `isBackKey` (#698).
  */
 
-import { widgetAction } from '@galaxie/widgets';
+import { deliverWidgetAction, widgetAction, type WidgetAction } from '@galaxie/widgets';
 
 interface TizenGlobal {
   application?: { getCurrentApplication?: () => { exit?: () => void } };
@@ -41,8 +41,8 @@ export function exitTvApp(
       win.webOS.platformBack();
       return;
     }
-    const bridge = win.ReactNativeWebView ?? win.GalaxieBridge;
-    if (bridge) bridge.postMessage(EXIT_MESSAGE);
+    // WebView: cada ponte que existir (Android, iOS, React Native), a mesma entrega das ações dos widgets
+    deliverWidgetAction(JSON.parse(EXIT_MESSAGE) as WidgetAction, win);
   } catch {
     // API da TV indisponível (página aberta fora do pacote): segue no navegador
   }

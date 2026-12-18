@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AiContext,
   DEFAULT_THEMES,
+  FOCUSABLE_SELECTOR,
   GalaxieWidgetProvider,
   HeadToHead,
   LiveList,
@@ -71,20 +72,30 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
     const saved = window.localStorage.getItem(MARKET_KEY);
     if (saved && markets.includes(saved)) setMarket(saved);
   }, [markets]);
-  // tela nova: o foco vai para o primeiro item dela (os widgets carregam depois, então espera até 2 s)
+  // tela nova: o foco vai para o primeiro item dela; ao voltar, para o item de onde a pessoa saiu. Os widgets carregam
+  // depois, então tenta por até 2 s, e desiste na primeira tecla (a pessoa já está navegando)
   const mainRef = useRef<HTMLElement>(null);
+  const returnTo = useRef<number[]>([]);
   useEffect(() => {
+    const wanted = returnTo.current[stack.length - 1] ?? 0;
+    returnTo.current = returnTo.current.slice(0, stack.length - 1);
     let tries = 0;
     let timer = 0;
-    const focusFirst = () => {
-      const first = mainRef.current?.querySelector<HTMLElement>(
-        'button:not([disabled]), a[href], [tabindex="0"]',
-      );
-      if (first) first.focus();
-      else if (tries++ < 20) timer = window.setTimeout(focusFirst, 100);
+    const cancel = () => window.clearTimeout(timer);
+    const place = () => {
+      const items = focusables(mainRef.current);
+      const target = items[Math.min(wanted, items.length - 1)];
+      if (target && (items.length > wanted || tries >= 20)) {
+        document.removeEventListener('keydown', cancel, true);
+        target.focus();
+      } else if (tries++ < 20) timer = window.setTimeout(place, 100);
     };
-    focusFirst();
-    return () => window.clearTimeout(timer);
+    document.addEventListener('keydown', cancel, { capture: true, once: true });
+    place();
+    return () => {
+      cancel();
+      document.removeEventListener('keydown', cancel, true);
+    };
   }, [stack]);
   useEffect(() => {
     if (!notice) return;
@@ -93,7 +104,13 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
   }, [notice]);
 
   const screen = stack[stack.length - 1] ?? { kind: 'home' };
-  const push = (next: Screen) => setStack((s) => [...s, next]);
+  const push = (next: Screen) => {
+    // guarda a posição do foco na tela que fica para trás
+    const items = focusables(mainRef.current);
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    returnTo.current[stackRef.current.length - 1] = Math.max(0, at);
+    setStack((s) => [...s, next]);
+  };
   const goRoot = (next: Screen) => setStack(next.kind === 'home' ? [next] : [{ kind: 'home' }, next]);
 
   const onAction = useCallback(
@@ -275,16 +292,16 @@ function Game({
       <div className="tv-col">
         <MatchCard eventId={eventId} />
         <MatchStakes eventId={eventId} />
-        {onCompetition ? (
-          <button type="button" className="tv-tab" onClick={onCompetition}>
-            {t.seeCompetition}
-          </button>
-        ) : null}
       </div>
       <div className="tv-col">
         <WhereToWatch eventId={eventId} market={market} showWatchLinks={false} />
         <HeadToHead eventId={eventId} />
         <AiContext eventId={eventId} />
+        {onCompetition ? (
+          <button type="button" className="tv-tab" onClick={onCompetition}>
+            {t.seeCompetition}
+          </button>
+        ) : null}
       </div>
     </section>
   );
@@ -353,6 +370,13 @@ function Settings({
       </div>
     </section>
   );
+}
+
+/** Itens que o controle alcança dentro da tela: o mesmo critério do provider (visíveis e sem item dentro). */
+function focusables(root: HTMLElement | null): HTMLElement[] {
+  if (!root) return [];
+  const all = [...root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+  return all.filter((el) => el.getClientRects().length > 0 && !all.some((o) => o !== el && el.contains(o)));
 }
 
 function toWidgetLocale(locale: Locale): WidgetLocale {
