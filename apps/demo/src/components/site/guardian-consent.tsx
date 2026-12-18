@@ -17,7 +17,7 @@ import type { Locale } from '@/lib/i18n/config';
 import guardianFrCA from '@/lib/i18n/messages/guardian-fr-ca';
 import { guardianContentLang, guardianSpanishFor } from '@/lib/i18n/guardian-regional';
 import { fill } from '@/lib/i18n/text';
-import { formatLocale } from '@/lib/i18n/format';
+import { formatLocale, hourOptions } from '@/lib/i18n/format';
 
 type T = Dictionary['guardian'];
 const FEATURES = ['read', 'predict', 'earnPoints', 'ranking'] as const;
@@ -477,9 +477,11 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
   // ainda sem poder autorizar: falta a estimativa, ou ela não existe para este pedido
   const estimated = request.verification === 'required' || request.verification === 'unavailable';
   const client = { client: request.client };
-  const expires = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'long', timeStyle: 'short' }).format(
-    new Date(request.expires_at),
-  );
+  const expires = new Intl.DateTimeFormat(intlLocale, {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    ...(french ? {} : { hourCycle: hourOptions(siteLocale).hourCycle }),
+  }).format(new Date(request.expires_at));
 
   const decide = async (decision: 'grant' | 'deny') => {
     setError(null);

@@ -32,7 +32,7 @@ import {
   SUSPEND_DAYS,
   type QueueDecision,
 } from '@/lib/moderation/queue-utils';
-import { dateTimeFormat } from '@/lib/i18n/format';
+import { dateTimeFormat, hourOptions } from '@/lib/i18n/format';
 
 const NOTE_MAX = 500;
 const DUE_VARIANT = { overdue: 'destructive-light', soon: 'warning-light', ok: 'secondary' } as const;
@@ -66,7 +66,11 @@ export function ReviewQueue({ items, module }: { items: QueueRow[]; module: stri
   const [duration, setDuration] = useState<number>(MUTE_HOURS[0]);
   const [authority, setAuthority] = useState<{ item: QueueRow; mode: 'flag' | 'report' } | null>(null);
   const [reference, setReference] = useState('');
-  const when = dateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
+  const when = dateTimeFormat(locale, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    hourCycle: hourOptions(locale).hourCycle,
+  });
   const now = Date.now();
 
   const setModule = (value: string) => {

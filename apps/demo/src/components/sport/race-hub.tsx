@@ -34,7 +34,7 @@ import { LegendsCarousel } from './legends-carousel';
 import { ChampionshipTable } from './race';
 import { Section } from './section';
 import { StatusBadge } from './status-badge';
-import { dateTimeFormat } from '@/lib/i18n/format';
+import { dateTimeFormat, hourOptions } from '@/lib/i18n/format';
 
 type StandingsGroup = Standings['groups'][number];
 
@@ -68,6 +68,7 @@ const sessionTime = (iso: string, f: Formatters) =>
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: hourOptions(f.locale).hourCycle,
     timeZone: f.timeZone,
   }).format(new Date(iso));
 

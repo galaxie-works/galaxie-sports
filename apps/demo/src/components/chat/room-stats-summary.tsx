@@ -8,7 +8,7 @@ import type { RoomStats } from '@/lib/chat/panel-data';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import { fill } from '@/lib/i18n/text';
-import { numberFormat, dateTimeFormat } from '@/lib/i18n/format';
+import { dateTimeFormat, hourOptions, numberFormat } from '@/lib/i18n/format';
 
 type Play = NonNullable<NonNullable<RoomStats['report']>['moments'][number]['play']>;
 
@@ -26,8 +26,17 @@ export function RoomStatsSummary({
   const T = t.chatPanel.room;
   const R = T.report;
   const num = numberFormat(locale);
-  const clock = dateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short', timeZone });
-  const hour = dateTimeFormat(locale, { timeStyle: 'short', timeZone });
+  const clock = dateTimeFormat(locale, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone,
+    hourCycle: hourOptions(locale).hourCycle,
+  });
+  const hour = dateTimeFormat(locale, {
+    timeStyle: 'short',
+    timeZone,
+    hourCycle: hourOptions(locale).hourCycle,
+  });
   // singular só para 1: o CLDR do português põe o 0 em `one` ("0 mensagem"), e aqui o zero é comum
   const count = (n: number, forms: { one: string; other: string }, vars: Record<string, string> = {}) =>
     fill(n === 1 ? forms.one : forms.other, { n: num.format(n), ...vars });
