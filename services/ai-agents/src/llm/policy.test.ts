@@ -171,7 +171,7 @@ describe('tamanho da resposta e temperature por etapa (#1441)', () => {
 
   it('nenhum maxOutputTokens, temperature ou tier escrito no código dos agentes', () => {
     const root = fileURLToPath(new URL('../', import.meta.url));
-    const literal = /\b(maxOutputTokens|temperature)\s*:\s*[\d.]|\btier\s*:\s*'(light|standard)'/;
+    const literal = /\b(maxOutputTokens|temperature)\s*:\s*[\d.]|\btier\s*:\s*'(light|standard|research)'/;
     const offenders: string[] = [];
     const walk = (dir: string) => {
       for (const e of readdirSync(dir, { withFileTypes: true })) {
