@@ -321,8 +321,9 @@ services:
 
   console: &console
     <<: *site
-    mem_limit: 320m
-    # heap menor que o do site (320): sem o cache do explorador; 224 + geração nova 3 × 16 + ~50 no limite (pico medido 193, #533)
+    mem_limit: 512m
+    # heap menor que o do site (320): sem o cache do explorador; 224 + geração nova 3 × 16 + ~50 (~322 MB). Com 320m o
+    # kernel matou o processo 3 vezes em 18/12, com poucas páginas do painel ao mesmo tempo (#2766)
     command: ['node', '--max-old-space-size=224', '--max-semi-space-size=16', 'apps/demo/server.js']
     environment: &console-env
       <<: *demo-env
