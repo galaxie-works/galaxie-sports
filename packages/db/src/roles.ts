@@ -390,7 +390,7 @@ export const ROLE_GRANTS: Record<RoleService, RoleGrants> = {
     read: APP_SCHEMAS.filter((s) => !PERSONAL_SCHEMAS.includes(s)),
     write: ['enrich', 'semantic', 'ops', 'core.asset', 'api.tenant_channel_list'],
   },
-  // ao vivo (live-run, live-reconcile, events-clock; serviço próprio da mesma imagem do ingestor). Levantamento
+  // ao vivo (live-run, live-sports, live-reconcile, events-clock; serviço próprio da mesma imagem do ingestor). Levantamento
   // pelo código, não pela issue: o cliente da api-sports grava TODA resposta em raw.api_response (retention
   // `live`, com o UPDATE de last_seen_at/seen_count quando o corpo se repete), então o raw entra na escrita.
   // - core: upsertBatch (eventos, incidentes, participantes, detalhe, tabelas, catálogo que o lote traz),
@@ -459,8 +459,8 @@ export const ROLE_URL_ENV: Record<RoleService, string> = {
  *   deixar de ser opção;
  * - agents: scheduler 2 + `AGENTS_MAX_JOBS` 3 × (4 + 1) = 17, mais CLI: 25;
  * - live: 2 cópias sempre, mais a nova durante a troca (#537). Cada cópia: scheduler 2 + live-run (4 + trava da cópia
- *   + trava `live:leader`) = 8; `live-reconcile` e `events-clock` (4 + 1 cada) rodam numa cópia por vez em todo o
- *   banco: 3 × 8 + 10 = 34, mais as travas tentadas e soltas na hora e folga: 45;
+ *   + trava `live:leader`) = 8; `live-sports`, `live-reconcile` e `events-clock` (4 + 1 cada) rodam numa cópia
+ *   por vez em todo o banco: 3 × 8 + 15 = 39, mais as travas tentadas e soltas na hora e folga: 45;
  * - backup: pg_dump 1, ensaio de restauração 1, psql da verificação 1: 6 com folga.
  * - diag: o psql do diagnóstico, um por execução do workflow (concorrência por alerta): 3.
  * O dono do banco (migrate, CLI de manutenção, sincronização) é superusuário e não tem limite.

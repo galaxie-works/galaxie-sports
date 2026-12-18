@@ -12,6 +12,7 @@ export type JobArea = (typeof JOB_AREAS)[number];
 const AREA_OF: Readonly<Record<string, JobArea>> = {
   // ao vivo: o placar e o relógio dos jogos em andamento e o fechamento logo depois do apito
   'live-run': 'live',
+  'live-sports': 'live',
   'live-reconcile': 'live',
   'events-clock': 'live',
   'postgame-close': 'live',

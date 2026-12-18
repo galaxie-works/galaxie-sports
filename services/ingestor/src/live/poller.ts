@@ -72,6 +72,7 @@ export interface LivePollerOptions {
 }
 
 export function spent(result: ProviderResult): number {
+  if (result.calls !== undefined) return result.calls;
   if (result.status !== 'error') return result.source === 'network' ? 1 : 0;
   // bloqueios locais (cota do Governor, plano) não saem para a rede
   return result.error.kind === 'quota' || result.error.kind === 'plan' ? 0 : 1;
@@ -102,6 +103,15 @@ export interface FinalizeAttempt {
 
 /** Depois disto a tentativa já não decide nada: o backoff inteiro cabe com folga e o jogo saiu do plano. */
 const FINALIZE_MEMORY_MS = 24 * 3_600_000;
+
+/** Os jogos acompanhados e os dias (UTC) em que começaram: o que atravessa a meia-noite segue na lista da véspera. */
+function trackedQuery(tracked: readonly LiveCandidate[]): { dates: string[]; eventIds: string[] } {
+  const known = tracked.filter((c) => c.providerEventId);
+  return {
+    dates: [...new Set(known.map((c) => c.startsAt.toISOString().slice(0, 10)))].sort(),
+    eventIds: known.map((c) => c.providerEventId!),
+  };
+}
 
 export class LivePoller {
   private readonly finalizeAttempts = new Map<string, FinalizeAttempt>();
@@ -152,7 +162,11 @@ export class LivePoller {
     const { fence } = input;
 
     if (fence?.aborted) throw new TickFencedError();
-    const result = await this.provider.listLive(sport, input.leagues, this.callOptions());
+    const result = await this.provider.listLive(sport, input.leagues, {
+      ...this.callOptions(),
+      // fora do futebol a fonte devolve o dia inteiro de todas as ligas: só os acompanhados entram no lote
+      ...(sport === 'football' ? {} : trackedQuery(input.tracked)),
+    });
     let calls = spent(result);
     // resposta de quem já não é líder: a outra cópia pode estar gravando o mesmo jogo
     if (fence?.aborted) throw new TickFencedError();
@@ -336,7 +350,7 @@ export class LivePoller {
   private diff(before: Map<string, EventSnapshot>, after: Map<string, EventSnapshot>): LiveChange[] {
     const out: LiveChange[] = [];
     for (const [id, snap] of after) {
-      const change = diffSnapshot(before.get(id), snap);
+      const change = diffSnapshot(before.get(id), snap, { goals: this.options.sport === 'football' });
       if (change) out.push(change);
     }
     return out;

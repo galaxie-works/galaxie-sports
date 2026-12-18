@@ -18,7 +18,7 @@ entrypoints `web`/`websecure`, certresolver `letsencrypt` por HTTP-01).
 | Assets públicos: `GET/HEAD` do bucket via Traefik, bucket com leitura anônima só de objetos | logos, bandeiras e fotos na demo e na API |
 | Grafana sem rota pública | acesso por túnel SSH |
 | Serviço `agents`: imagem do ingestor com `SCHEDULER_PROFILE=agents` (resumo, cenário, Onde Assistir) e teto diário de tokens | IA ligada mesmo com o ingestor parado, com custo previsível |
-| Serviço `live`: imagem do ingestor com `SCHEDULER_PROFILE=live` (só o ao vivo: `live-run`, `live-reconcile`, `events-clock`), duas cópias | o deploy não corta o placar ([Ao vivo](#ao-vivo-serviço-live)) |
+| Serviço `live`: imagem do ingestor com `SCHEDULER_PROFILE=live` (só o ao vivo: `live-run`, `live-sports`, `live-reconcile`, `events-clock`), duas cópias | o deploy não corta o placar ([Ao vivo](#ao-vivo-serviço-live)) |
 | Serviço `maintenance` (Caddy fixo) com routers de prioridade 1 nos hosts da demo e da API (e o do console, 1500, declarado no site) | 503 de manutenção em vez do 404 do Traefik enquanto site, console ou API são recriados |
 
 Domínios (registro A → IP da VPS): `DEMO_DOMAIN` (demo), `API_DOMAIN` (API pública) e `ASSETS_DOMAIN` (assets).
@@ -295,8 +295,8 @@ precedência **banco > env > padrão do código** (registro em `packages/runtime
 ## Ao vivo (serviço `live`)
 
 O placar ao vivo roda num serviço próprio (#535), com a imagem do ingestor e o scheduler no perfil `live`
-(`SCHEDULER_PROFILE=live`): só `live-run`, `live-reconcile` e `events-clock`. O `ingestor` sobe com
-`SCHEDULER_LIVE=external` e não roda mais nenhum dos três. Assim, um deploy que não muda a imagem do ingestor (`TAG_INGESTOR`)
+(`SCHEDULER_PROFILE=live`): só `live-run`, `live-sports`, `live-reconcile` e `events-clock`. O `ingestor` sobe com
+`SCHEDULER_LIVE=external` e não roda mais nenhum deles. Assim, um deploy que não muda a imagem do ingestor (`TAG_INGESTOR`)
 não toca no `live`, e recriar o ingestor não corta o placar.
 
 - **Duas cópias sempre** (#537, `deploy.replicas: ${LIVE_REPLICAS:-2}`; o Compose v2 sobe as cópias sem swarm): uma é a
@@ -307,7 +307,7 @@ não toca no `live`, e recriar o ingestor não corta o placar.
   `live:leader`, [services/ingestor › Ao vivo](../../services/ingestor/README.md#ao-vivo-líder-e-reserva)) e sem a trava
   por job do scheduler: a liderança é a trava. Saiu (erro, SIGTERM, queda do banco), o scheduler sobe de novo em 1 s
   (atraso que dobra a cada saída rápida, até 60 s). `SCHEDULE_LIVE_RUN=off` desliga; outro cron não muda nada.
-- **`live-reconcile` e `events-clock`** seguem no cron, com a trava por job: um por vez em todo o banco.
+- **`live-sports`, `live-reconcile` e `events-clock`** seguem no cron, com a trava por job: um por vez em todo o banco.
 - **Banco**: `DATABASE_URL` é o `DB_URL_LIVE` (papel `galaxie_live`; sem ele, o dono, como os outros) e os processos usam o
   perfil de tempos `live` (30 s de consulta, 10 s de trava). Antes de pôr o `DB_URL_LIVE` no `.env`, os papéis têm de
   estar ligados (`DB_ROLES=on`, [Papéis do banco](#papéis-do-banco)).
@@ -587,7 +587,7 @@ Soma no pico (`max_connections` = 130 desde 03/11/2026, 3 reservadas ao superusu
 | Site (login 5, Builder 3, change feed 2) e console (login 5, Builder 3, tarefas 2; sem change feed), #546 | 10 (a demo) | 20 |
 | Ingestor: scheduler | 2 | 2 |
 | Ingestor: jobs (pool + trava de cada um) | sem teto de jobs, 10 + 1 cada (~5 juntos no pico: ~55) | `SCHEDULER_MAX_JOBS` 1 × (4 + 1) = 5 |
-| Live: scheduler e jobs | (dentro do ingestor) | por cópia, scheduler 2 + `live-run` (4 + trava da cópia + trava `live:leader`) = 8, × 2 cópias; `live-reconcile` e `events-clock` 2 × (4 + 1) numa cópia por vez = 26 |
+| Live: scheduler e jobs | (dentro do ingestor) | por cópia, scheduler 2 + `live-run` (4 + trava da cópia + trava `live:leader`) = 8, × 2 cópias; `live-sports`, `live-reconcile` e `events-clock` 3 × (4 + 1) numa cópia por vez = 31 |
 | Worker da fila (pai + cada tarefa: `runTask` 2 + contexto do job 4) | (dentro do ingestor) | 2 + `WORKER_TASK_SLOTS` 1 × 6 = 8 |
 | Agents: scheduler | 2 | 2 |
 | Agents: jobs | sem teto, 4 + 1 cada (~5 juntos: ~25) | `AGENTS_MAX_JOBS` 3 × (4 + 1) = 15 |
@@ -617,7 +617,7 @@ heap (geração nova e o próprio Node):
 | Contêiner | Processos no pior caso | Soma |
 | --- | --- | --- |
 | `ingestor` (512m, `cpus: 0.4`) | scheduler 64 + `SCHEDULER_MAX_JOBS` 1 × 160, + 2 × 64 | 352 MB (160 de folga) |
-| `live` (448m, cada uma das 2 cópias) | scheduler 64 + `live-run` 128 + `live-reconcile` 64 + `events-clock` 64 (nunca esperam vaga), + 4 × 64 | 576 MB se todos enchessem o heap; pico medido 237 |
+| `live` (448m, cada uma das 2 cópias) | scheduler 64 + `live-run` 128 + `live-sports` 128 (só com esporte ligado no painel) + `live-reconcile` 64 + `events-clock` 64 (nunca esperam vaga), + 5 × 64 | 768 MB se todos enchessem o heap; pico medido 237 |
 | `worker` (384m, `cpus: 0.2`) | worker 64 + `WORKER_TASK_SLOTS` 1 × (heap do filho `WORKER_TASK_HEAP_MB` 160 + 64) | 288 MB (96 de folga) |
 | `agents` (448m, `cpus: 0.4`) | scheduler 64 + `AGENTS_MAX_JOBS` 3 × 128, + 4 × 64 | 704 MB se todos enchessem o heap; pico medido 314 |
 | `api` e `site` (512m) | heap 320 + geração nova 3 × 16 + ~50 | ~420 MB |

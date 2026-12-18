@@ -52,6 +52,7 @@
     "sync:daily": "node --env-file-if-exists=../../.env dist/cli/sync-daily.js",
     "sync:mirror": "node --env-file-if-exists=../../.env dist/cli/sync-mirror.js",
     "live:run": "node --env-file-if-exists=../../.env dist/cli/live-run.js",
+    "live:sports": "node --env-file-if-exists=../../.env dist/cli/live-sports.js",
     "live:reconcile": "node --env-file-if-exists=../../.env dist/cli/live-reconcile.js",
     "postgame:close": "node --env-file-if-exists=../../.env dist/cli/postgame-close.js",
     "live:simulate": "node --env-file-if-exists=../../.env dist/cli/live-simulate.js",

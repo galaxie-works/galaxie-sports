@@ -33,6 +33,18 @@ export const DEFAULT_JOBS: readonly ScheduledJob[] = [
     heapMb: 128,
   },
   {
+    name: 'live-sports',
+    description:
+      'Ao vivo fora do futebol (LIVE): placar da NBA, futebol americano, basquete, hóquei, beisebol, AFL, handebol, rúgbi e vôlei nos tiers ligados no painel (módulo live de cada esporte, desligado por padrão); um processo para todos, sai ocioso e, sem esporte ligado, sai sem chamar',
+    cron: '*/5 * * * *',
+    script: 'dist/cli/live-sports.js',
+    args: [],
+    timeoutMs: 20 * 60 * MINUTE,
+    ownTimeout: true,
+    live: true,
+    heapMb: 128,
+  },
+  {
     name: 'postgame-close',
     description:
       'Fechamento pós-jogo: busca de novo a lista do dia (games/fixtures?date=, ADHOC) dos esportes com jogo pendente, no modo e no intervalo de cada esporte (POSTGAME_*), até o fim confirmado; sem nada na vez, sai sem chamar',

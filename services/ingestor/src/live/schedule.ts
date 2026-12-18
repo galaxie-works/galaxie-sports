@@ -119,9 +119,10 @@ export interface LiveSchedulerOptions {
   hardCapMin: number;
   /**
    * Menor `live_priority` acompanhada (padrão: medium). Com cota folgada, `low` põe no ao vivo as ligas
-   * menores que o relógio já marca como em andamento — sem isso elas ficam "ao vivo" sem placar.
+   * menores que o relógio já marca como em andamento — sem isso elas ficam "ao vivo" sem placar. `none`: vale só o tier
+   * (os outros esportes, em que uma chamada traz todas as ligas); competição sem tier fica de fora.
    */
-  minPriority: Exclude<LivePriority, 'none'>;
+  minPriority: LivePriority;
   /**
    * Tiers de competição que o ao vivo acompanha (módulo `live` do painel, MODULES_FOOTBALL): 1, 2 e 3 (= 3 e acima).
    * Tier desligado fica de fora mesmo com prioridade alta ou clássico; competição sem tier não é filtrada.
@@ -162,6 +163,7 @@ export function isRelevant(
   tiers: readonly number[] = DEFAULT_LIVE_OPTIONS.tiers,
 ): boolean {
   if (c.tier != null && !tiers.includes(moduleTierOf(c.tier))) return false;
+  if (minPriority === 'none') return c.tier != null;
   return PRIORITY_RANK[c.livePriority] >= PRIORITY_RANK[minPriority] || c.derby;
 }
 

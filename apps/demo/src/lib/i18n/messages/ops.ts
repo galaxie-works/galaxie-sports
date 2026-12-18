@@ -672,6 +672,11 @@ export default defineMessages(
           description:
             'Busca de novo a lista do dia dos esportes com jogo sem resultado confirmado, no modo e no intervalo de cada esporte, até o fim. Rodar agora busca todas as datas pendentes, respeitando o teto do dia.',
         },
+        'live-sports': {
+          label: 'Ao vivo de outros esportes',
+          description:
+            'Acompanha o placar dos esportes e tiers ligados em Módulos por esporte, enquanto houver jogo. Gasta cota do dia de cada esporte.',
+        },
         'live-reconcile': {
           label: 'Reconciliação do ao vivo',
           description:
@@ -3020,6 +3025,11 @@ export default defineMessages(
             label: 'Post-match closing',
             description:
               'Fetches again the day list of sports with matches whose result is not confirmed, in each sport mode and interval, until full time. Run now fetches every pending date, within the daily cap.',
+          },
+          'live-sports': {
+            label: 'Live for other sports',
+            description:
+              'Follows the score of the sports and tiers turned on in Modules by sport, while there are games on. Uses each sport’s daily quota.',
           },
           'live-reconcile': {
             label: 'Live reconciliation',
@@ -5381,6 +5391,11 @@ export default defineMessages(
             label: 'Cierre pospartido',
             description:
               'Vuelve a buscar la lista del día de los deportes con partidos sin resultado confirmado, en el modo y el intervalo de cada deporte, hasta el final. Correr ahora busca todas las fechas pendientes, dentro del tope del día.',
+          },
+          'live-sports': {
+            label: 'En vivo de otros deportes',
+            description:
+              'Sigue el marcador de los deportes y niveles activados en Módulos por deporte, mientras haya partidos. Usa la cuota diaria de cada deporte.',
           },
           'live-reconcile': {
             label: 'Reconciliación del en vivo',

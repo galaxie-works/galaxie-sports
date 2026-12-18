@@ -31,6 +31,7 @@ describe('scheduleFromEnv', () => {
     });
     expect(jobs.map((j) => j.name)).toEqual([
       'live-run',
+      'live-sports',
       'postgame-close',
       'live-reconcile',
       'sync-mirror',
@@ -112,18 +113,18 @@ describe('scheduleFromEnv', () => {
 
 describe('jobsForProfile e SCHEDULER_LIVE', () => {
   const names = (jobs: { name: string }[]) => jobs.map((j) => j.name);
-  const liveJobs = ['live-run', 'live-reconcile', 'events-clock'];
+  const liveJobs = ['live-run', 'live-sports', 'live-reconcile', 'events-clock'];
 
-  it('perfil live: só os três jobs da faixa do ao vivo', () => {
+  it('perfil live: só os jobs da faixa do ao vivo', () => {
     expect(names(jobsForProfile('live', {}))).toEqual(liveJobs);
     expect(DEFAULT_JOBS.filter((j) => j.live).map((j) => j.name)).toEqual(liveJobs);
   });
 
   it('perfil live: o live-run fica no ar (--continuo), com trava por cópia; reconcile e relógio seguem no cron com a trava do job', () => {
-    const [run, reconcile, clock] = jobsForProfile('live', {});
+    const [run, sports, reconcile, clock] = jobsForProfile('live', {});
     expect(run).toMatchObject({ args: ['--continuo'], keepAlive: true, lock: 'instance', heapMb: 128 });
     expect(jobLockName(run!, 'copia-a')).toBe('live-run@copia-a');
-    for (const j of [reconcile!, clock!]) {
+    for (const j of [sports!, reconcile!, clock!]) {
       expect(j.keepAlive).toBeUndefined();
       expect(j.lock).toBeUndefined();
       expect(jobLockName(j, 'copia-a')).toBe(j.name);
@@ -154,6 +155,7 @@ describe('jobsForProfile e SCHEDULER_LIVE', () => {
   it('SCHEDULE_<JOB>=off também desliga no perfil live', () => {
     expect(names(scheduleJobs({ SCHEDULE_EVENTS_CLOCK: 'off' }, jobsForProfile('live', {})))).toEqual([
       'live-run',
+      'live-sports',
       'live-reconcile',
     ]);
   });

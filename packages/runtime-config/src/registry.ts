@@ -149,6 +149,7 @@ export interface ScheduledJobDef {
 export const SCHEDULED_JOBS: readonly ScheduledJobDef[] = [
   { name: 'sync-daily', service: 'ingestor', cron: '5 0 * * *', runNow: false },
   { name: 'live-run', service: 'live', cron: '*/5 * * * *', runNow: false },
+  { name: 'live-sports', service: 'live', cron: '*/5 * * * *', runNow: false },
   { name: 'postgame-close', service: 'ingestor', cron: '* * * * *', runNow: true },
   { name: 'live-reconcile', service: 'live', cron: '*/10 * * * *', runNow: true },
   { name: 'sync-mirror', service: 'ingestor', cron: '0 8 * * *', runNow: false },
