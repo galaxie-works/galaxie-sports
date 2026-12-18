@@ -87,6 +87,15 @@ if [ -n "${SSH_FALHAS:-}" ] && [ -s "$SSH_FALHAS" ]; then
     exit 255
   fi
 fi
+# SSH que cai no meio do pull (#2807): com SSH_FALHAS_PULL=<arquivo com N>, os N próximos pulls dão exit 255
+if [ -n "${SSH_FALHAS_PULL:-}" ] && [ -s "$SSH_FALHAS_PULL" ] && [[ "$*" == *" pull --policy missing"* ]]; then
+  n=$(cat "$SSH_FALHAS_PULL")
+  if [ "$n" -gt 0 ]; then
+    echo $((n - 1)) > "$SSH_FALHAS_PULL"
+    echo "client_loop: send disconnect: Broken pipe" >&2
+    exit 255
+  fi
+fi
 # segredo gravado à mão no .env durante o deploy: antes da troca (GRAVA_NO_DEPLOY) e depois dela (GRAVA_POS_TROCA)
 if [ -n "${GRAVA_NO_DEPLOY:-}" ] && [ -e "$VPS_DIR/.env.next" ] && ! grep -q '^NO_DEPLOY=' "$VPS_DIR/.env"; then
   echo "NO_DEPLOY=$GRAVA_NO_DEPLOY" >> "$VPS_DIR/.env"
@@ -981,8 +990,8 @@ printf 'fl=1\nip=203.0.113.7\nts=1\n' > "$WORK/trace"
 deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0 EGRESS_IP_URL="file://$WORK/trace"
 expect_rc 0
 expect_log '^WARN  IP de saída deste executor: 203\.0\.113\.7 '
-expect_log '^WARN  SSH da VPS não respondeu \(tentativa 1 de 5\)'
-expect_log '^WARN  SSH da VPS não respondeu \(tentativa 2 de 5\)'
+expect_log '^WARN  SSH da VPS não respondeu \(tentativa 1 de 8\)'
+expect_log '^WARN  SSH da VPS não respondeu \(tentativa 2 de 8\)'
 expect_log '^PASS  '
 before="$(created)"
 echo 99 > "$WORK/ssh-falhas"
@@ -991,6 +1000,23 @@ expect_rc 1
 expect_log '^FAIL  a VPS não respondeu ao SSH em 3 tentativas; nada foi tocado'
 if grep -q '^WARN  IP de saída' "$LAST_OUT"; then bad "EGRESS_IP_URL vazio não deveria buscar o IP"; else ok "EGRESS_IP_URL vazio não busca o IP"; fi
 expect_eq "só as 3 tentativas, sem a limpeza do fim" "$(cat "$WORK/ssh-falhas")" 96
+expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
+expect_recreated "$before"
+
+echo "── SSH cai no meio do pull: tenta o pull de novo, e desiste depois de PULL_TRIES sem tocar em nada (#2807)"
+before="$(created)"
+echo 1 > "$WORK/ssh-falhas-pull"
+deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS_PULL="$WORK/ssh-falhas-pull" SSH_RETRY_S=0 EGRESS_IP_URL=
+expect_rc 0
+expect_log '^WARN  a conexão SSH caiu durante o pull \(tentativa 1 de 3\)'
+expect_log '^PASS  '
+before="$(created)"
+echo 99 > "$WORK/ssh-falhas-pull"
+deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS_PULL="$WORK/ssh-falhas-pull" SSH_RETRY_S=0 PULL_TRIES=2 EGRESS_IP_URL=
+expect_rc 1
+expect_log '^WARN  a conexão SSH caiu nas 2 tentativas do pull'
+expect_log '^FAIL  compose.yml/.env novos inválidos ou pull do GHCR falhou; nada foi trocado na VPS'
+expect_eq "só os 2 pulls" "$(cat "$WORK/ssh-falhas-pull")" 97
 expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
 expect_recreated "$before"
 

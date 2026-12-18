@@ -35,7 +35,7 @@ jobs:
   gate:
     name: Codex sem P1 aberto
     runs-on: ubuntu-latest
-    # espera até 10 min de PR aberto (ou 3 depois do push) e mais 10 por um review que esteja rodando; review que não
+    # ao abrir o PR, espera até 10 min pelo review e mais 10 por um review que esteja rodando; no push não espera (#2250); review que não
     # termina nisso, ou que roda num commit anterior, só gera aviso (P1 aberto barra sempre)
     timeout-minutes: 30
     steps:
@@ -67,6 +67,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          # na fila e no disparo manual o review já aconteceu: sem espera
-          CODEX_WAIT_MIN: ${{ (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch') && '0' || '10' }}
+          # na fila e no disparo manual o review já aconteceu: sem espera. No push (synchronize) também não (#2250): o Codex
+          # só revisa ao abrir o PR, ao sair de rascunho ou com "@codex review", então esperar só segurava um runner; o
+          # review que chegar depois dispara o check de novo (pull_request_review)
+          CODEX_WAIT_MIN: ${{ (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || github.event.action == 'synchronize') && '0' || '10' }}
+          CODEX_PUSH_WAIT_MIN: ${{ github.event.action == 'synchronize' && '0' || '3' }}
         run: bash infra/ops/codex-gate.sh "${{ steps.pr.outputs.n }}"

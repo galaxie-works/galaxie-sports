@@ -309,9 +309,13 @@ describe('validador depois da IA', () => {
       dict,
     );
     expect(matches.map((m) => m.match)).toEqual(['not_in_list', 'not_in_list', 'not_in_list']);
-    expect(matches.every((m) => m.origin === 'ai' && m.note?.startsWith('Validador:'))).toBe(true);
-    expect(violations.join('\n')).toMatch(/fora da lista/);
-    expect(violations.join('\n')).toMatch(/voltou 2 vezes/);
+    expect(
+      matches.every(
+        (m) => m.origin === 'ai' && m.note?.startsWith('Validator:') && m.noteCode === 'validator_rejected',
+      ),
+    ).toBe(true);
+    expect(violations.join('\n')).toMatch(/out of the list/);
+    expect(violations.join('\n')).toMatch(/returned 2 times/);
     expect(violations.join('\n')).toMatch(/streaming/);
   });
 
@@ -323,8 +327,8 @@ describe('validador depois da IA', () => {
     );
     expect(matches.map((m) => m.match)).toEqual(['not_in_list', 'not_in_list', 'not_in_list']);
     expect(violations.join('\n')).toMatch(/VOD/);
-    expect(violations.join('\n')).toMatch(/outra emissora \(tnt_sports\)/);
-    expect(violations.join('\n')).toMatch(/não voltou/);
+    expect(violations.join('\n')).toMatch(/another broadcaster \(tnt_sports\)/);
+    expect(violations.join('\n')).toMatch(/not returned/);
   });
 
   it('aceita o que segue as regras e só guarda nota na divergência', () => {

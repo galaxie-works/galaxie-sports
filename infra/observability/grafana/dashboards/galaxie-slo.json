@@ -950,7 +950,7 @@
       "id": 111,
       "type": "timeseries",
       "title": "Memória por serviço (RSS)",
-      "description": "Memória residente de cada processo Node, por serviço. O site e o console (a mesma imagem da demo, APP_ROLE) têm mem_limit próprio: site 512 MB, console 384 MB (infra/vps-telemetry/README.md › Memória dos jobs). Um vazamento no console aparece só na linha dele.",
+      "description": "Memória residente de cada processo Node, por serviço. O site e o console (a mesma imagem da demo, APP_ROLE) têm mem_limit próprio: site 512 MB, console 512 MB (infra/vps-telemetry/README.md › Memória dos jobs). Um vazamento no console aparece só na linha dele.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
