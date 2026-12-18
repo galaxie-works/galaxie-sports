@@ -11,7 +11,7 @@
  * vem, é para quase o elenco inteiro. O que identifica os titulares é a ordem: os cinco primeiros de cada time. Conferido
  * em 18/12/2026 contra o `type: starters` da API de basquete, que cobre os mesmos jogos: 23 de 23 iguais.
  */
-type Obj = Record<string, unknown>;
+export type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 export const obj = (v: unknown): Obj => (isObj(v) ? v : {});
 export const str = (v: unknown): string | null => {

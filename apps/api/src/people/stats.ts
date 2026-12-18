@@ -163,7 +163,10 @@ export function addNumbers(list: SummedNumbers[]): SummedNumbers {
 export function pickNumbers(
   provider: SummedNumbers | null,
   matches: SummedNumbers | null,
+  /** O fornecedor tem totais por código (outros esportes), mesmo sem dizer quantos jogos. */
+  hasTotals = false,
 ): { numbers: SummedNumbers; source: 'provider' | 'matches' } | null {
+  if (provider && hasTotals) return { numbers: provider, source: 'provider' };
   if (provider && provider.appearances >= (matches?.appearances ?? 0) && provider.appearances > 0)
     return { numbers: provider, source: 'provider' };
   if (matches && matches.appearances > 0) return { numbers: matches, source: 'matches' };

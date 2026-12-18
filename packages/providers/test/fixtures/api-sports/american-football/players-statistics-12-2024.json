@@ -1,0 +1,712 @@
+{
+  "get": "players/statistics",
+  "parameters": {
+    "team": "12",
+    "season": "2024"
+  },
+  "errors": [],
+  "results": 5,
+  "response": [
+    {
+      "player": {
+        "id": 830,
+        "name": "Jalen Hurts",
+        "image": "https://media.api-sports.io/american-football/players/830.png"
+      },
+      "teams": [
+        {
+          "team": {
+            "id": 12,
+            "name": "Philadelphia Eagles",
+            "logo": "https://media.api-sports.io/american-football/teams/12.png"
+          },
+          "groups": [
+            {
+              "name": "Passing",
+              "statistics": [
+                {
+                  "name": "passing attempts",
+                  "value": "361"
+                },
+                {
+                  "name": "completions",
+                  "value": "248"
+                },
+                {
+                  "name": "completion pct",
+                  "value": "68.7"
+                },
+                {
+                  "name": "yards",
+                  "value": "2,903"
+                },
+                {
+                  "name": "yards per pass avg",
+                  "value": "8.0"
+                },
+                {
+                  "name": "yards per game",
+                  "value": "193.5"
+                },
+                {
+                  "name": "longest pass",
+                  "value": "67"
+                },
+                {
+                  "name": "passing touchdowns",
+                  "value": "18"
+                },
+                {
+                  "name": "passing touchdowns pct",
+                  "value": null
+                },
+                {
+                  "name": "interceptions",
+                  "value": "5"
+                },
+                {
+                  "name": "interceptions pct",
+                  "value": null
+                },
+                {
+                  "name": "sacks",
+                  "value": "38"
+                },
+                {
+                  "name": "sacked yards lost",
+                  "value": "271"
+                },
+                {
+                  "name": "quaterback rating",
+                  "value": "103.7"
+                }
+              ]
+            },
+            {
+              "name": "Rushing",
+              "statistics": [
+                {
+                  "name": "rushing attempts",
+                  "value": "150"
+                },
+                {
+                  "name": "yards",
+                  "value": "630"
+                },
+                {
+                  "name": "yards per rush avg",
+                  "value": "4.2"
+                },
+                {
+                  "name": "longest rush",
+                  "value": "35"
+                },
+                {
+                  "name": "over 20 yards",
+                  "value": "7"
+                },
+                {
+                  "name": "rushing touchdowns",
+                  "value": "14"
+                },
+                {
+                  "name": "yards per game",
+                  "value": "42.0"
+                },
+                {
+                  "name": "fumbles",
+                  "value": "4"
+                },
+                {
+                  "name": "fumbles lost",
+                  "value": "2"
+                },
+                {
+                  "name": "rushing first downs",
+                  "value": "62"
+                }
+              ]
+            },
+            {
+              "name": "Defense",
+              "statistics": [
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "assisted tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "total tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "yards lost on sack",
+                  "value": "0"
+                },
+                {
+                  "name": "tackles for loss",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions",
+                  "value": "0"
+                },
+                {
+                  "name": "intercepted returned yards",
+                  "value": "0"
+                },
+                {
+                  "name": "longest interception return",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions returned for touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "forced fumbles",
+                  "value": "0"
+                },
+                {
+                  "name": "fumbles recovered",
+                  "value": "0"
+                },
+                {
+                  "name": "fumbles returned for touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "name": "Scoring",
+              "statistics": [
+                {
+                  "name": "rushing touchdowns",
+                  "value": "14"
+                },
+                {
+                  "name": "receiving touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "return touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "total touchdowns",
+                  "value": "14"
+                },
+                {
+                  "name": "field goals",
+                  "value": "0"
+                },
+                {
+                  "name": "extra points",
+                  "value": "0"
+                },
+                {
+                  "name": "two point conversions",
+                  "value": "0"
+                },
+                {
+                  "name": "total points",
+                  "value": "84"
+                },
+                {
+                  "name": "total points per game",
+                  "value": "5.6"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "player": {
+        "id": 219,
+        "name": "Saquon Barkley",
+        "image": "https://media.api-sports.io/american-football/players/219.png"
+      },
+      "teams": [
+        {
+          "team": {
+            "id": 12,
+            "name": "Philadelphia Eagles",
+            "logo": "https://media.api-sports.io/american-football/teams/12.png"
+          },
+          "groups": [
+            {
+              "name": "Rushing",
+              "statistics": [
+                {
+                  "name": "rushing attempts",
+                  "value": "345"
+                },
+                {
+                  "name": "yards",
+                  "value": "2,005"
+                },
+                {
+                  "name": "yards per rush avg",
+                  "value": "5.8"
+                },
+                {
+                  "name": "longest rush",
+                  "value": "72"
+                },
+                {
+                  "name": "over 20 yards",
+                  "value": "17"
+                },
+                {
+                  "name": "rushing touchdowns",
+                  "value": "13"
+                },
+                {
+                  "name": "yards per game",
+                  "value": "125.3"
+                },
+                {
+                  "name": "fumbles",
+                  "value": "2"
+                },
+                {
+                  "name": "fumbles lost",
+                  "value": "1"
+                },
+                {
+                  "name": "rushing first downs",
+                  "value": "82"
+                }
+              ]
+            },
+            {
+              "name": "Receiving",
+              "statistics": [
+                {
+                  "name": "receptions",
+                  "value": "33"
+                },
+                {
+                  "name": "receiving targets",
+                  "value": "43"
+                },
+                {
+                  "name": "receiving yards",
+                  "value": "278"
+                },
+                {
+                  "name": "yards per reception avg",
+                  "value": "8.4"
+                },
+                {
+                  "name": "receiving touchdowns",
+                  "value": "2"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "43"
+                },
+                {
+                  "name": "over 20 yards",
+                  "value": "4"
+                },
+                {
+                  "name": "yards per game",
+                  "value": "17.4"
+                },
+                {
+                  "name": "fumbles",
+                  "value": "0"
+                },
+                {
+                  "name": "fumbles lost",
+                  "value": "0"
+                },
+                {
+                  "name": "yards after catch",
+                  "value": "245"
+                },
+                {
+                  "name": "receiving first downs",
+                  "value": "12"
+                }
+              ]
+            },
+            {
+              "name": "Defense",
+              "statistics": [
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "assisted tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "total tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "yards lost on sack",
+                  "value": "0"
+                },
+                {
+                  "name": "tackles for loss",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions",
+                  "value": "0"
+                },
+                {
+                  "name": "intercepted returned yards",
+                  "value": "0"
+                },
+                {
+                  "name": "longest interception return",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions returned for touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "forced fumbles",
+                  "value": "0"
+                },
+                {
+                  "name": "fumbles recovered",
+                  "value": "0"
+                },
+                {
+                  "name": "fumbles returned for touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "name": "Scoring",
+              "statistics": [
+                {
+                  "name": "rushing touchdowns",
+                  "value": "13"
+                },
+                {
+                  "name": "receiving touchdowns",
+                  "value": "2"
+                },
+                {
+                  "name": "return touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "total touchdowns",
+                  "value": "15"
+                },
+                {
+                  "name": "field goals",
+                  "value": "0"
+                },
+                {
+                  "name": "extra points",
+                  "value": "0"
+                },
+                {
+                  "name": "two point conversions",
+                  "value": "3"
+                },
+                {
+                  "name": "total points",
+                  "value": "96"
+                },
+                {
+                  "name": "total points per game",
+                  "value": "6.0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "player": {
+        "id": 878,
+        "name": "Nakobe Dean",
+        "image": "https://media.api-sports.io/american-football/players/878.png"
+      },
+      "teams": [
+        {
+          "team": {
+            "id": 12,
+            "name": "Philadelphia Eagles",
+            "logo": "https://media.api-sports.io/american-football/teams/12.png"
+          },
+          "groups": [
+            {
+              "name": "Defense",
+              "statistics": [
+                {
+                  "name": "unassisted tackles",
+                  "value": "80"
+                },
+                {
+                  "name": "assisted tackles",
+                  "value": "48"
+                },
+                {
+                  "name": "total tackles",
+                  "value": "128"
+                },
+                {
+                  "name": "sacks",
+                  "value": "3"
+                },
+                {
+                  "name": "yards lost on sack",
+                  "value": "26"
+                },
+                {
+                  "name": "tackles for loss",
+                  "value": "9"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "4"
+                },
+                {
+                  "name": "interceptions",
+                  "value": "1"
+                },
+                {
+                  "name": "intercepted returned yards",
+                  "value": "0"
+                },
+                {
+                  "name": "longest interception return",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions returned for touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "forced fumbles",
+                  "value": "1"
+                },
+                {
+                  "name": "fumbles recovered",
+                  "value": "2"
+                },
+                {
+                  "name": "fumbles returned for touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "player": {
+        "id": 894,
+        "name": "Reed Blankenship",
+        "image": "https://media.api-sports.io/american-football/players/894.png"
+      },
+      "teams": [
+        {
+          "team": {
+            "id": 12,
+            "name": "Philadelphia Eagles",
+            "logo": "https://media.api-sports.io/american-football/teams/12.png"
+          },
+          "groups": [
+            {
+              "name": "Defense",
+              "statistics": [
+                {
+                  "name": "unassisted tackles",
+                  "value": "52"
+                },
+                {
+                  "name": "assisted tackles",
+                  "value": "26"
+                },
+                {
+                  "name": "total tackles",
+                  "value": "78"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "yards lost on sack",
+                  "value": "0"
+                },
+                {
+                  "name": "tackles for loss",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "6"
+                },
+                {
+                  "name": "interceptions",
+                  "value": "4"
+                },
+                {
+                  "name": "intercepted returned yards",
+                  "value": "29"
+                },
+                {
+                  "name": "longest interception return",
+                  "value": "28"
+                },
+                {
+                  "name": "interceptions returned for touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "forced fumbles",
+                  "value": "0"
+                },
+                {
+                  "name": "fumbles recovered",
+                  "value": "1"
+                },
+                {
+                  "name": "fumbles returned for touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "player": {
+        "id": 897,
+        "name": "C.J. Gardner-Johnson",
+        "image": "https://media.api-sports.io/american-football/players/897.png"
+      },
+      "teams": [
+        {
+          "team": {
+            "id": 12,
+            "name": "Philadelphia Eagles",
+            "logo": "https://media.api-sports.io/american-football/teams/12.png"
+          },
+          "groups": [
+            {
+              "name": "Defense",
+              "statistics": [
+                {
+                  "name": "unassisted tackles",
+                  "value": "35"
+                },
+                {
+                  "name": "assisted tackles",
+                  "value": "24"
+                },
+                {
+                  "name": "total tackles",
+                  "value": "59"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "yards lost on sack",
+                  "value": "0"
+                },
+                {
+                  "name": "tackles for loss",
+                  "value": "2"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "12"
+                },
+                {
+                  "name": "interceptions",
+                  "value": "6"
+                },
+                {
+                  "name": "intercepted returned yards",
+                  "value": "116"
+                },
+                {
+                  "name": "longest interception return",
+                  "value": "69"
+                },
+                {
+                  "name": "interceptions returned for touchdowns",
+                  "value": "1"
+                },
+                {
+                  "name": "forced fumbles",
+                  "value": "1"
+                },
+                {
+                  "name": "fumbles recovered",
+                  "value": "0"
+                },
+                {
+                  "name": "fumbles returned for touchdowns",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

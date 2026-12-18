@@ -1,0 +1,30 @@
+{
+  "get": "fighters/records",
+  "parameters": {
+    "id": "769"
+  },
+  "errors": [],
+  "results": 1,
+  "response": [
+    {
+      "fighter": {
+        "id": 769,
+        "name": "Adrian Yanez",
+        "photo": "https://media.api-sports.io/mma/fighters/769.png"
+      },
+      "total": {
+        "win": null,
+        "loss": null,
+        "draw": null
+      },
+      "ko": {
+        "win": null,
+        "loss": null
+      },
+      "sub": {
+        "win": null,
+        "loss": null
+      }
+    }
+  ]
+}

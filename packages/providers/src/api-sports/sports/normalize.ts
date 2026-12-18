@@ -31,11 +31,21 @@ import {
   type NormalizedVenue,
   type SeasonRef,
   type StageKind,
+  type NormalizedTeamSeasonStat,
 } from '../../model.js';
 import { mergeKnown } from '../football/normalize.js';
 import { normalizeNbaGameBoxScore } from './box-score.js';
 import { GAME_EVENTS_NORMALIZERS } from './game-events.js';
 import { GAME_STATS_NORMALIZERS } from './game-stats.js';
+import {
+  aflTeamSeason,
+  classicTeamSeason,
+  feetToCm,
+  nbaPlayerSeasons,
+  nbaTeamSeason,
+  nflPlayerSeason,
+  poundsToKg,
+} from './season.js';
 import { parseRound } from '../football/round.js';
 import {
   mapSportStatus,
@@ -984,6 +994,16 @@ export function nbaPosition(pos: unknown): string | null {
   return null;
 }
 
+/** Temporada da NBA: a única liga em que o elenco e a temporada do time valem (`standard`). */
+const nbaSeason = (c: SportCollector, year: number): SeasonRef =>
+  c.competition({
+    id: 'standard',
+    name: 'NBA standard',
+    countryName: 'USA',
+    countryCode: 'US',
+    year,
+    label: `${year}/${String(year + 1).slice(2)}`,
+  });
 export function normalizeNbaPlayers(
   items: unknown[],
   observedAt: Date,
@@ -993,14 +1013,7 @@ export function normalizeNbaPlayers(
   const team = id(params.team);
   const year = seasonYear(params.season);
   if (!team || year == null) return c.done();
-  const season = c.competition({
-    id: 'standard',
-    name: 'NBA standard',
-    countryName: 'USA',
-    countryCode: 'US',
-    year,
-    label: `${year}/${String(year + 1).slice(2)}`,
-  });
+  const season = nbaSeason(c, year);
   for (const raw of items) {
     const p = obj(raw);
     const pid = id(p.id);
@@ -1033,6 +1046,149 @@ export function normalizeNbaPlayers(
       validFrom: null,
       validTo: null,
     });
+  }
+  return c.done();
+}
+
+/** Temporada do time pedido: a AFL só tem uma liga; nos demais vem do core (context). */
+function requestedSeason(
+  sport: ApiSportsOtherSport,
+  params: Record<string, string>,
+  context: SportStandingsContext,
+): SeasonRef | null {
+  const year = seasonYear(params.season);
+  if (sport === 'afl') return year == null ? null : { competitionId: '1', year };
+  return context.teamSeason ?? null;
+}
+
+/** `players?team&season` do basquete, do futebol americano e da AFL → pessoas e elenco da temporada. */
+export function normalizeTeamPlayers(
+  sport: ApiSportsOtherSport,
+  items: unknown[],
+  observedAt: Date,
+  params: Record<string, string> = {},
+  context: SportStandingsContext = {},
+): NormalizedBatch {
+  const c = new SportCollector(sport, observedAt);
+  const team = teamId(params.team);
+  const season = requestedSeason(sport, params, context);
+  if (!team || !season) return c.done();
+  for (const raw of items) {
+    const p = obj(raw);
+    const pid = id(p.id);
+    const name = str(p.name);
+    if (!pid || !name) continue;
+    c.batch.persons.push({
+      id: pid,
+      name,
+      firstName: null,
+      lastName: null,
+      birthDate: null,
+      nationality: str(p.country),
+      heightCm: feetToCm(p.height),
+      weightKg: poundsToKg(p.weight),
+      photoUrl: media(p.image),
+      photoKind: 'player',
+    });
+    c.batch.rosters.push({
+      participantId: team,
+      personId: pid,
+      season,
+      role: 'player',
+      number: int(p.number),
+      position: str(p.position),
+      validFrom: null,
+      validTo: null,
+    });
+  }
+  return c.done();
+}
+
+/** Campanha e totais do time na temporada → `core.team_season_stat`. */
+export function normalizeTeamSeason(
+  sport: ApiSportsOtherSport,
+  items: unknown[],
+  observedAt: Date,
+  params: Record<string, string> = {},
+): NormalizedBatch {
+  const c = new SportCollector(sport, observedAt);
+  for (const row of items.map(obj)) {
+    let stat: NormalizedTeamSeasonStat | null = null;
+    if (sport === 'nba') {
+      const team = teamId(params.id);
+      const year = seasonYear(params.season);
+      if (team && year != null) stat = nbaTeamSeason(row, team, nbaSeason(c, year));
+    } else if (sport === 'afl') {
+      const team = teamId(obj(row.team).id) ?? teamId(params.id);
+      const season = requestedSeason(sport, params, {});
+      if (team && season) stat = aflTeamSeason(row, team, season);
+    } else {
+      const league = obj(row.league);
+      const rawSeason = league.season ?? params.season;
+      const year = seasonYear(rawSeason);
+      const spec = year == null ? null : leagueSpec(sport, league, obj(row.country), year, rawSeason);
+      const team = c.team(row.team);
+      if (team && spec) stat = classicTeamSeason(row, team, c.competition(spec));
+    }
+    if (stat) c.batch.teamSeasonStats.push(stat);
+  }
+  return c.done();
+}
+
+/** `players/statistics?team&season` (NBA e futebol americano) → `core.person_season_stat`. */
+export function normalizePlayerSeasons(
+  sport: ApiSportsOtherSport,
+  items: unknown[],
+  observedAt: Date,
+  params: Record<string, string> = {},
+  context: SportStandingsContext = {},
+): NormalizedBatch {
+  const c = new SportCollector(sport, observedAt);
+  const person = (
+    pid: string,
+    name: string,
+    first: string | null,
+    last: string | null,
+    photo: string | null,
+  ) =>
+    c.batch.persons.push({
+      id: pid,
+      name,
+      firstName: first,
+      lastName: last,
+      birthDate: null,
+      nationality: null,
+      heightCm: null,
+      weightKg: null,
+      photoUrl: photo,
+      photoKind: 'player',
+      reference: true,
+    });
+  if (sport === 'nba') {
+    const team = teamId(params.team);
+    const year = seasonYear(params.season);
+    if (!team || year == null) return c.done();
+    for (const p of nbaPlayerSeasons(items, team, nbaSeason(c, year))) {
+      if (!p.name) continue;
+      person(p.personId, p.name, p.firstName, p.lastName, null);
+      c.batch.personSeasonStats.push(p.stat);
+    }
+    return c.done();
+  }
+  const season = requestedSeason(sport, params, context);
+  if (!season) return c.done();
+  for (const row of items.map(obj)) {
+    const p = obj(row.player);
+    const pid = id(p.id);
+    const name = str(p.name);
+    if (!pid || !name) continue;
+    for (const t of (Array.isArray(row.teams) ? row.teams : []).map(obj)) {
+      const team = c.team(t.team);
+      const stat = team ? nflPlayerSeason(t.groups, pid, team, season) : null;
+      if (!stat) continue;
+      person(pid, name, null, null, media(p.image));
+      c.batch.personSeasonStats.push(stat);
+    }
   }
   return c.done();
 }
@@ -1124,6 +1280,8 @@ export interface SeasonTeam {
  */
 export interface SportStandingsContext {
   teamsByName?: ReadonlyMap<string, SeasonTeam>;
+  /** Competição em que o time mais jogou no ano: `players?team&season` não diz a liga (NFL × NCAA). */
+  teamSeason?: SeasonRef | null;
 }
 
 /** Times de uma resposta de `/games` (mandante e visitante), pelo nome em minúsculas. */
@@ -1447,6 +1605,80 @@ export function normalizeF1RaceRanking(
     byRace.set(raceId, [...(byRace.get(raceId) ?? []), row]);
   }
   for (const [raceId, rows] of byRace) c.supplement(raceId).detail = { [kind]: rows };
+  return c.done();
+}
+
+/** Lutador como participante; `reference` quando só o cita. */
+const fighterParticipant = (
+  ref: Obj,
+  extra: Partial<NormalizedParticipant> = {},
+): NormalizedParticipant | null => {
+  const pid = id(ref.id);
+  const name = str(ref.name) && fixMojibake(str(ref.name)!);
+  if (!pid || !name) return null;
+  return {
+    id: pid,
+    kind: 'fighter',
+    name,
+    shortName: null,
+    code: null,
+    countryName: null,
+    countryCode: null,
+    founded: null,
+    venueId: null,
+    logoUrl: media(ref.photo),
+    logoKind: 'fighter',
+    ...extra,
+  };
+};
+
+const knownFacts = (facts: Record<string, unknown>): Record<string, unknown> | null => {
+  const entries = Object.entries(facts).filter(([, v]) => v != null);
+  return entries.length ? Object.fromEntries(entries) : null;
+};
+
+/** `fighters` → ficha do lutador (#2734). O alcance vem em polegadas com o sinal de pés (`70'`). */
+export function normalizeMmaFighters(items: unknown[], observedAt: Date): NormalizedBatch {
+  const c = new SportCollector('mma', observedAt);
+  for (const f of items.map(obj)) {
+    const inches = Number(/^(\d+(?:\.\d+)?)\s*["']*$/.exec(str(f.reach) ?? '')?.[1]);
+    const birthDate = str(f.birth_date);
+    const p = fighterParticipant(f, {
+      birthDate: birthDate && /^\d{4}-\d{2}-\d{2}$/.test(birthDate) ? birthDate : null,
+      fighter: knownFacts({
+        nickname: str(f.nickname),
+        gender: str(f.gender),
+        height_cm: feetToCm(f.height),
+        weight_kg: poundsToKg(f.weight),
+        reach_cm: inches > 0 ? Math.round(inches * 2.54) : null,
+        stance: str(f.stance),
+        category: str(f.category),
+        gym: str(obj(f.team).name),
+      }),
+    });
+    if (p) c.participant(p);
+  }
+  return c.done();
+}
+
+/** `fighters/records` → cartel por método; sem nenhum número (lutador sem cartel no fornecedor), nada muda. */
+export function normalizeMmaRecords(items: unknown[], observedAt: Date): NormalizedBatch {
+  const c = new SportCollector('mma', observedAt);
+  for (const r of items.map(obj)) {
+    const n = (block: string, key: string) => int(obj(r[block])[key]);
+    const record = {
+      wins: n('total', 'win'),
+      losses: n('total', 'loss'),
+      draws: n('total', 'draw'),
+      ko_wins: n('ko', 'win'),
+      ko_losses: n('ko', 'loss'),
+      submission_wins: n('sub', 'win'),
+      submission_losses: n('sub', 'loss'),
+    };
+    if (Object.values(record).every((v) => v == null)) continue;
+    const p = fighterParticipant(obj(r.fighter), { reference: true, fighter: { record } });
+    if (p) c.participant(p);
+  }
   return c.done();
 }
 
@@ -1950,24 +2182,42 @@ const GAME_SPORTS = ['/games', '/games/h2h', '/standings', '/teams'] as const;
 export const NORMALIZABLE_SPORT_ENDPOINTS: Readonly<Record<ApiSportsOtherSport, readonly string[]>> = {
   afl: [
     ...GAME_SPORTS,
+    '/players',
+    '/teams/statistics',
     '/games/quarters',
     '/games/statistics/teams',
     '/games/statistics/players',
     '/games/events',
   ],
-  baseball: GAME_SPORTS,
-  basketball: [...GAME_SPORTS, '/games/statistics/teams', '/games/statistics/players'],
-  handball: GAME_SPORTS,
-  hockey: [...GAME_SPORTS, '/games/events'],
-  rugby: GAME_SPORTS,
-  volleyball: GAME_SPORTS,
+  baseball: [...GAME_SPORTS, '/teams/statistics'],
+  basketball: [
+    ...GAME_SPORTS,
+    '/players',
+    '/statistics',
+    '/games/statistics/teams',
+    '/games/statistics/players',
+  ],
+  handball: [...GAME_SPORTS, '/teams/statistics'],
+  hockey: [...GAME_SPORTS, '/games/events', '/teams/statistics'],
+  rugby: [...GAME_SPORTS, '/teams/statistics'],
+  volleyball: [...GAME_SPORTS, '/teams/statistics'],
   'american-football': [
     ...GAME_SPORTS,
+    '/players',
+    '/players/statistics',
     '/games/statistics/teams',
     '/games/statistics/players',
     '/games/events',
   ],
-  nba: ['/games', '/standings', '/teams', '/players', '/players/statistics', '/games/statistics'],
+  nba: [
+    '/games',
+    '/teams/statistics',
+    '/standings',
+    '/teams',
+    '/players',
+    '/players/statistics',
+    '/games/statistics',
+  ],
   'formula-1': [
     '/races',
     '/rankings/races',
@@ -1977,7 +2227,7 @@ export const NORMALIZABLE_SPORT_ENDPOINTS: Readonly<Record<ApiSportsOtherSport, 
     '/pitstops',
     '/rankings/fastestlaps',
   ],
-  mma: ['/fights', '/fights/results', '/fights/statistics/fighters'],
+  mma: ['/fighters', '/fighters/records', '/fights', '/fights/results', '/fights/statistics/fighters'],
 };
 
 /**
@@ -2015,7 +2265,13 @@ export function normalizeSportEnvelope(
   context: SportStandingsContext = {},
 ): { batch: NormalizedBatch; items: number } | null {
   if (!NORMALIZABLE_SPORT_ENDPOINTS[sport].includes(endpoint)) return null;
-  const response = Array.isArray(envelope.response) ? (envelope.response as unknown[]) : [];
+  // a campanha do time (`teams/statistics` clássico) é um objeto só, não uma lista
+  const single = isObj(envelope.response) && isObj(envelope.response.team);
+  const response = Array.isArray(envelope.response)
+    ? (envelope.response as unknown[])
+    : single
+      ? [envelope.response]
+      : [];
   const items = response.length;
   const gameStats =
     GAME_STATS_NORMALIZERS[sport]?.[endpoint] ??
@@ -2034,7 +2290,16 @@ export function normalizeSportEnvelope(
     case '/standings':
       return { batch: normalizeSportStandings(sport, response, observedAt, params, context), items };
     case '/players':
-      return sport === 'nba' ? { batch: normalizeNbaPlayers(response, observedAt, params), items } : null;
+      return {
+        batch:
+          sport === 'nba'
+            ? normalizeNbaPlayers(response, observedAt, params)
+            : normalizeTeamPlayers(sport, response, observedAt, params, context),
+        items,
+      };
+    case '/statistics':
+    case '/teams/statistics':
+      return { batch: normalizeTeamSeason(sport, response, observedAt, params), items };
     case '/races':
       return { batch: normalizeF1Races(response, observedAt), items };
     case '/rankings/races':
@@ -2049,6 +2314,10 @@ export function normalizeSportEnvelope(
       return { batch: normalizeF1Standings('drivers', response, observedAt, params), items };
     case '/rankings/teams':
       return { batch: normalizeF1Standings('constructors', response, observedAt, params), items };
+    case '/fighters':
+      return { batch: normalizeMmaFighters(response, observedAt), items };
+    case '/fighters/records':
+      return { batch: normalizeMmaRecords(response, observedAt), items };
     case '/fights':
       return { batch: normalizeMmaFights(response, observedAt, params), items };
     case '/fights/results':
@@ -2056,8 +2325,9 @@ export function normalizeSportEnvelope(
     case '/games/quarters':
       return { batch: normalizeAflQuarters(response, observedAt), items };
     case '/players/statistics': {
-      // só o box score do jogo (`game=`); a temporada de um time (`team&season`) não vira core aqui (#2712)
-      if (sport !== 'nba' || !params.game) return null;
+      // box score do jogo (`game=`, só a NBA) ou a temporada de um time (`team&season`)
+      if (sport !== 'nba' || !params.game)
+        return { batch: normalizePlayerSeasons(sport, response, observedAt, params, context), items };
       const c = new SportCollector(sport, observedAt);
       normalizeNbaGameBoxScore(response, (g) => c.supplement(g), params);
       return { batch: c.done(), items };

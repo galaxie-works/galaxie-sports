@@ -1,0 +1,29 @@
+{
+  "get": "fighters",
+  "parameters": {
+    "id": "769"
+  },
+  "errors": [],
+  "results": 1,
+  "response": [
+    {
+      "id": 769,
+      "name": "Adrian Yanez",
+      "nickname": null,
+      "photo": "https://media.api-sports.io/mma/fighters/769.png",
+      "gender": "M",
+      "birth_date": null,
+      "age": null,
+      "height": "5' 7'",
+      "weight": "136 lbs",
+      "reach": "70'",
+      "stance": "Orthodox",
+      "category": "Bantamweight",
+      "team": {
+        "id": 340,
+        "name": "Metro Fight Club"
+      },
+      "last_update": "2026-11-21T12:02:02+00:00"
+    }
+  ]
+}

@@ -619,6 +619,20 @@ export async function upsertBatchInTx(
     [...participantIds.created].map((pid) => ({ providerId: pid, entityId: participantIds.ids.get(pid)! })),
   );
   stats.participants = participantMerged.length;
+  // ficha e cartel do lutador chegam em respostas separadas: cada uma soma as suas chaves em bio_facts.fighter
+  for (const p of batch.participants) {
+    const entityId = participantIds.ids.get(p.id);
+    if (!p.fighter || !entityId) continue;
+    const current = sql`coalesce(${participant.bioFacts}->'fighter', '{}'::jsonb)`;
+    const next = sql`${current} || ${JSON.stringify(p.fighter)}::jsonb`;
+    await tx
+      .update(participant)
+      .set({
+        bioFacts: sql`coalesce(${participant.bioFacts}, '{}'::jsonb) || jsonb_build_object('fighter', ${next})`,
+        updatedAt: sql`now()`,
+      })
+      .where(and(eq(participant.id, entityId), sql`${next} is distinct from ${current}`));
+  }
   const participantId = (pid: string | null) => (pid ? (participantIds.ids.get(pid) ?? null) : null);
 
   // ─ pessoas ─
@@ -891,16 +905,20 @@ export async function upsertBatchInTx(
   await upsertSupplements(tx, batch, scope, stats, participantId);
 
   // ─ elencos ─
-  // time citado só pelo elenco (NBA v2: players?team&season não repete o time): vem do provider_map
-  const rosterTeams = await resolveIds(
+  // time citado só pelo elenco ou pela temporada (NBA v2: players?team&season não repete o time): provider_map
+  const citedTeams = await resolveIds(
     tx,
     scope,
     'participant',
-    batch.rosters.map((r) => r.participantId).filter((pid) => !participantIds.ids.has(pid)),
+    [...batch.rosters, ...batch.personSeasonStats, ...batch.teamSeasonStats]
+      .map((r) => r.participantId)
+      .filter((pid) => !participantIds.ids.has(pid)),
   );
+  const knownTeam = (pid: string | null) =>
+    participantId(pid) ?? (pid ? (citedTeams.get(pid) ?? null) : null);
   const rosterRows = dedupeBy(
     batch.rosters.flatMap((r) => {
-      const pid = participantId(r.participantId) ?? rosterTeams.get(r.participantId) ?? null;
+      const pid = knownTeam(r.participantId);
       const person = personId(r.personId);
       if (!pid || !person) return [];
       const sid = r.season ? seasonId(r.season) : null;
@@ -1023,8 +1041,8 @@ export async function upsertBatchInTx(
   }
   stats.standings = freshRows.length;
 
-  await upsertPersonProfiles(tx, batch, scope, stats, { personId, participantId, seasonId });
-  stats.teamSeasonStats = await upsertTeamSeasonStats(tx, batch, { participantId, seasonId });
+  await upsertPersonProfiles(tx, batch, scope, stats, { personId, participantId: knownTeam, seasonId });
+  stats.teamSeasonStats = await upsertTeamSeasonStats(tx, batch, { participantId: knownTeam, seasonId });
 
   return stats;
 }

@@ -3,9 +3,11 @@
  * core-writer), mas a leitura é defensiva: uma linha gravada antes de um bloco novo existir sai com o bloco
  * vazio (null ou lista vazia), nunca quebra a rota.
  */
-import type { TeamSeasonStatistics } from '@galaxie/contracts';
+import { TEAM_STATISTIC_CODES, type TeamSeasonStatistics } from '@galaxie/contracts';
+import { TEAM_STATISTIC_LABELS } from '../events/statistics.js';
+import { pickText } from '../i18n.js';
 
-type Stats = Omit<TeamSeasonStatistics, 'competition' | 'season' | 'form' | 'updated_at'>;
+type Stats = Omit<TeamSeasonStatistics, 'competition' | 'season' | 'form' | 'updated_at' | 'statistics'>;
 type HomeAwayTotal = Stats['clean_sheets'];
 type MinuteRange = Stats['cards']['yellow_by_minute'][number];
 type GoalLine = Stats['goals']['scored_lines'][number];
@@ -102,4 +104,23 @@ export function readTeamSeasonStats(raw: unknown): Stats {
       red_by_minute: red,
     },
   };
+}
+
+/** Totais da temporada por código (NBA, AFL), na ordem do contrato; sem o bloco, undefined. */
+export function readTeamSeasonTotals(raw: unknown, locale: string): TeamSeasonStatistics['statistics'] {
+  const totals = obj(obj(raw).totals);
+  const list = TEAM_STATISTIC_CODES.flatMap((code) => {
+    const total = num(obj(totals[code]).total);
+    return total == null
+      ? []
+      : [
+          {
+            code,
+            label: pickText(TEAM_STATISTIC_LABELS[code], locale, code)!,
+            total,
+            average: num(obj(totals[code]).average),
+          },
+        ];
+  });
+  return list.length ? list : undefined;
 }

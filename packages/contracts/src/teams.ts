@@ -38,6 +38,31 @@ export const TeamParams = z.object({ id: z.uuid().meta({ description: 'Participa
 
 export { TeamColors, teamGradient } from './colors.js';
 
+const FighterProfile = z.object({
+  nickname: z.string().nullable(),
+  gender: z.string().nullable().meta({ example: 'M' }),
+  birth_date: z.string().nullable().meta({ description: 'ISO 8601 date.' }),
+  height_cm: z.number().int().nullable(),
+  weight_kg: z.number().int().nullable(),
+  reach_cm: z.number().int().nullable(),
+  stance: z.string().nullable().meta({ example: 'Orthodox' }),
+  category: z.string().nullable().meta({ description: 'Weight class.', example: 'Bantamweight' }),
+  gym: z.string().nullable(),
+  record: z
+    .object({
+      wins: z.number().int().nullable(),
+      losses: z.number().int().nullable(),
+      draws: z.number().int().nullable(),
+      ko_wins: z.number().int().nullable(),
+      ko_losses: z.number().int().nullable(),
+      submission_wins: z.number().int().nullable(),
+      submission_losses: z.number().int().nullable(),
+    })
+    .nullable()
+    .meta({ description: 'Career record by method; null when the source does not have it.' }),
+});
+export type FighterProfile = z.infer<typeof FighterProfile>;
+
 export const Team = TeamSummary.extend({
   logo_source: LogoSource,
   logo_formats: LogoFormats,
@@ -69,6 +94,9 @@ export const Team = TeamSummary.extend({
       'Former team names derived from the source\'s matches (e.g. "Dinamo Moscow" → "Dynamo"; `origin: ' +
       'provider`, `confidence: low`): hints for search and name matching, not confirmed facts. Case ' +
       'and accent variations do not count, and names from the semantic database take precedence.',
+  }),
+  fighter: FighterProfile.optional().meta({
+    description: 'MMA fighter profile; absent in other participants.',
   }),
 }).meta({ id: 'Team' });
 export type Team = z.infer<typeof Team>;
@@ -376,6 +404,16 @@ export const PersonSeasonStats = PersonNumbers.extend({
       "`provider`: the source's season total (covers matches without detail); `matches`: the sum of " +
       'per-match statistics, when the source does not have the season yet.',
   }),
+  statistics: z
+    .record(z.string(), z.number())
+    .optional()
+    .meta({
+      description:
+        'Season totals outside football, with the codes of the match statistics (`points`, ' +
+        '`passing_yards`...); absent in football. The fixed fields above are football figures: in other ' +
+        'sports, read only `appearances` and `minutes`, and only when greater than zero.',
+      example: { points: 1640, assists: 412 },
+    }),
 }).meta({ id: 'PersonSeasonStats' });
 export type PersonSeasonStats = z.infer<typeof PersonSeasonStats>;
 

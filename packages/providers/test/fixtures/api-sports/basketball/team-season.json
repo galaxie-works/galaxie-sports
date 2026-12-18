@@ -1,0 +1,105 @@
+{
+  "get": "statistics",
+  "parameters": {
+    "league": "12",
+    "season": "2024-2025",
+    "team": "152"
+  },
+  "errors": [],
+  "results": 5,
+  "response": {
+    "country": {
+      "id": 5,
+      "name": "USA",
+      "code": "US",
+      "flag": "https://media.api-sports.io/flags/us.svg"
+    },
+    "league": {
+      "id": 12,
+      "name": "NBA",
+      "type": "League",
+      "season": "2024-2025",
+      "logo": "https://media.api-sports.io/basketball/leagues/12.png"
+    },
+    "team": {
+      "id": 152,
+      "name": "Oklahoma City Thunder",
+      "logo": "https://media.api-sports.io/basketball/teams/152.png"
+    },
+    "games": {
+      "played": {
+        "home": 55,
+        "away": 52,
+        "all": 107
+      },
+      "wins": {
+        "home": {
+          "total": 46,
+          "percentage": "0.836"
+        },
+        "away": {
+          "total": 39,
+          "percentage": "0.750"
+        },
+        "all": {
+          "total": 85,
+          "percentage": "0.794"
+        }
+      },
+      "draws": {
+        "home": {
+          "total": 0,
+          "percentage": "0.000"
+        },
+        "away": {
+          "total": 0,
+          "percentage": "0.000"
+        },
+        "all": {
+          "total": 0,
+          "percentage": "0.000"
+        }
+      },
+      "loses": {
+        "home": {
+          "total": 9,
+          "percentage": "0.164"
+        },
+        "away": {
+          "total": 13,
+          "percentage": "0.250"
+        },
+        "all": {
+          "total": 22,
+          "percentage": "0.206"
+        }
+      }
+    },
+    "points": {
+      "for": {
+        "total": {
+          "home": 6701,
+          "away": 6042,
+          "all": 12743
+        },
+        "average": {
+          "home": "121.8",
+          "away": "116.2",
+          "all": "119.1"
+        }
+      },
+      "against": {
+        "total": {
+          "home": 5837,
+          "away": 5657,
+          "all": 11494
+        },
+        "average": {
+          "home": "106.1",
+          "away": "108.8",
+          "all": "107.4"
+        }
+      }
+    }
+  }
+}

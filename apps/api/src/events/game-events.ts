@@ -6,9 +6,6 @@ import type { TimelineIncident, TimelineKind, TimelinePerson } from '@galaxie/co
 import type { GameEvent, GameEventKind } from '@galaxie/providers';
 import type { TeamRef } from './timeline.js';
 
-/** Esportes cujos lances vêm do espelho do jogo. */
-export const GAME_EVENTS_SPORTS: ReadonlySet<string> = new Set(['american-football', 'hockey', 'afl']);
-
 /** Momento-chave a partir de 60: na AFL saem dezenas de gols por jogo, então nenhum é. */
 const WEIGHT: Record<GameEventKind, number> = {
   touchdown: 60,

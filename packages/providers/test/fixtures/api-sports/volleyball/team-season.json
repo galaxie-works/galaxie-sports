@@ -1,0 +1,105 @@
+{
+  "get": "teams",
+  "parameters": {
+    "league": "132",
+    "season": "2024",
+    "team": "1047"
+  },
+  "errors": [],
+  "results": 5,
+  "response": {
+    "country": {
+      "id": 39,
+      "name": "Russia",
+      "code": "RU",
+      "flag": "https://media.api-sports.io/flags/ru.svg"
+    },
+    "league": {
+      "id": 132,
+      "name": "Superleague",
+      "type": "League",
+      "logo": "https://media.api-sports.io/volley/leagues/132.png",
+      "season": 2024
+    },
+    "team": {
+      "id": 1047,
+      "name": "Zenit St. Petersburg",
+      "logo": "https://media.api-sports.io/volley/teams/1047.png"
+    },
+    "games": {
+      "played": {
+        "home": 18,
+        "away": 20,
+        "all": 38
+      },
+      "wins": {
+        "home": {
+          "total": 12,
+          "percentage": "66.67"
+        },
+        "away": {
+          "total": 16,
+          "percentage": "80.00"
+        },
+        "all": {
+          "total": 28,
+          "percentage": "73.68"
+        }
+      },
+      "draws": {
+        "home": {
+          "total": 0,
+          "percentage": "0.00"
+        },
+        "away": {
+          "total": 0,
+          "percentage": "0.00"
+        },
+        "all": {
+          "total": 0,
+          "percentage": "0.00"
+        }
+      },
+      "loses": {
+        "home": {
+          "total": 6,
+          "percentage": "33.33"
+        },
+        "away": {
+          "total": 4,
+          "percentage": "20.00"
+        },
+        "all": {
+          "total": 10,
+          "percentage": "26.32"
+        }
+      }
+    },
+    "goals": {
+      "for": {
+        "total": {
+          "home": 40,
+          "away": 52,
+          "all": 92
+        },
+        "average": {
+          "home": "2.2",
+          "away": "2.6",
+          "all": "2.4"
+        }
+      },
+      "against": {
+        "total": {
+          "home": 22,
+          "away": 28,
+          "all": 50
+        },
+        "average": {
+          "home": "1.2",
+          "away": "1.4",
+          "all": "1.3"
+        }
+      }
+    }
+  }
+}

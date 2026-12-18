@@ -95,6 +95,7 @@ import { buildCtx, eventPage, localeOf, sportCheck, stakesVary } from './events.
 import { effectiveMinReview, meetsReview } from './semantic.js';
 import { competitionProfileJoin, semanticFloor } from '../../competitions/profile.js';
 import { loadTeamNames, teamNameOptions, type TeamNamer } from '../../teams/display-name.js';
+import { fighterProfile } from '../../teams/fighter.js';
 import { accentPattern, fold } from '../../search/match.js';
 
 const MODULE = { module: 'core_data' } as const;
@@ -250,6 +251,7 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
       colors: teamColors(row.logoPalette),
       external_ids: publicExternalIds(ids),
       former_names: await teamFormerNames(db, row.p),
+      ...(row.p.kind === 'fighter' ? { fighter: fighterProfile(row.p) } : {}),
     };
   }
 
@@ -778,7 +780,11 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
         }
         // o total do fornecedor (`players?league&season`) vale quando passa a soma das partidas: cobre
         // competições sem detalhe de partida e temporadas antigas sem `fixtures/players`
-        const provider = year === undefined ? [] : await teamSeasonProviderRows(db, p.id, year);
+        // fora do futebol esses campos (gols, assistências) não dizem nada: os números ficam no perfil da pessoa
+        const provider =
+          year === undefined || !sportHas(p.sport, 'people')
+            ? []
+            : await teamSeasonProviderRows(db, p.id, year);
         for (const r of provider) {
           if (r.appearances <= (statsOf.get(r.personId)?.appearances ?? 0)) continue;
           statsOf.set(r.personId, {

@@ -14,7 +14,7 @@ import { problems } from '../../errors.js';
 import { competitionName } from '../../i18n.js';
 import { competitionLogoId } from '../../assets/custom-logos.js';
 import { competitionProfileJoin } from '../../competitions/profile.js';
-import { readTeamSeasonStats } from '../../teams/season-stats.js';
+import { readTeamSeasonStats, readTeamSeasonTotals } from '../../teams/season-stats.js';
 import { assetUrl, parseInput } from '../../util.js';
 import { localeOf, sportCheck } from './events.js';
 
@@ -98,6 +98,8 @@ export async function teamStatisticsRoutes(app: FastifyInstance, ctx: AppContext
               updated_at: chosen.stat.observedAt.toISOString(),
             }
           : null;
+        const totals = chosen && readTeamSeasonTotals(chosen.stat.stats, locale);
+        if (data && totals) data.statistics = totals;
         const body: TeamStatistics = {
           team_id: team.id,
           sport: team.sport,

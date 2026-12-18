@@ -100,6 +100,21 @@ export const TeamSeasonStatistics = z
       yellow_by_minute: z.array(MinuteRange),
       red_by_minute: z.array(MinuteRange),
     }),
+    statistics: z
+      .array(
+        z.object({
+          code: z.string().meta({ description: 'Same codes as the match statistics.', example: 'points' }),
+          label: z.string(),
+          total: z.number(),
+          average: z.number().nullable().meta({ description: 'Per game.' }),
+        }),
+      )
+      .optional()
+      .meta({
+        description:
+          'Season totals outside football (NBA and AFL); absent elsewhere. Outside football, `goals` carries ' +
+          "the sport's score (points, runs, sets) and blocks the sport does not have come null or empty.",
+      }),
     updated_at: z
       .string()
       .meta({ description: 'When these figures were received from the source (ISO 8601, UTC).' }),

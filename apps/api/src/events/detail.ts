@@ -41,7 +41,7 @@ import { teamLogoId } from '../assets/custom-logos.js';
 import { loadTeamNames, type TeamNameOptions } from '../teams/display-name.js';
 import { pickText } from '../i18n.js';
 import { assetUrl } from '../util.js';
-import { GAME_EVENTS_SPORTS, gameTimelineIncidents } from './game-events.js';
+import { gameTimelineIncidents } from './game-events.js';
 import { TEAM_STATISTIC_LABELS, teamStatistics } from './statistics.js';
 import { buildTimelineDto, uuidv7Time } from './timeline.js';
 import { venueTimezone } from './timezone.js';
@@ -284,7 +284,7 @@ export async function buildTimeline(
     isStale: head.isStale,
     now,
   });
-  if (!GAME_EVENTS_SPORTS.has(ev.sport)) return timeline;
+  if (sportHas(ev.sport, 'fixture_detail') || !sportHas(ev.sport, 'match_events')) return timeline;
   const incidents = await gameIncidents(db, ev, timeline, teams, assetsBaseUrl);
   return incidents ? { ...timeline, incidents } : timeline;
 }
@@ -537,15 +537,10 @@ export async function buildStats(
 // ─── estatística por jogo fora do futebol (#2704) ────────────────────────────────────────────────────
 
 /** Esportes com jogadores (`box_score`) ou times (`team_stats`) em `core.sport_event_detail.detail`. */
-export const GAME_STATS_SPORTS: ReadonlySet<string> = new Set([
-  'nba',
-  'basketball',
-  'american-football',
-  'afl',
-  'mma',
-]);
+export const hasGameStats = (sport: string): boolean =>
+  !sportHas(sport, 'fixture_detail') && sportHas(sport, 'match_statistics');
 /** Onde a soma dos jogadores dá o total do time. Nos outros, o total é só o do fornecedor. */
-const PLAYER_SUM_SPORTS: ReadonlySet<string> = new Set(['nba', 'basketball']);
+const sumsPlayers = (sport: string): boolean => sportHas(sport, 'lineups');
 
 interface GameStats {
   box: BoxScore | null;
@@ -553,7 +548,7 @@ interface GameStats {
 }
 
 async function eventGameStats(db: Database, ev: { id: string; sport: string }): Promise<GameStats> {
-  if (!GAME_STATS_SPORTS.has(ev.sport)) return { box: null, teamStats: null };
+  if (!hasGameStats(ev.sport)) return { box: null, teamStats: null };
   const [row] = await db
     .select({ detail: sportEventDetail.detail })
     .from(sportEventDetail)
@@ -658,7 +653,7 @@ async function gameStats(
     teamRefFrom(refs.team(toRef(t.team)), toRef(t.team), teams);
   const box = game.box?.teams ?? [];
   const provided = game.teamStats?.teams ?? [];
-  const summed = PLAYER_SUM_SPORTS.has(ev.sport) ? box : [];
+  const summed = sumsPlayers(ev.sport) ? box : [];
   const same = (a: BoxScore['teams'][number]['team'], b: typeof a) =>
     a.id != null || b.id != null ? a.id === b.id : a.name === b.name;
   // um time por linha: os do fornecedor e os que só têm jogadores

@@ -1,0 +1,73 @@
+{
+  "get": "teams/statistics",
+  "parameters": {
+    "id": "14",
+    "season": "2024"
+  },
+  "errors": [],
+  "results": 1,
+  "response": [
+    {
+      "team": {
+        "id": 14
+      },
+      "statistics": {
+        "games": {
+          "played": 26
+        },
+        "disposals": {
+          "disposals": {
+            "total": 9257,
+            "average": "356.0"
+          },
+          "kicks": {
+            "total": 5720,
+            "average": "220.0"
+          },
+          "handballs": {
+            "total": 3537,
+            "average": "136.0"
+          },
+          "free_kicks": {
+            "total": 475,
+            "average": "18.3"
+          }
+        },
+        "stoppages": {
+          "hitouts": {
+            "total": 1039,
+            "average": "40.0"
+          },
+          "clearances": {
+            "total": 941,
+            "average": "36.2"
+          }
+        },
+        "marks": {
+          "total": 2484,
+          "average": "95.5"
+        },
+        "scoring": {
+          "goals": {
+            "total": 364,
+            "average": "14.0"
+          },
+          "assists": {
+            "total": 262,
+            "average": "10.1"
+          },
+          "behinds": {
+            "total": 247,
+            "average": "9.5"
+          }
+        },
+        "defence": {
+          "tackles": {
+            "total": 1517,
+            "average": "58.3"
+          }
+        }
+      }
+    }
+  ]
+}
