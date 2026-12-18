@@ -1829,6 +1829,32 @@ function hexAlpha(color: string): number {
   return parseInt(a, 16) / 255;
 }
 
+/** Luminância relativa WCAG de um hex; null quando não é hex. */
+function luminanceOf(color: string): number | null {
+  const rgb = parseHex(color);
+  if (!rgb) return null;
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const contrastOf = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+/**
+ * Cor do aviso (#2190): a 1ª da lista com 4,5:1 sobre o fundo e o cartão do tema, escolhida pela luminância (cartão
+ * claro → tons escuros; escuro → claros). Nenhuma chega lá (tema com cartão no meio-termo): a de maior contraste.
+ */
+export function warnColorFor(background: string, surface: string): string {
+  const under = [luminanceOf(background), luminanceOf(surface)].filter((l): l is number => l !== null);
+  if (!under.length) return '#b45309';
+  const light = under.reduce((a, b) => a + b, 0) / under.length > 0.18;
+  const options = light ? ['#b45309', '#92400e', '#78350f'] : ['#f59e0b', '#fbbf24', '#fde68a'];
+  const worst = (c: string) => Math.min(...under.map((l) => contrastOf(luminanceOf(c)!, l)));
+  return options.find((c) => worst(c) >= 4.5) ?? options.reduce((a, b) => (worst(b) > worst(a) ? b : a));
+}
+
 /**
  * Texto legível sobre a cor primária (luminância relativa WCAG). Primária com transparência
  * (`#rrggbbaa`) é misturada sobre `backdrop` (o fundo do widget) antes do cálculo.
@@ -1862,6 +1888,11 @@ export function themeToCssVars(theme: WidgetTheme): GsCssVars {
     '--gs-muted-foreground': theme.mutedForeground,
     '--gs-border': theme.border,
     '--gs-live': theme.mode === 'dark' ? '#ff6b6b' : '#e5383b',
+    // cores de estado com contraste AA (#2190): aviso como texto sobre o fundo e o cartão do tema; vitória e derrota como
+    // fundo de texto branco
+    '--gs-warn': warnColorFor(theme.background, theme.surface),
+    '--gs-win': '#15803d',
+    '--gs-loss': '#c62828',
     '--gs-radius': `${radius}px`,
     '--gs-font-family': theme.fontFamily,
     '--gs-font-size': compact ? '13px' : '14px',
@@ -1910,7 +1941,7 @@ export const WIDGET_CSS = `
 .gs-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid var(--gs-border);border-radius:999px;font-size:.78em;font-weight:700;white-space:nowrap;color:var(--gs-muted-foreground)}
 .gs-badge[data-tone=live]{color:var(--gs-live);border-color:color-mix(in srgb,var(--gs-live) 45%,transparent);background:color-mix(in srgb,var(--gs-live) 12%,transparent)}
 .gs-badge[data-tone=done]{color:var(--gs-foreground);background:color-mix(in srgb,var(--gs-foreground) 7%,transparent);border-color:transparent}
-.gs-badge[data-tone=warn]{color:#d97706;border-color:color-mix(in srgb,#d97706 45%,transparent)}
+.gs-badge[data-tone=warn]{color:var(--gs-warn);border-color:color-mix(in srgb,var(--gs-warn) 45%,transparent)}
 .gs-badge[data-tone=primary]{color:var(--gs-primary-foreground);background:var(--gs-primary);border-color:transparent}
 .gs-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:gs-pulse 1.4s ease-in-out infinite}
 @keyframes gs-pulse{50%{opacity:.3}}
@@ -1986,7 +2017,7 @@ button.gs-row-link:hover,button.gs-row-link:focus-visible{background:color-mix(i
 .gs-legend-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--gs-zone,var(--gs-primary))}
 .gs-form{display:inline-flex;gap:2px}
 .gs-form span{width:6px;height:6px;border-radius:50%;background:var(--gs-muted-foreground)}
-.gs-form span[data-r=W]{background:#16a34a}.gs-form span[data-r=L]{background:var(--gs-live)}
+.gs-form span[data-r=W]{background:var(--gs-win)}.gs-form span[data-r=L]{background:var(--gs-loss)}
 .gs-watch{display:flex;align-items:center;gap:var(--gs-gap);padding:calc(var(--gs-gap)*.7) 0;border-top:1px solid var(--gs-border)}
 .gs-watch:first-child{border-top:0}
 .gs-logo{flex:none;width:72px;height:32px;object-fit:contain;object-position:left center}
@@ -2067,8 +2098,8 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-bout:last-child{border-bottom:0}
 .gs-bout>.gs-meta{text-align:center}
 .gs-fixture-date{flex:none;width:6.5em;font-size:.8em;color:var(--gs-muted-foreground);font-variant-numeric:tabular-nums}
-.gs-result{display:inline-grid;place-items:center;flex:none;min-width:22px;height:22px;padding:0 4px;border-radius:6px;font-size:.75em;font-weight:800;color:#fff;background:var(--gs-muted-foreground)}
-.gs-result[data-r=W]{background:#16a34a}.gs-result[data-r=L]{background:var(--gs-live)}
+.gs-result{display:inline-grid;place-items:center;flex:none;min-width:22px;height:22px;padding:0 4px;border-radius:6px;font-size:.75em;font-weight:800;color:var(--gs-background);background:var(--gs-muted-foreground)}
+.gs-result[data-r=W]{color:#fff;background:var(--gs-win)}.gs-result[data-r=L]{color:#fff;background:var(--gs-loss)}
 .gs-extras{display:flex;flex-direction:column;gap:6px;font-size:.85em}
 .gs-incidents{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:0;padding:0;list-style:none;font-size:.85em}
 .gs-incidents li{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2111,7 +2142,7 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-mstats-teams{display:flex;justify-content:space-between;gap:var(--gs-gap);font-weight:700;font-size:.9em;min-width:0}
 .gs-mstats-team{display:flex;align-items:center;gap:6px;min-width:0}
 .gs-form{display:inline-flex;gap:2px}
-.gs-form .gs-result{min-width:16px;height:16px;font-size:.65em}
+.gs-form .gs-result{min-width:18px;height:18px;font-size:.75em}
 .gs-highlight td{background:color-mix(in srgb,var(--gs-primary) 12%,transparent)}
 .gs-gap td{text-align:center;color:var(--gs-muted-foreground);padding-block:0;line-height:1.2}
 .gs-table abbr{text-decoration:none;cursor:help}
@@ -2153,8 +2184,8 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-mbar[data-zero]>span:first-child{opacity:.25}
 .gs-kv{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--gs-border);font-size:.85em}
 .gs-kv:first-child{border-top:0}.gs-kv>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
-.gs-transfer-dir{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:6px;font-size:.8em;font-weight:800;color:#fff;background:#16a34a}
-.gs-transfer-dir[data-dir=out]{background:var(--gs-live)}
+.gs-transfer-dir{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:6px;font-size:.8em;font-weight:800;color:#fff;background:var(--gs-win)}
+.gs-transfer-dir[data-dir=out]{background:var(--gs-loss)}
 .gs-bracket{display:flex;align-items:stretch;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 calc(var(--gs-pad)*-1);padding:0 var(--gs-pad) 4px;-webkit-overflow-scrolling:touch}
 .gs-bracket-round{display:flex;flex-direction:column;gap:6px;flex:0 0 min(210px,82%);min-width:0;scroll-snap-align:start}
 .gs-bracket-ties{display:flex;flex-direction:column;justify-content:space-around;gap:8px;flex:1;margin:0;padding:0;list-style:none}
