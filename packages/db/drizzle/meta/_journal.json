@@ -1499,6 +1499,13 @@
       "when": 1797546365093,
       "tag": "0302_api_response_transfers_team_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1797546965093,
+      "tag": "0303_embed_script_version",
+      "breakpoints": true
     }
   ]
 }
