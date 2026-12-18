@@ -14,6 +14,7 @@ import {
 } from '@/components/app-shell/skeletons';
 import { Badge } from '@/components/reui/badge';
 import { Crest } from '@/components/sport/crest';
+import { DerbyChart, type DerbyBar } from '@/components/sport/derby-chart';
 import { Intensity } from '@/components/sport/intensity';
 import { Section } from '@/components/sport/section';
 import { SourceNote } from '@/components/sport/source-note';
@@ -78,6 +79,28 @@ async function Content({ params }: { params: PageProps<'/[locale]/derbies/[slug]
   const statsOf = (s: string) => (all ?? r).teams.find((team) => team.slug === s);
   const ourData = r.available && r.matches > 0 && r.since !== null;
   const nameOf = (s: string) => derby.teams.find((team) => team.slug === s)?.name ?? s;
+  // o gráfico usa o mesmo recorte do destaque: o histórico geral ou, sem ele, a nossa base
+  const bars: DerbyBar[] = [];
+  const record = all ?? (ourData ? r : null);
+  const [one, two] = derby.teams.map((team) => ({ name: team.name, stats: statsOf(team.slug) }));
+  if (record && one?.stats && two?.stats) {
+    bars.push({
+      label: td.chart.wins,
+      parts: [
+        { name: one.name, value: one.stats.wins, tone: 'home' },
+        { name: td.chart.draws, value: record.draws, tone: 'neutral' },
+        { name: two.name, value: two.stats.wins, tone: 'away' },
+      ],
+    });
+    if (one.stats.goals !== null && two.stats.goals !== null)
+      bars.push({
+        label: td.chart.goals,
+        parts: [
+          { name: one.name, value: one.stats.goals, tone: 'home' },
+          { name: two.name, value: two.stats.goals, tone: 'away' },
+        ],
+      });
+  }
   const api = derbyRequest(slug, locale, content);
   // os clássicos da base semântica são de futebol
   const sport = sportParent('football', t);
@@ -169,6 +192,15 @@ async function Content({ params }: { params: PageProps<'/[locale]/derbies/[slug]
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="flex flex-col gap-6 lg:col-span-2">
+            {bars.length ? (
+              <Section title={td.chart.title} api={api}>
+                <Card size="sm">
+                  <CardContent>
+                    <DerbyChart bars={bars} />
+                  </CardContent>
+                </Card>
+              </Section>
+            ) : null}
             {r.last_5.length ? (
               <Section title={td.lastMatches} api={api}>
                 <Card size="sm">

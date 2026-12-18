@@ -225,6 +225,8 @@ async function seed() {
     })
     .returning();
   ids.venue = v!.id;
+  ids.palmeiras = palmeiras!.id;
+  await db.update(participant).set({ homeVenueId: v!.id }).where(eq(participant.id, palmeiras!.id));
 
   const params = { date: '2026-10-21' };
   await db.insert(apiResponse).values([
@@ -491,6 +493,9 @@ describe('/v1 catálogo', () => {
           origin: 'provider',
           confidence: 'low',
         },
+      ],
+      home_teams: [
+        expect.objectContaining({ id: ids.palmeiras, provider_name: 'Palmeiras', short_name: 'PAL' }),
       ],
     });
     expect((await get('/v1/venues/01a15f83-0f07-78a6-9de5-191d031f73d3')).statusCode).toBe(404);

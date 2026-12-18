@@ -362,10 +362,16 @@ function RivalsCard({ s, t }: { s: TeamSemantic; t: Dictionary }) {
               <Intensity value={r.intensity ?? r.derby?.intensity} className="ml-auto" />
             </>
           );
-          return r.team.participant_id ? (
+          // com clássico, a página dele (que leva aos dois times); só rivalidade, o time rival
+          const href = r.derby
+            ? `/derbies/${r.derby.slug}`
+            : r.team.participant_id
+              ? `/teams/${r.team.participant_id}`
+              : null;
+          return href ? (
             <Link
               key={r.team.slug}
-              href={`/teams/${r.team.participant_id}`}
+              href={href}
               className="hover:bg-accent -mx-2 flex items-center gap-3 rounded-md px-2 py-2 transition-colors"
             >
               {body}

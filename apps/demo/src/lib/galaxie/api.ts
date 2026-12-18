@@ -205,6 +205,46 @@ export async function getStandings(competitionId: string, season: number, locale
   return orNull(api.standings(competitionId, season, localeQuery(locale)));
 }
 
+export const bracketRequest = (
+  competitionId: string,
+  season: number,
+  locale: Locale,
+  content?: SupportedLocale,
+): ApiRequest => ({
+  method: 'GET',
+  route: '/v1/competitions/{id}/seasons/{season}/bracket',
+  params: { id: competitionId, season },
+  query: localeQuery(content ?? locale),
+  description: text(locale).bracket,
+});
+
+export async function getBracket(competitionId: string, season: number, locale: ContentLocale) {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(`competition:${competitionId}`, 'event');
+  return orNull(api.bracket(competitionId, season, localeQuery(locale)));
+}
+
+export const competitionContextRequest = (
+  competitionId: string,
+  season: number,
+  locale: Locale,
+  content?: SupportedLocale,
+): ApiRequest => ({
+  method: 'GET',
+  route: '/v1/competitions/{id}/context',
+  params: { id: competitionId },
+  query: { season, ...localeQuery(content ?? locale) },
+  description: text(locale).competitionContext,
+});
+
+export async function getCompetitionContext(competitionId: string, season: number, locale: ContentLocale) {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(`competition:${competitionId}`, 'standing', 'event');
+  return orNull(api.competitionContext(competitionId, { season, ...localeQuery(locale) }));
+}
+
 export interface SeasonWindow {
   year: number;
   start: string;
@@ -693,6 +733,31 @@ export async function getVenue(id: string, locale: ContentLocale) {
   cacheLife('hours');
   cacheTag(`venue:${id}`);
   return orNotFound(api.venue(id, localeQuery(locale)));
+}
+
+/** Dias para trás e para a frente na página do local. */
+const VENUE_EVENTS_DAYS = 120;
+
+export const venueEventsRequest = (
+  id: string,
+  window: { from: string; to: string },
+  locale: Locale,
+): ApiRequest => ({
+  method: 'GET',
+  route: '/v1/events',
+  query: { venue: id, ...window, limit: 200, ...localeQuery(locale) },
+  description: text(locale).venueEvents,
+});
+
+/** Jogos do local, 120 dias para cada lado de hoje em ordem de data, com a janela pedida. */
+export async function getVenueEvents(id: string, locale: ContentLocale) {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(`venue:${id}`, 'event');
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const window = { from: day(-VENUE_EVENTS_DAYS), to: day(VENUE_EVENTS_DAYS) };
+  const page = await api.events({ venue: id, ...window, limit: 200, ...localeQuery(locale) });
+  return { window, events: page.data };
 }
 
 export const derbyRequest = (slug: string, locale: Locale, content?: SupportedLocale): ApiRequest => ({

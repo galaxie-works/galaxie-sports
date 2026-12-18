@@ -3,7 +3,9 @@
  * dependência da API: o exemplo (`lib/example/snapshot.ts`) usa só isto.
  */
 export const FETCHER_NAMES = [
+  'getBracket',
   'getCompetition',
+  'getCompetitionContext',
   'getCompetitionEvents',
   'getEvent',
   'getEventCard',

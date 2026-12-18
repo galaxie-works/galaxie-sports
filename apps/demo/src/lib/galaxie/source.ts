@@ -14,7 +14,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  getBracket,
   getCompetition,
+  getCompetitionContext,
   getCompetitionEvents,
   getEvent,
   getEventCard,
@@ -40,7 +42,9 @@ import {
 import { FETCHER_NAMES, snapshotKey, type FetcherName } from './source-key';
 
 const FETCHERS = {
+  getBracket,
   getCompetition,
+  getCompetitionContext,
   getCompetitionEvents,
   getEvent,
   getEventCard,
