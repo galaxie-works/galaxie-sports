@@ -45,7 +45,7 @@ import {
 
 const LIVE_MS = 30_000;
 const DONE_MS = 60 * 60_000;
-const NEAR_MS = 300;
+const NEAR_MS = 700;
 /** Lances que cabem no cartão; os anteriores viram "+n". */
 const CARD_MOMENTS = 5;
 
@@ -311,9 +311,11 @@ export interface CompetitionCardData {
 /** Campeonato: escudo, país, quantos jogos tem e quem lidera. */
 export function CompetitionCard({
   competition: c,
+  main = false,
   onSelect,
 }: {
   competition: CompetitionCardData;
+  main?: boolean;
   onSelect: (c: CompetitionCardData) => void;
 }) {
   const { t } = useTv();
@@ -331,7 +333,14 @@ export function CompetitionCard({
   // com vários grupos não há um líder só
   const leader = groups.length === 1 ? groups[0]!.leader : null;
   return (
-    <button ref={ref} type="button" className="tv-comp" data-key={c.id} onClick={() => onSelect(c)}>
+    <button
+      ref={ref}
+      type="button"
+      className="tv-comp"
+      data-main={main || undefined}
+      data-key={c.id}
+      onClick={() => onSelect(c)}
+    >
       <span className="tv-row">
         <Badge src={c.logo} name={c.name} size="m" />
         <span className="tv-comp-name">
@@ -340,7 +349,7 @@ export function CompetitionCard({
           <small className="tv-mut">{c.games ? fill(t.gamesSoon, { n: c.games }) : null}</small>
         </span>
       </span>
-      <span className="tv-comp-foot">
+      <span className="tv-comp-foot" data-empty={!leader || undefined}>
         {leader ? (
           <>
             <span className="tv-mut">{t.leader}</span>

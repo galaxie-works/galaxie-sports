@@ -13,10 +13,12 @@ export function useStory(event: GsEvent | null | undefined, enabled = true) {
     {},
     () => STORY_MS,
   );
-  const story =
+  const current =
     event && query.data?.event_id === event.id
       ? aiContextView(query.data, event, 'auto', null).current
       : null;
+  // jogo encerrado ainda sem o pós: o texto de antes da partida não serve mais
+  const story = event?.status === 'finished' && current?.kind === 'scenario' ? null : current;
   return { story, loading: query.loading && !query.data };
 }
 

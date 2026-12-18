@@ -82,6 +82,21 @@ export function VideoScreen({
   const [player, setPlayer] = useState<YtPlayer | null>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [simple, setSimple] = useState<string | null>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  const noControls = failed === videoId || simple === videoId;
+  useEffect(() => {
+    const focusFirst = () => actions.current?.querySelector('button')?.focus();
+    // o botão de pausar saiu: o foco passa para o que sobrou
+    if (noControls) focusFirst();
+    // clique no player (controle com ponteiro): o Voltar e as setas precisam continuar chegando ao app
+    const onBlur = () =>
+      window.setTimeout(() => {
+        if (document.activeElement?.tagName === 'IFRAME') focusFirst();
+      });
+    window.addEventListener('blur', onBlur);
+    return () => window.removeEventListener('blur', onBlur);
+  }, [noControls]);
   if (!video) return loading ? <section aria-busy /> : <Notice>{t.videoGone}</Notice>;
   const refused = !youtubeId || failed === video.id;
   return (
@@ -97,6 +112,7 @@ export function VideoScreen({
             onReady={setPlayer}
             onPlaying={setPlaying}
             onError={() => setFailed(video.id)}
+            onSimple={() => setSimple(video.id)}
           />
         )}
       </div>
@@ -104,8 +120,8 @@ export function VideoScreen({
         <small className="tv-mut">{video.content_type_label}</small>
         <h1>{video.title}</h1>
         <p className="tv-mut">{`${video.channel.title}, YouTube`}</p>
-        <div className="tv-watch-actions">
-          {refused ? null : (
+        <div className="tv-watch-actions" ref={actions}>
+          {refused || simple === video.id ? null : (
             <button
               type="button"
               className="tv-btn"
@@ -116,7 +132,12 @@ export function VideoScreen({
             </button>
           )}
           {next ? (
-            <button type="button" className="tv-btn" onClick={() => onPlay(next.id)}>
+            <button
+              type="button"
+              className="tv-btn"
+              data-main={noControls || undefined}
+              onClick={() => onPlay(next.id)}
+            >
               {t.nextVideo}
             </button>
           ) : null}
@@ -132,17 +153,20 @@ function Player({
   onReady,
   onPlaying,
   onError,
+  onSimple,
 }: {
   videoId: string;
   title: string;
   onReady: (player: YtPlayer | null) => void;
   onPlaying: (playing: boolean) => void;
   onError: () => void;
+  /** Tocando no embed simples, sem controle pelo app. */
+  onSimple: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const on = useRef({ onReady, onPlaying, onError });
+  const on = useRef({ onReady, onPlaying, onError, onSimple });
   useEffect(() => {
-    on.current = { onReady, onPlaying, onError };
+    on.current = { onReady, onPlaying, onError, onSimple };
   });
   useEffect(() => {
     let player: YtPlayer | undefined;
@@ -151,7 +175,8 @@ function Player({
       (YT) => {
         if (cancelled || !host.current) return;
         const el = document.createElement('div');
-        host.current.replaceChildren(el);
+        host.current.textContent = '';
+        host.current.appendChild(el);
         player = new YT.Player(el, {
           host: 'https://www.youtube-nocookie.com',
           videoId,
@@ -173,7 +198,16 @@ function Player({
         frame?.setAttribute('tabindex', '-1');
       },
       () => {
-        if (!cancelled) on.current.onError();
+        // sem a API do player, o embed simples toca; só os botões de pausar ficam de fora
+        if (cancelled || !host.current) return;
+        const frame = document.createElement('iframe');
+        frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&playsinline=1&rel=0`;
+        frame.title = title;
+        frame.allow = 'autoplay; encrypted-media';
+        frame.tabIndex = -1;
+        host.current.textContent = '';
+        host.current.appendChild(frame);
+        on.current.onSimple();
       },
     );
     return () => {

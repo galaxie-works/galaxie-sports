@@ -163,3 +163,12 @@ export function useFightResult() {
       .join(', ');
   };
 }
+
+/** Nome do país no idioma da página (a lista já vem no navegador da TV). */
+export function useCountryName(): (code: string) => string {
+  const { locale } = useTv();
+  return useMemo(() => {
+    const names = new Intl.DisplayNames([locale], { type: 'region' });
+    return (code) => names.of(code) ?? code;
+  }, [locale]);
+}

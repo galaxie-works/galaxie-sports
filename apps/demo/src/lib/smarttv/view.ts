@@ -195,7 +195,7 @@ export function scorersOf(moments: readonly Moment[], side: 'home' | 'away'): st
 }
 
 /** Esportes em que a fonte não tem pontos: `points` da tabela traz as vitórias. */
-const BY_WINS = new Set(['basketball', 'baseball', 'american-football']);
+const BY_WINS = new Set(['nba', 'basketball', 'baseball', 'american-football']);
 export function byWins(sport: string | null | undefined): boolean {
   return BY_WINS.has(sport ?? '');
 }

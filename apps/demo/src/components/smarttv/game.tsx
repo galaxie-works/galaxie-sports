@@ -239,7 +239,13 @@ function Moments({ event, moments, room }: { event: GsEvent; moments: Moment[]; 
   const duel = duelOf(event);
   const { shown, hidden } = topMoments(moments, room);
   const note = (m: Moment) =>
-    m.kind === 'yellow_card' ? t.yellowCard : m.kind === 'penalty_missed' ? t.penaltyMissed : t.sentOff;
+    m.kind === 'yellow_card'
+      ? t.yellowCard
+      : m.kind === 'penalty_missed'
+        ? t.penaltyMissed
+        : m.kind === 'red_card' || m.kind === 'second_yellow'
+          ? t.sentOff
+          : null;
   return (
     <section>
       <h2 className="tv-label">{t.moments}</h2>
@@ -251,7 +257,7 @@ function Moments({ event, moments, room }: { event: GsEvent; moments: Moment[]; 
             <Badge src={m.photo} name={m.name ?? ''} size="t" photo />
             <span className="tv-story-who">
               <strong className="tv-cut">{m.kind === 'penalty_missed' ? m.name : name(m)}</strong>
-              {m.score ? (
+              {m.score || !note(m) ? (
                 m.assist ? (
                   <small className="tv-cut">{fill(t.assistBy, { name: m.assist })}</small>
                 ) : null
@@ -485,7 +491,13 @@ export function Details({
             ) : null}
             {tab === 'context' ? (
               <>
-                {story ? <AiContext eventId={eventId} showHeader={false} /> : null}
+                {story ? (
+                  <AiContext
+                    eventId={eventId}
+                    showHeader={false}
+                    show={story.kind === 'recap' ? 'auto' : 'scenario'}
+                  />
+                ) : null}
                 {stakes && event && !isOver(event) ? <MatchStakes eventId={eventId} /> : null}
               </>
             ) : null}

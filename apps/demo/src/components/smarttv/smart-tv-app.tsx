@@ -22,12 +22,14 @@ import { PREVIEW_IDS, createPreviewFetch } from '@galaxie/widgets/fixtures';
 import { COOKIE_MAX_AGE, LOCALE_COOKIE, type Locale } from '@/lib/i18n/config';
 import { fill } from '@/lib/i18n/text';
 import { exitTvApp } from '@/lib/smarttv/platform';
+import type { Audience } from '@/lib/smarttv/catalog';
 import { backdropOf } from '@/lib/smarttv/view';
 
 import { Details, Game, type DetailsTab } from './game';
 import { Home, type HomeState } from './home';
 import { Competition, type CompetitionRef, type CompetitionTab } from './competition';
-import { Competitions, Live, Settings } from './lists';
+import { Competitions, Countries, NO_FILTER, type CatalogFilter } from './competitions';
+import { Live, Settings } from './lists';
 import { TvContext, useTime, type SmartTvTexts } from './parts';
 import { VideoScreen } from './videos';
 import { TV_CSS, TV_THEME } from './styles';
@@ -37,6 +39,7 @@ type Screen =
   | { kind: 'live' }
   | { kind: 'competitions' }
   | { kind: 'settings' }
+  | { kind: 'countries' }
   | { kind: 'game'; eventId: string }
   | { kind: 'details'; eventId: string; tab: DetailsTab }
   | { kind: 'video'; eventId: string; videoId: string }
@@ -54,10 +57,12 @@ const SHADE: Record<Screen['kind'], string> = {
   video: 'list',
   live: 'list',
   competitions: 'list',
+  countries: 'list',
   competition: 'list',
   settings: 'list',
 };
 
+const NO_AUDIENCE: Audience = {};
 const MARKET_KEY = 'galaxie-tv-pais';
 /** Letra base dos widgets (14 px) a 26 px numa tela de 1080p. */
 const WIDGET_ZOOM = 1.9;
@@ -69,13 +74,22 @@ export interface SmartTvAppProps {
   texts: SmartTvTexts;
   /** Países da tela de ajustes: os mercados com onde assistir. */
   markets: readonly string[];
+  /** Audiência das competições em cada país dos ajustes: a ordem da tela Campeonatos. */
+  audiences: Readonly<Record<string, Audience>>;
   /** Campeonato sempre presente na tela Campeonatos (`SMARTTV_COMPETITION_ID`). */
   featuredCompetition: string | null;
   /** Dados de prévia, sem API (`?preview=1`): para testar no emulador e para as capturas. */
   preview: boolean;
 }
 
-export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, preview }: SmartTvAppProps) {
+export function SmartTvApp({
+  locale,
+  texts: t,
+  markets,
+  audiences,
+  featuredCompetition,
+  preview,
+}: SmartTvAppProps) {
   const widgetLocale = toWidgetLocale(locale);
   const [stack, setStack] = useState<Screen[]>([{ kind: 'home' }]);
   // a decisão entre voltar e sair do app lê a pilha mais nova, não a do último render
@@ -83,11 +97,13 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
   stackRef.current = stack;
   const [home, setHome] = useState<HomeState>({ day: 'today', heroId: null });
   const [sport, setSport] = useState<string | null>(null);
+  const [filter, setFilter] = useState<CatalogFilter>(NO_FILTER);
   const [market, setMarket] = useState('BR');
   const [notice, setNotice] = useState<string | null>(null);
   const fetchImpl = useMemo(() => (preview ? createPreviewFetch() : undefined), [preview]);
   const zoom = useWidgetZoom();
   const context = useMemo(() => ({ t, locale }), [t, locale]);
+  const audience = audiences[market] ?? NO_AUDIENCE;
   const featured = preview ? PREVIEW_IDS.competition : featuredCompetition;
 
   useEffect(() => {
@@ -162,13 +178,17 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
   const openCompetition = ({ id, name }: CompetitionRef) =>
     push({ kind: 'competition', competition: { id, name }, tab: 'overview' });
 
+  const back = useCallback(() => {
+    if (stackRef.current.length > 1) {
+      stackRef.current = stackRef.current.slice(0, -1);
+      setStack(stackRef.current);
+    } else exitTvApp();
+  }, []);
+
   const onAction = useCallback(
     (action: WidgetAction) => {
       if (action.type === 'back') {
-        if (stackRef.current.length > 1) {
-          stackRef.current = stackRef.current.slice(0, -1);
-          setStack(stackRef.current);
-        } else exitTvApp();
+        back();
         return;
       }
       if (action.type === 'game_selected') {
@@ -184,7 +204,7 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
         setNotice(number ? fill(t.channel, { name: d.channel_name, number }) : d.channel_name);
       }
     },
-    [push, t.channel],
+    [back, push, t.channel],
   );
 
   const chooseMarket = (code: string) => {
@@ -241,6 +261,17 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
               />
             ) : null}
             {screen.kind === 'live' ? <Live onGame={openGame} onHome={() => goRoot('home')} /> : null}
+            {screen.kind === 'countries' ? (
+              <Countries
+                current={filter.country?.code ?? null}
+                audience={audience}
+                onCountry={(country) => {
+                  // país novo recomeça em todos os esportes: ele pode não ter o que estava escolhido
+                  setFilter({ country, sport: null });
+                  back();
+                }}
+              />
+            ) : null}
             {screen.kind === 'video' ? (
               <VideoScreen
                 eventId={screen.eventId}
@@ -249,7 +280,17 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
               />
             ) : null}
             {screen.kind === 'competitions' ? (
-              <Competitions featured={featured} onCompetition={openCompetition} />
+              <Competitions
+                featured={featured}
+                filter={filter}
+                audience={audience}
+                onFilter={(next) => {
+                  setFilter(next);
+                  replaceTop({ ...screen });
+                }}
+                onCountries={() => push({ kind: 'countries' })}
+                onCompetition={openCompetition}
+              />
             ) : null}
             {screen.kind === 'competition' ? (
               <Competition

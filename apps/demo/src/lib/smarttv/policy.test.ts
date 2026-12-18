@@ -32,6 +32,9 @@ describe('proxy do app de smart TV (#710)', () => {
       expect(p(`v1/events/abc/${part}`)).toBe(true);
     expect(p('v1/competitions/liga/context')).toBe(true);
     expect(p('v1/competitions/liga/champions')).toBe(true);
+    expect(p('v1/navigation')).toBe(true);
+    expect(p('v1/competitions')).toBe(true);
+    expect(p('v1/countries/GB-ENG/competitions')).toBe(true);
     for (const part of ['standings', 'leaders', 'bracket'])
       expect(p(`v1/competitions/liga/seasons/current/${part}`)).toBe(true);
   });
@@ -42,6 +45,8 @@ describe('proxy do app de smart TV (#710)', () => {
       'v1/teams/abc/squad',
       'v1/competitions/liga/transfers',
       'v1/competitions/liga',
+      'v1/countries/BR',
+      'v1/navigation/x',
       'v1/search',
       'v1/chat/rooms',
       'v1/account',

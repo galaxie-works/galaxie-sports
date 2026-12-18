@@ -35,6 +35,8 @@ export function isTvProxyPathAllowed(path: readonly string[]): boolean {
     if (path.length === 3) return id === 'live' || ID.test(id!);
     return path.length === 4 && ID.test(id!) && EVENT_PARTS.has(part!);
   }
+  if (resource === 'navigation' || (resource === 'competitions' && !id)) return path.length === 2;
+  if (resource === 'countries') return path.length === 4 && ID.test(id!) && part === 'competitions';
   if (resource === 'competitions' && id && ID.test(id)) {
     if (path.length === 4) return part === 'context' || part === 'champions';
     return path.length === 6 && part === 'seasons' && ID.test(season!) && SEASON_PARTS.has(last!);

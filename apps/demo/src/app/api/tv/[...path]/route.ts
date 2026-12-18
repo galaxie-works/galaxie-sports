@@ -75,7 +75,8 @@ export async function GET(request: Request, ctx: RouteContext<'/api/tv/[...path]
   const out: [string, string][] = [];
   for (const h of FORWARD_RESPONSE_HEADERS) {
     const v = upstream.headers.get(h);
-    if (v) out.push([h, v]);
+    // só para páginas daqui: nenhum cache no caminho pode servir a lista sem passar pela checagem
+    if (v) out.push([h, h === 'cache-control' && isTvOwnPagesOnly(path) ? 'private, max-age=60' : v]);
   }
   const retry = upstream.headers.get('retry-after');
   if (upstream.status !== 200) {

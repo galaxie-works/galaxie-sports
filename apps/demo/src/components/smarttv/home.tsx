@@ -164,7 +164,9 @@ function Hero({
   }, [event.id]);
   const ready = settled === event.id && duel !== null;
   const started = hasScore(event);
-  const { story, loading: storyLoading } = useStory(event, settled === event.id);
+  const { story: text, loading: storyLoading } = useStory(event, settled === event.id);
+  // com a bola rolando, os gols dizem mais que o texto de antes do jogo
+  const story = started && text?.kind === 'scenario' ? null : text;
   const moments = useMoments(event, ready);
   const scorers = duel
     ? (['home', 'away'] as const)
@@ -207,7 +209,12 @@ function Hero({
         {[event.competition?.name, duel ? event.stage?.name : null, event.venue?.name]
           .filter(Boolean)
           .join(', ')}
-        {story ? <span className="tv-story-text">{story.text}</span> : null}
+        {story ? (
+          <>
+            <span className="tv-story-text">{story.text}</span>
+            {story.origin === 'llm' ? <small className="tv-mut">{t.aiText}</small> : null}
+          </>
+        ) : null}
         {(story ? [] : scorers).map((x) => (
           <span key={x.name} className="tv-scorers">
             <b>{x.name}:</b> {x.text}

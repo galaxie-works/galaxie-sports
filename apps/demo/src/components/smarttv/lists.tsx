@@ -1,21 +1,18 @@
 'use client';
 
-/** Telas de lista: jogos ao vivo, campeonatos com jogo hoje ou amanhã e os ajustes. */
+/** Telas de lista: jogos ao vivo e os ajustes. */
 import { useMemo } from 'react';
 
-import { addIsoDays, isoDate, useGalaxieQuery, useGalaxieWidget, type GsEvent } from '@galaxie/widgets';
+import { useGalaxieQuery, useGalaxieWidget, type GsEvent } from '@galaxie/widgets';
 
 import { LANGUAGES, type Locale } from '@/lib/i18n/config';
-import { competitionsOf } from '@/lib/smarttv/view';
 
-import { CompetitionCard, GameTile } from './cards';
-import type { CompetitionRef } from './competition';
-import { LoadError, Notice, useTv } from './parts';
+import { GameTile } from './cards';
+import { LoadError, Notice, useCountryName, useTv } from './parts';
 
 type EventList = { data: GsEvent[] };
 
 const LIVE_MS = 30_000;
-const LIST_MS = 5 * 60_000;
 
 const relevanceOf = (e: GsEvent) => e.relevance?.score ?? e.importance ?? 0;
 
@@ -55,60 +52,6 @@ export function Live({ onGame, onHome }: { onGame: (event: GsEvent) => void; onH
   );
 }
 
-export function Competitions({
-  featured,
-  onCompetition,
-}: {
-  /** Campeonato sempre presente (`SMARTTV_COMPETITION_ID`), mesmo sem jogo no dia. */
-  featured: string | null;
-  onCompetition: (c: CompetitionRef) => void;
-}) {
-  const { t } = useTv();
-  const { market } = useGalaxieWidget();
-  const today = isoDate(new Date());
-  const query = useGalaxieQuery<EventList>(
-    '/v1/events',
-    { from: today, to: addIsoDays(today, 1), order: 'relevance', limit: 100, market },
-    () => LIST_MS,
-  );
-  const context = useGalaxieQuery<{ competition?: { id: string; name: string; logo: string | null } }>(
-    featured ? `/v1/competitions/${encodeURIComponent(featured)}/context` : null,
-  );
-  const pinned = context.data?.competition;
-  const games = query.data?.data ?? [];
-  const gamesOf = (id: string) => {
-    const own = games.filter((e) => e.competition?.id === id);
-    return { games: own.length, sport: own[0]?.sport };
-  };
-  const list = competitionsOf(games).filter((c) => c.id !== pinned?.id);
-  const items = [
-    ...(pinned ? [{ ...pinned, country: null, ...gamesOf(pinned.id) }] : []),
-    ...list.map((c) => ({
-      id: c.id,
-      name: c.name,
-      logo: c.logo,
-      country: c.country?.name ?? null,
-      ...gamesOf(c.id),
-    })),
-  ];
-  return (
-    <section className="tv-list" aria-busy={query.loading || context.loading}>
-      <h1 className="tv-heading">{t.competitions}</h1>
-      {items.length ? (
-        <div className="tv-grid">
-          {items.map((c) => (
-            <CompetitionCard key={c.id} competition={c} onSelect={onCompetition} />
-          ))}
-        </div>
-      ) : query.loading || context.loading ? null : query.error ? (
-        <LoadError onRetry={query.retry} />
-      ) : (
-        <Notice>{t.noCompetitions}</Notice>
-      )}
-    </section>
-  );
-}
-
 export function Settings({
   market,
   markets,
@@ -121,13 +64,13 @@ export function Settings({
   onLanguage: (value: Locale) => void;
 }) {
   const { t, locale } = useTv();
+  const countryName = useCountryName();
   // nome de cada país no idioma da página (o navegador da TV já tem a lista)
   const countries = useMemo(() => {
-    const names = new Intl.DisplayNames([locale], { type: 'region' });
     return markets
-      .map((code) => ({ code, name: names.of(code) ?? code }))
+      .map((code) => ({ code, name: countryName(code) }))
       .sort((a, b) => a.name.localeCompare(b.name, locale));
-  }, [locale, markets]);
+  }, [countryName, locale, markets]);
   return (
     <section className="tv-list">
       <h1 className="tv-heading">{t.settings}</h1>

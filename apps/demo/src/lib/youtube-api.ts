@@ -32,6 +32,7 @@ declare global {
   }
 }
 
+const API_TIMEOUT_MS = 10_000;
 let apiPromise: Promise<YtNamespace> | null = null;
 
 /** Carrega a IFrame Player API só quando o painel abre (nada do YouTube antes do clique). */
@@ -41,17 +42,21 @@ export function loadYoutubeApi(): Promise<YtNamespace> {
     const previous = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
       previous?.();
+      clearTimeout(timer);
       resolve(window.YT!);
     };
     const s = document.createElement('script');
     s.src = 'https://www.youtube.com/iframe_api';
     s.async = true;
     // bloqueado (bloqueador de anúncio, rede): rejeita em vez de ficar pendente, e a próxima abertura tenta de novo
-    s.onerror = () => {
+    const fail = () => {
       apiPromise = null;
       s.remove();
       reject(new Error('IFrame Player API do YouTube não carregou'));
     };
+    s.onerror = fail;
+    // o primeiro script pode chegar e o segundo não: sem limite, quem espera ficaria preso
+    const timer = setTimeout(fail, API_TIMEOUT_MS);
     document.head.appendChild(s);
   });
   return apiPromise;
