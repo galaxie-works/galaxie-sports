@@ -8,6 +8,7 @@ import {
   fillText,
   gameText,
   newlyReached,
+  isBackKey,
   rarityPercent,
   shelfEarned,
   shelfProgress,
@@ -357,7 +358,11 @@ function Detail({ item, season, onClose }: { item: GsShelfItem; season: string; 
       aria-label={name}
       style={{ ['--gs-ach-color' as string]: stepColor(item.steps) ?? stepColor(1) }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
+        // voltar do controle fecha o detalhe, sem chegar ao app (#698)
+        if (isBackKey(e)) {
+          e.preventDefault();
+          onClose();
+        }
       }}
     >
       <div className="gs-header">

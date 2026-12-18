@@ -67,6 +67,10 @@ import {
   type WidgetActionDataMap,
   type WidgetActionType,
   type WidgetNavigation,
+  FOCUS_KEYS,
+  FOCUSABLE_SELECTOR,
+  isBackKey,
+  nextFocusIndex,
 } from './model.js';
 
 // ─── provider ────────────────────────────────────────────────────────────────────────────────────
@@ -121,6 +125,11 @@ export interface GalaxieWidgetProviderProps {
   onAction?: ((action: WidgetAction) => void) | undefined;
   /** `app`: o widget só avisa e não abre link nenhum; `widget` (padrão): abre o link como hoje e avisa também. */
   navigation?: WidgetNavigation | undefined;
+  /**
+   * Controle remoto na TV (#698): `false` desliga para o app que já tem a navegação dele (setas, foco e voltar ficam
+   * com o app). Só vale com `display.screen === 'tv'`.
+   */
+  remoteControl?: boolean | undefined;
   /** Id do widget salvo no Builder, que vai nas ações (o embed e a página hospedada preenchem). */
   widgetId?: string | undefined;
   children?: ReactNode;
@@ -234,6 +243,7 @@ export function GalaxieWidgetProvider({
   display: rawDisplay,
   onAction,
   navigation = 'widget',
+  remoteControl = true,
   widgetId,
   children,
 }: GalaxieWidgetProviderProps) {
@@ -303,6 +313,8 @@ export function GalaxieWidgetProvider({
     ],
   );
   const scale = displayScale(display);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useRemoteControl(rootRef, remoteControl && display.screen === 'tv', emitAction);
   const rootStyle = useMemo(
     () =>
       ({
@@ -320,6 +332,7 @@ export function GalaxieWidgetProvider({
         data-gs-zoom={scale !== 1 ? '' : undefined}
         data-gs-transparent={display.transparent ? '' : undefined}
         style={rootStyle}
+        ref={rootRef}
       >
         {/* uma cópia por documento (ou shadow root): o React 19 junta os <style> com o mesmo href (#2199) */}
         <style href="galaxie-widgets" precedence="default">
@@ -329,6 +342,137 @@ export function GalaxieWidgetProvider({
       </div>
     </GalaxieWidgetContext.Provider>
   );
+}
+
+// ─── controle remoto (#698) ────────────────────────────────────────────────────────────────────────
+
+/** Raízes com o controle remoto ligado, na ordem em que montaram. */
+const remoteRoots: HTMLElement[] = [];
+/** Raiz onde o foco esteve por último e a posição do item, para retomar quando o item some (lista ao vivo, detalhe). */
+const lastFocus: { root: HTMLElement | null; index: number } = { root: null, index: 0 };
+
+/** Itens que o controle alcança: visíveis e sem outro item dentro (o feed com `tabindex` e botões fica com os botões). */
+function focusablesIn(root: HTMLElement): HTMLElement[] {
+  const all = [...root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
+    (el) => el.getClientRects().length > 0,
+  );
+  return all.filter((el) => !all.some((other) => other !== el && el.contains(other)));
+}
+
+/** Elemento com foco, atravessando shadow roots (o embed desenha num Shadow DOM). */
+function deepActiveElement(doc: Document): Element | null {
+  let el: Element | null = doc.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
+/**
+ * Raiz que atende as teclas quando a página está sem foco: a do último foco, se ainda tem itens; senão, a primeira
+ * que tem algum (contagem regressiva sem links não segura o controle dos widgets seguintes).
+ */
+function idleOwner(): HTMLElement | null {
+  const last = lastFocus.root;
+  if (last && remoteRoots.includes(last) && focusablesIn(last).length) return last;
+  return remoteRoots.find((r) => focusablesIn(r).length > 0) ?? null;
+}
+
+/**
+ * Direcional e voltar no modo TV (#698): as setas levam o foco ao item mais perto naquele sentido, Enter escolhe
+ * (link ou botão), e voltar manda a ação `back` para o app retomar o controle. Sem foco nenhum na página, a primeira
+ * raiz de TV com itens recebe o foco no primeiro item assim que ele aparece; se o item com foco some, a próxima seta
+ * volta para perto de onde ele estava. Tecla já tratada (`preventDefault`, ex.: voltar fecha o detalhe da carta) não
+ * passa daqui. Funciona com o teclado no computador.
+ */
+function useRemoteControl(
+  rootRef: { current: HTMLDivElement | null },
+  enabled: boolean,
+  emitAction: GalaxieWidgetContextValue['emitAction'],
+) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!enabled || !root) return;
+    const doc = root.ownerDocument;
+    remoteRoots.push(root);
+    const nothingFocused = () => {
+      const active = deepActiveElement(doc);
+      return !active || active === doc.body || active === doc.documentElement;
+    };
+    const inside = (e: Event) => e.composedPath().includes(root);
+
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.composedPath()[0];
+      if (!(target instanceof HTMLElement)) return;
+      const i = focusablesIn(root).indexOf(target);
+      if (i >= 0) {
+        lastFocus.root = root;
+        lastFocus.index = i;
+      }
+    };
+    root.addEventListener('focusin', onFocusIn);
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const mine = inside(e);
+      if (!mine && !(nothingFocused() && idleOwner() === root)) return;
+      if (isBackKey(e)) {
+        e.preventDefault();
+        emitAction('back', {});
+        return;
+      }
+      const dir = FOCUS_KEYS[e.key];
+      if (!dir) return;
+      const target = e.composedPath()[0] as Element | undefined;
+      // campo usa as setas: cursor no texto, opção no <select>
+      const tag = target?.tagName;
+      if (tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (tag === 'INPUT' && (dir === 'left' || dir === 'right')) return;
+      const items = focusablesIn(root);
+      if (!items.length) return;
+      const current = mine ? deepActiveElement(doc) : null;
+      if (!current || !root.contains(current) || !items.includes(current as HTMLElement)) {
+        e.preventDefault();
+        const back = lastFocus.root === root ? Math.min(lastFocus.index, items.length - 1) : 0;
+        items[back]!.focus();
+        return;
+      }
+      const others = items.filter((el) => el !== current);
+      const i = nextFocusIndex(
+        current.getBoundingClientRect(),
+        others.map((el) => el.getBoundingClientRect()),
+        dir,
+      );
+      // sem item naquele sentido, a tecla segue (a página pode rolar até o texto de baixo)
+      if (i < 0) return;
+      e.preventDefault();
+      const next = others[i]!;
+      next.focus();
+      next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    };
+    doc.addEventListener('keydown', onKey);
+
+    // foco inicial (uma vez): o primeiro item, quando a página ainda não tem foco e esta é a raiz que atende
+    let focusedOnce = false;
+    const tryInitialFocus = () => {
+      if (focusedOnce || !nothingFocused() || idleOwner() !== root) return;
+      const first = focusablesIn(root)[0];
+      if (first) {
+        focusedOnce = true;
+        first.focus();
+      }
+    };
+    const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(tryInitialFocus);
+    observer?.observe(root, { childList: true, subtree: true });
+    tryInitialFocus();
+
+    return () => {
+      doc.removeEventListener('keydown', onKey);
+      root.removeEventListener('focusin', onFocusIn);
+      observer?.disconnect();
+      const at = remoteRoots.indexOf(root);
+      if (at >= 0) remoteRoots.splice(at, 1);
+      if (lastFocus.root === root) lastFocus.root = null;
+    };
+  }, [rootRef, enabled, emitAction]);
 }
 
 // ─── torcedor ────────────────────────────────────────────────────────────────────────────────────

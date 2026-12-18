@@ -1,0 +1,226 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  DEFAULT_THEMES,
+  WIDGET_CSS,
+  isBackKey,
+  nextFocusIndex,
+  type FocusRect,
+  type WidgetAction,
+} from './core/model.js';
+import { GalaxieWidgetProvider } from './core/react.js';
+
+afterEach(cleanup);
+
+const box = (left: number, top: number, w = 100, h = 40): FocusRect => ({
+  left,
+  top,
+  right: left + w,
+  bottom: top + h,
+});
+
+describe('navegação espacial (#698)', () => {
+  // lista de 3 linhas e uma coluna de botões à direita
+  const rows = [box(0, 0), box(0, 50), box(0, 100), box(200, 0, 60), box(200, 50, 60)];
+
+  it('para baixo vai à linha de baixo, não à coluna ao lado', () => {
+    expect(nextFocusIndex(rows[0]!, rows, 'down')).toBe(1);
+    expect(nextFocusIndex(rows[1]!, rows, 'down')).toBe(2);
+    expect(nextFocusIndex(rows[2]!, rows, 'down')).toBe(-1);
+  });
+
+  it('para cima, direita e esquerda', () => {
+    expect(nextFocusIndex(rows[2]!, rows, 'up')).toBe(1);
+    expect(nextFocusIndex(rows[1]!, rows, 'right')).toBe(4);
+    expect(nextFocusIndex(rows[4]!, rows, 'left')).toBe(1);
+    expect(nextFocusIndex(rows[0]!, rows, 'left')).toBe(-1);
+  });
+
+  it('teclas voltar do controle: Escape, GoBack, Tizen e webOS', () => {
+    expect(isBackKey({ key: 'Escape' })).toBe(true);
+    expect(isBackKey({ key: 'GoBack' })).toBe(true);
+    expect(isBackKey({ keyCode: 10009 })).toBe(true);
+    expect(isBackKey({ keyCode: 461 })).toBe(true);
+    expect(isBackKey({ key: 'Enter', keyCode: 13 })).toBe(false);
+  });
+
+  it('o CSS do foco na TV é grosso e na cor principal', () => {
+    expect(WIDGET_CSS).toContain('outline:4px solid var(--gs-primary)');
+  });
+});
+
+describe('controle remoto no provider', () => {
+  const setup = (screenMode: 'tv' | 'web') => {
+    const actions: WidgetAction[] = [];
+    render(
+      <GalaxieWidgetProvider
+        baseUrl="https://api.x"
+        theme={DEFAULT_THEMES.dark}
+        locale="pt-BR"
+        fetch={vi.fn()}
+        display={{ screen: screenMode }}
+        onAction={(a) => actions.push(a)}
+      >
+        <button type="button">primeiro</button>
+        <button type="button">segundo</button>
+      </GalaxieWidgetProvider>,
+    );
+    return actions;
+  };
+
+  it('na TV, o primeiro item recebe o foco e voltar manda a ação back', () => {
+    const actions = setup('tv');
+    expect(document.activeElement).toBe(screen.getByText('primeiro'));
+    const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    screen.getByText('primeiro').dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(true);
+    expect(actions.map((a) => a.type)).toContain('back');
+  });
+
+  it('no site, nada muda: sem foco automático e sem tratar as teclas', () => {
+    const actions = setup('web');
+    expect(document.activeElement).toBe(document.body);
+    const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(false);
+    expect(actions.some((a) => a.type === 'back')).toBe(false);
+  });
+});
+
+describe('controle remoto: setas, foco perdido e tecla já tratada', () => {
+  // happy-dom não faz layout: cada botão ganha uma caixa numa coluna (y = 50 * posição)
+  const placeColumn = () => {
+    screen.getAllByRole('button').forEach((el, i) => {
+      el.getBoundingClientRect = () => ({ left: 0, top: i * 50, right: 100, bottom: i * 50 + 40 }) as DOMRect;
+    });
+  };
+  const press = (el: Element | Document, key: string) => {
+    const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    return ev;
+  };
+  const tv = (
+    children: ReactNode,
+    opts: { remoteControl?: boolean; onAction?: (a: WidgetAction) => void } = {},
+  ) =>
+    render(
+      <GalaxieWidgetProvider
+        baseUrl="https://api.x"
+        theme={DEFAULT_THEMES.dark}
+        locale="pt-BR"
+        fetch={vi.fn()}
+        display={{ screen: 'tv' }}
+        remoteControl={opts.remoteControl}
+        onAction={opts.onAction}
+      >
+        {children}
+      </GalaxieWidgetProvider>,
+    );
+
+  it('seta para baixo leva ao item de baixo; sem item, a tecla segue', () => {
+    tv(
+      <>
+        <button key="a" type="button">
+          a
+        </button>
+        <button key="b" type="button">
+          b
+        </button>
+      </>,
+    );
+    placeColumn();
+    expect(press(screen.getByText('a'), 'ArrowDown').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(screen.getByText('b'));
+    expect(press(screen.getByText('b'), 'ArrowDown').defaultPrevented).toBe(false);
+  });
+
+  it('item com foco que some: a próxima seta volta para a mesma posição', () => {
+    const { rerender } = tv(
+      <>
+        <button key="a" type="button">
+          a
+        </button>
+        <button key="b" type="button">
+          b
+        </button>
+        <button key="c" type="button">
+          c
+        </button>
+      </>,
+    );
+    placeColumn();
+    screen.getByText('b').focus();
+    rerender(
+      <GalaxieWidgetProvider
+        baseUrl="https://api.x"
+        theme={DEFAULT_THEMES.dark}
+        locale="pt-BR"
+        fetch={vi.fn()}
+        display={{ screen: 'tv' }}
+      >
+        <button key="a" type="button">
+          a
+        </button>
+        <button key="c" type="button">
+          c
+        </button>
+      </GalaxieWidgetProvider>,
+    );
+    expect(document.activeElement).toBe(document.body);
+    press(document, 'ArrowDown');
+    expect(document.activeElement).toBe(screen.getByText('c'));
+  });
+
+  it('voltar já tratado dentro do widget (detalhe da carta) não chega ao app', () => {
+    const actions: WidgetAction[] = [];
+    tv(
+      <button
+        type="button"
+        onKeyDown={(e) => {
+          if (isBackKey(e)) e.preventDefault();
+        }}
+      >
+        detalhe
+      </button>,
+      { onAction: (a) => actions.push(a) },
+    );
+    press(screen.getByText('detalhe'), 'GoBack');
+    expect(actions.some((a) => a.type === 'back')).toBe(false);
+  });
+
+  it('remoteControl={false} deixa as teclas e o foco com o app', () => {
+    const actions: WidgetAction[] = [];
+    tv(<button type="button">a</button>, { remoteControl: false, onAction: (a) => actions.push(a) });
+    expect(document.activeElement).toBe(document.body);
+    expect(press(document, 'Escape').defaultPrevented).toBe(false);
+    expect(actions.some((a) => a.type === 'back')).toBe(false);
+  });
+
+  it('a primeira raiz sem itens não segura o controle: o foco vai para a de baixo', () => {
+    render(
+      <>
+        <GalaxieWidgetProvider
+          baseUrl="https://api.x"
+          theme={DEFAULT_THEMES.dark}
+          locale="pt-BR"
+          fetch={vi.fn()}
+          display={{ screen: 'tv' }}
+        >
+          <p>contagem</p>
+        </GalaxieWidgetProvider>
+        <GalaxieWidgetProvider
+          baseUrl="https://api.x"
+          theme={DEFAULT_THEMES.dark}
+          locale="pt-BR"
+          fetch={vi.fn()}
+          display={{ screen: 'tv' }}
+        >
+          <button type="button">lista</button>
+        </GalaxieWidgetProvider>
+      </>,
+    );
+    expect(document.activeElement).toBe(screen.getByText('lista'));
+  });
+});
