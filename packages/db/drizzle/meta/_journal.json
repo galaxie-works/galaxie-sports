@@ -1513,6 +1513,27 @@
       "when": 1797556218335,
       "tag": "0305_lista_canais_enum_ingles",
       "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1797556390968,
+      "tag": "0308_roster_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1797556396116,
+      "tag": "0309_roster_id_indice",
+      "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "7",
+      "when": 1797556424441,
+      "tag": "0310_roster_pk",
+      "breakpoints": true
     }
   ]
 }
