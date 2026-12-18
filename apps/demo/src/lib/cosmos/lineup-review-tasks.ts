@@ -20,6 +20,7 @@ import {
   type LineupReviewDraft,
 } from './lineup-review';
 import { widgetTaskAccess, type WidgetTaskError } from './widget-tasks';
+import { PROMPT_LANGUAGE } from './language';
 
 export type LineupReviewError = WidgetTaskError | 'noLineup';
 
@@ -31,11 +32,7 @@ export async function lineupReviewMinimum(): Promise<number | null> {
   return activeFunctionMinCredits(builderDb(), LINEUP_REVIEW_FUNCTION);
 }
 
-const LANGUAGE: Record<Locale, string> = {
-  'pt-BR': 'Brazilian Portuguese',
-  'es-AR': 'Spanish',
-  en: 'English',
-};
+const LANGUAGE: Readonly<Record<string, string>> = PROMPT_LANGUAGE;
 
 export async function draftLineupReview(
   ctx: ClientContext,

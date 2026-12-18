@@ -15,7 +15,7 @@
  * Puro: serve ao proxy, à partida do servidor, à rota de versão e aos testes.
  */
 import { accessPathname } from '@/lib/auth/roles';
-import { LOCALES } from '@/lib/i18n/config';
+import { LEGACY_LOCALES, LOCALES } from '@/lib/i18n/config';
 
 export const APP_ROLES = ['site', 'console', 'all'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
@@ -95,6 +95,7 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   { path: '/r', owner: 'site' },
   // página hospedada de um widget, para TV, apps e iframes de parceiros (#696)
   { path: '/w', owner: 'site' },
+  { path: '/s', owner: 'site' },
   { path: '/schedule', owner: 'site' },
   { path: '/live', owner: 'site' },
   { path: '/derbies', owner: 'site' },
@@ -158,5 +159,7 @@ export const CONSOLE_PATHS = ROLE_ROUTES.filter((r) => r.owner === 'console')
 /**
  * Expressão do Traefik: os caminhos do console, com ou sem o prefixo de idioma (/pt-BR/settings/users), que o proxy
  * aceita e tira ao decidir o dono (ccessPathname).
+ * O prefixo antigo (/es-AR, #2207) segue no console para o 301 a /es sair de lá, como o das rotas em português.
  */
-export const CONSOLE_PATH_REGEXP = `^/((${LOCALES.join('|')})/)?(${CONSOLE_PATHS.map((p) => p.slice(1)).join('|')})(/|$)`;
+const PREFIXES = [...LOCALES, ...Object.keys(LEGACY_LOCALES)];
+export const CONSOLE_PATH_REGEXP = `^/((${PREFIXES.join('|')})/)?(${CONSOLE_PATHS.map((p) => p.slice(1)).join('|')})(/|$)`;

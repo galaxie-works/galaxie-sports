@@ -71,8 +71,8 @@ async function insertRaw(
   return row!.id;
 }
 
-// item sem placar/times: o normalizador quebra sempre nele
-const BROKEN = [{ fixture: { id: 1, date: 'x' }, league: { id: 1, season: 2026 } }];
+// item sem status nem placar/times (com data válida: sem data o jogo só sai do lote, #2059): o normalizador quebra sempre nele
+const BROKEN = [{ fixture: { id: 1, timestamp: 1792576800 }, league: { id: 1, season: 2026 } }];
 
 describe('normalize: resposta com erro determinístico', () => {
   let poison: number;
@@ -131,7 +131,7 @@ describe('normalize: resposta com erro determinístico', () => {
       'football',
       '/fixtures',
       { id: '2' },
-      [{ fixture: { id: 2, date: 'x' }, league: { id: 1, season: 2026 } }],
+      [{ fixture: { id: 2, timestamp: 1792576800 }, league: { id: 1, season: 2026 } }],
       '2026-10-21T11:00:00Z',
     );
     await runNormalizeFootballJob(db);
@@ -185,7 +185,7 @@ describe('normalize: resposta com erro determinístico', () => {
       'football',
       '/fixtures',
       { id: '3' },
-      [{ fixture: { id: 3, date: 'x' }, league: { id: 1, season: 2026 } }],
+      [{ fixture: { id: 3, timestamp: 1792576800 }, league: { id: 1, season: 2026 } }],
       '2026-10-21T13:00:00Z',
     );
     for (let i = 0; i < NORMALIZE_POISON_ATTEMPTS; i++) await runNormalizeFootballJob(db);

@@ -12,7 +12,11 @@ import {
   pageOrigin,
   resolveLocale,
   servedHeaders,
+  ignoresTimeZone,
+  isTimeZone,
+  routePattern,
   sortedQuery,
+  TZ_FREE_ROUTES,
   storedHeaders,
   SUPPORTED_LOCALES,
   tagsOf,
@@ -135,6 +139,43 @@ describe('cacheKeyUrl', () => {
     expect(pageOrigin(new Headers({ origin: 'https://a.example' }))).toBe('https://a.example');
     expect(pageOrigin(new Headers({ referer: 'https://b.example/jogo/1?x=1' }))).toBe('https://b.example');
     expect(pageOrigin(new Headers({ referer: 'lixo' }))).toBe('');
+  });
+
+  it('rota que ignora o fuso divide a cópia entre fusos; a que lê o tz não (#2177)', async () => {
+    const sp = await cacheKeyUrl(req('/v1/teams/t1/squad?tz=America/Sao_Paulo&season=2026', base));
+    const tokyo = await cacheKeyUrl(req('/v1/teams/t1/squad?season=2026&tz=Asia/Tokyo', base));
+    const sem = await cacheKeyUrl(req('/v1/teams/t1/squad?season=2026', base));
+    expect(sp).toBe(tokyo);
+    expect(sp).toBe(sem);
+    expect(sp).toMatch(/\/v1\/teams\/t1\/squad\?season=2026$/);
+    const jogosSp = await cacheKeyUrl(req('/v1/events?date=2026-12-16&tz=America/Sao_Paulo', base));
+    const jogosTokyo = await cacheKeyUrl(req('/v1/events?date=2026-12-16&tz=Asia/Tokyo', base));
+    expect(jogosSp).not.toBe(jogosTokyo);
+  });
+
+  it('fuso inválido ou repetido fica na chave: a API responde 400 a ele (#2177)', async () => {
+    const valido = await cacheKeyUrl(req('/v1/teams/t1/squad?tz=Asia/Tokyo', base));
+    for (const q of ['tz=Bogus', 'tz=', 'tz=%2B03', 'tz=Asia/Tokyo&tz=UTC']) {
+      const k = await cacheKeyUrl(req(`/v1/teams/t1/squad?${q}`, base));
+      expect(k).not.toBe(valido);
+      expect(k).toContain('tz=');
+    }
+    expect(isTimeZone('America/Sao_Paulo')).toBe(true);
+    expect(isTimeZone('-03:00')).toBe(false);
+    expect(isTimeZone('Mars/Olympus')).toBe(false);
+  });
+
+  it('padrões das rotas sem fuso: um :param é um segmento, o resto é literal', () => {
+    expect(routePattern('/v1/teams/:id').test('/v1/teams/t1')).toBe(true);
+    expect(routePattern('/v1/teams/:id').test('/v1/teams/t1/squad')).toBe(false);
+    expect(routePattern('/v1/teams/:id').test('/v1/teams/')).toBe(false);
+    expect(ignoresTimeZone('/v1/multisport/games/paris-2024/nocs/BRA/athletes')).toBe(true);
+    expect(ignoresTimeZone('/v1/equestrian/overview')).toBe(true);
+    expect(ignoresTimeZone('/v1/equestrian/overviewx')).toBe(false);
+    expect(ignoresTimeZone('/v1/teams/t1/schedule')).toBe(false);
+    expect(ignoresTimeZone('/v1/events/e1')).toBe(false);
+    expect(new Set(TZ_FREE_ROUTES).size).toBe(TZ_FREE_ROUTES.length);
+    expect(TZ_FREE_ROUTES.every((r) => r.startsWith('/v1/'))).toBe(true);
   });
 
   it('query em ordem de nome, repetidos na ordem original', () => {

@@ -14,6 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useI18n } from '@/lib/i18n/client';
+import { numberFormat } from '@/lib/i18n/format';
+import { fill } from '@/lib/i18n/text';
 
 import { ReasonDialog } from './reason-dialog';
 
@@ -85,7 +87,11 @@ function FunctionDialog({
     <ReasonDialog
       trigger={
         fn ? (
-          <Button variant="ghost" size="icon-sm" aria-label={`${T.edit}: ${fn.name}`}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={fill(t.common.labelFor, { label: T.edit, name: fn.name })}
+          >
             <Pencil aria-hidden />
           </Button>
         ) : (
@@ -190,9 +196,9 @@ export function FunctionsSection({
   /** Funções sem dado pessoal, as únicas que oferecem a DeepSeek (#1854). */
   deepSeekFunctions: readonly string[];
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmosStaff.functions;
-  const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
+  const n = numberFormat({ locale, region }, { maximumFractionDigits: 3 });
   return (
     <SettingsSection
       title={T.title}

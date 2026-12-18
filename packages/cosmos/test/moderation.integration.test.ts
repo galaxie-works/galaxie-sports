@@ -414,7 +414,7 @@ describe('motor de moderação', () => {
     const t = await newTenant(1000);
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const out = await moderateBatch(db, [item(t, 1)], {
-      client: fakeClient(new Error('timeout')),
+      client: fakeClient(Object.assign(new Error('Service Unavailable'), { status: 503 })),
       env,
       settings,
       ceiling,
@@ -423,6 +423,26 @@ describe('motor de moderação', () => {
     expect(out[0]).toMatchObject({ by: 'fallback', fallback: 'failed' });
     expect(await getWallet(db, t)).toMatchObject({ available: 1000, reserved: 0 });
     expect(await usageOf(t)).toHaveLength(0);
+    expect((await casesOf(t))[0]).toMatchObject({ source: 'filter' });
+  });
+
+  it('tempo esgotado: pode ter sido cobrado; custo estimado no extrato sem débito, e o lote segue as regras (#2066)', async () => {
+    await withFunction();
+    const t = await newTenant(1000);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const out = await moderateBatch(db, [item(t, 1)], {
+      client: fakeClient(new Error('timeout')),
+      env,
+      settings,
+      ceiling,
+    });
+    spy.mockRestore();
+    expect(out[0]).toMatchObject({ by: 'fallback', fallback: 'failed' });
+    expect(await getWallet(db, t)).toMatchObject({ available: 1000, reserved: 0 });
+    const rows = await usageOf(t);
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0]!.credits)).toBe(0);
+    expect(Number(rows[0]!.costUsd)).toBeGreaterThan(0);
     expect((await casesOf(t))[0]).toMatchObject({ source: 'filter' });
   });
 

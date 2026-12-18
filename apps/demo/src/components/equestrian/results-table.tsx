@@ -84,7 +84,7 @@ export function ResultsTable({
               </TableCell>
               <TableCell className="align-top">
                 <div className="flex flex-col gap-1">
-                  <ScoreCell r={r} t={t} />
+                  <ScoreCell r={r} t={t} f={f} />
                   <SourceLink url={r.source.url} t={t} f={f} />
                 </div>
               </TableCell>

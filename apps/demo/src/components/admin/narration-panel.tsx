@@ -156,7 +156,7 @@ export function NarrationPanel({
                             size="sm"
                             variant="ghost"
                             onClick={() => setEditing(key)}
-                            aria-label={`${T.table.edit}: ${T.keys[key]}`}
+                            aria-label={fill(t.common.labelFor, { label: T.table.edit, name: T.keys[key] })}
                           >
                             <Pencil />
                           </Button>

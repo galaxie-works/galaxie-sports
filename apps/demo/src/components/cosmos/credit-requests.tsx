@@ -28,6 +28,7 @@ import {
 } from '@/lib/cosmos/credit-request-actions';
 import type { CreditRequestView } from '@/lib/cosmos/credit-request-data';
 import { useI18n } from '@/lib/i18n/client';
+import { dateTimeFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 import { PurchaseDialog } from './purchase-dialog';
@@ -60,7 +61,7 @@ export function CreditRequests({
   /** Salas que podem ganhar cota ao aprovar (#1116); vazio = só a compra. */
   scopes?: string[];
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.creditRequests;
   const router = useRouter();
   const ids = useId();
@@ -73,7 +74,7 @@ export function CreditRequests({
   const [approving, setApproving] = useState<CreditRequestView | null>(null);
   const [raiseScope, setRaiseScope] = useState('');
   const [raisePercent, setRaisePercent] = useState('');
-  const when = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
+  const when = dateTimeFormat({ locale, region }, { dateStyle: 'short', timeStyle: 'short' });
   const open = requests.filter((r) => r.status === 'open');
   const myOpen = open.find((r) => r.mine) ?? null;
   // conta como o servidor e o Postgres (code points): emoji vale 1

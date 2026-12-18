@@ -41,4 +41,13 @@ describe('providerAhead', () => {
     ];
     expect(providerAhead(provider, [table('Liga', [['a', 5]])])).toEqual([]);
   });
+
+  it('o outro nome do mesmo grupo (#1930) também trava: Peru "Segunda División" × "first_phase"', () => {
+    const provider = [{ group: 'Segunda División', participantId: 'a', played: 16 }];
+    const ours = [table('first_phase', [['a', 15]])];
+    expect(providerAhead(provider, ours)).toEqual([]);
+    expect(providerAhead(provider, ours, new Map([['Segunda División', 'first_phase']]))).toEqual([
+      'first_phase',
+    ]);
+  });
 });

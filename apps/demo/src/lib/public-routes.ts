@@ -59,6 +59,8 @@ const EMBED_SCRIPT = '/embed.js';
 const EMBED_CONFIG = /^\/e\/[^/]+\.json$/;
 /** Página hospedada de um widget (`/w/<id>`, #696): abre em WebView e iframe de parceiros, sem sessão. */
 const HOSTED_WIDGET = /^\/w\/[^/]+$/;
+/** Versão publicada de uma Screen (`/s/<id>.json`), lida pelo `<galaxie-screen>` do portal (ver `app/s/[id]/route.ts`). */
+const SCREEN_CONFIG = /^\/s\/[^/]+\.json$/;
 
 /**
  * Imagem anexada a uma sugestão do app (`app/api/feedback/attachment/[...key]/route.ts`): o GitHub a busca sem sessão para
@@ -82,6 +84,7 @@ export function isPublicPath(pathname: string): boolean {
     pathname === EMBED_SCRIPT ||
     EMBED_CONFIG.test(pathname) ||
     HOSTED_WIDGET.test(pathname) ||
+    SCREEN_CONFIG.test(pathname) ||
     FEEDBACK_ATTACHMENT.test(pathname)
   );
 }

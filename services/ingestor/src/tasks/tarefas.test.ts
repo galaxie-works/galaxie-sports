@@ -220,6 +220,7 @@ describe('load.historical', () => {
     expect(lotOutcome({ ...base, totals: { ...totals, pending: 0 }, status: 'ok' }).status).toBe('ok');
     // ok com pendentes = pedido em andamento noutro processo: o lote volta depois
     expect(lotOutcome({ ...base, totals, status: 'ok' }).status).toBe('pausa');
+    expect(lotOutcome({ ...base, totals, status: 'partial', stoppedBy: 'normalize' }).status).toBe('ok');
     expect(lotOutcome({ ...base, totals, status: 'partial', stoppedBy: 'quota' }).status).toBe('cota');
     expect(
       lotOutcome({

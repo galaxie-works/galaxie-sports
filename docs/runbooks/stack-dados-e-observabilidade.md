@@ -2,8 +2,8 @@
 
 > `$VPS` nos comandos é o alvo SSH da produção, sem IP no repositório: `VPS="$(gh variable get VPS_SSH_TARGET --env producao)"` (`root@<ip>`).
 
-A stack é três projetos do Compose na mesma rede ([transição](stack-em-tres-projetos.md)). O deploy automático só conhece o
-`compose.yml` de apps. Este runbook é para os outros dois, sempre em `/docker/galaxie-sports`, que tem os três arquivos e
+A stack é três projetos do Compose na mesma rede ([transição](stack-em-tres-projetos.md)). O deploy automático publica apps
+(`compose.yml`) e, em seguida, obs (`compose.obs.yml`, #2701); dados nunca. Este runbook é para os outros dois, sempre em `/docker/galaxie-sports`, que tem os três arquivos e
 um `.env` só.
 
 ```bash
@@ -20,7 +20,7 @@ Mudou `infra/observability` ou o `compose.obs.yml`? O deploy automático não pu
 
 ```bash
 gh workflow run deploy.yml -f project=obs
-gh workflow run deploy.yml -f project=obs -f sha=<sha> -f force=1   # um SHA específico
+gh workflow run deploy.yml -f project=obs -f sha=<sha> -f force=1 -f chave="$(cat <arquivo da chave>)"   # um SHA específico
 ```
 
 É o mesmo roteiro (`deploy-gh.sh --project obs`), com o plano e a volta por serviço, sem banco, candidato, pós-deploy, smoke e

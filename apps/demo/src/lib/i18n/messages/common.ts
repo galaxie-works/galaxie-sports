@@ -14,6 +14,12 @@ export default defineMessages(
     back: 'Voltar',
     scrollPrevious: 'Rolar para a esquerda',
     scrollNext: 'Rolar para a direita',
+    /** Rótulo acessível de um controle sobre um item (#2222): a ordem das palavras fica no dicionário. */
+    labelFor: '{label}: {name}',
+    /** Título com o contexto depois (ação · marca). */
+    labelWithContext: '{label} · {name}',
+    /** Rótulo numerado (degrau 2, país 3). */
+    labelWithNumber: '{label} {name}',
     seeAll: 'Ver tudo',
     showMore: 'Ver mais {count}',
     showLess: 'Ver menos',
@@ -81,6 +87,9 @@ export default defineMessages(
       },
       scrollPrevious: 'Scroll left',
       scrollNext: 'Scroll right',
+      labelFor: '{label}: {name}',
+      labelWithContext: '{label} · {name}',
+      labelWithNumber: '{label} {name}',
       routeNotAllowed: 'Route not allowed',
       fanTokenRequired: 'Sign in with your fan profile to take part.',
       bodyTooLarge: 'Message too large.',
@@ -110,7 +119,7 @@ export default defineMessages(
         swatches: 'Suggested colors',
       },
     },
-    'es-AR': {
+    es: {
       none: '—',
       loading: 'Cargando…',
       close: 'Cerrar',
@@ -129,15 +138,18 @@ export default defineMessages(
       notFound: 'No encontrado',
       notFoundPage: {
         title: 'Página no encontrada',
-        description: 'La dirección puede estar mal, o lo que buscás salió del catálogo.',
+        description: 'La dirección puede estar mal, o lo que buscas salió del catálogo.',
         home: 'Volver al inicio',
       },
       scrollPrevious: 'Desplazar a la izquierda',
       scrollNext: 'Desplazar a la derecha',
+      labelFor: '{label}: {name}',
+      labelWithContext: '{label} · {name}',
+      labelWithNumber: '{label} {name}',
       routeNotAllowed: 'Ruta no permitida',
-      fanTokenRequired: 'Entrá con tu perfil de hincha para participar.',
+      fanTokenRequired: 'Entra con tu perfil de hincha para participar.',
       bodyTooLarge: 'Mensaje demasiado grande.',
-      tooManyRequests: 'Demasiados pedidos en poco tiempo. Esperá un momento.',
+      tooManyRequests: 'Demasiados pedidos en poco tiempo. Espera un momento.',
       apiUnavailable: 'API no disponible',
       apiUnavailableDetail: 'No pudimos comunicarnos con la API de Galaxie Sports.',
       colorPicker: {
