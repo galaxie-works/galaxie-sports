@@ -64,6 +64,11 @@ export const apiResponse = raw.table(
       t.endpoint,
       sql`coalesce(${t.lastSeenAt}, ${t.fetchedAt})`,
     ),
+    // transferências por time (`transfers?team`, overview da pessoa, #2773): a resposta mais nova de cada time é
+    // uma descida só no índice, sem varrer todas as respostas /transfers
+    index('api_response_transfers_team_idx')
+      .on(t.provider, t.sport, sql`(${t.params}->>'team')`, t.fetchedAt.desc())
+      .where(sql`${t.endpoint} = '/transfers'`),
     // candidatas da retenção do ao vivo (raw-retention)
     index('api_response_live_seen_idx')
       .on(sql`coalesce(${t.lastSeenAt}, ${t.fetchedAt})`)
