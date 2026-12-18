@@ -59,7 +59,7 @@ export function EngageModules({
           <FrameTitle>{e.title}</FrameTitle>
           <FrameDescription>{e.description}</FrameDescription>
         </FrameHeader>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]">
           {modules.map((m) => {
             const peak = m.limits.find((l) => l.key === 'live_chat.peak_connections');
             const others = m.limits.filter((l) => l !== peak);

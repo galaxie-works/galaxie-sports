@@ -164,6 +164,8 @@ import {
 
 export interface ServerOptions {
   db?: Database;
+  /** Regrava o relatório de env da API em ops.runtime_env quando ele some com a API no ar (#2616). */
+  rewriteEnvReport?: () => Promise<void>;
   /**
    * Rota `/mirror/:sport/*` (espelho compatível com o formato do fornecedor de dados). Fora da superfície pública desde
    * 04/12/2026 (#1845, decisão do Wagner: o fornecedor não pode ser dedutível pela API): padrão desligada; o `main.ts`
@@ -364,6 +366,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       ? options.customLogos
       : options.customLogos && options.db
         ? new DbCustomLogos(options.db, {
+            ...(options.rewriteEnvReport ? { rewriteEnvReport: options.rewriteEnvReport } : {}),
             onError: (err) =>
               app.log.warn({ err }, 'flag ASSETS_CUSTOM_LOGOS indisponível; mantendo a última'),
           })
