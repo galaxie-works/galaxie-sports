@@ -11,6 +11,7 @@ import {
   rightAccess,
   rightKey,
   type ChannelFacts,
+  type ChannelNoteCode,
   type ChannelRight,
   type RightMatch,
 } from './types.js';
@@ -196,7 +197,9 @@ export function matchDeterministic(
         match: 'name_mismatch',
         channels: divergent.map((x) => x.c.facts.idx),
         origin: 'code',
-        note: `Mesma marca com sufixo diferente (${suffixes.map((s) => `"${s}"`).join(', ')}): confirme se é o sinal de ${r.name}.`,
+        note: `Same brand with a different suffix (${suffixes.map((s) => `"${s}"`).join(', ')}): check it is the ${r.name} signal.`,
+        noteCode: 'suffix_mismatch',
+        noteParams: { suffixes: suffixes.map((s) => `"${s}"`).join(', '), name: r.name },
       });
       divergent.forEach((x) => used.add(x.c.facts.idx));
       continue;
@@ -215,8 +218,16 @@ export function noChannel(
   r: ChannelRight,
   origin: RightMatch['origin'] = 'code',
   note: string | null = null,
+  noteCode: ChannelNoteCode | null = null,
 ): RightMatch {
-  return { ...matchBase(r), match: 'not_in_list', channels: [], origin, note };
+  return {
+    ...matchBase(r),
+    match: 'not_in_list',
+    channels: [],
+    origin,
+    note,
+    ...(noteCode ? { noteCode } : {}),
+  };
 }
 
 /** Junta as decisões (as posteriores vencem) na ordem dos direitos. */

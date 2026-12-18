@@ -1,0 +1,43 @@
+name: App de referência Android
+
+# Gera o APK do app que mostra os widgets pela página hospedada, na TV e no celular (#705, #718). Só roda quando o app
+# muda: o conteúdo vem da página /w/<id>. O APK sai sem chave (examples/widgets-android/README.md).
+on:
+  push:
+    branches: [main]
+    paths:
+      - examples/widgets-android/**
+      - .github/workflows/widgets-android.yml
+  pull_request:
+    paths:
+      - examples/widgets-android/**
+      - .github/workflows/widgets-android.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: widgets-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Conferir o wrapper do Gradle
+        # soma oficial: https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256
+        run: echo "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c  examples/widgets-android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c
+      - name: APK e lint
+        working-directory: examples/widgets-android
+        # o SDK do Android e o JDK 21 já vêm no runner
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew assembleDebug lintDebug --no-daemon
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: galaxie-widgets-android
+          path: examples/widgets-android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

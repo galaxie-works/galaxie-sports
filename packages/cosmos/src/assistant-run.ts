@@ -10,7 +10,7 @@
  * - Acerto que falha é repetido; se ainda falhar, vai para o log de erro para conciliação (a reserva vence no prazo
  *   dela, que é maior que a duração máxima da rota).
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 import { and, count, eq, gt, gte, sql } from 'drizzle-orm';
 import type { Database } from '@galaxie/db/client';
 import { ledger, reservation, staffUsage } from '@galaxie/db/schema';
@@ -135,28 +135,85 @@ export async function assistantLimitError(
 
 // ── histórico assinado: o navegador só devolve como "resposta da Cosmos" o que o servidor mandou ──
 
-const turnSig = (key: string, scope: { tenantId: string; userId: string }, text: string) =>
-  createHmac('sha256', key).update(`${scope.tenantId}\n${scope.userId}\n${text}`).digest('base64url');
+/** Validade de uma resposta assinada no histórico (#2074): passou disso, sai do prompt. */
+export const ASSISTANT_HISTORY_MAX_AGE_MS = 24 * 3_600_000;
+const SIG_VERSION = 'v2';
 
-/** Assinatura de uma resposta, mandada no evento `done`. */
-export const signAssistantTurn = turnSig;
+/** Subchave só do histórico (#2074): a chave da sessão de login nunca assina outra coisa diretamente. */
+const historyKeys = new Map<string, Buffer>();
+function historyKey(secret: string): Buffer {
+  let k = historyKeys.get(secret);
+  if (!k) {
+    k = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), 'cosmos-history', 32));
+    historyKeys.set(secret, k);
+  }
+  return k;
+}
+
+/**
+ * Resumo da pergunta que gerou a resposta (a última pergunta da pessoa antes dela): a assinatura fica presa à
+ * pergunta, e não à conversa inteira, porque o servidor só lê as últimas mensagens e a janela anda.
+ */
+const questionDigest = (prior: readonly ChatTurn[]) =>
+  createHash('sha256')
+    .update(prior.findLast((t) => t.role === 'user')?.text ?? '')
+    .digest('base64url');
+
+const turnMac = (
+  secret: string,
+  scope: { tenantId: string; userId: string },
+  prior: readonly ChatTurn[],
+  text: string,
+  issuedAt: number,
+) =>
+  createHmac('sha256', historyKey(secret))
+    .update(`${scope.tenantId}\n${scope.userId}\n${issuedAt}\n${questionDigest(prior)}\n${text}`)
+    .digest('base64url');
+
+/**
+ * Assinatura de uma resposta, mandada no evento `done`: `v2.<emitida em, s>.<mac>`. O mac cobre tenant, pessoa,
+ * horário, a pergunta que a gerou (a última de `prior`) e o texto (#2074). Uma resposta assinada não serve depois de
+ * outra pergunta, e vence em `ASSISTANT_HISTORY_MAX_AGE_MS`.
+ */
+export function signAssistantTurn(
+  secret: string,
+  scope: { tenantId: string; userId: string },
+  prior: readonly ChatTurn[],
+  text: string,
+  now: Date = new Date(),
+): string {
+  const issuedAt = Math.floor(now.getTime() / 1000);
+  return `${SIG_VERSION}.${issuedAt}.${turnMac(secret, scope, prior, text, issuedAt)}`;
+}
 
 /**
  * Histórico que vai para o prompt: as perguntas da pessoa e só as respostas com assinatura válida (uma resposta
- * inventada no navegador viraria instrução da "Cosmos"). Sem chave, nenhuma resposta entra.
+ * inventada no navegador viraria instrução da "Cosmos"). Sem chave, nenhuma resposta entra. Cada resposta é conferida
+ * contra a pergunta que veio logo antes dela; a recusa de uma não derruba as outras.
  */
 export function verifiedHistory(
   history: readonly (ChatTurn & { sig?: string })[],
-  key: string | null,
+  secret: string | null,
   scope: { tenantId: string; userId: string },
+  now: Date = new Date(),
 ): ChatTurn[] {
-  return history.flatMap((t): ChatTurn[] => {
-    if (t.role === 'user') return [{ role: t.role, text: t.text }];
-    if (!key || !t.sig) return [];
-    const want = Buffer.from(turnSig(key, scope, t.text));
-    const got = Buffer.from(t.sig);
-    return want.length === got.length && timingSafeEqual(want, got) ? [{ role: t.role, text: t.text }] : [];
-  });
+  const out: ChatTurn[] = [];
+  for (const t of history) {
+    if (t.role === 'user') {
+      out.push({ role: t.role, text: t.text });
+      continue;
+    }
+    if (!secret || !t.sig) continue;
+    const [version, at, mac] = t.sig.split('.');
+    const issuedAt = Number(at);
+    if (version !== SIG_VERSION || !mac || !Number.isInteger(issuedAt)) continue;
+    const age = now.getTime() - issuedAt * 1000;
+    if (age > ASSISTANT_HISTORY_MAX_AGE_MS || age < -5 * 60_000) continue;
+    const want = Buffer.from(turnMac(secret, scope, out, t.text, issuedAt));
+    const got = Buffer.from(mac);
+    if (want.length === got.length && timingSafeEqual(want, got)) out.push({ role: t.role, text: t.text });
+  }
+  return out;
 }
 
 export interface AskInput {
@@ -170,6 +227,8 @@ export interface AskInput {
   model?: string;
   /** Chave para assinar a resposta (histórico); sem chave, a resposta sai sem assinatura. */
   signingKey?: string | null;
+  /** A conversa até a resposta (histórico verificado + a pergunta): a última pergunta entra na assinatura (#2074). Sem ela, a resposta sai sem assinatura que confira. */
+  conversation?: readonly ChatTurn[];
   /** Tipo e tamanho dos anexos (#1065): conferidos antes de reservar e levados ao extrato, sem o conteúdo. */
   attachments?: readonly AttachmentMeta[];
 }
@@ -402,7 +461,14 @@ export async function* askAssistant(
     charged: settled?.charged ?? 0,
     available,
     ...(input.signingKey && !failed
-      ? { sig: signAssistantTurn(input.signingKey, { tenantId: input.tenantId, userId: input.userId }, text) }
+      ? {
+          sig: signAssistantTurn(
+            input.signingKey,
+            { tenantId: input.tenantId, userId: input.userId },
+            input.conversation ?? [],
+            text,
+          ),
+        }
       : {}),
   };
 }
@@ -416,6 +482,8 @@ export interface StaffAskInput {
   provider: string;
   model: string;
   signingKey?: string | null;
+  /** A conversa até a resposta (histórico verificado + a pergunta): a última pergunta entra na assinatura (#2074). Sem ela, a resposta sai sem assinatura que confira. */
+  conversation?: readonly ChatTurn[];
   attachments?: readonly AttachmentMeta[];
   /** Flags da Cosmos (o ritmo por pessoa vem delas); sem elas, os padrões. */
   settings?: Pick<CosmosSettings, 'limits' | 'dailyUsdCeiling'>;
@@ -515,7 +583,14 @@ export async function* askAssistantAsStaff(
     available: 0,
     staff: true,
     ...(input.signingKey && !failed
-      ? { sig: signAssistantTurn(input.signingKey, { tenantId: input.tenantId, userId: input.userId }, text) }
+      ? {
+          sig: signAssistantTurn(
+            input.signingKey,
+            { tenantId: input.tenantId, userId: input.userId },
+            input.conversation ?? [],
+            text,
+          ),
+        }
       : {}),
   };
 }

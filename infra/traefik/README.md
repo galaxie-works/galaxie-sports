@@ -15,6 +15,8 @@ Encrypt limita a 5 por semana por conjunto de domínios.
 | Peça | Onde |
 |---|---|
 | Configuração estática (entrypoints, ACME HTTP-01 e DNS-01, provider Docker, access log) | este `compose.yml`, na VPS em `/docker/traefik` |
+| Opções de TLS (`sniStrict`) | [`dynamic.yml`](dynamic.yml), ao lado do compose na VPS |
+| Acesso ao Docker | serviço `docker-proxy` deste `compose.yml` (abaixo) |
 | Routers e serviços do Galaxie Sports | labels em [`infra/vps-telemetry/compose.yml`](../vps-telemetry/compose.yml) (`gsports-*`) |
 | Compressão (gzip e br) e nova tentativa | middlewares `gsports-compress` e `gsports-retry`, por labels na stack do Galaxie Sports, ligados por `EDGE_MIDDLEWARES` no `.env` dela (abaixo) |
 | Routers das outras stacks | nos composes delas, fora deste repositório (não mexer) |
@@ -62,7 +64,8 @@ volume). Fora de horário de jogo ao vivo.
 ```bash
 cd /docker/traefik
 cp docker-compose.yml docker-compose.yml.bak-$(date +%Y%m%d)
-# copiar infra/traefik/compose.yml do repositório para docker-compose.yml (o .env fica como está)
+# copiar do repositório infra/traefik/compose.yml para docker-compose.yml e infra/traefik/dynamic.yml para dynamic.yml
+# (o .env fica como está; sem o dynamic.yml, o Docker cria uma pasta no lugar dele)
 docker compose config -q && docker compose up -d
 ```
 
@@ -92,12 +95,43 @@ stack do Galaxie Sports ter `COMMUNITY_CERT_RESOLVER=letsencrypt-dns` no `.env`;
 
 1. Cloudflare › My Profile › API Tokens › Create Token › "Edit zone DNS": permissões **Zone › Zone › Read** e **Zone › DNS › Edit** (o lego precisa das duas), recurso só a
    zona `galaxiesports.com`. Guardar o token só no `/docker/traefik/.env` da VPS (`CF_DNS_API_TOKEN=`, chmod 600).
-2. Aplicar como o access log acima (`cp` de backup, copiar este `compose.yml`, `docker compose config -q && docker
+2. Aplicar como o access log acima (`cp` de backup, copiar este `compose.yml` e o `dynamic.yml`, `docker compose config -q && docker
    compose up -d`), fora de horário de jogo.
 3. Conferir: `docker compose exec traefik env | grep -c CF_DNS_API_TOKEN` (1) e, depois do passo da stack
    ([docs/runbooks/app-da-comunidade.md](../../docs/runbooks/app-da-comunidade.md)), `docker compose logs --since 10m
    traefik | grep -i acme` sem erro e o certificado `*.community.galaxiesports.com` no navegador.
 4. Voltar: o `docker-compose.yml.bak-*`, como acima. O `acme-dns.json` pode ficar (só o resolver o lê).
+
+## Acesso ao Docker, `sniStrict` e contêiner restrito (#2241, #2268, #2276, #2304)
+
+O Traefik não monta mais o socket do Docker: lê os contêineres pelo `docker-proxy`, que só responde `GET` em contêineres,
+redes, eventos e versão, e só no `127.0.0.1:2375` da VPS. Roda com a raiz só de leitura, sem ganhar privilégio e com 512 MB
+de limite. Outro processo do host, ou contêiner na rede do host, ainda alcança essa porta e lê o ambiente dos contêineres,
+com as senhas: é menos que o socket, que dava o host inteiro, mas não é segredo protegido. O `dynamic.yml` liga o `sniStrict`: pedido sem domínio, ou com um domínio sem certificado, é recusado no TLS.
+
+Antes de aplicar, todo domínio da VPS precisa ter o certificado dele, inclusive os das outras stacks: com `sniStrict`, o que
+hoje abre com o certificado padrão para de abrir.
+
+```bash
+cd /docker/traefik
+cp docker-compose.yml docker-compose.yml.bak-$(date +%Y%m%d)
+# copiar infra/traefik/compose.yml para docker-compose.yml e infra/traefik/dynamic.yml para dynamic.yml
+docker compose config -q && docker compose up -d
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:2375/containers/json              # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:2375/images/json                  # 403
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:2375/containers/x/stop    # 403
+curl -sk --resolve nao-existe.example:443:127.0.0.1 https://nao-existe.example/; echo $?   # 35: o TLS é recusado
+```
+
+Depois, os domínios de todas as stacks, como em Conferir. Voltar: o `docker-compose.yml.bak-*`, como acima, com
+`docker compose up -d --remove-orphans` para tirar o `docker-proxy`.
+
+## Certificado por DNS-01 nos outros domínios (#2294)
+
+Cada domínio do Galaxie Sports escolhe o resolver no `.env` da stack (`API_CERT_RESOLVER`, `DEMO_CERT_RESOLVER`,
+`ASSETS_CERT_RESOLVER`, `SMARTTV_CERT_RESOLVER`); sem a variável, segue no HTTP-01. O DNS-01 só serve para zona que está na
+Cloudflare e que o `CF_DNS_API_TOKEN` alcança. Troque um domínio por vez, recrie os serviços dele e espere o certificado
+novo aparecer antes do próximo.
 
 ## Compressão (gzip e br)
 
