@@ -213,7 +213,11 @@ describe('webhooks assinados', () => {
     expect(verifyWebhookSignature(rotated!, hit!.body, sig)).toBe(true);
     expect(verifyWebhookSignature(ep.secret, hit!.body, sig)).toBe(false);
     expect(hit!.headers['x-galaxie-event']).toBe('webhook.test');
-    expect(JSON.parse(hit!.body)).toMatchObject({ topic: 'webhook.test', test: true });
+    expect(JSON.parse(hit!.body)).toMatchObject({
+      topic: 'webhook.test',
+      test: true,
+      data: { code: 'test_delivery' },
+    });
     // sem filtro, ele receberia as mudanças dos testes seguintes
     await db.delete(webhookEndpoint).where(eq(webhookEndpoint.id, ep.id));
   });
