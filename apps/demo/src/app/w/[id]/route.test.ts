@@ -148,8 +148,10 @@ describe('página hospedada /w/[id] (#696)', () => {
     notify();
     height = 500;
     notify();
+    height = 0; // o widget se escondeu (contagem regressiva que acabou)
+    notify();
     expect(sent).toEqual(
-      [321, 500].map((h) => widgetAction('resized', { height: h }, { id: ID, kind: 'live_list' })),
+      [321, 500, 0].map((h) => widgetAction('resized', { height: h }, { id: ID, kind: 'live_list' })),
     );
     // navegador sem ResizeObserver: segue sem o aviso
     expect(() => new Function('document', 'window', resizeScript(ID, 'live_list'))(doc, {})).not.toThrow();

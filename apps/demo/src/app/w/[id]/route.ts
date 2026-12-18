@@ -49,7 +49,7 @@ export const BRIDGE_SCRIPT = `document.addEventListener('galaxie:action',functio
 
 /**
  * Avisa a altura do widget (`resized`) a cada mudança, para o app ajustar a WebView ou o iframe dentro de uma tela com
- * rolagem (#716, #717). Mede o elemento, não a página (o `body` ocupa no mínimo a tela). Sai pelo mesmo `galaxie:action`
+ * rolagem (#716, #717); 0 = o widget se escondeu. Mede o elemento, não a página (o `body` ocupa no mínimo a tela). Sai pelo mesmo `galaxie:action`
  * das outras ações, então vem depois do `BRIDGE_SCRIPT`. Fora da TV: lá a página ocupa a tela inteira, e a margem em `vh`
  * cresceria junto com o iframe.
  */
@@ -59,7 +59,7 @@ export function resizeScript(id: string, kind: WidgetKind): string {
     /</g,
     '\\u003c',
   );
-  return `(function(){var el=document.querySelector('galaxie-widget'),last=0;if(!el||!window.ResizeObserver)return;new window.ResizeObserver(function(){var h=Math.ceil(el.getBoundingClientRect().height);if(!h||h===last)return;last=h;var a=${action};a.data.height=h;document.dispatchEvent(new CustomEvent('galaxie:action',{detail:a}))}).observe(el)})();`;
+  return `(function(){var el=document.querySelector('galaxie-widget'),last=0;if(!el||!window.ResizeObserver)return;new window.ResizeObserver(function(){var h=Math.ceil(el.getBoundingClientRect().height);if(h===last)return;last=h;var a=${action};a.data.height=h;document.dispatchEvent(new CustomEvent('galaxie:action',{detail:a}))}).observe(el)})();`;
 }
 
 export function hostedPageHtml(input: {

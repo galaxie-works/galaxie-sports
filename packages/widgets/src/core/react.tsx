@@ -420,16 +420,18 @@ function useRemoteControl(
       const tree = root.getRootNode();
       if (!mine && tree instanceof ShadowRoot && e.composedPath()[0] === tree.host) {
         const focused = deepActiveElement(doc);
-        if (!focused || !root.contains(focused)) return;
-        const init = { key: e.key, code: e.code, keyCode: e.keyCode };
-        const again = new KeyboardEvent('keydown', {
-          ...init,
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-        });
-        if (!focused.dispatchEvent(again)) e.preventDefault();
-        return;
+        if (focused && root.contains(focused)) {
+          const { key, code, keyCode, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing } = e;
+          const init = { key, code, keyCode, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing };
+          const again = new KeyboardEvent('keydown', {
+            ...init,
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+          });
+          if (!focused.dispatchEvent(again)) e.preventDefault();
+          return;
+        }
       }
       if (!mine && !(nothingFocused() && idleOwner() === root)) return;
       if (isBackKey(e)) {

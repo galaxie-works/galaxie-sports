@@ -158,7 +158,7 @@ jogo, os times, o horário e o campeonato; `video_selected`, o id, o título e o
 fixo: `missing_key`, `invalid_key`, `forbidden`, `not_found`, `rate_limited`, `server_error`, `network_error`,
 `invalid_response` ou `error`. `loaded` só sai com o conteúdo na tela (não junto do aviso de erro).
 
-A página hospedada (`/w/<id>`) manda ainda `resized`, com `data.height` em pixels CSS, a cada mudança de altura do widget: o
+A página hospedada (`/w/<id>`) manda ainda `resized`, com `data.height` em pixels CSS, a cada mudança de altura do widget (0 quando ele se esconde): o
 app ajusta a WebView ou o iframe dentro de uma tela com rolagem. Não sai em `display=tv`, que ocupa a tela inteira.
 
 - **React:** `onAction={(action) => …}` no `GalaxieWidgetProvider`.

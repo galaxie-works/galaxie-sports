@@ -227,6 +227,10 @@ describe('controle remoto: setas, foco perdido e tecla já tratada', () => {
     expect(backs()).toBe(0); // o detalhe fechou
     press(host, 'GoBack');
     expect(backs()).toBe(1);
+    // sem foco em nada, a tecla mandada direto ao embed também vale
+    container.querySelector('button')!.blur();
+    press(host, 'GoBack');
+    expect(backs()).toBe(2);
     cleanup();
     host.remove();
   });
