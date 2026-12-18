@@ -31,6 +31,15 @@ export function isTvProxyPathAllowed(path: readonly string[]): boolean {
   return false;
 }
 
+/**
+ * Sinal de visualização dos widgets (`/v1/widgets/views`, #1138): o proxy responde 204 sem repassar. Pela API ele
+ * contaria as TVs na faixa de capacidade do tenant da demo, todas no mesmo balde de 6 por minuto (o IP que a API vê é o
+ * do proxy), e sem resposta o navegador registra um 404 a cada carga.
+ */
+export function isTvViewSignal(path: readonly string[]): boolean {
+  return path.length === 3 && path[0] === 'v1' && path[1] === 'widgets' && path[2] === 'views';
+}
+
 /** Pedidos por minuto de um mesmo IP (uma TV com 5 widgets na tela fica bem abaixo). */
 export const TV_PROXY_REQUESTS_PER_MINUTE = 120;
 /** Pedidos por minuto do proxy inteiro, somando todas as TVs, que chegam à API (o cache não conta). */
