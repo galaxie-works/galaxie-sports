@@ -289,8 +289,22 @@ on_exit() {
   [ -n "$VPS_REACHED" ] || return 0
   # credencial, trava, .env da versão nova (tem os segredos) e o smoke copiado: saem mesmo com o job cancelado (o
   # runner manda INT/TERM antes de matar)
-  ssh -o ConnectTimeout=20 "$VPS" "rm -rf $CFG $DIR/.env.next $DIR/.smoke-$RUN_ID.mjs; if [ \"\$(cut -d' ' -f1 $LOCK/owner 2>/dev/null)\" = '$LOCK_ID' ]; then rm -rf $LOCK; fi" ||
+  # A conexão pode cair também aqui (#2807): tenta de novo, senão a trava fica e segura o próximo deploy. Apagar de novo
+  # não faz mal, e a trava só sai se ainda for deste deploy.
+  local clean_try=1 clean_rc
+  while :; do
+    clean_rc=0
+    ssh -o ConnectTimeout=20 "$VPS" "rm -rf $CFG $DIR/.env.next $DIR/.smoke-$RUN_ID.mjs; if [ \"\$(cut -d' ' -f1 $LOCK/owner 2>/dev/null)\" = '$LOCK_ID' ]; then rm -rf $LOCK; fi" || clean_rc=$?
+    [ "$clean_rc" != 0 ] || break
+    if [ "$clean_rc" = 255 ] && [ "$clean_try" -lt 3 ]; then
+      echo "WARN  a conexão SSH caiu durante a limpeza (tentativa $clean_try de 3); de novo em $((${ssh_retry_s:-20} * clean_try))s"
+      sleep "$((${ssh_retry_s:-20} * clean_try))"
+      clean_try=$((clean_try + 1))
+      continue
+    fi
     echo "WARN  limpeza na VPS não rodou; confira: ssh \"\$VPS\" 'ls -d $CFG $LOCK'"
+    break
+  done
 }
 trap on_exit EXIT
 trap 'exit 143' TERM
@@ -443,11 +457,22 @@ for svc in "${SERVICES[@]}"; do
   name="${SVC_IMAGE[$svc]}"
   plan_args+=("$svc=$REG-$name:${IMAGE_TAG_OF[$name]}")
 done
-if ! plan="$(ssh "$VPS" "cd $DIR && PLAN_FILE=$CF.new bash -s -- ${plan_args[*]}" < "$HERE/deploy-plan.sh")"; then
+# Só lê, então também roda de novo quando a conexão cai (#2807: foi aqui que o deploy das 22:58 de 18/12 parou)
+plan_try=1
+while :; do
+  plan_rc=0
+  plan="$(ssh "$VPS" "cd $DIR && PLAN_FILE=$CF.new bash -s -- ${plan_args[*]}" < "$HERE/deploy-plan.sh")" || plan_rc=$?
+  [ "$plan_rc" != 0 ] || break
+  if [ "$plan_rc" = 255 ] && [ "$plan_try" -lt "$pull_tries" ]; then
+    echo "WARN  a conexão SSH caiu durante a comparação (tentativa $plan_try de $pull_tries); de novo em $((ssh_retry_s * 3 / 2 * plan_try))s"
+    sleep "$((ssh_retry_s * 3 / 2 * plan_try))"
+    plan_try=$((plan_try + 1))
+    continue
+  fi
   printf '%s\n' "$plan"
   echo "FAIL  não deu para comparar o que está no ar com o que o SHA pede; nada foi trocado na VPS"
   exit 1
-fi
+done
 TROCA="$(sed -n 's/^TROCA=//p' <<< "$plan")"
 echo "plano: $(grep -vE '^(TROCA|SAI)=' <<< "$plan" | paste -sd '|' | sed 's/|/ · /g')"
 in_troca() { case " $TROCA " in *" $1 "*) return 0 ;; esac; return 1; }

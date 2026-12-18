@@ -342,8 +342,10 @@ de novo com a espera dobrando: por padrão 8 tentativas, com 20, 40, 80, 160 e d
 é de uns 22 min (eram 5 tentativas e ~8,5 min até as três quedas de 18/12, #2807). Só depois disso desiste, com
 `FAIL  a VPS não respondeu ao SSH…`, sem ter tocado em nada: basta rodar o workflow de novo.
 Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `ConnectTimeout=20`), nunca o comando (#2418).
-A exceção é o pull das imagens novas: se a conexão cair no meio dele (exit 255), ele roda de novo até `PULL_TRIES`
-vezes (padrão 3), porque nada foi trocado e o `pull --policy missing` continua do que já baixou (#2807).
+As exceções são três passos que podem repetir sem risco, cada um até 3 vezes quando a conexão cai (exit 255, #2807):
+- o pull das imagens novas, que continua do que já baixou (`PULL_TRIES` muda o número de vezes);
+- a comparação do que está no ar com o que o SHA pede, que só lê (também usa `PULL_TRIES`);
+- a limpeza do fim, que tira a trava e os temporários. Se ela falhar nas 3, o log traz o comando para conferir.
 
 Na primeira falha, o log também mostra `WARN  IP de saída deste executor: …`, lido do `/cdn-cgi/trace` da Cloudflare
 (`EGRESS_IP_URL` troca a origem; vazio desliga). Um timeout que dura minutos para um executor, enquanto a VPS responde de

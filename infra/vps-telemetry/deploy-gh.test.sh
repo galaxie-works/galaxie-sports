@@ -96,6 +96,15 @@ if [ -n "${SSH_FALHAS_PULL:-}" ] && [ -s "$SSH_FALHAS_PULL" ] && [[ "$*" == *" p
     exit 255
   fi
 fi
+# SSH que cai num comando qualquer (#2807): SSH_FALHAS_EM=<arquivo com N> e SSH_FALHAS_CMD=<trecho do comando>
+if [ -n "${SSH_FALHAS_EM:-}" ] && [ -s "$SSH_FALHAS_EM" ] && [[ "$*" == *"$SSH_FALHAS_CMD"* ]]; then
+  n=$(cat "$SSH_FALHAS_EM")
+  if [ "$n" -gt 0 ]; then
+    echo $((n - 1)) > "$SSH_FALHAS_EM"
+    echo "client_loop: send disconnect: Broken pipe" >&2
+    exit 255
+  fi
+fi
 # segredo gravado à mão no .env durante o deploy: antes da troca (GRAVA_NO_DEPLOY) e depois dela (GRAVA_POS_TROCA)
 if [ -n "${GRAVA_NO_DEPLOY:-}" ] && [ -e "$VPS_DIR/.env.next" ] && ! grep -q '^NO_DEPLOY=' "$VPS_DIR/.env"; then
   echo "NO_DEPLOY=$GRAVA_NO_DEPLOY" >> "$VPS_DIR/.env"
@@ -1031,6 +1040,26 @@ expect_log '^FAIL  compose.yml/.env novos inválidos ou pull do GHCR falhou; nad
 expect_eq "só os 2 pulls" "$(cat "$WORK/ssh-falhas-pull")" 97
 expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
 expect_recreated "$before"
+
+echo "── SSH cai na comparação e na limpeza: as duas rodam de novo, e a trava não fica para trás (#2807)"
+echo 1 > "$WORK/ssh-falhas-em"
+deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS_EM="$WORK/ssh-falhas-em" SSH_FALHAS_CMD=PLAN_FILE= SSH_RETRY_S=0 EGRESS_IP_URL=
+expect_rc 0
+expect_log '^WARN  a conexão SSH caiu durante a comparação \(tentativa 1 de 3\)'
+expect_log '^PASS  '
+before="$(created)"
+echo 99 > "$WORK/ssh-falhas-em"
+deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS_EM="$WORK/ssh-falhas-em" SSH_FALHAS_CMD=PLAN_FILE= SSH_RETRY_S=0 EGRESS_IP_URL=
+expect_rc 1
+expect_log '^FAIL  não deu para comparar o que está no ar com o que o SHA pede; nada foi trocado na VPS'
+expect_eq "só as 3 comparações" "$(cat "$WORK/ssh-falhas-em")" 96
+expect_eq "a trava saiu" "$([ -e "$VPS_D/.deploy.lock" ] && echo ficou || echo saiu)" saiu
+expect_recreated "$before"
+echo 1 > "$WORK/ssh-falhas-em"
+deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS_EM="$WORK/ssh-falhas-em" SSH_FALHAS_CMD="rm -rf $VPS_D/.ghcr-" SSH_RETRY_S=0 EGRESS_IP_URL=
+expect_rc 0
+expect_log '^WARN  a conexão SSH caiu durante a limpeza \(tentativa 1 de 3\)'
+expect_eq "a trava saiu" "$([ -e "$VPS_D/.deploy.lock" ] && echo ficou || echo saiu)" saiu
 
 [ "$fail" = 0 ] && echo "PASS  deploy só do que mudou, transição para três projetos, a divisão em site e console e o DUMP_MODE=nas"
 exit "$fail"
