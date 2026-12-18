@@ -7,7 +7,7 @@ vi.mock('@/lib/auth/server', () => ({
   isAccessExpired: () => false,
 }));
 
-const { proxy } = await import('./proxy');
+const { proxy, smartTvRedirect } = await import('./proxy');
 
 const get = (path: string) => proxy(new NextRequest(new URL(path, 'http://demo.test')));
 const admin = { user: { id: 'u1', role: 'admin', email: 'a@galaxie.test' }, session: { id: 's1' } };
@@ -316,5 +316,35 @@ describe('idioma na URL das demais páginas (#2153)', () => {
     const res = await open('/terms', { 'accept-language': 'es-AR' });
     expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/es/terms');
     expect(res.headers.get('vary')).toContain('Accept-Language');
+  });
+});
+
+describe('app de smart TV (#710)', () => {
+  const at = (url: string) => new NextRequest(new URL(url), { headers: { host: new URL(url).host } });
+
+  it('o endereço da TV abre na tela da TV', () => {
+    const res = smartTvRedirect(at('https://smarttv.exemplo.test/'), 'smarttv.exemplo.test');
+    expect(res?.status).toBe(307);
+    expect(res?.headers.get('location')).toBe('https://smarttv.exemplo.test/tv');
+  });
+
+  it('no endereço da TV, outras páginas voltam à TV e outras APIs não respondem', () => {
+    const tv = 'smarttv.exemplo.test';
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/login?x=1'), tv)?.headers.get('location')).toBe(
+      'https://smarttv.exemplo.test/tv',
+    );
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/api/galaxie/v1/search'), tv)?.status).toBe(404);
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/tv'), tv)).toBeNull();
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/api/tv/v1/events'), tv)).toBeNull();
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/icon.png'), tv)).toBeNull();
+  });
+
+  it('outro endereço ou sem SMARTTV_DOMAIN: segue', () => {
+    expect(smartTvRedirect(at('https://plataforma.exemplo.test/'), 'smarttv.exemplo.test')).toBeNull();
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/'), undefined)).toBeNull();
+  });
+
+  it('a tela da TV e o proxy dela são públicos', async () => {
+    expect((await get('/tv')).headers.get('location') ?? '').not.toContain('/login');
   });
 });
