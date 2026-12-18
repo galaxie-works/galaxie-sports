@@ -9,9 +9,23 @@ interface TizenGlobal {
 interface WebOsGlobal {
   platformBack?: () => void;
 }
+interface HostBridges {
+  /** WebView do React Native (Android TV, Fire TV, Vega): o app que hospeda a página fecha. */
+  ReactNativeWebView?: { postMessage: (message: string) => void };
+  /** Ponte do app nativo (Android `addJavascriptInterface`), a mesma das ações dos widgets. */
+  GalaxieBridge?: { postMessage: (message: string) => void };
+}
 
-/** Voltar na tela inicial: fecha o app na TV; no navegador não faz nada. */
-export function exitTvApp(win: Window & { tizen?: TizenGlobal; webOS?: WebOsGlobal } = window): void {
+/** Mensagem que pede ao app que hospeda a página (WebView) para fechar. */
+export const EXIT_MESSAGE = JSON.stringify({ source: 'galaxie', type: 'exit' });
+
+/**
+ * Voltar na tela inicial: fecha o app na TV (Tizen, webOS) ou pede ao app que hospeda a página num WebView para fechar;
+ * no navegador não faz nada.
+ */
+export function exitTvApp(
+  win: Window & { tizen?: TizenGlobal; webOS?: WebOsGlobal } & HostBridges = window,
+): void {
   try {
     const tizenApp = win.tizen?.application?.getCurrentApplication?.();
     if (tizenApp?.exit) {
@@ -22,6 +36,8 @@ export function exitTvApp(win: Window & { tizen?: TizenGlobal; webOS?: WebOsGlob
       win.webOS.platformBack();
       return;
     }
+    const bridge = win.ReactNativeWebView ?? win.GalaxieBridge;
+    if (bridge) bridge.postMessage(EXIT_MESSAGE);
   } catch {
     // API da TV indisponível (página aberta fora do pacote): segue no navegador
   }

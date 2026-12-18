@@ -71,6 +71,21 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
     const saved = window.localStorage.getItem(MARKET_KEY);
     if (saved && markets.includes(saved)) setMarket(saved);
   }, [markets]);
+  // tela nova: o foco vai para o primeiro item dela (os widgets carregam depois, então espera até 2 s)
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let tries = 0;
+    let timer = 0;
+    const focusFirst = () => {
+      const first = mainRef.current?.querySelector<HTMLElement>(
+        'button:not([disabled]), a[href], [tabindex="0"]',
+      );
+      if (first) first.focus();
+      else if (tries++ < 20) timer = window.setTimeout(focusFirst, 100);
+    };
+    focusFirst();
+    return () => window.clearTimeout(timer);
+  }, [stack]);
   useEffect(() => {
     if (!notice) return;
     const id = window.setTimeout(() => setNotice(null), 4000);
@@ -148,7 +163,7 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
           </NavButton>
         </nav>
 
-        <main className="tv-main">
+        <main className="tv-main" ref={mainRef}>
           {screen.kind === 'home' ? <Home tab={tab} onTab={setTab} t={t} /> : null}
           {screen.kind === 'game' ? (
             <Game
