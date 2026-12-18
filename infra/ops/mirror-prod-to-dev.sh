@@ -2,7 +2,7 @@
 # Espelho produção → DEV (#551): o dump diário mais recente que o NAS guardou (infra/nas-backup/nas-pull.sh) vira o
 # banco de DEV, sem sessões, sem chaves e com usuários fictícios; os prefixos públicos do bucket de assets (escudos,
 # logos) vão para o RustFS do dev. Nunca toca a produção: lê a cópia do NAS e escreve só no Postgres e no RustFS do dev.
-# Roda no serviço `espelho` da stack galaxie-sports-dev do NAS (infra/nas-dev/compose.yml: postgres:17-alpine com age e
+# Roda no serviço `espelho` da stack galaxie-sports-dev do NAS (infra/nas-dev/compose.yml: postgres:17.12-alpine com age e
 # aws-cli), pelo crond, a partir da cópia do script e da SQL na pasta do dev (como o nas-pull.sh):
 #   mirror-prod-to-dev.sh --plan                 # prévia: restaura e anonimiza num banco temporário, imprime as
 #                                                # contagens por tabela (dev de hoje × cópia) e a conferência, apaga o
