@@ -11,7 +11,7 @@
  * Abre em iframe de qualquer origem (cabeçalhos de `hostedPageHeaders`). A chave publicável vem na URL (`key`) e a API
  * a confere contra as origens da chave, como no site do cliente. Widget arquivado ou inexistente = 404.
  */
-import { DISPLAY_PARAMS, normalizeLocale } from '@galaxie/widgets';
+import { DISPLAY_PARAMS, normalizeLocale, widgetAction, type WidgetKind } from '@galaxie/widgets';
 
 import { builderDb, getWidget } from '@/lib/builder/store';
 
@@ -47,8 +47,24 @@ const safeColor = (c: unknown) => (typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.
  */
 export const BRIDGE_SCRIPT = `document.addEventListener('galaxie:action',function(e){var a=e.detail;if(!a)return;var j=JSON.stringify(a),w=window;function t(f){try{f()}catch(_){}}if(w.parent&&w.parent!==w)t(function(){w.parent.postMessage(a,'*')});if(w.GalaxieBridge&&typeof w.GalaxieBridge.postMessage==='function')t(function(){w.GalaxieBridge.postMessage(j)});var i=w.webkit&&w.webkit.messageHandlers&&w.webkit.messageHandlers.galaxie;if(i&&typeof i.postMessage==='function')t(function(){i.postMessage(a)});if(w.ReactNativeWebView&&typeof w.ReactNativeWebView.postMessage==='function')t(function(){w.ReactNativeWebView.postMessage(j)})});`;
 
+/**
+ * Avisa a altura do widget (`resized`) a cada mudança, para o app ajustar a WebView ou o iframe dentro de uma tela com
+ * rolagem (#716, #717); 0 = o widget se escondeu. Mede o elemento, não a página (o `body` ocupa no mínimo a tela). Sai pelo mesmo `galaxie:action`
+ * das outras ações, então vem depois do `BRIDGE_SCRIPT`. Fora da TV: lá a página ocupa a tela inteira, e a margem em `vh`
+ * cresceria junto com o iframe.
+ */
+export function resizeScript(id: string, kind: WidgetKind): string {
+  // `<` escapado: nada aqui dentro fecha o <script>
+  const action = JSON.stringify(widgetAction('resized', { height: 0 }, { id, kind })).replace(
+    /</g,
+    '\\u003c',
+  );
+  return `(function(){var el=document.querySelector('galaxie-widget'),last=0;if(!el||!window.ResizeObserver)return;new window.ResizeObserver(function(){var h=Math.ceil(el.getBoundingClientRect().height);if(h===last)return;last=h;var a=${action};a.data.height=h;document.dispatchEvent(new CustomEvent('galaxie:action',{detail:a}))}).observe(el)})();`;
+}
+
 export function hostedPageHtml(input: {
   id: string;
+  kind: WidgetKind;
   lang: string;
   background: string;
   params: URLSearchParams;
@@ -80,6 +96,7 @@ export function hostedPageHtml(input: {
     '<body>',
     `<galaxie-widget ${attrs.join(' ')}></galaxie-widget>`,
     `<script>${BRIDGE_SCRIPT}</script>`,
+    ...(tv ? [] : [`<script>${resizeScript(input.id, input.kind)}</script>`]),
     '</body>',
     '</html>',
   ].join('\n');
@@ -98,6 +115,7 @@ export async function GET(request: Request, ctx: RouteContext<'/w/[id]'>) {
   const params = new URL(request.url).searchParams;
   const html = hostedPageHtml({
     id,
+    kind: widget.kind,
     lang: normalizeLocale(params.get('locale') ?? widget.config.locale),
     background: widget.config.theme?.background,
     params,

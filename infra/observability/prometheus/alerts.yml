@@ -78,12 +78,12 @@ groups:
 
       # O dump na VPS (pg-backup) parado há mais de 26 h. Com o diário vindo da réplica do NAS
       # (docs/runbooks/replica-no-nas.md: o da VPS vira semanal e o backup-check.sh registra cada recibo .nas_last_dump
-      # como job nas-dump, com a hora real do dump), um nas-dump com menos de 26 h cala este alerta: a prova de backup
+      # como job nas-dump, com a hora real do dump), um nas-dump com menos de 32 h cala este alerta: a prova de backup
       # existe, só mudou de lugar. Sem nenhum dos dois recente, dispara como sempre.
       - alert: BackupStale
         expr: >-
           (time() - galaxie_job_last_success_timestamp_seconds{job_name="pg-backup"} > 26 * 3600)
-          unless on() (time() - galaxie_job_last_success_timestamp_seconds{job_name="nas-dump"} <= 26 * 3600)
+          unless on() (time() - galaxie_job_last_success_timestamp_seconds{job_name="nas-dump"} <= 32 * 3600)
         for: 10m
         labels:
           severity: critical
@@ -124,9 +124,11 @@ groups:
       # este alerta é para ir ao NAS antes que o semanal seja a única cópia. Só vale com o modo ligado: o backup-check.sh
       # registra o job backup-mode-nas a cada verificação (6 h) enquanto BACKUP_DUMP_SOURCE=nas; voltar para vps deixa
       # a série nas-dump no banco, mas sem o backup-mode-nas recente (12 h) o alerta desarma sozinho.
+      # 32 h, como o SLO backup: o recibo só vira job na verificação seguinte, até 6 h depois do dump, então o último
+      # nas-dump registrado chega a quase 30 h sem falha nenhuma (#2806).
       - alert: NasDumpStale
         expr: >-
-          (time() - galaxie_job_last_success_timestamp_seconds{job_name="nas-dump"} > 26 * 3600)
+          (time() - galaxie_job_last_success_timestamp_seconds{job_name="nas-dump"} > 32 * 3600)
           and on() (time() - galaxie_job_last_success_timestamp_seconds{job_name="backup-mode-nas"} < 12 * 3600)
         for: 10m
         labels:
