@@ -1,6 +1,4 @@
 import { standingsZoneLabel, standingsZoneTone, type StandingsZoneTone } from '@galaxie/widgets';
-import { numberFormat } from '@/lib/i18n/format';
-import type { Locale } from '@/lib/i18n/config';
 
 const pctFormats = new Map<string, Intl.NumberFormat>();
 
@@ -8,12 +6,13 @@ const pctFormats = new Map<string, Intl.NumberFormat>();
  * Aproveitamento do futebol americano e do beisebol: (vitórias + ½ empate) ÷ jogos, com três casas e o
  * separador do idioma (#2217). Em inglês segue a convenção americana sem o zero (".765", "1.000" invicto);
  * em português e espanhol o zero fica ("0,765", "1,000").
+ * Usa o Intl com o idioma cru de propósito: o `numberFormat` leva `es` ao es-419, que escreve "0.500".
  */
-export function winPct(won: number, drawn: number, played: number, locale: Locale): string {
+export function winPct(won: number, drawn: number, played: number, locale: string): string {
   if (played <= 0) return '—';
   let fmt = pctFormats.get(locale);
   if (!fmt) {
-    fmt = numberFormat(locale, {
+    fmt = new Intl.NumberFormat(locale, {
       minimumFractionDigits: 3,
       maximumFractionDigits: 3,
       useGrouping: false,
