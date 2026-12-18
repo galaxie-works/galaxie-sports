@@ -173,7 +173,8 @@ describe('orçamento com chamadas simultâneas', () => {
         } as unknown as NonNullable<BudgetPolicy['bands']>,
       });
       await budget.hold('context', 0, 4, 'rest'); // faixa de US$ 5
-      await expect(budget.hold('context', 0, 4, 'p1')).resolves.toBeDefined();
+      // 7 cabe nos US$ 10 da p1, mas não se os 4 da rest contassem nela
+      await expect(budget.hold('context', 0, 7, 'p1')).resolves.toBeDefined();
       await expect(budget.hold('context', 0, 4, 'rest')).rejects.toMatchObject({ agent: 'faixa:rest' });
     });
 
