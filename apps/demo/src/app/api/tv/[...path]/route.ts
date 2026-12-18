@@ -14,6 +14,7 @@ import {
   createBoundedLimiter,
   createMicroCache,
   isTvProxyPathAllowed,
+  isTvViewSignal,
 } from '@/lib/smarttv/policy';
 
 const FORWARD_REQUEST_HEADERS = ['accept', 'accept-language'];
@@ -38,6 +39,8 @@ async function refused(status: 404 | 429 | 502, retryAfter?: number) {
 
 export async function GET(request: Request, ctx: RouteContext<'/api/tv/[...path]'>) {
   const { path } = await ctx.params;
+  if (isTvViewSignal(path))
+    return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
   if (!isTvProxyPathAllowed(path)) return refused(404);
   const retryAfter = perIp(clientIp(request.headers));
   if (retryAfter) return refused(429, retryAfter);

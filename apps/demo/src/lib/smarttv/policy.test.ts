@@ -6,6 +6,7 @@ import {
   createMicroCache,
   ipv6Prefix64,
   isTvProxyPathAllowed,
+  isTvViewSignal,
 } from './policy';
 
 const p = (path: string) => isTvProxyPathAllowed(path.split('/'));
@@ -68,5 +69,14 @@ describe('proxy do app de smart TV (#710)', () => {
     cache.set('c', 'C', 0);
     expect(cache.get('a', 1)).toBeUndefined();
     expect(cache.get('c', 1)).toBe('C');
+  });
+});
+
+describe('sinal de visualização na TV', () => {
+  it('reconhece só /v1/widgets/views', () => {
+    expect(isTvViewSignal(['v1', 'widgets', 'views'])).toBe(true);
+    expect(isTvViewSignal(['v1', 'widgets'])).toBe(false);
+    expect(isTvViewSignal(['v1', 'widgets', 'views', 'x'])).toBe(false);
+    expect(isTvProxyPathAllowed(['v1', 'widgets', 'views'])).toBe(false);
   });
 });
