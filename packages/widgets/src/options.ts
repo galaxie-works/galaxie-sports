@@ -655,6 +655,30 @@ export const WIDGET_OPTIONS: Record<WidgetKind, readonly WidgetOptionSpec[]> = {
     bool('showVenue', l('Circuito', 'Circuito', 'Circuit'), true),
     bool('showCalendar', L.calendar, false),
   ],
+  competition_fixtures: [
+    {
+      key: 'groupBy',
+      type: 'enum',
+      default: 'round',
+      label: l('Agrupar por', 'Agrupar por', 'Group by'),
+      values: [
+        { value: 'round', label: l('Rodada ou fase', 'Fecha o fase', 'Round or stage') },
+        { value: 'day', label: l('Dia', 'Día', 'Day') },
+      ],
+    },
+    bool('shortNames', l('Nome curto dos times', 'Nombre corto de los equipos', 'Short team names'), false),
+    {
+      key: 'eventLink',
+      type: 'url',
+      placeholder: 'https://portal.example.com/jogo/{event}',
+      label: l('Link de cada jogo', 'Enlace de cada partido', 'Link for each match'),
+    },
+    bool(
+      'eventLinkNewTab',
+      l('Abrir o link em outra aba', 'Abrir el enlace en otra pestaña', 'Open link in a new tab'),
+      false,
+    ),
+  ],
   season_calendar: [
     {
       key: 'range',

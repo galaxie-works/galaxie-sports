@@ -171,6 +171,46 @@ export interface GalaxieWidgetContextValue {
 
 const GalaxieWidgetContext = createContext<GalaxieWidgetContextValue | null>(null);
 
+/**
+ * Bloco dentro de uma Screen (docs/17 §7). Fora de uma Screen o contexto é null e nada muda no widget.
+ * `inactive`: o bloco está numa aba fechada, então carrega uma vez (para saber se há dado) e não atualiza
+ * sozinho até a aba abrir. `reportEmpty`: o widget diz que não tem o que mostrar neste jogo (a aba em que
+ * todos os blocos estão vazios some, decisão do dono de 15/12/2026).
+ */
+export interface ScreenSlotValue {
+  inactive: boolean;
+  reportEmpty: (empty: boolean) => void;
+}
+export const ScreenSlotContext = createContext<ScreenSlotValue | null>(null);
+
+/**
+ * Navegação da Screen de campeonato ou de time (#2545): o widget que lista jogos chama `openEvent` e a Screen abre o
+ * detalhe do jogo no lugar, com "voltar". Fora dessas Screens (ou sem Screen de jogo escolhida) é null e o widget
+ * segue o próprio link.
+ */
+export const ScreenNavContext = createContext<((eventId: string) => void) | null>(null);
+
+/** Abre o jogo na Screen (null = o widget não está numa Screen que navega). */
+export function useScreenNav(): ((eventId: string) => void) | null {
+  return useContext(ScreenNavContext);
+}
+
+/** O widget está numa aba fechada da Screen? Conexões abertas (stream, polling próprio) fecham enquanto estiver. */
+export function useScreenInactive(): boolean {
+  return useContext(ScreenSlotContext)?.inactive ?? false;
+}
+
+/** Avisa a Screen, enquanto montado, que o bloco está sem dado (só dentro de uma Screen). */
+export function useReportEmpty(empty: boolean): void {
+  const slot = useContext(ScreenSlotContext);
+  const report = slot?.reportEmpty;
+  useEffect(() => {
+    if (!report || !empty) return;
+    report(true);
+    return () => report(false);
+  }, [report, empty]);
+}
+
 export function useGalaxieWidget(): GalaxieWidgetContextValue {
   const value = useContext(GalaxieWidgetContext);
   if (!value) throw new Error('Os widgets Galaxie precisam estar dentro de <GalaxieWidgetProvider>.');
@@ -1541,6 +1581,11 @@ export function useGalaxieQuery<T>(
 ): GalaxieQueryState<T> {
   const { baseUrl, publishableKey, fetchImpl, locale, market, timeZone, display } = useGalaxieWidget();
   const refreshParam = display.refresh;
+  // aba fechada da Screen: carrega uma vez e espera a aba abrir para atualizar (como a aba escondida do navegador)
+  const inactive = useContext(ScreenSlotContext)?.inactive ?? false;
+  const inactiveRef = useRef(inactive);
+  inactiveRef.current = inactive;
+  const resumeRef = useRef<(() => void) | null>(null);
   const query = new URLSearchParams();
   const all: QueryParams = {
     locale: apiLocale(locale, market),
@@ -1594,7 +1639,7 @@ export function useGalaxieQuery<T>(
     const schedule = (ms: number | null) => {
       if (ms === null || cancelled) return;
       timer = setTimeout(() => {
-        if (doc?.hidden) waitingVisible = true;
+        if (doc?.hidden || inactiveRef.current) waitingVisible = true;
         else void load();
       }, ms);
     };
@@ -1637,21 +1682,29 @@ export function useGalaxieQuery<T>(
       }
     };
 
-    const onVisibility = () => {
-      if (doc && !doc.hidden && waitingVisible) {
+    const resume = () => {
+      if (waitingVisible && !doc?.hidden && !inactiveRef.current) {
         waitingVisible = false;
         void load();
       }
     };
+    resumeRef.current = resume;
+    const onVisibility = () => resume();
     doc?.addEventListener('visibilitychange', onVisibility);
     void load();
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      if (resumeRef.current === resume) resumeRef.current = null;
       doc?.removeEventListener('visibilitychange', onVisibility);
     };
   }, [url, baseUrl, publishableKey, fetchImpl, attempt, refreshParam]);
+
+  // a aba da Screen abriu: a atualização que esperava roda agora
+  useEffect(() => {
+    if (!inactive) resumeRef.current?.();
+  }, [inactive]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { ...state, retry };
@@ -1708,7 +1761,8 @@ let flushOnHide = false;
  */
 export function reportWidgetView(
   ctx: Pick<GalaxieWidgetContextValue, 'baseUrl' | 'publishableKey' | 'fetchImpl'>,
-  kind: WidgetKind,
+  /** `screen`: a Screen aberta conta uma visualização inteira, não uma por widget dentro dela (docs/17 §7). */
+  kind: WidgetKind | 'screen',
 ): void {
   if (ctx.fetchImpl || typeof window === 'undefined' || typeof globalThis.fetch !== 'function') return;
   const id = `${ctx.baseUrl} ${ctx.publishableKey}`;
@@ -1789,13 +1843,16 @@ export function WidgetFrame({
   children: ReactNode;
 }) {
   const ctx = useContext(GalaxieWidgetContext);
+  // dentro de uma Screen quem conta é a Screen: uma visualização por abertura (decisão do dono de 15/12/2026)
+  const inScreen = useContext(ScreenSlotContext) !== null;
   const counted = useRef(false);
   const loadedSent = useRef(false);
   const errors = useRef(0);
   const frame = useMemo(() => ({ kind, errors }), [kind]);
   useEffect(() => {
     if (busy || !ctx) return;
-    if (!counted.current) {
+    // dentro de uma Screen a visualização é da Screen; o `loaded` continua por widget
+    if (!counted.current && !inScreen) {
       counted.current = true;
       reportWidgetView(ctx, kind);
     }
@@ -1952,6 +2009,8 @@ export function ErrorState({ error, onRetry }: { error: GalaxieWidgetError | nul
           : error?.status === 404
             ? texts.notFound
             : texts.error;
+  // na Screen, recurso inexistente ou fora do plano conta como bloco sem dado
+  useReportEmpty(error?.status === 404 || error?.status === 403);
   // sem chave, chave inválida ou sem módulo: tentar de novo não resolve
   const retryable = error?.message !== 'missing_key' && error?.status !== 401 && error?.status !== 403;
   return (
@@ -1967,6 +2026,7 @@ export function ErrorState({ error, onRetry }: { error: GalaxieWidgetError | nul
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
+  useReportEmpty(true);
   return <div className="gs-state">{children}</div>;
 }
 

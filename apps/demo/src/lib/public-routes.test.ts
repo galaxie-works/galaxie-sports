@@ -21,6 +21,7 @@ describe('rotas públicas', () => {
     '/embed/v/0123456789ab/embed.js',
     '/embed/versions.json',
     '/e/01a16029-9283-77d0-b2e5-1d89336b2dbc.json',
+    '/s/01a16029-9283-77d0-b2e5-1d89336b2dbc.json',
     '/api/feedback/attachment/2026-11/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b.png',
   ])('%s abre sem sessão', (path) => expect(isPublicPath(path)).toBe(true));
 
@@ -48,6 +49,9 @@ describe('rotas públicas', () => {
     '/e',
     '/e/abc',
     '/e/a/b.json',
+    '/s',
+    '/s/abc',
+    '/s/a/b.json',
     '/embed.js/x',
     '/embed',
     '/embed/v/latest/embed.js',

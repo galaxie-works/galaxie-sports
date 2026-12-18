@@ -95,6 +95,7 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   { path: '/embed', owner: 'site' },
   { path: '/e', owner: 'site' },
   { path: '/r', owner: 'site' },
+  { path: '/s', owner: 'site' },
   { path: '/schedule', owner: 'site' },
   { path: '/live', owner: 'site' },
   { path: '/derbies', owner: 'site' },

@@ -15,6 +15,7 @@ groups:
         for: 5m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Cota da API {{ $labels.api }} abaixo de 20%'
           description: 'Restam {{ $value | humanizePercentage }} da cota diária de {{ $labels.api }}. Reveja o plano do dia (governor.plan) ou adie BOOTSTRAP/ADHOC.'
@@ -26,6 +27,7 @@ groups:
         expr: galaxie_job_consecutive_failures{job_name!~"backup-check|pg-restore-drill"} >= 3
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Job {{ $labels.job_name }} falhou {{ $value }} vezes seguidas'
           description: 'Veja ops.job_run (coluna error) e os logs com job={{ $labels.job_name }}.'
@@ -47,6 +49,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Job {{ $labels.job_name }} sem sucesso há {{ $value | humanizeDuration }}'
           description: 'Mais de 2 intervalos da agenda sem execução com sucesso. Veja o scheduler {{ $labels.component }} (Ajustes → Sistema), ops.job_run e os logs com job={{ $labels.job_name }}.'
@@ -60,6 +63,7 @@ groups:
         for: 5m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Scheduler {{ $labels.component }} sem sinal de vida há {{ $value | humanizeDuration }}'
           description: 'Nenhum relato em ops.runtime_env. Veja docker compose ps {{ $labels.component }} e os logs; o healthcheck reinicia o contêiner travado (infra/healthcheck/selfheal.mjs).'
@@ -75,6 +79,7 @@ groups:
         for: 10m
         labels:
           severity: critical
+          owner: ops
           sinal: backup-disco
         annotations:
           summary: 'Último backup do Postgres com sucesso há {{ $value | humanizeDuration }}'
@@ -92,6 +97,7 @@ groups:
         for: 10m
         labels:
           severity: critical
+          owner: ops
           sinal: backup-disco
         annotations:
           summary: 'Dump na réplica do NAS sem recibo novo há {{ $value | humanizeDuration }}'
@@ -106,6 +112,7 @@ groups:
         expr: galaxie_job_consecutive_failures{job_name="backup-check"} >= 1
         labels:
           severity: critical
+          owner: ops
           sinal: backup-disco
         annotations:
           summary: 'Verificação do backup falhou'
@@ -115,6 +122,7 @@ groups:
         expr: galaxie_job_consecutive_failures{job_name="pg-restore-drill"} >= 1
         labels:
           severity: critical
+          owner: ops
           sinal: backup-disco
         annotations:
           summary: 'Ensaio de restauração do backup falhou'
@@ -138,6 +146,7 @@ groups:
         for: 1h
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Nenhum ensaio de restauração com sucesso há {{ $value | humanizeDuration }}'
           description: 'O ensaio roda no dia RESTORE_DRILL_DAY de cada mês (sem nenhum sucesso, a idade conta do início do verificador). Confira RESTORE_DRILL_DAY e os logs do container backup.'
@@ -150,6 +159,7 @@ groups:
         for: 1m
         labels:
           severity: critical
+          owner: ops
           sinal: ia
         annotations:
           summary: 'IA parada: conta {{ $labels.provider }} sem crédito ou chave recusada'
@@ -160,6 +170,7 @@ groups:
         for: 15m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Crédito da IA sem checagem há {{ $value | humanizeDuration }}'
           description: 'O scheduler dos agentes confere o crédito de hora em hora. Veja se o contêiner agents está no ar.'
@@ -171,6 +182,7 @@ groups:
         for: 5m
         labels:
           severity: critical
+          owner: ops
           sinal: ia
         annotations:
           summary: 'Gasto de IA do dia em {{ $value | humanizePercentage }} do teto'
@@ -184,6 +196,7 @@ groups:
         for: 30m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Nada novo no raw do futebol há {{ $value | humanizeDuration }}'
           description: 'Verifique o job sync-daily (ops.job_run, logs do ingestor) e a cota DAILY.'
@@ -207,6 +220,7 @@ groups:
         for: 1h
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: >-
             {{ $labels.sport }} {{ $labels.endpoint }}: {{ if gt $value 1e9 }}nenhuma busca no raw{{ else }}sem busca há {{ $value | humanizeDuration }}{{ end }}
@@ -225,6 +239,7 @@ groups:
         for: 1m
         labels:
           severity: critical
+          owner: ops
           sinal: ao-vivo
         annotations:
           summary: 'Evento ao vivo de {{ $labels.sport }} sem atualização há {{ $value | humanizeDuration }}'
@@ -249,6 +264,7 @@ groups:
         for: 1m
         labels:
           severity: critical
+          owner: ops
           sinal: ao-vivo
         annotations:
           summary: 'Ao vivo de {{ $labels.sport }} sem tick há {{ $value | humanizeDuration }}'
@@ -261,6 +277,7 @@ groups:
         for: 2m
         labels:
           severity: critical
+          owner: ops
           sinal: api
         annotations:
           summary: 'API fora do ar para o Prometheus'
@@ -274,6 +291,7 @@ groups:
         for: 15m
         labels:
           severity: critical
+          owner: ops
           sinal: backup-disco
         annotations:
           summary: 'Disco {{ $labels.device }} com {{ $value | humanizePercentage }} ocupado'
@@ -288,6 +306,7 @@ groups:
         for: 30m
         labels:
           severity: warning
+          owner: ops
           sinal: backup-disco
         annotations:
           summary: 'Disco {{ $labels.device }} com {{ $value | humanizePercentage }} ocupado'
@@ -298,6 +317,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'node-exporter fora do ar: sem medida de disco'
           description: 'O alvo {{ $labels.instance }} não responde há 10 minutos; o alerta DiskAlmostFull fica cego.'
@@ -312,6 +332,7 @@ groups:
         for: 1h
         labels:
           severity: critical
+          owner: ops
           sinal: backup-disco
         annotations:
           summary: 'Disco {{ $labels.device }} acaba em menos de 3 dias no ritmo atual'
@@ -323,6 +344,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Memória do host em {{ $value | humanizePercentage }}'
           description: 'Acima de 80% de uso real (fora o cache de disco). Sem swap: veja o uso por contêiner (docs/runbooks/on-call.md) antes de chegar aos 90%.'
@@ -332,6 +354,7 @@ groups:
         for: 5m
         labels:
           severity: critical
+          owner: ops
           sinal: api
         annotations:
           summary: 'Memória do host em {{ $value | humanizePercentage }}: risco de OOM'
@@ -344,6 +367,7 @@ groups:
         for: 1h
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Banco cresceu mais de 1 GiB em 24 h'
           description: 'Veja galaxie_db_table_bytes para achar a tabela e se o job data-retention está rodando (docs/runbooks/retencao-de-dados.md).'
@@ -354,6 +378,7 @@ groups:
         for: 5m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Fila do change feed parada para {{ $labels.consumer }}'
           description: 'A mudança pendente mais antiga tem {{ $value | humanizeDuration }}. Veja se o consumidor está no ar (demo, worker de webhooks, API) e o cursor dele.'
@@ -369,6 +394,7 @@ groups:
           # warning pela regra dos 5 sinais (cabeçalho); a issue no GitHub sai na hora. Candidato a 6º sinal do push
           # quando houver cliente pagando por webhook.
           severity: warning
+          owner: ops
         annotations:
           summary: 'Worker de webhooks parado: entregas vencidas há {{ $value | humanizeDuration }}'
           description: 'Nenhuma entrega sai para os clientes. Veja docker compose ps webhooks e os logs do worker (docs/runbooks/webhooks.md › Worker parado).'
@@ -378,6 +404,7 @@ groups:
         expr: delta(galaxie_webhook_dead[1h]) > 0
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Webhook {{ $labels.endpoint }} ({{ $labels.tenant }}) mandou entregas para a DLQ'
           description: 'A DLQ do endpoint cresceu na última hora. Veja webhook dlq --id {{ $labels.endpoint }}; depois de o cliente corrigir, webhook replay (docs/runbooks/webhooks.md › DLQ).'
@@ -388,6 +415,7 @@ groups:
         for: 15m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Webhook {{ $labels.endpoint }} ({{ $labels.tenant }}) falhando seguido'
           description: '{{ $value }} entregas falharam desde o último sucesso. Avise o cliente; se ele não responder, webhook disable --id {{ $labels.endpoint }} (docs/runbooks/webhooks.md › Endpoint falhando).'
@@ -398,6 +426,7 @@ groups:
         for: 15m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Webhooks lentos para {{ $labels.tenant }}: p95 de {{ $value | humanizeDuration }}'
           description: 'O p95 da mudança até a entrega passou de 30 s (meta 5 s). Receptor lento (timeouts e retentativas) ou worker sobrecarregado (docs/runbooks/webhooks.md › Lento).'
@@ -409,6 +438,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Tarefa {{ $labels.type }} esperando worker há {{ $value | humanizeDuration }}'
           description: 'Veja se o worker está no ar e atende o tipo {{ $labels.type }}, e se uma tarefa longa ocupa a vaga (ops.job_request, galaxie_queue_tasks_running).'
@@ -422,6 +452,7 @@ groups:
         for: 5m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Resumo da home Explorar sem recálculo há {{ $value | humanizeDuration }}'
           description: 'Acima de 30 min a API serve o resumo velho (até 24 h; depois calcula na requisição, a consulta pesada que estoura o statement_timeout). Veja o job explore-summary em ops.job_run e os logs do ingestor; rode-o com "rodar agora" no painel ou com node dist/cli/explore-summary.js --forcar no ingestor.'
@@ -431,6 +462,7 @@ groups:
         for: 30m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'VAR com veredito desconhecido: "{{ $labels.detail }}" ({{ $value }} lances em 7 dias)'
           description: 'A api-sports mandou um detail de VAR que o contrato não conhece: o lance sai com var_outcome = other, peso 40 e o texto em inglês. Acrescente o texto em VAR_DETAILS (packages/contracts/src/events.ts), o peso em VAR_OUTCOME_WEIGHT (apps/api/src/events/timeline.ts) e as traduções do demo e dos widgets.'
@@ -440,6 +472,7 @@ groups:
         for: 5m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Coletor de métricas {{ $labels.collector }} falhando'
           description: 'A consulta ao banco para as métricas falha há 5 minutos (banco indisponível?).'
@@ -458,6 +491,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'p95 da API acima de 150 ms'
           description: 'p95 atual: {{ $value | humanizeDuration }} (NFR: ≤ 150 ms com cache quente).'
@@ -475,6 +509,7 @@ groups:
         for: 15m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'p99 de {{ $labels.route }} acima de 1 s'
           description: 'A rota {{ $labels.route }} tem p99 acima de 1 s há 15 minutos. Veja no Grafana a latência por rota e o galaxie_cache_requests_total (miss/stale).'
@@ -486,6 +521,7 @@ groups:
         expr: sum by (consumer, reason) (increase(galaxie_change_feed_gaps_abandoned_total[1h])) > 0
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Lacuna do change feed abandonada ({{ $labels.consumer }}, {{ $labels.reason }})'
           description: 'O consumidor {{ $labels.consumer }} pulou ids do ops.change_feed na última hora. Os ids estão no log da API ("lacuna do change feed abandonada"); transação do ingestor mais longa que 90 s é a causa provável.'
@@ -495,6 +531,7 @@ groups:
         expr: sum(increase(galaxie_sse_connections_rejected_total{reason="process_limit"}[15m])) > 0
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Teto de conexões SSE da API atingido'
           description: 'Aberturas do /v1/stream recusadas com 503 nos últimos 15 min. Veja galaxie_sse_connections_open e a memória do contêiner antes de subir SSE_MAX_CONNECTIONS.'
@@ -512,6 +549,7 @@ groups:
         for: 5m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Entrega do chat ao vivo com p95 acima de 3 s'
           description: 'As mensagens levam mais de 3 s (p95) da gravação até as conexões há 5 minutos. Veja no painel galaxie-chat os lotes por segundo, o modo multidão e a latência do Valkey.'
@@ -527,6 +565,7 @@ groups:
         for: 5m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Envio do chat ao vivo com erro acima de 2%'
           description: 'Mais de 2% dos envios ao chat voltaram com erro do servidor (5xx) nos últimos 5 minutos. Veja os logs da API com route=/v1/chat/rooms/:fixtureId/messages e o Postgres.'

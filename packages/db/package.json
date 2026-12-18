@@ -23,6 +23,10 @@
       "types": "./dist/widgets.d.ts",
       "default": "./dist/widgets.js"
     },
+    "./screens": {
+      "types": "./dist/screens.d.ts",
+      "default": "./dist/screens.js"
+    },
     "./game": {
       "types": "./dist/game-panel.d.ts",
       "default": "./dist/game-panel.js"

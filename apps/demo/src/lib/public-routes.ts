@@ -60,6 +60,8 @@ const EMBED_SCRIPT = '/embed.js';
 const EMBED_PINNED = /^\/embed\/v\/[0-9a-f]{12}\/embed\.js$/;
 const EMBED_VERSIONS = '/embed/versions.json';
 const EMBED_CONFIG = /^\/e\/[^/]+\.json$/;
+/** Versão publicada de uma Screen (`/s/<id>.json`), lida pelo `<galaxie-screen>` do portal (ver `app/s/[id]/route.ts`). */
+const SCREEN_CONFIG = /^\/s\/[^/]+\.json$/;
 
 /**
  * Imagem anexada a uma sugestão do app (`app/api/feedback/attachment/[...key]/route.ts`): o GitHub a busca sem sessão para
@@ -84,6 +86,7 @@ export function isPublicPath(pathname: string): boolean {
     pathname === EMBED_VERSIONS ||
     EMBED_PINNED.test(pathname) ||
     EMBED_CONFIG.test(pathname) ||
+    SCREEN_CONFIG.test(pathname) ||
     FEEDBACK_ATTACHMENT.test(pathname)
   );
 }
