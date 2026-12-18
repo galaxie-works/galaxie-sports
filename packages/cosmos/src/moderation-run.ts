@@ -28,6 +28,7 @@ import {
   type TenantRole,
 } from '@galaxie/engage';
 import { creditsFor } from './credits.js';
+import { estimatedFailedUsage, mayHaveBeenBilled } from './failed-call.js';
 import { isCosmosError } from './errors.js';
 import { loadModerationConfig, type ModerationScope } from './moderation-config.js';
 import {
@@ -411,9 +412,29 @@ async function askModel(
       purpose: `cosmos:moderation:${tenantId}`,
     });
   } catch (err) {
-    await release(db, { tenantId, reservationId: reservation.id }).catch((e) =>
-      console.error('[cosmos] reserva da moderação não voltou', e),
-    );
+    // tempo esgotado pode ter sido cobrado: fecha a reserva sem débito, com o custo estimado no extrato, para o teto
+    // do dia contar (#2066); as outras falhas não custaram e a reserva volta inteira
+    const closed = mayHaveBeenBilled(err)
+      ? settle(db, {
+          tenantId,
+          reservationId: reservation.id,
+          costUsd: estimateCostUsd(fn.model, {
+            ...estimatedFailedUsage({ system: prompt.system, message: prompt.message, maxOutputTokens }),
+            cachedInputTokens: 0,
+            cacheWriteTokens: 0,
+          }),
+          model: fn.model,
+          waive: true,
+          metadata: {
+            kind: 'moderation',
+            items: items.length,
+            failed: 'timeout',
+            estimatedCost: true,
+            ...meta,
+          },
+        })
+      : release(db, { tenantId, reservationId: reservation.id });
+    await closed.catch((e) => console.error('[cosmos] reserva da moderação não voltou', e));
     console.error('[cosmos] lote da moderação falhou; segue pelas regras e pela fila', { tenantId, err });
     return fallbackAll('failed');
   }
