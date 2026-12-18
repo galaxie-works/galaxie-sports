@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,10 +7,12 @@ import {
   WIDGET_CSS,
   isBackKey,
   nextFocusIndex,
+  sliceGroups,
+  tvPageCount,
   type FocusRect,
   type WidgetAction,
 } from './core/model.js';
-import { GalaxieWidgetProvider } from './core/react.js';
+import { GalaxieWidgetProvider, TvPaged } from './core/react.js';
 
 afterEach(cleanup);
 
@@ -222,5 +224,100 @@ describe('controle remoto: setas, foco perdido e tecla já tratada', () => {
       </>,
     );
     expect(document.activeElement).toBe(screen.getByText('lista'));
+  });
+});
+
+describe('páginas na TV (#697)', () => {
+  it('tvPageCount e sliceGroups cortam a janela sobre todos os grupos', () => {
+    expect(tvPageCount(0, 6)).toBe(1);
+    expect(tvPageCount(13, 6)).toBe(3);
+    const groups = [
+      { k: 'a', xs: [1, 2, 3, 4] },
+      { k: 'b', xs: [5, 6, 7] },
+    ];
+    expect(sliceGroups(groups, (g) => g.xs, 0, 3)).toEqual([
+      { group: groups[0], items: [1, 2, 3], offset: 0 },
+    ]);
+    expect(sliceGroups(groups, (g) => g.xs, 3, 6)).toEqual([
+      { group: groups[0], items: [4], offset: 3 },
+      { group: groups[1], items: [5, 6], offset: 0 },
+    ]);
+    expect(sliceGroups(groups, (g) => g.xs, 6, 12)).toEqual([{ group: groups[1], items: [7], offset: 2 }]);
+  });
+
+  const list = (screenMode: 'tv' | 'web') =>
+    render(
+      <GalaxieWidgetProvider
+        baseUrl="https://api.x"
+        theme={DEFAULT_THEMES.dark}
+        locale="pt-BR"
+        fetch={vi.fn()}
+        display={{ screen: screenMode }}
+      >
+        <TvPaged total={8} size={3}>
+          {(start, end) => (
+            <ul>
+              {Array.from({ length: end - start }, (_, i) => (
+                <li key={start + i}>item {start + i + 1}</li>
+              ))}
+            </ul>
+          )}
+        </TvPaged>
+      </GalaxieWidgetProvider>,
+    );
+
+  it('na TV mostra uma página por vez e troca pelos botões', () => {
+    list('tv');
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'item 1',
+      'item 2',
+      'item 3',
+    ]);
+    expect(screen.getByText('1/3')).toBeTruthy();
+    const next = () => screen.getByRole('button', { name: 'Próxima página' });
+    fireEvent.click(next());
+    fireEvent.click(next());
+    fireEvent.click(next());
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['item 7', 'item 8']);
+    expect(next().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Página anterior' }));
+    expect(screen.getByText('2/3')).toBeTruthy();
+  });
+
+  it('no site a lista vem inteira, sem botões', () => {
+    list('web');
+    expect(screen.getAllByRole('listitem')).toHaveLength(8);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('páginas na TV: lista que muda', () => {
+  const paged = (total: number, resetKey: string) => (
+    <GalaxieWidgetProvider
+      baseUrl="https://api.x"
+      theme={DEFAULT_THEMES.dark}
+      locale="pt-BR"
+      fetch={vi.fn()}
+      display={{ screen: 'tv' }}
+    >
+      <TvPaged total={total} size={3} resetKey={resetKey}>
+        {(start, end) => <p>{`${start}-${end}`}</p>}
+      </TvPaged>
+    </GalaxieWidgetProvider>
+  );
+
+  it('lista que encolhe traz a página para dentro e não pula de volta; outra lista volta ao começo', () => {
+    const { rerender } = render(paged(9, 'a'));
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima página' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima página' }));
+    expect(screen.getByText('6-9')).toBeTruthy();
+    rerender(paged(6, 'a'));
+    expect(screen.getByText('3-6')).toBeTruthy();
+    rerender(paged(9, 'a'));
+    expect(screen.getByText('3-6')).toBeTruthy();
+    rerender(paged(9, 'b'));
+    expect(screen.getByText('0-3')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Páginas' })).toBeTruthy();
+    expect(screen.getByLabelText('Página 1 de 3')).toBeTruthy();
   });
 });
