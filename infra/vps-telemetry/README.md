@@ -488,8 +488,8 @@ Um serviço por vez. Cada passo é um `up -d` de um serviço só, e o resto cont
    (tem de dar `galaxie_backup`), depois `docker compose -f compose.dados.yml exec backup backup.sh` e
    `docker compose -f compose.dados.yml exec backup restore-drill.sh`.
 6. **Smoke.** `docker compose exec -T site node - < smoke.mjs` e o mesmo no `console` (ou o próximo deploy).
-7. **Reverso, a qualquer momento.** Tire a `DB_URL_<SERVIÇO>` do `.env` e rode `docker compose up -d --no-deps <serviço>`:
-   ele volta para o dono. `DB_ROLES=off` só para de reaplicar; os papéis continuam no banco, inofensivos sem as URLs.
+7. **Reverso, a qualquer momento.** Volte a `DB_URL_<SERVIÇO>` anterior no `.env` e rode `docker compose up -d --no-deps <serviço>`.
+   As seis são obrigatórias: sem uma delas o compose não sobe (#2230). `DB_ROLES=off` só para de reaplicar; os papéis continuam no banco, inofensivos sem as URLs.
 
 ### Depois de restaurar um dump
 
@@ -645,7 +645,7 @@ Postgres, Grafana e backup têm limite abaixo de pico × 1,5, e o RustFS, que é
 
 | Serviço | Pico | Limite | Observação |
 | --- | --- | --- | --- |
-| `postgres` | 1423 | 2560m | ~768 presos (`shared_buffers` 512 + conexões); o resto é cache (subiu de 1280m em 13/11, com o banco em ~18 GB) |
+| `postgres` | 1423 | 2560m | ~768 presos medidos com `shared_buffers` 512; agora 768 (#2284), então ~1 GB; o resto é cache (subiu de 1280m em 13/11, com o banco em ~18 GB) |
 | `s3` | 973 | 1344m | 924 presos com limite de 1 g; OOM em 29/10 |
 | `valkey` | 39 | 256m | `maxmemory` 160 + fork do AOF |
 | `backup` | 255 | 160m | a leitura de 255 é cache do dump; em uso, ~80 |

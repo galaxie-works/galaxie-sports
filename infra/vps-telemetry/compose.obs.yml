@@ -33,7 +33,7 @@ services:
 
   # Uso do disco para o alerta DiskAlmostFull. Sem bind mount do host nem privilégio: o volume promdata (montado só
   # para leitura) fica no disco onde o Docker guarda os volumes (Postgres, backups, Prometheus), e o statfs dele é o
-  # desse disco. Só o coletor de sistemas de arquivos; sem porta publicada (o Prometheus raspa pela rede da stack).
+  # desse disco. Só os coletores de disco, memória e CPU; sem porta publicada (o Prometheus raspa pela rede da stack).
   node-exporter:
     image: prom/node-exporter:v1.13.1
     restart: unless-stopped
@@ -42,6 +42,8 @@ services:
       - --collector.disable-defaults
       - --collector.filesystem
       - --collector.meminfo
+      # node_cpu_seconds_total{mode="steal"}: a CPU que o provedor tira da VPS (#2243)
+      - --collector.cpu
       - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|etc)($$|/)
     volumes:
       - promdata:/data/promdata:ro
