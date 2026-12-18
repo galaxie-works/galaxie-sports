@@ -137,7 +137,6 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
     () => (french ? guardianFrCA : guardianSpanishFor(siteT, siteLocale, country)),
     [french, siteT, siteLocale, country],
   );
-  const locale: string = french ? 'fr-CA' : siteLocale;
   // formato de número e data: o fr-CA como está; o idioma do site pelo mercado (`es` → es-419, #2757)
   const intlLocale = french ? 'fr-CA' : formatLocale(siteLocale);
   useEffect(() => {
