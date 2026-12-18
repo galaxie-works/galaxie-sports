@@ -187,8 +187,8 @@ Para listar as abertas: `gh issue list --label alerta --state open`.
    tem). Com este token sozinho, nunca sai um SHA escolhido, `force=1` ou `skip_ci_check=1`, e nunca o Trem de merge,
    nem por um branch antigo (#2228; [deploy-pelo-github.md › Chave de disparo](deploy-pelo-github.md#chave-de-disparo)).
    O que sobra é o Deploy comum, que não é só o que o automático faria: publica o head verde da `main` por cima de uma
-   volta de versão proposital, e `project=obs` publica o obs da `main`, que o automático não publica. Pedir a chave em
-   todo disparo manual é decisão do dono.
+   volta de versão proposital, e `project=obs` publica o obs da `main` na hora (o automático também o publica, logo depois
+   dos apps). Pedir a chave em todo disparo manual é decisão do dono.
 2. No `.env` da VPS (`/docker/galaxie-sports/.env`):
 
    ```dotenv
