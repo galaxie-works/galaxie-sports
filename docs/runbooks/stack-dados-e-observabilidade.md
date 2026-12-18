@@ -96,7 +96,9 @@ A senha vale para todos os clientes ao mesmo tempo, então a troca é com a apli
    `docker compose -f compose.dados.yml exec -T valkey env -u REDISCLI_AUTH valkey-cli ping` responde `NOAUTH`.
 
 Voltar: tire `VALKEY_PASSWORD` do `.env`, volte o `compose.dados.yml` anterior (o atual exige a senha) e repita os passos 2
-e 3.
+e 3. Duas consequências: o arquivo anterior também desfaz os parâmetros do Postgres na próxima vez que ele for recriado,
+então reponha o atual assim que puder; e, com a senha ligada, a aplicação não volta para um SHA anterior ao #2829, porque
+o `REDIS_URL` de lá não leva a senha.
 
 ### Bucket privado das tarefas (#587)
 

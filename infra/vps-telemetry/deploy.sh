@@ -462,6 +462,11 @@ lr_not_built() {
 }
 lr_build() {
   local tree version image
+  # LINEUP_RENDER=off no .env da VPS (#2700): o perfil render não está em uso, e a imagem ocupa ~3,6 GB
+  if [ "$(ssh "$VPS" "sed -n 's/^LINEUP_RENDER=//p' $DIR/.env | tail -n 1")" = off ]; then
+    echo "INFO  lineup-render: perfil render desligado (LINEUP_RENDER=off); imagem não baixada nem construída"
+    return 0
+  fi
   # SHA anterior à pasta (deploy de um commit antigo): nada a fazer
   tree="$(git -C "$WT" rev-parse -q --verify "HEAD:infra/lineup-render")" || return 0
   version="$(sed -n 's/^ *"playwright": *"\([0-9][0-9.]*\)".*/\1/p' "$WT/infra/lineup-render/package.json")"

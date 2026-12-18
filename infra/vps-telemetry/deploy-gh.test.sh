@@ -551,9 +551,20 @@ publish
 before="$(created)"
 api_tag="$(env_of TAG_API)"
 : > "$VPS_D/post-deploy.log"
+# #2300 e #2700: backups velhos do deploy, do projeto obs e um feito à mão; e o perfil render desligado
+touch -d @1700000000 "$VPS_D/.env.bak-aaaaaaa" "$VPS_D/compose.yml.bak-aaaaaaa" "$VPS_D/.env.bak-obs-aaaaaaa"
+touch -d @1700000060 "$VPS_D/.env.bak-obs-bbbbbbb"
+touch -d @1700000000 "$VPS_D/.env.bak-a-mao"
+echo LINEUP_RENDER=off >> "$VPS_D/.env"
 deploy "$C2" GRAVA_NO_DEPLOY=mantida
 expect_rc 0
 expect_eq "o que foi gravado no .env durante o deploy fica" "$(env_of NO_DEPLOY)" "mantida"
+expect_eq "backups do .env: o do deploy anterior de cada projeto e o feito à mão" "$(cd "$VPS_D" && ls -d .env.bak-* | sort | xargs)" \
+  "$(printf '%s\n' .env.bak-a-mao ".env.bak-${C1:0:7}" .env.bak-obs-bbbbbbb | sort | xargs)"
+expect_eq "backup do compose: só o do deploy anterior" "$(cd "$VPS_D" && ls -d compose.yml.bak-* | xargs)" "compose.yml.bak-${C1:0:7}"
+expect_log '^INFO  lineup-render: perfil render desligado'
+rm -f "$VPS_D/.env.bak-a-mao" "$VPS_D/.env.bak-obs-bbbbbbb"
+sed -i '/^LINEUP_RENDER=/d' "$VPS_D/.env"
 expect_log '^plano:.*demo: troca \(in-[0-9a-f]+ → in-[0-9a-f]+\)'
 expect_log '^plano:.*ingestor: igual, fica'
 expect_log '^plano:.*live: igual, fica'

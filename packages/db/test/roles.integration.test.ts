@@ -9,6 +9,7 @@ import {
   HISTORY_TABLES,
   HISTORY_UPDATE_COLUMNS,
   ROLE_CONNECTION_LIMITS,
+  ROLE_STATEMENT_TIMEOUT_MS,
   ROLE_GRANTS,
   ROLE_SERVICES,
   applyRoles,
@@ -516,6 +517,19 @@ describe('papéis por serviço', () => {
     for (const r of rows) {
       const service = ROLE_SERVICES.find((s) => roleName(s, prefix) === r.rolname)!;
       expect(r.rolconnlimit).toBe(ROLE_CONNECTION_LIMITS[service]);
+    }
+  });
+
+  it('statement_timeout padrão de cada papel vem de ROLE_STATEMENT_TIMEOUT_MS (#2286)', async () => {
+    const rows = await owner<{ rolname: string; rolconfig: string[] | null }[]>`
+      select rolname, rolconfig from pg_roles where rolname like ${`${prefix}%`}`;
+    for (const service of ROLE_SERVICES) {
+      const config = rows.find((r) => r.rolname === roleName(service, prefix))?.rolconfig ?? [];
+      const timeout = ROLE_STATEMENT_TIMEOUT_MS[service];
+      expect(
+        config.filter((c) => c.startsWith('statement_timeout=')),
+        service,
+      ).toEqual(timeout ? [`statement_timeout=${timeout}`] : []);
     }
   });
 

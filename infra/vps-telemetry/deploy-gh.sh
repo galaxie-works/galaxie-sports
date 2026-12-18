@@ -928,6 +928,11 @@ STAGE=finished
 lr_pull() {
   [ "$PROJECT" = apps ] || return 0
   local tree version image have
+  # LINEUP_RENDER=off no .env da VPS (#2700): o perfil render não está em uso, e a imagem ocupa ~3,6 GB
+  if [ "$(ssh "$VPS" "sed -n 's/^LINEUP_RENDER=//p' $DIR/.env | tail -n 1")" = off ]; then
+    echo "INFO  lineup-render: perfil render desligado (LINEUP_RENDER=off); imagem não baixada nem construída"
+    return 0
+  fi
   tree="$(git -C "$ROOT" rev-parse -q --verify "$SHA:infra/lineup-render")" || return 0
   version="$(git -C "$ROOT" show "$SHA:infra/lineup-render/package.json" |
     sed -n 's/^ *"playwright": *"\([0-9][0-9.]*\)".*/\1/p')"
@@ -947,9 +952,12 @@ lr_pull() {
 }
 lr_pull
 
-# ── backups do compose e do .env: os 10 mais novos de cada ─────────────────────────────────────────────────
-ssh "$VPS" "cd $DIR && for f in compose.yml compose.obs.yml .env; do ls -1t \$f.bak-* 2>/dev/null | tail -n +11 | xargs -r rm -f --; done" ||
-  echo "WARN  backups antigos do compose.yml e do .env não foram podados"
+# ── backups do compose e do .env: só o do deploy anterior, por projeto (#2300) ────────────────────────────────
+# Cada cópia do .env guarda os segredos da época. Só saem as que o deploy cria (.bak-<sha7> e .bak-obs-<sha7>): cópia feita à
+# mão tem outro nome e fica para quem a fez.
+ssh "$VPS" "cd $DIR && h=[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] \
+  && for p in \"compose.yml.bak-\$h\" \"compose.obs.yml.bak-\$h\" \".env.bak-\$h\" \".env.bak-obs-\$h\"; do ls -1t \$p 2>/dev/null | tail -n +2 | xargs -r rm -f --; done" ||
+  echo "WARN  backups antigos do compose e do .env não foram podados"
 
 # ── imagens de versões antigas: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores (padrão 1, a da volta) ───────────
 ssh "$VPS" "cd $DIR && bash -s -- ${DEPLOY_KEEP_IMAGES:-1}" < "$HERE/prune-images.sh" ||

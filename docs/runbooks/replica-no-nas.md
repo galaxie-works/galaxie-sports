@@ -81,7 +81,8 @@ contêiner, logs). Exemplos usam `203.0.113.10` no lugar do IP real.
 ### 1. VPS: `compose.dados.yml` da `main` e `preparar-replica.sh`
 
 ```bash
-# da máquina de dev, na main já com este PR
+# da máquina de dev, na main já com este PR. O compose.dados.yml exige VALKEY_PASSWORD no .env da VPS: sem ela, o config -q falha
+# e nada é trocado (stack-dados-e-observabilidade.md › Senha do Valkey)
 scp infra/vps-telemetry/compose.dados.yml root@203.0.113.10:/docker/galaxie-sports/compose.dados.yml.new
 ssh root@203.0.113.10 'cd /docker/galaxie-sports && cp compose.dados.yml compose.dados.yml.bak-$(date +%F) && docker compose -f compose.dados.yml.new config -q && mv compose.dados.yml.new compose.dados.yml'
 # confira que não há deploy em curso (o deploy troca o .env por cima do que o script grava)
