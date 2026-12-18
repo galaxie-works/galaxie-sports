@@ -37,7 +37,8 @@ O APK de teste aceita `url=http://localhost:<porta>` no `galaxie.properties`, pa
 `adb reverse tcp:<porta> tcp:<porta>`). O de produção só abre HTTPS.
 
 O workflow `widgets-android.yml` gera o APK a cada mudança nesta pasta e o guarda por 30 dias, sem chave. Para uma
-demonstração, gere com o seu `galaxie.properties`.
+demonstração, gere com o seu `galaxie.properties`. Cada execução assina com uma chave de teste nova: antes de instalar um
+APK por cima de outro, desinstale com `adb uninstall com.galaxiesports.widgets`.
 
 Depuração por ADB na TV:
 

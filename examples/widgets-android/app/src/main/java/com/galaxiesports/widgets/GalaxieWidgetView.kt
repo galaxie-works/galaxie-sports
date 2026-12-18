@@ -1,14 +1,17 @@
 package com.galaxiesports.widgets
 
 import android.annotation.SuppressLint
+import android.annotation.TargetApi
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONException
@@ -23,6 +26,7 @@ class GalaxieWidgetView(
     private val tv: Boolean,
     private val onAction: (type: String, action: JSONObject) -> Unit,
     private val onLoadError: () -> Unit,
+    private val onCrash: () -> Unit,
 ) : WebView(context) {
 
     init {
@@ -31,7 +35,8 @@ class GalaxieWidgetView(
         setBackgroundColor(Color.TRANSPARENT)
         addJavascriptInterface(Bridge(), "GalaxieBridge")
         webViewClient = object : WebViewClient() {
-            // a ponte fica visível para qualquer página desta WebView: só a Galaxie abre aqui dentro
+            // a ponte fica visível para tudo o que abrir nesta WebView, iframes inclusive: por isso só a página da
+            // Galaxie abre aqui, e ela só libera iframe de vídeo do YouTube
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (sameOrigin(request.url, Uri.parse(baseUrl))) return false
                 openOutside(request.url)
@@ -40,6 +45,22 @@ class GalaxieWidgetView(
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) onLoadError()
+            }
+
+            // id errado ou widget arquivado: 404 com a página vazia
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                response: WebResourceResponse,
+            ) {
+                if (request.isForMainFrame) onLoadError()
+            }
+
+            // TV com pouca memória mata o processo da página; sem o `true` o app inteiro cai junto
+            @TargetApi(26)
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                onCrash()
+                return true
             }
         }
     }
@@ -55,13 +76,15 @@ class GalaxieWidgetView(
         )
     }
 
-    /** Repassa o Voltar do controle ao widget. Se ele já está no começo, chega a ação `back`. */
-    fun sendBack() {
+    /**
+     * Repassa o Voltar do controle ao widget. Se ele já está no começo, chega a ação `back`. Se ninguém na página tratou
+     * a tecla (carregando, lista vazia, celular), chama [onUnhandled]: `dispatchEvent` só devolve `false` se trataram.
+     */
+    fun sendBack(onUnhandled: () -> Unit) {
         evaluateJavascript(
-            "document.activeElement && document.activeElement.dispatchEvent(" +
+            "!document.activeElement || document.activeElement.dispatchEvent(" +
                 "new KeyboardEvent('keydown', {key: 'GoBack', bubbles: true, cancelable: true}))",
-            null,
-        )
+        ) { result -> if (result != "false") onUnhandled() }
     }
 
     private fun openOutside(url: Uri) {

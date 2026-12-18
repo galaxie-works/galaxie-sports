@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
@@ -49,6 +50,7 @@ class MainActivity : Activity() {
             tv = tv,
             onAction = ::onAction,
             onLoadError = { log.setText(R.string.load_error) },
+            onCrash = ::recreate,
         )
         menu = LinearLayout(this).apply {
             orientation = if (tv) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
@@ -108,19 +110,37 @@ class MainActivity : Activity() {
                 val height = (data.optInt("height") * resources.displayMetrics.density).toInt()
                 widget.layoutParams = widget.layoutParams.apply { this.height = height.coerceAtLeast(1) }
             }
-            "back" -> if (tv) menu.getChildAt(0).requestFocus() else finish()
+            "back" -> leaveWidget()
             else -> log.text = "$type  $data"
         }
     }
 
     @Deprecated("O guia usa a mesma chamada; no Android 13+ dá para trocar por OnBackInvokedCallback")
     override fun onBackPressed() {
-        if (::widget.isInitialized && widget.hasFocus()) widget.sendBack() else finish()
+        if (::widget.isInitialized && widget.hasFocus()) widget.sendBack(::leaveWidget) else finish()
+    }
+
+    private fun leaveWidget() {
+        if (tv) menu.getChildAt(0).requestFocus() else finish()
+    }
+
+    // fora da tela o widget para de buscar dados
+    override fun onPause() {
+        if (::widget.isInitialized) widget.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::widget.isInitialized) widget.onResume()
     }
 
     override fun onDestroy() {
         // a WebView segura a Activity até ser destruída
-        if (::widget.isInitialized) widget.destroy()
+        if (::widget.isInitialized) {
+            (widget.parent as? ViewGroup)?.removeView(widget)
+            widget.destroy()
+        }
         super.onDestroy()
     }
 

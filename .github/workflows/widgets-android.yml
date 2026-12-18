@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Conferir o wrapper do Gradle
         # soma oficial: https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256
         run: echo "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c  examples/widgets-android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c
