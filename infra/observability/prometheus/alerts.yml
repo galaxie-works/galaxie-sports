@@ -22,9 +22,13 @@ groups:
 
   - name: galaxie-jobs
     rules:
-      # o verificador e o ensaio de restauração têm alerta próprio já na 1ª falha
+      # o verificador e o ensaio de restauração têm alerta próprio já na 1ª falha. Falha congelada (job que não roda
+      # há 7 dias: desligado na agenda ou no serviço parado por ordem do dono, como o espelho de assets) não alerta;
+      # job agendado que parou de rodar é o JobOverdue
       - alert: JobFailingRepeatedly
-        expr: galaxie_job_consecutive_failures{job_name!~"backup-check|pg-restore-drill"} >= 3
+        expr: >-
+          galaxie_job_consecutive_failures{job_name!~"backup-check|pg-restore-drill"} >= 3
+          unless on(job_name) (time() - galaxie_job_last_run_timestamp_seconds > 7 * 86400)
         labels:
           severity: warning
           owner: ops
