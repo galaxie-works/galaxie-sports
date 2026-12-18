@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { pairKey } from '../jobs/fixtures.js';
+import { logger } from '../logger.js';
 import type { RawSource } from '../jobs/runtime/raw-source.js';
 import { teamIndexFromRaw, teamMatchKey } from '../jobs/teams.js';
 
@@ -62,7 +63,13 @@ export async function loadKnowledge(knowledgeDir: string): Promise<Knowledge> {
     let doc: TeamYaml;
     try {
       doc = parse(await readFile(file, 'utf8')) as TeamYaml;
-    } catch {
+    } catch (err) {
+      // arquivo ausente é normal (national-teams.yaml é opcional); YAML quebrado tira os times da detecção de clássico
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT')
+        logger.warn(
+          { err, file },
+          'arquivo de times da base semântica não abriu; os times dele ficam fora dos clássicos',
+        );
       continue;
     }
     for (const t of doc.teams ?? []) {
