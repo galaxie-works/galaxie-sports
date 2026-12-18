@@ -388,6 +388,23 @@ describe('normalização raw → core (futebol)', () => {
     await db.execute(sql`delete from raw.api_response where id > ${max}`);
   });
 
+  it('a hora da observação é a última entrega do corpo, não a primeira chegada (#2054)', async () => {
+    const [row] = await db.execute<{ max: number }>(sql`select max(id)::int as max from raw.api_response`);
+    const max = row!.max;
+    await insertRaw('fixtures-id-1492407.json', '/fixtures', '2026-10-22T10:00:00Z');
+    await db.execute(
+      sql`update raw.api_response set last_seen_at = '2026-10-22T12:00:00Z' where id > ${max}`,
+    );
+    const rows = await latestSuccessfulResponses(db, {
+      provider: 'api-sports',
+      sport: 'football',
+      endpoints: ['/fixtures'],
+      afterId: max,
+    });
+    expect(new Date(rows[0]!.observed_at).toISOString()).toBe('2026-10-22T12:00:00.000Z');
+    await db.execute(sql`delete from raw.api_response where id > ${max}`);
+  });
+
   it('o cursor não passa de resposta recém-gravada: uma transação mais lenta pode ter id menor (#2031)', async () => {
     const [row] = await db.execute<{ max: number }>(sql`select max(id)::int as max from raw.api_response`);
     const max = row!.max;
