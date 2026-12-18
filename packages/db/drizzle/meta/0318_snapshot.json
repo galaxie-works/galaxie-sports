@@ -1,6 +1,6 @@
 {
-  "id": "2542ce31-2bc0-4ff3-874c-4d9c1ca189a3",
-  "prevId": "6806cecc-e71d-4c83-8afb-6cb02d5e2776",
+  "id": "32a46156-28a5-4777-8e91-e98e1c349a0d",
+  "prevId": "feb938cb-54a5-4404-acd2-eca9e37239a6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3377,6 +3377,13 @@
       "name": "roster",
       "schema": "core",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "public.uuid_generate_v7()"
+        },
         "participant_id": {
           "name": "participant_id",
           "type": "uuid",
@@ -17828,6 +17835,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "screen_id": {
+          "name": "screen_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -17878,6 +17891,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "publishable_key_screen_idx": {
+          "name": "publishable_key_screen_idx",
+          "columns": [
+            {
+              "expression": "screen_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -17908,12 +17936,30 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "publishable_key_screen_id_screen_id_fk": {
+          "name": "publishable_key_screen_id_screen_id_fk",
+          "tableFrom": "publishable_key",
+          "tableTo": "screen",
+          "schemaTo": "ops",
+          "columnsFrom": [
+            "screen_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "publishable_key_one_target": {
+          "name": "publishable_key_one_target",
+          "value": "\"ops\".\"publishable_key\".\"widget_id\" is null or \"ops\".\"publishable_key\".\"screen_id\" is null"
+        },
         "publishable_key_default_locale": {
           "name": "publishable_key_default_locale",
           "value": "\"ops\".\"publishable_key\".\"default_locale\" is null or \"ops\".\"publishable_key\".\"default_locale\" ~ '^[a-z]{2}(-[A-Z]{2})?$'"

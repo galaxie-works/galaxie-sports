@@ -529,7 +529,7 @@ export const roster = core.table(
   {
     /**
      * Chave própria (#2104): a natural tem `season_id` nulo (elenco atual), então não serve de PK. Sem PK a tabela
-     * não entra em replicação lógica nem aceita UPDATE/DELETE numa publicação. Entrou em 3 passos (0308–0310) para
+     * não entra em replicação lógica nem aceita UPDATE/DELETE numa publicação. Entrou em 4 passos (0315–0318) para
      * não reescrever a tabela com a escrita parada.
      */
     id: pkUuidV7(),
