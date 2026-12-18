@@ -73,6 +73,7 @@ import {
   type CapDraft,
   type ModuleDraft,
 } from './modules-draft';
+import { numberFormat } from '@/lib/i18n/format';
 
 const settingOf = (snapshot: OpsSnapshot, key: string) => snapshot.settings.find((s) => s.key === key);
 
@@ -176,7 +177,7 @@ function SportModules({
   }
   const dirty = Object.keys(changes).length > 0;
   const view: MirrorApiView | undefined = snapshot.mirror.apis.find((a) => a.api === api);
-  const n = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
+  const n = (v: number) => numberFormat(locale, { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
 
   // o cabeçalho soma os módulos; a API inteira (cargas e outros jobs incluídos) vai na linha de baixo
   const measuredTotal = measuredModulesPerDay(api, snapshot.modules);
@@ -344,7 +345,7 @@ function TierRow({
   const { t, locale } = useI18n();
   const T = t.ops;
   const M = T.modules;
-  const n = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
+  const n = (v: number) => numberFormat(locale, { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
   const name = (id: string) => M.names[id] ?? id;
   const tierLabel = tier === null ? M.allTiers : fill(tier === 3 ? M.tierLast : M.tier, { tier });
   const rowEstimate = defs.reduce((s, d) => {
@@ -449,7 +450,7 @@ function TierRow({
                   checked={on}
                   disabled={pending || fixed}
                   onCheckedChange={(next) => onToggle(def, col, next)}
-                  aria-label={`${name(def.id)} · ${tierLabel}`}
+                  aria-label={fill(t.common.labelWithContext, { label: name(def.id), name: tierLabel })}
                 />
               </li>
             );
@@ -492,7 +493,7 @@ function CapsSection({
   const { t, locale } = useI18n();
   const M = t.ops.modules;
   const C = M.caps;
-  const n = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(v);
+  const n = (v: number) => numberFormat(locale, { maximumFractionDigits: 0 }).format(v);
   const name = (id: string) => M.names[id] ?? id;
   const max = capSliderMax(dailyLimit);
   const step = capStep(max);
@@ -528,7 +529,13 @@ function CapsSection({
                 <span className="text-sm">{t.ops.settings[def.key]?.label ?? def.key}</span>
                 <Tooltip>
                   <TooltipTrigger
-                    render={<Button variant="ghost" size="icon-sm" aria-label={`${def.key}: ${C.title}`} />}
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={fill(t.common.labelFor, { label: def.key, name: C.title })}
+                      />
+                    }
                   >
                     <InfoIcon aria-hidden="true" />
                   </TooltipTrigger>
@@ -547,7 +554,7 @@ function CapsSection({
                     checked={d.unlimited}
                     disabled={pending}
                     onCheckedChange={(unlimited) => set(def.key, { unlimited })}
-                    aria-label={`${def.key}: ${C.unlimited}`}
+                    aria-label={fill(t.common.labelFor, { label: def.key, name: C.unlimited })}
                   />
                 </label>
               </div>
@@ -560,7 +567,7 @@ function CapsSection({
                     max={max}
                     step={step}
                     disabled={pending}
-                    aria-label={`${def.key}: ${valueText}`}
+                    aria-label={fill(t.common.labelFor, { label: def.key, name: valueText })}
                     onValueChange={(v) => set(def.key, { value: Array.isArray(v) ? (v[0] ?? value) : v })}
                   />
                   <span className="text-muted-foreground text-xs tabular-nums">

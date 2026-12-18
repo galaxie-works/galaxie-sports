@@ -20,7 +20,8 @@ import { Spinner } from '@/components/ui/spinner';
 import type { WidgetEntityType } from '@/lib/builder/types';
 import { useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
-import { apiLocale } from '@/lib/i18n/config';
+import { apiLocale, type Locale } from '@/lib/i18n/config';
+import { dateTimeFormat } from '@/lib/i18n/format';
 
 export interface EntityValue {
   type: WidgetEntityType;
@@ -39,8 +40,8 @@ class SearchError extends Error {
 }
 
 /** Dia do jogo no resultado: com "time x time" vêm vários jogos entre os mesmos times (passados e futuros). */
-function eventDay(startsAt: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(
+function eventDay(startsAt: string, locale: Locale): string {
+  return dateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(
     new Date(startsAt),
   );
 }

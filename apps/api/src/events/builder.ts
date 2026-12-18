@@ -335,6 +335,8 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
       cLogoUrl: asset.sourceUrl,
       st: { id: stage.id, kind: stage.kind, name: stage.name, providerLabel: stage.providerLabel },
       seasonYear: season.year,
+      seasonLabel: season.label,
+      seasonCurrent: season.current,
       v: {
         id: venue.id,
         name: venue.name,
@@ -901,6 +903,10 @@ export async function buildEvents(ctx: BuildContext, ids: string[]): Promise<Bui
             country: competitionCountry(r.c.country),
           }
         : null,
+      season:
+        r.seasonYear != null && r.seasonLabel != null
+          ? { year: r.seasonYear, label: r.seasonLabel, current: r.seasonCurrent ?? false }
+          : null,
       stage: r.st?.id
         ? {
             kind: r.st.kind,

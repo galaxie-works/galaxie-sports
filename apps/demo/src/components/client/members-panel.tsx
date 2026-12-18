@@ -231,7 +231,10 @@ function RoleSelect<R extends string>({
         })
       }
     >
-      <SelectTrigger className="w-44" aria-label={`${m.role} · ${email}`}>
+      <SelectTrigger
+        className="w-44"
+        aria-label={fill(t.common.labelWithContext, { label: m.role, name: email })}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

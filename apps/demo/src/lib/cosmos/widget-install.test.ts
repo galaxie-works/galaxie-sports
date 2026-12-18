@@ -65,6 +65,19 @@ describe('código de instalação nos cinco alvos (#1005)', () => {
     );
   });
 
+  it('HTML puro: a opção de versão fixa leva a URL da versão, o hash SRI e crossorigin (#2185)', () => {
+    const embed = { version: '0123456789ab', integrity: 'sha384-abc+/=' };
+    const pinned = installFiles('html', W, { key: KEY, base: BASE, embed }).find((f) => f.part === 'pinned');
+    expect(pinned!.code).toBe(
+      `<script src="${BASE}/embed/v/0123456789ab/embed.js" integrity="sha384-abc+/=" crossorigin="anonymous" async></script>\n<galaxie-widget widget="${W.id}" key="${KEY}"></galaxie-widget>`,
+    );
+    // sem embed explícito, a versão e o hash do build
+    const current = installFiles('html', W, { key: KEY, base: BASE }).find((f) => f.part === 'pinned');
+    expect(current!.code).toMatch(
+      /\/embed\/v\/[0-9a-f]{12}\/embed\.js" integrity="sha384-[A-Za-z0-9+/=]{64}"/,
+    );
+  });
+
   it('sem a chave, sai o marcador (nunca uma chave inventada)', () => {
     const [block] = installFiles('html', W, { key: null, base: BASE });
     expect(block!.code).toContain(`key="${KEY_PLACEHOLDER}"`);

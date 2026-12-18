@@ -5,8 +5,8 @@ import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip, createGzip } from 'node:zlib';
-import { inArray, not, sql } from 'drizzle-orm';
-import { apiResponse, asset, type Database } from '@galaxie/db';
+import { not, sql } from 'drizzle-orm';
+import { apiResponse, asset, type Database, type RawRetentionClass } from '@galaxie/db';
 import { MISSING_ASSET, type Tx } from '@galaxie/core-writer';
 
 /**
@@ -15,7 +15,8 @@ import { MISSING_ASSET, type Tx } from '@galaxie/core-writer';
  * Restaurar não chama o fornecedor: o ambiente local roda sem APISPORTS_KEY (cliente em modo offline).
  */
 export const SNAPSHOT_FORMAT = 'galaxie-raw-snapshot';
-export const SNAPSHOT_VERSION = 1;
+/** v2 (#2038): o raw leva `retention`, `lastSeenAt` e `seenCount`; o import lê v1 com os padrões do banco. */
+export const SNAPSHOT_VERSION = 2;
 
 export interface SnapshotHeader {
   t: 'header';
@@ -42,6 +43,12 @@ export interface SnapshotRaw {
   quotaRemaining: number | null;
   fetchedAt: string;
   jobId: string | null;
+  /** v2: classe de retenção (`live` é podado pelo data-retention); v1 não tem e vira `keep`. */
+  retention?: RawRetentionClass;
+  /** v2: última vez que o mesmo corpo chegou. */
+  lastSeenAt?: string | null;
+  /** v2: quantas vezes o mesmo corpo chegou. */
+  seenCount?: number;
 }
 
 /** Manifesto de assets (URL de origem → objeto no storage); os arquivos em si ficam no object storage. */
@@ -101,6 +108,9 @@ interface RawRow {
   /** ISO em UTC (formatado no SQL: o driver do Drizzle não converte timestamptz). */
   fetched_at: string;
   job_id: string | null;
+  retention: RawRetentionClass;
+  last_seen_at: string | null;
+  seen_count: number;
 }
 
 interface AssetRow {
@@ -151,8 +161,9 @@ export async function exportRawSnapshot(
     const rawCursor = sqlc
       .unsafe(
         `select provider, sport, api_version, endpoint, params, request_hash, page, status_code, results,
-                errors, body, body_hash, quota_remaining, job_id,
-                to_char(fetched_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as fetched_at
+                errors, body, body_hash, quota_remaining, job_id, retention, seen_count,
+                to_char(fetched_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as fetched_at,
+                to_char(last_seen_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as last_seen_at
            from raw.api_response where ${conditions.join(' and ')} order by id`,
         values as never[],
       )
@@ -176,6 +187,9 @@ export async function exportRawSnapshot(
           quotaRemaining: r.quota_remaining,
           fetchedAt: r.fetched_at,
           jobId: r.job_id,
+          retention: r.retention,
+          lastSeenAt: r.last_seen_at,
+          seenCount: r.seen_count,
         };
         counts.raw += 1;
         yield `${JSON.stringify(line)}\n`;
@@ -245,29 +259,67 @@ export async function* readSnapshot(file: string): AsyncGenerator<SnapshotLine> 
  * Restaura um snapshot num banco (local): idempotente — um mesmo corpo para a mesma requisição
  * (request_hash + body_hash) não é inserido duas vezes. Assets: completa storage_key/sha256 sem apagar o que já
  * existe, e o asset que o Asset Mirror deste banco já marcou como ausente (404, genérico) continua ausente.
- * Tudo numa transação: snapshot truncado ou corrompido (sem a linha `end` ou com contagem diferente) não deixa
- * nada gravado.
+ * Primeiro lê o arquivo inteiro e confere a integridade: snapshot truncado ou corrompido (sem a linha `end` ou com
+ * contagem diferente) não grava nada. Depois importa com um commit por lote (#2038), sem segurar uma transação
+ * longa no banco; se parar no meio, rodar de novo completa (as linhas já gravadas viram duplicadas).
  */
 export async function importRawSnapshot(db: Database, file: string): Promise<ImportSnapshotResult> {
-  return db.transaction((tx) => importSnapshotLines(tx, file));
+  await verifySnapshot(file);
+  return importSnapshotLines(db, file);
 }
 
-async function importSnapshotLines(db: Tx, file: string): Promise<ImportSnapshotResult> {
-  const result: ImportSnapshotResult = { raw: 0, imported: 0, duplicates: 0, assets: 0 };
+/** Lê o snapshot sem gravar: cabeçalho, versão e a linha `end` com as contagens certas. */
+async function verifySnapshot(file: string): Promise<void> {
   let header: SnapshotHeader | undefined;
   let end: SnapshotEnd | undefined;
+  const counts = { raw: 0, assets: 0 };
+  for await (const line of readSnapshot(file)) {
+    if (!header) {
+      if (line.t !== 'header' || line.format !== SNAPSHOT_FORMAT) {
+        throw new Error(`${file} não é um snapshot do raw (${SNAPSHOT_FORMAT}).`);
+      }
+      if (line.version > SNAPSHOT_VERSION) {
+        throw new Error(`Snapshot versão ${line.version} é mais nova que a suportada (${SNAPSHOT_VERSION}).`);
+      }
+      header = line;
+    } else if (line.t === 'raw') counts.raw += 1;
+    else if (line.t === 'asset') counts.assets += 1;
+    else if (line.t === 'end') end = line;
+  }
+  if (!header) throw new Error(`${file} está vazio.`);
+  if (!end || end.raw !== counts.raw || end.assets !== counts.assets) {
+    throw new Error(
+      `Snapshot incompleto: esperado ${end?.raw ?? '?'} raw e ${end?.assets ?? '?'} assets, lidos ${counts.raw} e ${counts.assets}.`,
+    );
+  }
+}
+
+async function importSnapshotLines(root: Database, file: string): Promise<ImportSnapshotResult> {
+  const result: ImportSnapshotResult = { raw: 0, imported: 0, duplicates: 0, assets: 0 };
+  let header: SnapshotHeader | undefined;
   let rawBatch: SnapshotRaw[] = [];
   let assetBatch: SnapshotAsset[] = [];
 
-  const flushRaw = async () => {
+  const flushRaw = () => root.transaction((tx) => writeRaw(tx));
+  const writeRaw = async (db: Tx) => {
     if (!rawBatch.length) return;
     const batch = rawBatch;
     rawBatch = [];
-    const hashes = [...new Set(batch.map((r) => r.requestHash))];
+    // a chave inteira do índice de busca (provider, sport, endpoint, request_hash): só o hash não usa o índice
+    const keys = [
+      ...new Map(
+        batch.map((r) => [`${r.provider}|${r.sport}|${r.endpoint}|${r.requestHash}`, r] as const),
+      ).values(),
+    ];
     const existing = await db
       .select({ requestHash: apiResponse.requestHash, bodyHash: apiResponse.bodyHash })
       .from(apiResponse)
-      .where(inArray(apiResponse.requestHash, hashes));
+      .where(
+        sql`(${apiResponse.provider}, ${apiResponse.sport}, ${apiResponse.endpoint}, ${apiResponse.requestHash}) in (${sql.join(
+          keys.map((k) => sql`(${k.provider}, ${k.sport}, ${k.endpoint}, ${k.requestHash})`),
+          sql`, `,
+        )})`,
+      );
     const seen = new Set(existing.map((e) => `${e.requestHash}|${e.bodyHash}`));
     const fresh: (typeof apiResponse.$inferInsert)[] = [];
     for (const r of batch) {
@@ -293,13 +345,18 @@ async function importSnapshotLines(db: Tx, file: string): Promise<ImportSnapshot
         quotaRemaining: r.quotaRemaining,
         fetchedAt: new Date(r.fetchedAt),
         jobId: r.jobId,
+        // v1 não traz: os padrões do banco (keep, sem "visto em", 1)
+        ...(r.retention ? { retention: r.retention } : {}),
+        ...(r.lastSeenAt ? { lastSeenAt: new Date(r.lastSeenAt) } : {}),
+        ...(r.seenCount ? { seenCount: r.seenCount } : {}),
       });
     }
     if (fresh.length) await db.insert(apiResponse).values(fresh);
     result.imported += fresh.length;
   };
 
-  const flushAssets = async () => {
+  const flushAssets = () => root.transaction((tx) => writeAssets(tx));
+  const writeAssets = async (db: Tx) => {
     if (!assetBatch.length) return;
     const batch = assetBatch;
     assetBatch = [];
@@ -333,15 +390,10 @@ async function importSnapshotLines(db: Tx, file: string): Promise<ImportSnapshot
     result.assets += batch.length;
   };
 
+  // o arquivo já foi conferido (verifySnapshot): aqui só grava
   for await (const line of readSnapshot(file)) {
     if (!header) {
-      if (line.t !== 'header' || line.format !== SNAPSHOT_FORMAT) {
-        throw new Error(`${file} não é um snapshot do raw (${SNAPSHOT_FORMAT}).`);
-      }
-      if (line.version > SNAPSHOT_VERSION) {
-        throw new Error(`Snapshot versão ${line.version} é mais nova que a suportada (${SNAPSHOT_VERSION}).`);
-      }
-      header = line;
+      header = line as SnapshotHeader;
       continue;
     }
     if (line.t === 'raw') {
@@ -351,18 +403,9 @@ async function importSnapshotLines(db: Tx, file: string): Promise<ImportSnapshot
     } else if (line.t === 'asset') {
       assetBatch.push(line);
       if (assetBatch.length >= 1000) await flushAssets();
-    } else if (line.t === 'end') {
-      end = line;
     }
   }
   await flushRaw();
   await flushAssets();
-
-  if (!header) throw new Error(`${file} está vazio.`);
-  if (!end || end.raw !== result.raw || end.assets !== result.assets) {
-    throw new Error(
-      `Snapshot incompleto: esperado ${end?.raw ?? '?'} raw e ${end?.assets ?? '?'} assets, lidos ${result.raw} e ${result.assets}.`,
-    );
-  }
   return result;
 }

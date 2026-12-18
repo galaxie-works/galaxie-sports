@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 
 import { ExampleDialog } from './example-dialog';
 import { Flag } from './parts';
+import { numberFormat, dateTimeFormat } from '@/lib/i18n/format';
 
 type Text = Dictionary['landing']['bento']['profile'];
 type AppText = Dictionary['landing']['app'];
@@ -40,9 +41,9 @@ export async function FeaturedProfile({
 }) {
   const o = (await snapshotSource.getPersonOverview(exampleIds(locale).player, locale)) as PersonOverview;
   const { timeZone } = showcase(locale);
-  const nf = new Intl.NumberFormat(locale);
-  const rating = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
-  const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone });
+  const nf = numberFormat(locale);
+  const rating = numberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  const date = dateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone });
   const team = o.current_team;
   const nationality = o.nationality_ref?.code;
   // sem números na temporada (jogador sem jogos), os cartões mostram zero

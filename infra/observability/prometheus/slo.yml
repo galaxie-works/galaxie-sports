@@ -165,16 +165,21 @@ groups:
           )
           and on(sport) (max by (sport) (live_window_open) == 1)
           and on(sport) (max by (sport) (live_tick_paused) == 0)
+      # live parado por ordem do dono (ALERT_PAUSED_SERVICES, #2247): sem amostra, como fora de jogo; não gasta orçamento
+      # nem dilui as janelas (o SLI só existe nos minutos com jogo), e os alertas calam por slo:paused
       - record: slo:ao_vivo:ok
         expr: >-
           (
             (
-              max(galaxie_live_event_max_staleness_seconds{coverage="poller"})
-              <= bool on() 2 * max(galaxie_live_poll_interval_seconds)
+              (
+                max(galaxie_live_event_max_staleness_seconds{coverage="poller"})
+                <= bool on() 2 * max(galaxie_live_poll_interval_seconds)
+              )
+              * on() (min(slo:ao_vivo:tick_gap_ok) or vector(1))
             )
-            * on() (min(slo:ao_vivo:tick_gap_ok) or vector(1))
+            and on() (sum(galaxie_live_events{coverage="poller"}) > 0)
           )
-          and on() (sum(galaxie_live_events{coverage="poller"}) > 0)
+          unless on() galaxie_service_paused{service="live"}
       - record: slo:sli_error:ratio_rate5m
         labels:
           slo: ao-vivo
@@ -205,16 +210,39 @@ groups:
         expr: 1 - avg_over_time(slo:ao_vivo:ok[3d])
 
       # Frescor dos dados diários: o sync-daily (00:05 UTC) com sucesso há no máximo 26 h.
+      # ingestor parado por ordem do dono (#2247): conta como ok, não gasta orçamento
       - record: slo:frescor_diario:ok
-        expr: min(time() - galaxie_job_last_success_timestamp_seconds{job_name="sync-daily"} <= bool 26 * 3600)
+        expr: >-
+          min(time() - galaxie_job_last_success_timestamp_seconds{job_name="sync-daily"} <= bool 26 * 3600)
+          unless on() galaxie_service_paused{service="ingestor"}
+          or on() (0 * sum(galaxie_service_paused{service="ingestor"}) + 1)
 
-      # Backup: dump do Postgres com sucesso há no máximo 26 h e o verificador (backup-check, a cada 6 h) sem falha.
-      # pg-backup (dump na VPS) ou nas-dump (dump na réplica do NAS, registrado pelo backup-check.sh a partir do recibo;
-      # docs/runbooks/replica-no-nas.md): vale o mais recente dos dois
+      # SLO cujo serviço está parado por ordem do dono: os alertas de queima e de orçamento ficam calados (#2247)
+      - record: slo:paused
+        expr: sum(galaxie_service_paused{service="live"})
+        labels:
+          slo: ao-vivo
+      - record: slo:paused
+        expr: sum(galaxie_service_paused{service="ingestor"})
+        labels:
+          slo: frescor-diario
+
+      # Backup (#2786): o nas-dump (dump diário na réplica do NAS, registrado pelo backup-check.sh a partir do recibo,
+      # que roda a cada 6 h; docs/runbooks/replica-no-nas.md) com sucesso há no máximo 32 h (o recibo leva até 6 h para ser registrado), contado só com o modo NAS ligado
+      # (backup-mode-nas há menos de 12 h, como o NasDumpStale), o pg-backup (dump semanal
+      # na VPS, sábado 03:30 UTC) há no máximo 8 dias e o verificador (backup-check) sem falha. Série que não existe
+      # (job nunca registrado) não conta.
       - record: slo:backup:ok
         expr: >-
           min(
-            (time() - max(galaxie_job_last_success_timestamp_seconds{job_name=~"pg-backup|nas-dump"}) <= bool 26 * 3600)
+            (
+              (time() - max(galaxie_job_last_success_timestamp_seconds{job_name="nas-dump"}) <= bool 32 * 3600)
+              and on() (time() - max(galaxie_job_last_success_timestamp_seconds{job_name="backup-mode-nas"}) < 12 * 3600)
+            )
+            or label_replace(
+              time() - max(galaxie_job_last_success_timestamp_seconds{job_name="pg-backup"}) <= bool 8 * 86400,
+              "job_name", "pg-backup", "", ""
+            )
             or (galaxie_job_consecutive_failures{job_name="backup-check"} == bool 0)
           )
 
@@ -237,6 +265,7 @@ groups:
         for: 2m
         labels:
           severity: critical
+          owner: ops
           sinal: api
         annotations:
           summary: 'SLO {{ $labels.slo }} queimando o orçamento de erro rápido'
@@ -245,19 +274,23 @@ groups:
       - alert: SloBurnRateFast
         expr: >-
           (
-            slo:sli_error:ratio_rate1h{slo="ao-vivo"} > on(slo) group_left() (14.4 * (1 - slo:objective:ratio))
-            and on(slo)
-            slo:sli_error:ratio_rate5m > on(slo) group_left() (14.4 * (1 - slo:objective:ratio))
+            (
+              slo:sli_error:ratio_rate1h{slo="ao-vivo"} > on(slo) group_left() (14.4 * (1 - slo:objective:ratio))
+              and on(slo)
+              slo:sli_error:ratio_rate5m > on(slo) group_left() (14.4 * (1 - slo:objective:ratio))
+            )
+            or
+            (
+              slo:sli_error:ratio_rate6h{slo="ao-vivo"} > on(slo) group_left() (6 * (1 - slo:objective:ratio))
+              and on(slo)
+              slo:sli_error:ratio_rate30m > on(slo) group_left() (6 * (1 - slo:objective:ratio))
+            )
           )
-          or
-          (
-            slo:sli_error:ratio_rate6h{slo="ao-vivo"} > on(slo) group_left() (6 * (1 - slo:objective:ratio))
-            and on(slo)
-            slo:sli_error:ratio_rate30m > on(slo) group_left() (6 * (1 - slo:objective:ratio))
-          )
+          unless on(slo) slo:paused
         for: 2m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'SLO {{ $labels.slo }} queimando o orçamento de erro rápido'
           description: 'Erro de 6x a 14,4x o permitido pelo SLO na última hora ou nas últimas 6 h. Primeiro passo em docs/runbooks/on-call.md; queima por janela no painel "SLOs e orçamento de erro".'
@@ -266,19 +299,23 @@ groups:
       - alert: SloBurnRateSlow
         expr: >-
           (
-            slo:sli_error:ratio_rate1d > on(slo) group_left() (3 * (1 - slo:objective:ratio))
-            and on(slo)
-            slo:sli_error:ratio_rate2h > on(slo) group_left() (3 * (1 - slo:objective:ratio))
+            (
+              slo:sli_error:ratio_rate1d > on(slo) group_left() (3 * (1 - slo:objective:ratio))
+              and on(slo)
+              slo:sli_error:ratio_rate2h > on(slo) group_left() (3 * (1 - slo:objective:ratio))
+            )
+            or
+            (
+              slo:sli_error:ratio_rate3d > on(slo) group_left() (1 - slo:objective:ratio)
+              and on(slo)
+              slo:sli_error:ratio_rate6h > on(slo) group_left() (1 - slo:objective:ratio)
+            )
           )
-          or
-          (
-            slo:sli_error:ratio_rate3d > on(slo) group_left() (1 - slo:objective:ratio)
-            and on(slo)
-            slo:sli_error:ratio_rate6h > on(slo) group_left() (1 - slo:objective:ratio)
-          )
+          unless on(slo) slo:paused
         for: 15m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'SLO {{ $labels.slo }} queimando o orçamento de erro devagar'
           description: 'Erro de 1x a 3x o permitido pelo SLO no último dia ou nos últimos 3 dias: nesse ritmo o orçamento de 28 dias acaba antes da hora. Veja o painel "SLOs e orçamento de erro".'
@@ -328,9 +365,10 @@ groups:
     interval: 30s
     rules:
       - alert: ErrorBudgetExhausted
-        expr: last_over_time(slo:error_budget_remaining:ratio[10m]) <= 0
+        expr: last_over_time(slo:error_budget_remaining:ratio[10m]) <= 0 unless on(slo) slo:paused
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Orçamento de erro do SLO {{ $labels.slo }} acabou'
           description: 'O erro dos últimos 28 dias passou do permitido pelo SLO. Vale a política de docs/14-slos-e-error-budget.md: segurar features do componente e priorizar confiabilidade até o orçamento voltar.'

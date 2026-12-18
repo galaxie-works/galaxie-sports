@@ -21,6 +21,7 @@ import {
   type HealthPeriod,
   type HealthPlace,
 } from '@/lib/moderation/health-utils';
+import { numberFormat } from '@/lib/i18n/format';
 
 /**
  * Saúde da moderação (#958): os números do período para o chat e as Comunidades, um cartão por métrica e uma linha por
@@ -47,8 +48,8 @@ export function HealthPanel({
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
-  const num = new Intl.NumberFormat(locale);
-  const dec = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const num = numberFormat(locale);
+  const dec = numberFormat(locale, { maximumFractionDigits: 1 });
   const [start, end] = [new Date(from), new Date(to)];
   const total = sumPlaces(rows);
   const pct = (v: number | null) => (v === null ? '—' : `${v}%`);

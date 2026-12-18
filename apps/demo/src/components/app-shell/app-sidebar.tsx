@@ -37,6 +37,7 @@ import { canAccessClientPanel } from '@/lib/auth/roles';
 import { DOCS_NAV } from '@/lib/docs';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useI18n } from '@/lib/i18n/client';
+import { apiLocale } from '@/lib/i18n/config';
 import { fill } from '@/lib/i18n/text';
 import { countryName, EQUESTRIAN_NAV, FAMILIES, MULTISPORT_NAV, type NavItem } from '@/lib/navigation';
 import { fetchNavigationCountries, menuCountries, NAV_COUNTRIES_QUERY_KEY } from '@/lib/navigation-countries';
@@ -233,7 +234,7 @@ function useNavCountries() {
   const inExample = useInExample();
   const { data } = useQuery({
     queryKey: [NAV_COUNTRIES_QUERY_KEY, locale],
-    queryFn: () => fetchNavigationCountries(fetch, locale),
+    queryFn: () => fetchNavigationCountries(fetch, apiLocale(locale)),
     staleTime: 60 * 60 * 1000,
     retry: 1,
     enabled: !inExample,

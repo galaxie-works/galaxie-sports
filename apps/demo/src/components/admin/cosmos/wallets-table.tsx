@@ -23,6 +23,7 @@ import { ExplainEmpty } from '@/components/settings';
 import { sortByLabel } from '@/lib/alphabetical';
 import type { StaffWalletRow } from '@/lib/cosmos/staff-data';
 import { useI18n } from '@/lib/i18n/client';
+import { dateTimeFormat, numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 export type WalletState = 'active' | 'blocked' | 'depleted' | 'disabled';
@@ -48,7 +49,7 @@ const OPERATOR = 'is_any_of';
 
 /** Todas as carteiras (data-grid do ReUI) com a barra de filtros do c-filters-3 por estado e mercado. */
 export function WalletsTable({ rows, timeZone }: { rows: StaffWalletRow[]; timeZone: string }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmosStaff;
   const grid = t.admin.table.grid;
   const router = useRouter();
@@ -76,10 +77,10 @@ export function WalletsTable({ rows, timeZone }: { rows: StaffWalletRow[]; timeZ
   );
 
   const columns = useMemo<ColumnDef<DataGridFeatures, StaffWalletRow>[]>(() => {
-    const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
-    const usd = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' });
-    const brl = new Intl.NumberFormat(locale, { style: 'currency', currency: 'BRL' });
-    const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone });
+    const n = numberFormat({ locale, region }, { maximumFractionDigits: 3 });
+    const usd = numberFormat({ locale, region }, { style: 'currency', currency: 'USD' });
+    const brl = numberFormat({ locale, region }, { style: 'currency', currency: 'BRL' });
+    const day = dateTimeFormat({ locale, region }, { dateStyle: 'medium', timeZone });
     const c = T.columns;
     return [
       {

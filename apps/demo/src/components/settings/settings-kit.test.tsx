@@ -20,8 +20,8 @@ import {
 
 afterEach(cleanup);
 
-const wrap = (node: React.ReactElement, locale: Locale = 'pt-BR') => (
-  <I18nProvider locale={locale} messages={clientDictionary(locale)}>
+const wrap = (node: React.ReactElement, locale: Locale = 'pt-BR', region: string | null = null) => (
+  <I18nProvider locale={locale} messages={clientDictionary(locale)} region={region}>
     {node}
   </I18nProvider>
 );
@@ -125,11 +125,14 @@ describe('UsageMeter', () => {
   });
 
   it.each([
-    ['pt-BR', '1.200 de 5.000 · 24% usado'],
-    ['en', '1,200 of 5,000 · 24% used'],
-    ['es-AR', '1.200 de 5.000 · 24% usado'],
-  ] as const)('%s: "X de Y", a barra rotulada e o %%', (locale, text) => {
-    render(wrap(<UsageMeter label="Créditos" used={1200} total={5000} />, locale));
+    ['pt-BR', null, '1.200 de 5.000 · 24% usado'],
+    ['en', null, '1,200 of 5,000 · 24% used'],
+    // texto neutro, número no formato do mercado (#2207): Argentina, México e, sem mercado, es-419
+    ['es', 'AR', '1.200 de 5.000 · 24% usado'],
+    ['es', 'es-MX', '1,200 de 5,000 · 24% usado'],
+    ['es', null, '1,200 de 5,000 · 24% usado'],
+  ] as const)('%s (%s): "X de Y", a barra rotulada e o %%', (locale, region, text) => {
+    render(wrap(<UsageMeter label="Créditos" used={1200} total={5000} />, locale, region));
     const bar = screen.getByRole('progressbar');
     expect(bar.getAttribute('aria-valuenow')).toBe('1200');
     expect(bar.getAttribute('aria-valuemax')).toBe('5000');

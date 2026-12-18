@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  App de smart TV da Galaxie para Samsung (Tizen), #711. Casca hospedada: o conteúdo é a página /tv servida pelo
+  endereço smarttv (#709/#710), então atualizar o app não exige nova versão na loja. O id do pacote (tizen:application)
+  e o certificado de distribuidor saem da conta Samsung da Galaxie; o id abaixo é o de desenvolvimento.
+-->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="https://galaxiesports.com/smarttv" version="0.1.0" viewmodes="maximized">
+  <tizen:application id="GxSprtsTV0.GalaxieSports" package="GxSprtsTV0" required_version="4.0"/>
+  <name>Galaxie Sports</name>
+  <icon src="icon.png"/>
+  <tizen:content src="https://smarttv.galaxiesports.com/"/>
+  <!-- escudos, bandeiras e logos vêm do domínio dos assets e da CDN: a página controla o resto pelo CSP dela -->
+  <access origin="*" subdomains="true"/>
+  <tizen:allow-navigation>smarttv.galaxiesports.com</tizen:allow-navigation>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+  <tizen:profile name="tv-samsung"/>
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"
+                 encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

@@ -54,3 +54,5 @@ afbbe063c330d04428f07472f1f3dbde7bb10779:services/ingestor/src/tasks/domain.test
 dd6a3bc203014dd8f38578f4b0b25a0b627a5a57:apps/demo/src/lib/client/checklist-shared.test.ts:curl-auth-header:77
 # 52dc6c28: chave publicável fictícia no exemplo do OpenAPI do App da Comunidade (#1806); trocada no commit seguinte
 52dc6c2870efcbd6f478f1da9c44d272570aa1bd:packages/contracts/src/openapi-examples.ts:generic-api-key:385
+# cb623483: chave publicável fictícia no teste da página hospedada /w (#696); trocada no commit seguinte
+cb6234831e5dd8f464c60c59bf6c2ca61f946c3e:apps/demo/src/app/w/[id]/route.test.ts:generic-api-key:46

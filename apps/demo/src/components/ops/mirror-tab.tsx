@@ -45,6 +45,7 @@ import { cn } from '@/lib/utils';
 
 import { draftState, initialDraft, type MirrorDraft } from './mirror-draft';
 import { SettingRow, SourceBadge, useOpsAction } from './setting-row';
+import { numberFormat } from '@/lib/i18n/format';
 
 interface Ctx {
   snapshot: OpsSnapshot;
@@ -72,7 +73,7 @@ export function MirrorTab({ snapshot, timeZone }: Ctx) {
   const budgetPercent = Number(settingOf(snapshot, MIRROR_BUDGET_KEY)?.value ?? 20);
   const view = snapshot.mirror.apis.find((a) => a.api === api)!;
   const periodsSetting = settingOf(snapshot, mirrorPeriodsKey(api))!;
-  const n = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
+  const n = (v: number) => numberFormat(locale, { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
   const apis = snapshot.mirror.apis.map((a) => a.api);
   const sportRows = sportsByLabel(apis, T.apis).flatMap(({ api: rowApi, label }) => {
     const rowView = snapshot.mirror.apis.find((a) => a.api === rowApi)!;
@@ -185,8 +186,7 @@ function PeriodsEditor({
   const perId = new Map(estimate.items.map((i) => [i.id, i]));
   const free = view.plan === 'free';
   const budget = view.dailyLimit !== null ? mirrorBudgetCalls(view.dailyLimit, budgetPercent, free) : null;
-  const n = (v: number, digits = 0) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(v);
+  const n = (v: number, digits = 0) => numberFormat(locale, { maximumFractionDigits: digits }).format(v);
   const calls = n(estimate.total, estimate.total < 10 ? 1 : 0);
 
   const setCell = (id: string, col: number, patch: Partial<{ on: boolean; days: string }>) =>
@@ -272,7 +272,13 @@ function PeriodsEditor({
                             checked={cell.on}
                             disabled={pending}
                             onCheckedChange={(on) => setCell(def.id, col, { on })}
-                            aria-label={`${def.id} ${tierLabel(M, def, col)}: ${M.on}`}
+                            aria-label={fill(t.common.labelFor, {
+                              label: fill(t.common.labelWithNumber, {
+                                label: def.id,
+                                name: tierLabel(M, def, col),
+                              }),
+                              name: M.on,
+                            })}
                           />
                           <Input
                             inputMode="numeric"

@@ -36,7 +36,7 @@ const IDS: Record<'BR' | 'AR', Record<ExamplePage, string>> = {
 };
 
 /** Ids do exemplo no idioma da página. */
-export const exampleIds = (locale: Locale) => IDS[locale === 'es-AR' ? 'AR' : 'BR'];
+export const exampleIds = (locale: Locale) => IDS[locale === 'es' ? 'AR' : 'BR'];
 
 /**
  * Para onde vai um link do app dentro do exemplo: a página do exemplo, quando o destino faz parte dele

@@ -13,6 +13,11 @@ export interface RawRecord {
   results: number | null;
   errors: unknown;
   body: unknown;
+  /**
+   * O texto JSON de que `body` saiu, quando é o corpo inteiro da resposta (#2034): o Postgres converte direto, sem
+   * o `JSON.stringify` de um objeto que acabou de sair do `JSON.parse` (resposta grande: dezenas de MB de string).
+   */
+  bodyText?: string;
   bodyHash: string;
   quotaRemaining: number | null;
   jobId: string | null;
@@ -93,7 +98,8 @@ export class InMemoryRawStore implements RawStore {
       if ((record.retention ?? 'keep') === 'keep') last.retention = 'keep';
       return 'seen';
     }
-    this.records.push({ ...record, lastSeenAt: null, seenCount: 1 });
+    const { bodyText: _text, ...kept } = record;
+    this.records.push({ ...kept, lastSeenAt: null, seenCount: 1 });
     return 'inserted';
   }
 }
@@ -166,7 +172,7 @@ export class PgRawStore implements RawStore {
         select ${record.provider}, ${record.sport}, ${record.apiVersion}, ${record.endpoint},
                ${JSON.stringify(record.params)}::jsonb, ${record.requestHash}, ${record.page}::int,
                ${record.statusCode}::int, ${record.results}::int, ${errors}::jsonb,
-               ${JSON.stringify(record.body)}::jsonb, ${record.bodyHash}, ${record.quotaRemaining}::int,
+               ${record.bodyText ?? JSON.stringify(record.body)}::jsonb, ${record.bodyHash}, ${record.quotaRemaining}::int,
                ${record.jobId}, ${fetchedAt}::timestamptz, ${record.retention ?? 'keep'}
          where not exists (select 1 from seen)
         returning id
