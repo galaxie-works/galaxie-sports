@@ -1,6 +1,6 @@
 # Ambiente de dev (NAS): o que fica ligado e como ligar o resto
 
-A infra de **desenvolvimento** roda no NAS da LAN (`192.168.1.34`), na stack `galaxie-sports-dev` do Portainer do NAS.
+A infra de **desenvolvimento** roda no NAS da LAN (o IP fica fora do repositório: no `.env` de cada máquina, `DEV_DATABASE_HOST`, e no Portainer, #2253), na stack `galaxie-sports-dev` do Portainer do NAS.
 O compose é [infra/nas-dev/compose.yml](../../infra/nas-dev/compose.yml) e o Portainer o lê **direto do git** (branch
 `nas-dev`, a main com atraso que o `docker.yml` avança depois de publicar as imagens; [Stack a partir do
 git](#stack-a-partir-do-git)): a cada commit novo ele puxa as imagens de novo e redeploya, e o serviço `migrate` aplica
@@ -81,7 +81,7 @@ do Google valem para as duas pontas juntas; é por isso que o dev não deve pass
 
 ## Ligar um teste pontual
 
-1. No Portainer do NAS (`https://192.168.1.34:19943`), **Stacks › galaxie-sports-dev**, em *Environment variables*,
+1. No Portainer do NAS (`https://<IP do NAS>:19943`), **Stacks › galaxie-sports-dev**, em *Environment variables*,
    acrescente o que o teste precisa (a stack vem do git: o compose não se edita ali, só as variáveis). Exemplos:
    - Rodar só a normalização: `COMPOSE_PROFILES=workers` e `SCHEDULE_NORMALIZE_SPORTS=15 * * * *` (não gasta cota).
    - Resumo pós-jogo com IA: `COMPOSE_PROFILES=workers`, `AI_STATUS=on`, `OPENAI_API_KEY=...` e `SCHEDULE_RECAP_RUN=*/5 * * * *`
@@ -239,7 +239,7 @@ dev é a produção só até o próximo espelho; o que ele tem a mais (um teste)
 na semana) entraria no arquivo e, importado, tiraria ou trocaria um dado certo da produção (#525). O espelho reduz a
 diferença, não a elimina.
 
-As CLIs avisam quando o `DATABASE_URL` é o do dev (host `192.168.1.34` ou porta `5433`;
+As CLIs avisam quando o `DATABASE_URL` é o do dev (host em `DEV_DATABASE_HOST` ou porta `5433`;
 `packages/db/src/dev-database.ts`): o `assets:acervo --mapear` e o `gs` imprimem o aviso e seguem, porque a prévia no
 dev continua útil; o arquivo que vai para o repositório sai da execução na produção
 ([acervo de logos](acervo-de-logos.md)). Critério de aceite do #551: depois do espelho, o `--mapear` no dev gera o mesmo
@@ -306,7 +306,7 @@ e um banco do zero.
 A stack antiga (stack id 10, colada à mão) e a nova não podem ter o mesmo nome ao mesmo tempo. Nesta ordem:
 
 1. **Backup, fora do git** (o env tem as senhas): `GET /api/stacks/10/file` e `GET /api/stacks/10` (campo `Env`) pela API
-   (`https://192.168.1.34:19943/api`, cabeçalho `X-API-Key`), ou copie o editor e a lista de variáveis pela tela. Guarde
+   (`https://<IP do NAS>:19943/api`, cabeçalho `X-API-Key`), ou copie o editor e a lista de variáveis pela tela. Guarde
    em `.claude/handover/`. Um `pg_dump -Fc` do banco de dev pela máquina de dev é barato e vale como seguro.
 2. **Remova a stack antiga** (*Stacks › galaxie-sports-dev › Remove*). Remover a stack para e apaga os contêineres e a
    rede; **não apaga os volumes nomeados** (não há opção de volumes para stacks Compose no Portainer, e o `docker compose
@@ -348,7 +348,7 @@ Ele compara `drizzle.__drizzle_migrations` do banco com o journal de migrations 
 origin/main:packages/db/drizzle/meta/_journal.json`; sem git, o journal do pacote instalado) e diz:
 
 ```text
-Esquema do dev: postgres://galaxie@192.168.1.34:5433/galaxie_sports
+Esquema do dev: postgres://galaxie@<IP do NAS>:5433/galaxie_sports
   journal (origin/main)     66 migrations, última 0065_resumo_explorar
   aplicadas no banco     65, última 0064_fila_de_tarefas
   falta                  0065_resumo_explorar (na main desde 2026-11-02T18:40:12.000Z)
@@ -383,7 +383,7 @@ infra/ops/migrate-dev.sh --plan     # só mostra o que faria
 ```
 
 Lê `DATABASE_URL` do ambiente ou do `.env` do checkout principal (`GALAXIE_ENV`, padrão `/g/galaxie-sports/.env`) e
-**recusa, em letras grandes, uma URL que não seja a do dev** (host `192.168.1.34` ou `localhost`; `--forcar` passa por
+**recusa, em letras grandes, uma URL que não seja a do dev** (host em `DEV_DATABASE_HOST`, porta `5433` ou `localhost`; `--forcar` passa por
 cima). O `migrate` é idempotente: rodar à mão e deixar o do Portainer rodar depois não aplica nada duas vezes. Teste do
 script: `infra/ops/migrate-dev.test.sh` (docker e pnpm falsos, no CI).
 

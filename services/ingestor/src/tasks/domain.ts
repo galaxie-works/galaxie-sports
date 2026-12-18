@@ -99,12 +99,15 @@ export const pgDomainStore: Pick<DomainVerifyDeps, 'load' | 'save' | 'addOrigins
   },
 };
 
-/** Mensagem curta do erro de DNS (o cliente vê no painel). */
+/**
+ * Código do erro gravado em `last_error`: o painel do cliente traduz (`domainErrorKey`, apps/demo). Sem frase pronta,
+ * para o cliente não ler pt-BR numa tela em outro idioma (#2507).
+ */
 function dnsError(err: unknown): string {
   const code = (err as { code?: string }).code;
-  if (code === 'ENOTFOUND' || code === 'ENODATA') return 'TXT não encontrado';
-  if (code === 'ETIMEOUT' || code === 'ECONNREFUSED') return 'DNS sem resposta';
-  return `DNS: ${code ?? (err instanceof Error ? err.message : String(err))}`.slice(0, 200);
+  if (code === 'ENOTFOUND' || code === 'ENODATA') return 'txt_not_found';
+  if (code === 'ETIMEOUT' || code === 'ECONNREFUSED') return 'dns_no_answer';
+  return `dns_error:${code ?? (err instanceof Error ? err.message : String(err))}`.slice(0, 200);
 }
 
 /** Algum registro TXT (pedaços juntados, aparado) é igual ao token? */
@@ -128,7 +131,7 @@ export function tenantVerifyDomain(
       error = dnsError(err);
     }
     const matched = error === null && txtMatches(records, record.txtToken);
-    if (!matched && error === null) error = `TXT em ${name} não tem o valor esperado`;
+    if (!matched && error === null) error = 'txt_mismatch';
     try {
       await deps.save(db, id, {
         ...(matched && !record.verifiedAt ? { verifiedAt: now } : {}),
@@ -137,9 +140,10 @@ export function tenantVerifyDomain(
       });
     } catch (err) {
       // o host já está comprovado por outra marca (índice parcial): fica registrado, sem nova tentativa
-      const code = (err as { code?: string }).code;
-      if (code !== '23505') throw err;
-      await deps.save(db, id, { lastCheckedAt: now, lastError: 'host já comprovado por outra marca' });
+      // o drizzle embrulha o erro do banco: o código vem em `cause`
+      const e = err as { code?: string; cause?: { code?: string } };
+      if ((e.cause?.code ?? e.code) !== '23505') throw err;
+      await deps.save(db, id, { lastCheckedAt: now, lastError: 'host_taken' });
       return { detail: `${record.host}: já comprovado por outra marca`, stats: { comprovado: 0 } };
     }
     // comprovado (agora ou de novo): as origens do host entram nas chaves publicáveis que ainda não as têm

@@ -139,8 +139,8 @@ describe('relatório', () => {
   });
 
   it('a URL do relatório sai sem a senha', () => {
-    expect(urlSemSenha('postgres://galaxie:segredo@192.168.1.34:5433/galaxie_sports')).toBe(
-      'postgres://galaxie@192.168.1.34:5433/galaxie_sports',
+    expect(urlSemSenha('postgres://galaxie:segredo@192.0.2.34:5433/galaxie_sports')).toBe(
+      'postgres://galaxie@192.0.2.34:5433/galaxie_sports',
     );
     expect(urlSemSenha('postgres://galaxie:seg redo@nas/x')).toBe('postgres://galaxie@nas/x');
   });
@@ -148,7 +148,7 @@ describe('relatório', () => {
 
 describe('gs dev:esquema', () => {
   const db = {} as Database;
-  const url = 'postgres://galaxie:segredo@192.168.1.34:5433/galaxie_sports';
+  const url = 'postgres://galaxie:segredo@192.0.2.34:5433/galaxie_sports';
   function setup(aplicadas: number[] | null | Error, fonte: Partial<GitJournal> = {}) {
     const out: string[] = [];
     const err: string[] = [];
@@ -173,7 +173,7 @@ describe('gs dev:esquema', () => {
   it('em dia: sai 0 com o relatório, sem a senha', async () => {
     const { out, run, chamadas } = setup(whens);
     expect(await run()).toBe(0);
-    expect(out[0]).toBe('Esquema do dev: postgres://galaxie@192.168.1.34:5433/galaxie_sports');
+    expect(out[0]).toBe('Esquema do dev: postgres://galaxie@192.0.2.34:5433/galaxie_sports');
     expect(out.join('\n')).toMatch(/estado\s+em dia/);
     expect(chamadas).toEqual([{ ref: 'origin/main', semFetch: false }]);
   });
@@ -201,10 +201,10 @@ describe('gs dev:esquema', () => {
     expect(await semGit.run()).toBe(0);
     expect(semGit.err[0]).toContain('aviso: sem o journal de origin/main');
     expect(semGit.out.join('\n')).toContain('journal (pacote)');
-    const quebrado = setup(new Error('ECONNREFUSED 192.168.1.34:5433'));
+    const quebrado = setup(new Error('ECONNREFUSED 192.0.2.34:5433'));
     expect(await quebrado.run()).toBe(1);
     expect(quebrado.err[0]).toBe(
-      'não deu para ler o banco postgres://galaxie@192.168.1.34:5433/galaxie_sports: ECONNREFUSED 192.168.1.34:5433',
+      'não deu para ler o banco postgres://galaxie@192.0.2.34:5433/galaxie_sports: ECONNREFUSED 192.0.2.34:5433',
     );
   });
 

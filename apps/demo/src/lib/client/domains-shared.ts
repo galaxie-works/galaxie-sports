@@ -39,6 +39,25 @@ export interface DomainRow {
   checking: boolean;
 }
 
+const DOMAIN_CHECK_ERRORS = {
+  txt_not_found: 'txtNotFound',
+  txt_mismatch: 'txtMismatch',
+  dns_no_answer: 'dnsNoAnswer',
+  host_taken: 'hostTaken',
+} as const;
+
+/**
+ * Chave do texto para o `last_error` da conferência (códigos gravados por `tenant.verify_domain`, no ingestor).
+ * `dns_error:<código>` e linhas antigas, com a frase em português, caem no texto genérico.
+ */
+export function domainErrorKey(
+  lastError: string,
+): (typeof DOMAIN_CHECK_ERRORS)[keyof typeof DOMAIN_CHECK_ERRORS] | 'generic' {
+  return Object.hasOwn(DOMAIN_CHECK_ERRORS, lastError)
+    ? DOMAIN_CHECK_ERRORS[lastError as keyof typeof DOMAIN_CHECK_ERRORS]
+    : 'generic';
+}
+
 export class DomainError extends Error {
   constructor(readonly code: 'invalid' | 'exists' | 'limit' | 'notFound' | 'taken') {
     super(code);

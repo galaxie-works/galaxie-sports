@@ -117,6 +117,7 @@ export {
 // exibição fora do site: TV, celular e site (#697, #699)
 export {
   DISPLAY_PARAMS,
+  MAX_PAGE_SIZE,
   MAX_SCALE,
   MIN_REFRESH_SECONDS,
   MIN_SCALE,

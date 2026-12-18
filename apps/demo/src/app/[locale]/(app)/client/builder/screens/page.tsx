@@ -61,7 +61,7 @@ export default async function ScreensPage() {
           { path: '/client/builder', label: t.client.builder.title, kind: 'cliente' },
         ]}
       />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <Suspense
           fallback={
             <LoadingStatus>

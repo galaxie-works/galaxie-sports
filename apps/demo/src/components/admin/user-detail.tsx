@@ -142,7 +142,7 @@ function ProfileTab({ user }: { user: DemoUser }) {
           <FrameTitle>{t.admin.profile.title}</FrameTitle>
           <FrameDescription>{t.admin.profile.description}</FrameDescription>
         </FrameHeader>
-        <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 2xl:grid-cols-3">
           <Field>
             <FieldLabel htmlFor="p-name">{t.admin.fields.name}</FieldLabel>
             <Input id="p-name" value={form.name} onChange={set('name')} />
@@ -173,7 +173,7 @@ function ProfileTab({ user }: { user: DemoUser }) {
             />
             <FieldDescription>{t.admin.profile.languageHint}</FieldDescription>
           </Field>
-          <Field className="sm:col-span-2">
+          <Field className="col-span-full">
             <FieldLabel htmlFor="p-notes">{t.admin.fields.notes}</FieldLabel>
             <Textarea id="p-notes" rows={3} value={form.notes} onChange={set('notes')} />
           </Field>

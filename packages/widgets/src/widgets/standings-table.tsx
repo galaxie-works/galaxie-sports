@@ -396,7 +396,10 @@ function RaceStandings({
   texts: WidgetTexts;
 }) {
   const t = texts.racing;
-  const groups = raceStandingsGroups(data, table, texts);
+  const groups = raceStandingsGroups(data, table, texts).map((g) => ({
+    ...g,
+    rows: standingsCut(g.group.rows, limit, highlightTeamId).rows,
+  }));
   return (
     <WidgetFrame kind="standings">
       <header className="gs-header">
@@ -407,68 +410,83 @@ function RaceStandings({
       {groups.length === 0 ? (
         <EmptyState>{texts.emptyStandings}</EmptyState>
       ) : (
-        groups.map(({ group: g, title, podiums }, i) => {
-          return (
-            <div key={g.name ?? i} className="gs-group">
-              <div className="gs-group-title">{title}</div>
-              <div className="gs-scroll">
-                <table className="gs-table" data-gs-race-standings={g.name ?? ''}>
-                  <thead>
-                    <tr>
-                      <th className="gs-left" scope="col">
-                        #
-                      </th>
-                      <th className="gs-left" scope="col">
-                        {g.name === 'constructors' ? t.team : t.driver}
-                      </th>
-                      <th scope="col">{t.points}</th>
-                      <th scope="col">{t.wins}</th>
-                      {podiums ? <th scope="col">{t.podiums}</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {standingsCut(g.rows, limit, highlightTeamId).rows.map((row, idx, all) => {
-                      const color = row.season_team?.livery?.primary;
-                      const gap = !!limit && idx === limit && idx === all.length - 1;
-                      return (
-                        <Fragment key={row.participant.id}>
-                          {gap ? <GapRow label={texts.standingsGap} columns={podiums ? 5 : 4} /> : null}
-                          <tr className={highlightTeamId === row.participant.id ? 'gs-highlight' : undefined}>
-                            <td
-                              className="gs-left gs-rank"
-                              data-zone={color ? '' : undefined}
-                              style={color ? zoneStyle(color) : undefined}
-                            >
-                              {row.rank}
-                            </td>
-                            <td className="gs-left">
-                              <div className="gs-line">
-                                <Crest
-                                  src={row.photo?.url ?? row.participant.logo}
-                                  name={row.participant.name}
-                                  size="sm"
-                                />
-                                <span className="gs-truncate">{row.participant.name}</span>
-                                {g.name !== 'constructors' && row.season_team ? (
-                                  <span className="gs-truncate gs-muted gs-small">
-                                    {row.season_team.name}
-                                  </span>
-                                ) : null}
-                              </div>
-                            </td>
-                            <td className="gs-strong">{row.points}</td>
-                            <td>{row.won}</td>
-                            {podiums ? <td>{row.podiums ?? '–'}</td> : null}
-                          </tr>
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          );
-        })
+        <TvPaged
+          total={groups.reduce((n, g) => n + g.rows.length, 0)}
+          size={TV_TABLE_PAGE_SIZE}
+          resetKey={`${data.competition_id}|${data.season.year}|${table}`}
+        >
+          {(start, end) =>
+            sliceGroups(groups, (g) => g.rows, start, end).map(({ group: shown, items, offset }, i) => {
+              const { group: g, title, podiums, rows } = shown;
+              return (
+                <div key={g.name ?? i} className="gs-group">
+                  <div className="gs-group-title">{title}</div>
+                  <div className="gs-scroll">
+                    <table className="gs-table" data-gs-race-standings={g.name ?? ''}>
+                      <thead>
+                        <tr>
+                          <th className="gs-left" scope="col">
+                            #
+                          </th>
+                          <th className="gs-left" scope="col">
+                            {g.name === 'constructors' ? t.team : t.driver}
+                          </th>
+                          <th scope="col">{t.points}</th>
+                          <th scope="col">{t.wins}</th>
+                          {podiums ? <th scope="col">{t.podiums}</th> : null}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {items.map((row, idx) => {
+                          const color = row.season_team?.livery?.primary;
+                          // a posição na tabela inteira, não na página
+                          const at = offset + idx;
+                          const gap = !!limit && at === limit && at === rows.length - 1;
+                          return (
+                            <Fragment key={row.participant.id}>
+                              {gap ? <GapRow label={texts.standingsGap} columns={podiums ? 5 : 4} /> : null}
+                              <tr
+                                className={
+                                  highlightTeamId === row.participant.id ? 'gs-highlight' : undefined
+                                }
+                              >
+                                <td
+                                  className="gs-left gs-rank"
+                                  data-zone={color ? '' : undefined}
+                                  style={color ? zoneStyle(color) : undefined}
+                                >
+                                  {row.rank}
+                                </td>
+                                <td className="gs-left">
+                                  <div className="gs-line">
+                                    <Crest
+                                      src={row.photo?.url ?? row.participant.logo}
+                                      name={row.participant.name}
+                                      size="sm"
+                                    />
+                                    <span className="gs-truncate">{row.participant.name}</span>
+                                    {g.name !== 'constructors' && row.season_team ? (
+                                      <span className="gs-truncate gs-muted gs-small">
+                                        {row.season_team.name}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                </td>
+                                <td className="gs-strong">{row.points}</td>
+                                <td>{row.won}</td>
+                                {podiums ? <td>{row.podiums ?? '–'}</td> : null}
+                              </tr>
+                            </Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })
+          }
+        </TvPaged>
       )}
     </WidgetFrame>
   );
