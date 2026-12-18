@@ -1878,6 +1878,8 @@ export const WIDGET_CSS = `
 /* exibição fora do site (#697, #699): a escala inteira pelo zoom (vale também para as medidas em px) e o cartão transparente */
 .gs-root[data-gs-zoom]{zoom:var(--gs-screen-zoom,1)}
 .gs-root[data-gs-transparent] .gs-card{background:transparent;border-color:transparent}
+/* foco do controle remoto (#698): borda grossa na cor principal e leve aumento, visível a 3 metros */
+.gs-root[data-gs-screen=tv] a:focus,.gs-root[data-gs-screen=tv] button:focus,.gs-root[data-gs-screen=tv] input:focus,.gs-root[data-gs-screen=tv] select:focus,.gs-root[data-gs-screen=tv] textarea:focus,.gs-root[data-gs-screen=tv] [tabindex]:focus{outline:4px solid var(--gs-primary);outline-offset:3px;transform:scale(1.04);transition:transform .12s;position:relative;z-index:1}
 .gs-root *,.gs-root *::before,.gs-root *::after{box-sizing:border-box}
 .gs-card{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-pad);background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-radius);min-width:0}
 .gs-header{display:flex;align-items:center;gap:8px;min-width:0;color:var(--gs-muted-foreground);font-size:.85em}
@@ -1963,6 +1965,7 @@ export const WIDGET_CSS = `
 .gs-row-link:hover,.gs-row-link:focus-visible{background:color-mix(in srgb,var(--gs-foreground) 5%,transparent)}
 .gs-row-button{width:100%;font:inherit;text-align:start;background:none;border:0;cursor:pointer}
 button.gs-link{border:0;font-family:inherit;cursor:pointer}button.gs-tile{background:transparent;font-family:inherit;cursor:pointer}
+.gs-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:8px;font-size:.85em;color:var(--gs-muted-foreground)}.gs-pager button{border:1px solid var(--gs-border);border-radius:var(--gs-radius);background:transparent;color:var(--gs-foreground);font:inherit;padding:4px 14px;cursor:pointer}.gs-pager button[aria-disabled=true]{opacity:.4;cursor:default}
 button.gs-row-link{width:100%;border:0;font:inherit;text-align:inherit;cursor:pointer;background:transparent}
 button.gs-row-link:hover,button.gs-row-link:focus-visible{background:color-mix(in srgb,var(--gs-foreground) 5%,transparent)}
 .gs-line-pen{font-size:.75em;font-weight:600;color:var(--gs-muted-foreground);margin-left:3px}
@@ -2241,6 +2244,11 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-com-terms{white-space:pre-wrap}
 .gs-chat-guidelines ul{margin:.3em 0;padding-left:1.2em}
 .gs-ach-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.gs-profile-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 0;border-bottom:1px solid var(--gs-border)}
+.gs-profile-row:last-child{border-bottom:0}
+.gs-profile-opts{display:flex;flex-wrap:wrap;gap:6px}
+.gs-profile-opts button[aria-checked=true]{border-color:var(--gs-primary);color:var(--gs-primary)}
+.gs-profile-opts button:disabled,.gs-profile-opts button[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
 .gs-ach-family{margin:calc(var(--gs-gap)*.6) 0 6px;font-size:.78em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--gs-muted-foreground)}
 .gs-ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0;padding:0;list-style:none}
 .gs-ach-item{appearance:none;display:flex;flex-direction:column;gap:6px;width:100%;min-height:100%;padding:10px;border:1px solid var(--gs-border);border-radius:calc(var(--gs-radius)*.75);background:var(--gs-surface);color:var(--gs-foreground);font:inherit;text-align:left;cursor:pointer;transition:border-color .2s cubic-bezier(.22,1,.36,1)}
@@ -2381,6 +2389,12 @@ export interface WidgetTexts {
     };
   };
   retry: string;
+  /** Páginas da lista na TV (#697). */
+  previousPage: string;
+  nextPage: string;
+  /** Rótulo da paginação e da posição, ex.: "Página {page} de {pages}". */
+  pagination: string;
+  pageOf: string;
   versus: string;
   penalties: string;
   emptyLive: string;
@@ -3062,6 +3076,39 @@ export interface WidgetTexts {
     title: string;
     tabShelf: string;
     tabRanking: string;
+    /** Aba do Perfil (#922): cosméticos e Vitrine. */
+    tabProfile: string;
+    profile: {
+      cosmeticsTitle: string;
+      /** Tirar o cosmético equipado. */
+      none: string;
+      /** "Destrava no Nível {level}". */
+      unlockLevel: string;
+      /** "Destrava ao completar {name}". */
+      unlockCollection: string;
+      /** "Destrava com {step} de {name}". */
+      unlockAchievement: string;
+      /** Cosmético animado: o Perfil mostra o movimento; chat e Ranking, a versão parada. */
+      animated: string;
+      showcaseTitle: string;
+      /** "{n} de {slots} espaços (Nível {level})". */
+      showcaseSlots: string;
+      /** Vitrine que se arruma sozinha com as peças mais recentes. */
+      showcaseAuto: string;
+      showcaseEmpty: string;
+      add: string;
+      addLabel: string;
+      remove: string;
+      up: string;
+      down: string;
+      save: string;
+      /** Voltar a Vitrine para as peças mais recentes. */
+      reset: string;
+      saved: string;
+      error: string;
+      /** Cosmético e Vitrine não publicam nada: 13 a 17 anos também arrumam. */
+      note: string;
+    };
     /** Nenhuma Conquista ainda. */
     empty: string;
     lifetime: string;
@@ -3397,6 +3444,10 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     },
     forbidden: 'Esta chave não libera este conteúdo. Confira o widget e o plano no portal Galaxie.',
     retry: 'Tentar de novo',
+    previousPage: 'Página anterior',
+    nextPage: 'Próxima página',
+    pagination: 'Páginas',
+    pageOf: 'Página {page} de {pages}',
     versus: 'x',
     penalties: 'pên.',
     emptyLive: 'Nenhum jogo ao vivo agora.',
@@ -4109,6 +4160,29 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       title: 'Minhas Conquistas',
       tabShelf: 'Conquistas',
       tabRanking: 'Ranking',
+      tabProfile: 'Perfil',
+      profile: {
+        cosmeticsTitle: 'Visual do Perfil',
+        none: 'Nenhum',
+        unlockLevel: 'Destrava no Nível {level}',
+        unlockCollection: 'Destrava ao completar a Coleção {name}',
+        unlockAchievement: 'Destrava com {step} de {name}',
+        animated: 'Animada',
+        showcaseTitle: 'Vitrine',
+        showcaseSlots: '{n} de {slots} espaços (Nível {level})',
+        showcaseAuto: 'A Vitrine mostra as peças mais recentes até você arrumar.',
+        showcaseEmpty: 'Ganhe uma Conquista ou complete uma Coleção para pôr na Vitrine.',
+        add: 'Adicionar',
+        addLabel: 'Peça para a Vitrine',
+        remove: 'Tirar',
+        up: 'Subir',
+        down: 'Descer',
+        save: 'Salvar Vitrine',
+        reset: 'Voltar às mais recentes',
+        saved: 'Perfil atualizado.',
+        error: 'Não deu para salvar. Tente de novo.',
+        note: 'Nada aqui é vendido: moldura, fundo e título vêm de Nível, Conquista ou Coleção.',
+      },
       empty: 'Você ainda não tem Conquistas. Acompanhe os jogos e palpite para ganhar a primeira.',
       lifetime: 'Todas as temporadas',
       season: 'Temporada {season}',
@@ -4415,6 +4489,10 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     },
     forbidden: 'Esta clave no habilita este contenido. Revisa el widget y el plan en el portal Galaxie.',
     retry: 'Reintentar',
+    previousPage: 'Página anterior',
+    nextPage: 'Página siguiente',
+    pagination: 'Páginas',
+    pageOf: 'Página {page} de {pages}',
     versus: 'vs',
     penalties: 'pen.',
     emptyLive: 'No hay partidos en vivo ahora.',
@@ -5132,6 +5210,29 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       title: 'Mis logros',
       tabShelf: 'Logros',
       tabRanking: 'Ranking',
+      tabProfile: 'Perfil',
+      profile: {
+        cosmeticsTitle: 'Aspecto del perfil',
+        none: 'Ninguno',
+        unlockLevel: 'Se desbloquea en el nivel {level}',
+        unlockCollection: 'Se desbloquea al completar la colección {name}',
+        unlockAchievement: 'Se desbloquea con {step} de {name}',
+        animated: 'Animado',
+        showcaseTitle: 'Vitrina',
+        showcaseSlots: '{n} de {slots} espacios (nivel {level})',
+        showcaseAuto: 'La vitrina muestra las piezas más recientes hasta que la ordenes.',
+        showcaseEmpty: 'Gana un logro o completa una colección para ponerlo en la vitrina.',
+        add: 'Agregar',
+        addLabel: 'Pieza para la vitrina',
+        remove: 'Quitar',
+        up: 'Subir',
+        down: 'Bajar',
+        save: 'Guardar vitrina',
+        reset: 'Volver a las más recientes',
+        saved: 'Perfil actualizado.',
+        error: 'No se pudo guardar. Intenta de nuevo.',
+        note: 'Nada de esto se vende: marco, fondo y título vienen de nivel, logro o colección.',
+      },
       empty: 'Todavía no tienes logros. Sigue los partidos y pronostica para ganar el primero.',
       lifetime: 'Todas las temporadas',
       season: 'Temporada {season}',
@@ -5437,6 +5538,10 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     },
     forbidden: "This key doesn't unlock this content. Check the widget and plan in the Galaxie portal.",
     retry: 'Try again',
+    previousPage: 'Previous page',
+    nextPage: 'Next page',
+    pagination: 'Pages',
+    pageOf: 'Page {page} of {pages}',
     versus: 'vs',
     penalties: 'pens',
     emptyLive: 'No live games right now.',
@@ -6141,6 +6246,29 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       title: 'My achievements',
       tabShelf: 'Achievements',
       tabRanking: 'Leaderboard',
+      tabProfile: 'Profile',
+      profile: {
+        cosmeticsTitle: 'Profile look',
+        none: 'None',
+        unlockLevel: 'Unlocks at Level {level}',
+        unlockCollection: 'Unlocks when you complete the {name} collection',
+        unlockAchievement: 'Unlocks with {step} in {name}',
+        animated: 'Animated',
+        showcaseTitle: 'Showcase',
+        showcaseSlots: '{n} of {slots} slots (Level {level})',
+        showcaseAuto: 'The showcase shows your most recent pieces until you arrange it.',
+        showcaseEmpty: 'Earn an achievement or complete a collection to put it in the showcase.',
+        add: 'Add',
+        addLabel: 'Piece for the showcase',
+        remove: 'Remove',
+        up: 'Move up',
+        down: 'Move down',
+        save: 'Save showcase',
+        reset: 'Back to most recent',
+        saved: 'Profile updated.',
+        error: "Couldn't save. Try again.",
+        note: 'Nothing here is for sale: frames, backgrounds and titles come from levels, achievements or collections.',
+      },
       empty: 'No achievements yet. Follow the games and make predictions to earn your first one.',
       lifetime: 'All seasons',
       season: 'Season {season}',
@@ -6458,6 +6586,10 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
     forbidden:
       'Cette clé ne donne pas accès à ce contenu. Vérifiez le widget et le forfait dans le portail Galaxie.',
     retry: 'Réessayer',
+    previousPage: 'Page précédente',
+    nextPage: 'Page suivante',
+    pagination: 'Pages',
+    pageOf: 'Page {page} sur {pages}',
     versus: 'c.',
     penalties: 't.a.b.',
     emptyLive: 'Aucun match en direct pour le moment.',
@@ -7184,6 +7316,29 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
       title: 'Mes réussites',
       tabShelf: 'Réussites',
       tabRanking: 'Classement',
+      tabProfile: 'Profil',
+      profile: {
+        cosmeticsTitle: 'Apparence du profil',
+        none: 'Aucun',
+        unlockLevel: 'Se débloque au niveau {level}',
+        unlockCollection: 'Se débloque en terminant la collection {name}',
+        unlockAchievement: 'Se débloque avec {step} de {name}',
+        animated: 'Animé',
+        showcaseTitle: 'Vitrine',
+        showcaseSlots: '{n} emplacements sur {slots} (niveau {level})',
+        showcaseAuto: 'La vitrine montre vos pièces les plus récentes tant que vous ne la rangez pas.',
+        showcaseEmpty: 'Obtenez un succès ou terminez une collection pour l’exposer.',
+        add: 'Ajouter',
+        addLabel: 'Pièce pour la vitrine',
+        remove: 'Retirer',
+        up: 'Monter',
+        down: 'Descendre',
+        save: 'Enregistrer la vitrine',
+        reset: 'Revenir aux plus récentes',
+        saved: 'Profil mis à jour.',
+        error: 'Impossible d’enregistrer. Réessayez.',
+        note: 'Rien n’est à vendre : cadres, fonds et titres viennent des niveaux, succès ou collections.',
+      },
       empty:
         'Aucune réussite pour l’instant. Suivez les matchs et faites des prédictions pour obtenir la première.',
       lifetime: 'Toutes les saisons',
@@ -9542,6 +9697,68 @@ export interface GsFanCosmetic {
   equipped: boolean;
 }
 
+/** Uma peça da Vitrine do Perfil (`GET /v1/fans/me/showcase`): Conquista (o Degrau mais alto) ou Coleção completa. */
+export interface GsShowcaseItem {
+  kind: 'achievement' | 'collection';
+  id: string;
+  /** O que mandar no `PUT` para arrumar (`achievement:<id>`, `collection:<id>`). */
+  ref: string;
+  name: GsGameI18n;
+  step: number | null;
+  at: string;
+}
+
+/** A Vitrine do Perfil: os espaços do Nível e as peças, arrumadas pelo torcedor (`custom`) ou as mais recentes. */
+export interface GsShowcase {
+  level: number;
+  slots: number;
+  custom: boolean;
+  items: GsShowcaseItem[];
+}
+
+/** Uma peça que pode ir para a Vitrine. */
+export interface GsShowcaseChoice {
+  ref: string;
+  name: GsGameI18n;
+  step: number | null;
+}
+
+/**
+ * O que o torcedor pode pôr na Vitrine (#922): as Conquistas com Degrau na vitalícia (o mais alto vale) e as
+ * Coleções completas, menos as que já estão nela, por nome.
+ */
+export function showcaseChoices(
+  catalog: readonly GsAchievementCatalogEntry[],
+  mine: readonly GsFanAchievement[],
+  collections: readonly GsFanCollection[],
+  taken: readonly string[],
+  locale: WidgetLocale = 'pt-BR',
+): GsShowcaseChoice[] {
+  const used = new Set(taken);
+  const names = new Map(catalog.map((a) => [a.id, a.name]));
+  const out: GsShowcaseChoice[] = [];
+  for (const a of mine) {
+    if (a.season !== 'all' || a.steps < 1) continue;
+    const name = names.get(a.achievement_id);
+    const ref = `achievement:${a.achievement_id}`;
+    if (name && !used.has(ref)) out.push({ ref, name, step: a.steps });
+  }
+  for (const c of collections) {
+    const ref = `collection:${c.collection_id}`;
+    if (c.completed_at && !used.has(ref)) out.push({ ref, name: c.name, step: null });
+  }
+  return out.sort((x, y) => gameText(x.name, locale).localeCompare(gameText(y.name, locale), locale));
+}
+
+/** Troca a peça de lugar com a vizinha (`-1` sobe, `1` desce); fora da lista, nada muda. */
+export function moveShowcase<T>(list: readonly T[], index: number, delta: -1 | 1): T[] {
+  const to = index + delta;
+  if (index < 0 || index >= list.length || to < 0 || to >= list.length) return [...list];
+  const next = [...list];
+  [next[index], next[to]] = [next[to]!, next[index]!];
+  return next;
+}
+
 /** Uma Coleção no álbum: as Cartas do Catálogo que estão nela e as que aparecem só como silhueta. */
 export interface GsCollectionGroup {
   collection: GsFanCollection;
@@ -10769,6 +10986,40 @@ export function applyRefresh(widgetMs: number | null, refresh: WidgetRefresh | u
   return widgetMs;
 }
 
+// ─── páginas na TV (#697) ─────────────────────────────────────────────────────────────────────────
+
+/** Itens por página das listas na TV (jogos do dia, agenda); a tabela usa `TV_TABLE_PAGE_SIZE`. */
+export const TV_PAGE_SIZE = 6;
+export const TV_TABLE_PAGE_SIZE = 10;
+
+/** Quantas páginas cabem `total` itens (sempre ao menos uma). */
+export function tvPageCount(total: number, size: number): number {
+  return Math.max(1, Math.ceil(Math.max(0, total) / Math.max(1, size)));
+}
+
+/**
+ * Corta grupos (campeonatos, "próximos"/"últimos") na janela `[start, end)` contada sobre todos os itens, na ordem: na
+ * TV a lista vira páginas em vez de rolar (#697). Grupo sem item na janela sai; `offset` é a posição do primeiro item
+ * do grupo dentro dele.
+ */
+export function sliceGroups<G, T>(
+  groups: readonly G[],
+  itemsOf: (group: G) => readonly T[],
+  start: number,
+  end: number,
+): { group: G; items: T[]; offset: number }[] {
+  const out: { group: G; items: T[]; offset: number }[] = [];
+  let at = 0;
+  for (const group of groups) {
+    const items = itemsOf(group);
+    const from = Math.max(start - at, 0);
+    const to = Math.min(end - at, items.length);
+    if (to > from) out.push({ group, items: items.slice(from, to), offset: from });
+    at += items.length;
+  }
+  return out;
+}
+
 // ─── ações para o app (#700) ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -10787,6 +11038,7 @@ export const WIDGET_ACTIONS = [
   'video_selected',
   'loaded',
   'error',
+  'back',
 ] as const;
 export type WidgetActionType = (typeof WIDGET_ACTIONS)[number];
 
@@ -10854,6 +11106,8 @@ export interface WidgetActionDataMap {
   video_selected: VideoSelectedData;
   loaded: Record<string, never>;
   error: ErrorActionData;
+  /** Tecla voltar do controle (#698): o app retoma o controle (fecha a tela, volta ao player). */
+  back: Record<string, never>;
 }
 
 export interface WidgetAction<T extends WidgetActionType = WidgetActionType> {
@@ -10931,3 +11185,88 @@ export function deliverWidgetAction(
   if (rn && typeof rn.postMessage === 'function') attempt('react-native', () => rn.postMessage!(json));
   return sent;
 }
+
+// ─── controle remoto (#698) ──────────────────────────────────────────────────────────────────────
+
+export type FocusDirection = 'up' | 'down' | 'left' | 'right';
+
+/** Teclas do direcional: setas do teclado (computador, Android TV, Fire TV, webOS e Tizen mandam as mesmas). */
+export const FOCUS_KEYS: Record<string, FocusDirection> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+};
+
+/**
+ * Tecla voltar do controle: `Escape` e `GoBack` (Android TV, Fire TV e navegador), `BrowserBack`, e os códigos do
+ * Tizen (10009) e do webOS (461), que chegam sem `key`.
+ */
+export function isBackKey(event: { key?: string; keyCode?: number }): boolean {
+  return (
+    event.key === 'Escape' ||
+    event.key === 'GoBack' ||
+    event.key === 'BrowserBack' ||
+    event.keyCode === 10009 ||
+    event.keyCode === 461
+  );
+}
+
+export interface FocusRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Próximo item no sentido do direcional (navegação espacial): só os que ficam do lado pedido, e entre eles o mais
+ * perto, pesando três vezes o desvio no outro eixo (na lista, "para baixo" vai à linha de baixo, não à coluna ao
+ * lado). Devolve o índice em `candidates`, ou -1 quando não há nada naquele sentido.
+ */
+export function nextFocusIndex(
+  from: FocusRect,
+  candidates: readonly FocusRect[],
+  dir: FocusDirection,
+): number {
+  const cx = (r: FocusRect) => (r.left + r.right) / 2;
+  const cy = (r: FocusRect) => (r.top + r.bottom) / 2;
+  let best = -1;
+  let bestScore = Infinity;
+  candidates.forEach((r, i) => {
+    let main: number;
+    let cross: number;
+    switch (dir) {
+      case 'down':
+        main = r.top - from.bottom;
+        cross = Math.abs(cx(r) - cx(from));
+        if (cy(r) <= cy(from)) return;
+        break;
+      case 'up':
+        main = from.top - r.bottom;
+        cross = Math.abs(cx(r) - cx(from));
+        if (cy(r) >= cy(from)) return;
+        break;
+      case 'right':
+        main = r.left - from.right;
+        cross = Math.abs(cy(r) - cy(from));
+        if (cx(r) <= cx(from)) return;
+        break;
+      case 'left':
+        main = from.left - r.right;
+        cross = Math.abs(cy(r) - cy(from));
+        if (cx(r) >= cx(from)) return;
+        break;
+    }
+    const score = Math.max(main, 0) + cross * 3;
+    if (score < bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** O que recebe foco nos widgets: links, botões, campos e o que tiver `tabindex` (fora os desligados e escondidos). */
+export const FOCUSABLE_SELECTOR =
+  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';

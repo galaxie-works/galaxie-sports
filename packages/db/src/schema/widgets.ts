@@ -176,6 +176,21 @@ export const widget = ops.table(
 );
 
 /**
+ * Versões publicadas do `embed.js` (#2185). A rota `/embed.js` segue com o script atual (cache curto, para correções
+ * chegarem no mesmo dia); quem exige SRI fixa `/embed/v/<version>/embed.js` com `integrity` e recebe sempre os
+ * mesmos bytes. O app grava a versão que serve ao subir (e, se o banco estava fora, na 1ª requisição ao embed) e guarda só as últimas (`EMBED_KEEP_VERSIONS`), para quem
+ * ficou numa versão anterior continuar carregando enquanto atualiza.
+ */
+export const embedScriptVersion = ops.table('embed_script_version', {
+  /** Hash curto do script (12 hex), o mesmo do ETag e do banner. */
+  version: text('version').primaryKey(),
+  script: text('script').notNull(),
+  /** Hash SRI do arquivo (`sha384-…`). */
+  integrity: text('integrity').notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * Tema da marca: a identidade visual que a operadora cria uma vez no Builder e aplica em vários widgets
  * (`config.brandThemeId`). Mudar o tema regrava o tema efetivo de todos os widgets ligados a ele.
  */

@@ -1135,9 +1135,9 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     name: { 'pt-BR': 'Conquistas e Ranking', es: 'Logros y ranking', en: 'Achievements and leaderboard' },
     description: {
       'pt-BR':
-        'A estante do torcedor: Conquistas ganhas e bloqueadas, o Degrau de cada uma (Bronze a Lendário), quanto falta para o próximo, a raridade e o Ranking do programa. Precisa do login do torcedor.',
-      es: 'La vitrina del hincha: logros ganados y bloqueados, el escalón de cada uno (Bronce a Legendario), cuánto falta para el siguiente, la rareza y el ranking del programa. Requiere la sesión del hincha.',
-      en: "The fan's shelf: earned and locked achievements, each one's tier (Bronze to Legendary), progress to the next, rarity and the program leaderboard. Needs the fan's sign-in.",
+        'A estante do torcedor: Conquistas ganhas e bloqueadas, o Degrau de cada uma (Bronze a Lendário), o que falta, a raridade, o Ranking e o Perfil, com a Vitrine. Precisa do login do torcedor.',
+      es: 'La vitrina del hincha: logros ganados y bloqueados, el escalón de cada uno (Bronce a Legendario), lo que falta, la rareza, el ranking y el perfil, con la vitrina. Requiere la sesión del hincha.',
+      en: "The fan's shelf: earned and locked achievements, each one's tier (Bronze to Legendary), progress, rarity, leaderboard and profile with showcase. Needs the fan's sign-in.",
     },
     requiredProps: [],
     optionalProps: ['view', 'sport', 'showLocked', 'rankingPeriod', 'rankingSize'],

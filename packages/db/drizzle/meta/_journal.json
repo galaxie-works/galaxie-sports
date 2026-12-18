@@ -1503,7 +1503,14 @@
     {
       "idx": 214,
       "version": "7",
-      "when": 1797556628731,
+      "when": 1797546965093,
+      "tag": "0303_embed_script_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1797561046635,
       "tag": "0311_publishable_key_screen",
       "breakpoints": true
     }

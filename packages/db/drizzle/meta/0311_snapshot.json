@@ -1,6 +1,6 @@
 {
-  "id": "dc95f0f9-6110-4a87-8a05-22967f4b8e04",
-  "prevId": "c90ed1d9-fd21-4756-92dc-3d24cb180e26",
+  "id": "d4e37ed3-39b2-4cdf-88b0-1e973417286c",
+  "prevId": "885e3c02-c5ec-400d-904f-916090d823c7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16983,6 +16983,44 @@
           "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "ops.embed_script_version": {
+      "name": "embed_script_version",
+      "schema": "ops",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "script": {
+          "name": "script",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "integrity": {
+          "name": "integrity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

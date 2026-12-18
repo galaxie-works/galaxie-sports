@@ -142,6 +142,8 @@ export const EMBED_ATTRIBUTES = [
   ...DISPLAY_PARAMS,
   // ações (#700): `navigation="app"` faz o widget só avisar (evento `galaxie:action`), sem abrir link
   'navigation',
+  // controle remoto na TV (#698): `remote-control="off"` deixa setas, foco e voltar com o app
+  'remote-control',
 ] as const;
 
 /** Evento do clique em "Entrar" num recurso do torcedor (sobe até o documento, atravessando o Shadow DOM). */
@@ -601,6 +603,7 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
           display={parseWidgetDisplay((name) => this.getAttribute(name))}
           widgetId={base.widgetId}
           navigation={parseWidgetNavigation(this.getAttribute('navigation'))}
+          remoteControl={this.getAttribute('remote-control') !== 'off'}
           onAction={(action) =>
             this.dispatchEvent(
               new CustomEvent(WIDGET_ACTION_EVENT, { bubbles: true, composed: true, detail: action }),

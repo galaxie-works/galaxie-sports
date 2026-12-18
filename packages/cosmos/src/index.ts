@@ -35,3 +35,4 @@ export * from './stripe.js';
 export * from './wallet.js';
 export * from './image-screen.js';
 export * from './moderation-image.js';
+export * from './policy.js';
