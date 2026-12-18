@@ -22,6 +22,17 @@ export const STAT_ORDER: readonly TeamStatisticCode[] = [
   'yellow_cards',
   'red_cards',
   'saves',
+  // basquete (box score somado, #2705): o futebol não tem estes códigos
+  'points',
+  'field_goal_pct',
+  'three_pointers_made',
+  'three_point_pct',
+  'free_throw_pct',
+  'rebounds_total',
+  'assists',
+  'steals',
+  'blocks',
+  'turnovers',
 ];
 
 /** Onde menor é melhor: o destaque vai para o menor valor. */
@@ -30,10 +41,18 @@ export const LOWER_IS_BETTER: ReadonlySet<TeamStatisticCode> = new Set([
   'offsides',
   'yellow_cards',
   'red_cards',
+  'turnovers',
 ]);
 
 /** Contagens: a api-sports manda `null` para zero (ex.: "Red Cards"). xG e percentuais não. */
-const NOT_COUNTS: ReadonlySet<TeamStatisticCode> = new Set(['xg', 'possession_pct', 'pass_accuracy_pct']);
+const NOT_COUNTS: ReadonlySet<TeamStatisticCode> = new Set([
+  'xg',
+  'possession_pct',
+  'pass_accuracy_pct',
+  'field_goal_pct',
+  'three_point_pct',
+  'free_throw_pct',
+]);
 
 export interface StatRow {
   code: TeamStatisticCode;
