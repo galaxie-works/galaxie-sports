@@ -54,7 +54,10 @@ export interface TableSet {
 }
 
 export type PhasePlan =
-  { kind: 'single' } | { kind: 'error'; detail: string } | { kind: 'multi'; sets: TableSet[] };
+  | { kind: 'single' }
+  | { kind: 'error'; detail: string }
+  /** `aliases`: o outro nome de um grupo da fase → o nome que ficou (a trava do #880 compara pelos dois). */
+  | { kind: 'multi'; sets: TableSet[]; aliases?: Map<string, string> };
 
 /** Para comparar nome de grupo e de fase: sem caixa nem pontuação ("Apertura - Quadrangular" = "Apertura Quadrangular"). */
 const norm = (s: string) =>
@@ -71,6 +74,8 @@ const norm = (s: string) =>
 export function planPhases(
   results: readonly (MatchResult & { roundLabel: string | null; stageKind?: string | null })[],
   groupsOfTeam: ReadonlyMap<string, ReadonlySet<string>>,
+  /** Grupos das nossas tabelas calculadas: com o mesmo grupo em dois nomes, o nosso fica. */
+  ours: ReadonlySet<string> = new Set(),
 ): PhasePlan {
   const byPhase = new Map<string, MatchResult[]>();
   const add = (phase: string, r: MatchResult) => byPhase.set(phase, [...(byPhase.get(phase) ?? []), r]);
@@ -135,6 +140,37 @@ export function planPhases(
     else stranded.push(...teams);
   }
 
+  // o mesmo grupo com dois nomes na mesma fase (o fornecedor chama de "Segunda División" a nossa "first_phase", e
+  // de "National Division 1" o grupo ACFF, #1930): exatamente os mesmos times da fase. Fica um nome só: o nosso,
+  // depois o que tem o nome da fase. O outro continua no core como reserva; só não define grupo
+  const aliases = new Map<string, string>();
+  for (const [phase, groups] of groupsOfPhase) {
+    const inPhase = (g: string) =>
+      [...members.get(g)!]
+        .filter((t) => teamsOf.get(phase)!.has(t))
+        .sort()
+        .join('\u0000');
+    const rank = (g: string) =>
+      [ours.has(g) ? 0 : 1, ` ${norm(g)} `.includes(` ${norm(phase)} `) ? 0 : 1, g] as const;
+    const kept = new Map<string, string>();
+    for (const g of [...groups].sort((a, b) => {
+      const [x, y] = [rank(a), rank(b)];
+      return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]);
+    })) {
+      const key = inPhase(g);
+      if (key && !kept.has(key)) kept.set(key, g);
+    }
+    const keep = new Set(kept.values());
+    for (const g of groups) {
+      const winner = kept.get(inPhase(g));
+      if (winner !== undefined && winner !== g) aliases.set(g, winner);
+    }
+    groupsOfPhase.set(
+      phase,
+      groups.filter((g) => keep.has(g) || !inPhase(g)),
+    );
+  }
+
   const sets: TableSet[] = [];
   let unnamed = 0;
   for (const [i, phase] of phases.entries()) {
@@ -173,7 +209,11 @@ export function planPhases(
     const name = annualName ?? ANNUAL_GROUP;
     sets.push({ matches: full.flatMap((p) => byPhase.get(p)!.map((m) => ({ ...m, group: name }))) });
   }
-  return { kind: 'multi', sets: sets.filter((s) => s.matches.length > 0) };
+  return {
+    kind: 'multi',
+    sets: sets.filter((s) => s.matches.length > 0),
+    ...(aliases.size ? { aliases } : {}),
+  };
 }
 
 /**
@@ -340,4 +380,38 @@ export function renamedGroups(
     if ([...teams.get(older)!].every(([t, played]) => kept.has(t) && kept.get(t)! >= played)) out.add(older);
   }
   return [...out].sort();
+}
+
+/**
+ * Recorte de uma tabela nossa (#1930, Pernambucano 2027): "Pernambucano: First stage - Top 4" do fornecedor,
+ * com 4 dos 24 times de "Pernambucano: First stage", sem rodada própria (a semifinal e a final são mata-mata). O
+ * nome começa pelo de um grupo nosso calculado seguido de separador, e os times são parte dos dele. Fica no core
+ * como reserva e não define grupo; sem isso, os quatro ficavam em dois grupos e o recálculo parava.
+ * `teamsOfGroup`: grupos que não são nossos → times; `ours`: grupos nossos → times. Só com todos os jogos em
+ * rodadas numeradas (um recorte não tem jogos próprios).
+ */
+export function subTablesOfOurs(
+  teamsOfGroup: ReadonlyMap<string, readonly string[]>,
+  ours: ReadonlyMap<string, ReadonlySet<string>>,
+  /** Rótulos das rodadas dos jogos da temporada: rodada sem número pode ser a fase do recorte, com jogos próprios. */
+  roundLabels: readonly (string | null | undefined)[],
+): Set<string> {
+  const out = new Set<string>();
+  // um jogo fora das rodadas numeradas ("Championship", estágio de grupos) pode ser do recorte: aí ele é uma fase de
+  // verdade, e o recálculo continua parando em vez de somar esses jogos na tabela de cima (revisão do #2770)
+  if (roundLabels.some((l) => phaseOfRound(l) === null)) return out;
+  for (const [group, teams] of teamsOfGroup)
+    for (const [mine, members] of ours) {
+      const rest = group.slice(mine.length);
+      if (
+        group.startsWith(mine) &&
+        /^\s*[-:–·|/]\s*\S/.test(rest) &&
+        teams.length < members.size &&
+        teams.every((t) => members.has(t))
+      ) {
+        out.add(group);
+        break;
+      }
+    }
+  return out;
 }

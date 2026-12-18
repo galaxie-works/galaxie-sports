@@ -407,7 +407,7 @@ flowchart TB
 
 - **Piso pelo header.** A cada resposta, `limite − x-ratelimit-requests-remaining` (o header conta a conta inteira) vira piso do contador do fornecedor em `ops.quota_snapshot`, como uma leitura do `/status` — que continua de hora em hora, com a mesma regra de nunca baixar o piso. Cada processo grava no máximo a cada 5 s por API. Não vale para `quota_exhausted` (que tem a espera de 15 min) nem nos 5 primeiros minutos do dia UTC.
 - **Pausa por limite por minuto.** Um 429 ou um aviso `errors.rateLimit` (HTTP 200) pausa a API por 30 s para todos os jobs daquele banco, inclusive o ao vivo: a reserva espera a pausa acabar (o job que levou o 429 para, como antes).
-- **Reserva por ambiente.** `APP_ENV` `production` ou `staging` (as stacks da VPS e do Portainer) é produção: abaixo de `QUOTA_LIVE_RESERVE_PERCENT` (padrão 25%) só o LIVE chama, e só a parte do plano do LIVE que a reserva não cobre fica protegida dos outros. Sem `APP_ENV` é dev: a reserva é de pelo menos 70% e vale para todos, inclusive o LIVE — o dev para quando a conta inteira chega a 30% do dia.
+- **Reserva por ambiente.** `APP_ENV` `production` (o compose da VPS) ou `staging` (o valor de antes, ainda aceito) é produção: abaixo de `QUOTA_LIVE_RESERVE_PERCENT` (padrão 25%) só o LIVE chama, e só a parte do plano do LIVE que a reserva não cobre fica protegida dos outros. Sem `APP_ENV` é dev: a reserva é de pelo menos 70% e vale para todos, inclusive o LIVE — o dev para quando a conta inteira chega a 30% do dia.
 
 Implementação: [`packages/apisports-client`](../packages/apisports-client/README.md) (`PgQuotaGovernor`, `ApiSportsClient`). Relatório de cota do dia: `pnpm --filter @galaxie/ingestor quota`.
 

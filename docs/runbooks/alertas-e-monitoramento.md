@@ -24,6 +24,7 @@ Só alerta `severity: critical` vira push. Cada um tem o rótulo `sinal`, que ap
 | Sinal | Alerta | Dispara quando |
 |---|---|---|
 | `api` | `ApiDown` | O Prometheus não raspa a API há 2 min |
+| `api` | `WebDown` | O Prometheus não raspa o site ou o console há 5 min (o site caído mostra a página de manutenção, que parece no ar para quem olha só a API; #2247) |
 | `api` (de fora) | Monitores da Better Stack | Site, API ou assets sem resposta para a internet |
 | `api` (SLO) | `SloBurnRateFast` com `slo` `api-disponibilidade` ou `api-latencia` | A API gasta o orçamento de erro rápido demais: 2% dele em 1 h ou 5% em 6 h ([docs/14](../14-slos-e-error-budget.md)) |
 | `api` | `HostMemoryCritical` | Memória real do host acima de 90% por 5 min, sem swap: o próximo passo é o kernel matar processo |
@@ -36,6 +37,19 @@ Só alerta `severity: critical` vira push. Cada um tem o rótulo `sinal`, que ap
 | (alertador cego) | `DatasourceError` do Grafana | O Grafana não consegue consultar o Prometheus |
 
 O push repete a cada 3 h enquanto o alerta durar e avisa quando resolve. Todo crítico também entra no resumo diário.
+
+### Serviços fora do ar e serviços pausados (#2247)
+
+`ServiceDown` (worker e webhooks) e `LiveDown` (nenhuma cópia do `live` no ar) são avisos do resumo diário, não push.
+Os serviços parados por ordem do dono não alertam: o Prometheus lê `ALERT_PAUSED_SERVICES` (padrão
+`live worker webhooks ingestor agents`, no `compose.obs.yml`) e o `entrypoint.sh` grava a série `galaxie_service_paused`
+de cada um. A série cala tudo o que só dispara porque o serviço está parado: `ServiceDown`, `LiveDown`,
+`WebhookWorkerDown`, `LiveEventStale` e `LiveTickGap` (live), `ExploreSummaryStale` (ingestor) e o
+`SchedulerHeartbeatStale` e o `JobOverdue` dos componentes pausados. Falha de job que roda (`JobFailingRepeatedly`)
+continua alertando. Religou um serviço? Tire-o da lista (variável no `.env` da VPS) e recrie o Prometheus: com o
+mesmo SHA no ar o deploy termina em SKIP, então rode o deploy do obs com `FORCE=1` ou, na VPS,
+`docker compose -f compose.obs.yml up -d prometheus`. Parou de novo, volte-o à lista do mesmo jeito. Para ver o que
+está calado: `galaxie_service_paused` no Prometheus.
 O primeiro passo de cada sinal está no [runbook de on-call](on-call.md).
 
 ## Resumo diário (e-mail, 08:00 de Brasília)

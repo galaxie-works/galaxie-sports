@@ -402,3 +402,28 @@ test('a prévia do Álbum de Cartas no Builder agrupa por Coleção, com o progr
   await expect(oracle.getByRole('img', { name: 'Indisponível no momento' })).toBeVisible();
   await expect(owner.getByRole('region', { name: 'Outras Cartas' })).toBeVisible();
 });
+
+test('a prévia de Conquistas no Builder tem a aba Perfil: equipa o título destravado e arruma a Vitrine (#922)', async ({
+  owner,
+}) => {
+  await owner.goto('/client/builder/new?type=fan_achievements');
+  await owner
+    .getByRole('group', { name: 'Minhas Conquistas' })
+    .getByRole('button', { name: 'Perfil', exact: true })
+    .click();
+  // o torcedor de exemplo usa a moldura do Nível 3 e destravou o título da Coleção completa
+  const frames = owner.getByRole('radiogroup', { name: 'Moldura' });
+  await expect(frames.getByRole('radio', { name: 'Prata' })).toHaveAttribute('aria-checked', 'true');
+  await expect(frames.getByRole('radio', { name: 'Arquibancada' })).toBeDisabled();
+  const titles = owner.getByRole('radiogroup', { name: 'Título' });
+  await titles.getByRole('radio', { name: 'Coração forte' }).click();
+  await expect(titles.getByRole('radio', { name: 'Coração forte' })).toHaveAttribute('aria-checked', 'true');
+  await expect(owner.getByText('Perfil atualizado.')).toBeVisible();
+  const showcase = owner.getByRole('region', { name: 'Vitrine' });
+  await expect(showcase).toContainText('3 de 4 espaços (Nível 3)');
+  await showcase.getByRole('combobox', { name: 'Peça para a Vitrine' }).selectOption({ label: 'Palpiteiro' });
+  await showcase.getByRole('button', { name: 'Adicionar' }).click();
+  await showcase.getByRole('button', { name: 'Salvar Vitrine' }).click();
+  await expect(showcase).toContainText('4 de 4 espaços (Nível 3)');
+  await expect(showcase.getByRole('button', { name: 'Voltar às mais recentes' })).toBeVisible();
+});

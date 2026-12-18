@@ -46,6 +46,7 @@ groups:
           > on(job_name) group_left(component)
           clamp_min(2 * galaxie_job_expected_interval_seconds, 1800)
           unless on(job_name) galaxie_job_running_since_timestamp_seconds
+          unless on(component) label_replace(galaxie_service_paused, "component", "$1", "service", "(.*)")
         for: 10m
         labels:
           severity: warning
@@ -59,7 +60,10 @@ groups:
       # depois do primeiro relato (com SCHEDULER_LIVE=internal o ao vivo roda no ingestor); ao voltar para internal,
       # apague as linhas dele: delete from ops.runtime_env where service = 'live'.
       - alert: SchedulerHeartbeatStale
-        expr: time() - galaxie_service_last_report_timestamp_seconds{component=~"ingestor|agents|live"} > 600
+        # calado para o serviço parado por ordem do dono (ALERT_PAUSED_SERVICES, #2247)
+        expr: >-
+          time() - galaxie_service_last_report_timestamp_seconds{component=~"ingestor|agents|live"} > 600
+          unless on(component) label_replace(galaxie_service_paused, "component", "$1", "service", "(.*)")
         for: 5m
         labels:
           severity: warning
@@ -262,6 +266,7 @@ groups:
           max by (sport) (galaxie_live_event_max_staleness_seconds{coverage="poller"})
           > on() group_left()
           2 * max(galaxie_live_poll_interval_seconds)
+          unless on() galaxie_service_paused{service="live"}
         for: 1m
         labels:
           severity: critical
@@ -287,6 +292,7 @@ groups:
           )
           and on(sport) (max by (sport) (live_window_open) == 1)
           and on(sport) (max by (sport) (live_tick_paused) == 0)
+          unless on() galaxie_service_paused{service="live"}
         for: 1m
         labels:
           severity: critical
@@ -308,6 +314,48 @@ groups:
         annotations:
           summary: 'API fora do ar para o Prometheus'
           description: 'O alvo {{ $labels.instance }} não responde ao /metrics há 2 minutos.'
+
+      # Site e console fora do ar (#2247): o site cai na página de manutenção, que parece no ar para quem olha só a API.
+      # O smoke de fora (smoke-producao.yml, de hora em hora) confere o domínio do site pela borda.
+      - alert: WebDown
+        expr: up{job="galaxie-services",service=~"site|console"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          sinal: api
+          owner: ops
+        annotations:
+          summary: '{{ $labels.service }} fora do ar para o Prometheus'
+          description: 'O alvo {{ $labels.instance }} ({{ $labels.service }}) não responde ao /metrics há 5 minutos.'
+
+      # Worker e webhooks fora do ar (#2247). Parados por ordem do dono ficam calados pela série
+      # galaxie_service_paused (ALERT_PAUSED_SERVICES do obs, entrypoint.sh do Prometheus).
+      - alert: ServiceDown
+        expr: >-
+          up{job="galaxie-services",service=~"worker|webhooks"} == 0
+          unless on(service) galaxie_service_paused
+        for: 5m
+        labels:
+          severity: warning
+          owner: ops
+        annotations:
+          summary: '{{ $labels.service }} fora do ar para o Prometheus'
+          description: 'O alvo {{ $labels.instance }} ({{ $labels.service }}) não responde há 5 minutos e não está na lista de pausados (ALERT_PAUSED_SERVICES).'
+
+      # Nenhuma cópia do live de pé (#2247): o alvo vem do DNS do Docker, e sem contêiner não há série; calado quando o
+      # live está em ALERT_PAUSED_SERVICES.
+      - alert: LiveDown
+        expr: >-
+          absent(up{job="galaxie-services",service="live"} == 1)
+          unless on() galaxie_service_paused{service="live"}
+        for: 5m
+        labels:
+          severity: warning
+          owner: ops
+          service: live
+        annotations:
+          summary: 'nenhuma cópia do live no ar'
+          description: 'Nenhum alvo do live responde há 5 minutos e o live não está na lista de pausados (ALERT_PAUSED_SERVICES).'
 
       # Disco onde o Docker guarda os volumes (Postgres, backups, Prometheus), medido pelo node-exporter.
       - alert: DiskAlmostFull
@@ -414,7 +462,9 @@ groups:
       # Com o worker no ar a reivindicação é a cada segundo e o atraso fica perto de 0.
       - alert: WebhookWorkerDown
         # pausa no painel (Ajustes → Webhooks): o atraso é de propósito, não é worker parado
-        expr: galaxie_webhook_overdue_seconds > 300 unless on () galaxie_webhook_delivery_paused == 1
+        expr: >-
+          galaxie_webhook_overdue_seconds > 300 unless on () galaxie_webhook_delivery_paused == 1
+          unless on() galaxie_service_paused{service="webhooks"}
         for: 5m
         labels:
           # warning pela regra dos 5 sinais (cabeçalho); a issue no GitHub sai na hora. Candidato a 6º sinal do push
@@ -474,7 +524,8 @@ groups:
       # resumo velho até 24 h e só então (ou sem resumo) monta a home na requisição, a consulta pesada que estoura o
       # statement_timeout a frio com a VPS ocupada (deploy).
       - alert: ExploreSummaryStale
-        expr: galaxie_explore_summary_age_seconds > 1800
+        # o resumo é do ingestor: parado por ordem do dono, o resumo envelhece de propósito
+        expr: galaxie_explore_summary_age_seconds > 1800 unless on() galaxie_service_paused{service="ingestor"}
         for: 5m
         labels:
           severity: warning
