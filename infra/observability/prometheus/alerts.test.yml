@@ -1039,7 +1039,7 @@ tests:
               wal_status: lost
             exp_annotations:
               summary: 'Slot velho com wal_status lost'
-              description: 'unreserved: o slot passou do max_slot_wal_keep_size e o WAL vai ser removido; lost: já foi. A réplica do NAS precisa de novo basebackup (docs/runbooks/replica-no-nas.md).'
+              description: 'unreserved: o slot passou do max_slot_wal_keep_size e o WAL sai no próximo checkpoint; religue a réplica do NAS já, que ela ainda alcança. lost: o WAL já saiu e a réplica precisa de novo basebackup (docs/runbooks/replica-no-nas.md).'
 
   - name: site fora do ar dispara depois de 5 minutos (#2247)
     interval: 1m

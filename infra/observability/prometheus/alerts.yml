@@ -93,11 +93,6 @@ groups:
           summary: 'Último backup do Postgres com sucesso há {{ $value | humanizeDuration }}'
           description: 'O serviço backup deveria gerar um dump por dia (ou o dump do NAS, com BACKUP_DUMP_SOURCE=nas, deixar o recibo). Veja os logs do container backup e, no NAS, o last_dump.txt da stack nas-replica.'
 
-      # Só existe depois do primeiro recibo do NAS (BACKUP_DUMP_SOURCE=nas): o dump da réplica parou (túnel, réplica
-      # atrasada ou promovida, slot perdido, disco do NAS cheio, chave de recibo). O semanal da VPS continua existindo;
-      # este alerta é para ir ao NAS antes que o semanal seja a única cópia. Só vale com o modo ligado: o backup-check.sh
-      # registra o job backup-mode-nas a cada verificação (6 h) enquanto BACKUP_DUMP_SOURCE=nas; voltar para vps deixa
-      # a série nas-dump no banco, mas sem o backup-mode-nas recente (12 h) o alerta desarma sozinho.
       # Slot de replicação (#2248): o da réplica do NAS segura WAL enquanto a réplica não lê, e o disco da VPS é apertado.
       # Metade do teto (max_slot_wal_keep_size, 4 GB; docs/runbooks/replica-no-nas.md) já é aviso; slot unreserved ou
       # lost (WAL removido: a réplica precisa ser refeita) também. extended (passou do max_wal_size) fica de fora: com o
@@ -122,8 +117,13 @@ groups:
           owner: ops
         annotations:
           summary: 'Slot {{ $labels.slot }} com wal_status {{ $labels.wal_status }}'
-          description: 'unreserved: o slot passou do max_slot_wal_keep_size e o WAL vai ser removido; lost: já foi. A réplica do NAS precisa de novo basebackup (docs/runbooks/replica-no-nas.md).'
+          description: 'unreserved: o slot passou do max_slot_wal_keep_size e o WAL sai no próximo checkpoint; religue a réplica do NAS já, que ela ainda alcança. lost: o WAL já saiu e a réplica precisa de novo basebackup (docs/runbooks/replica-no-nas.md).'
 
+      # Só existe depois do primeiro recibo do NAS (BACKUP_DUMP_SOURCE=nas): o dump da réplica parou (túnel, réplica
+      # atrasada ou promovida, slot perdido, disco do NAS cheio, chave de recibo). O semanal da VPS continua existindo;
+      # este alerta é para ir ao NAS antes que o semanal seja a única cópia. Só vale com o modo ligado: o backup-check.sh
+      # registra o job backup-mode-nas a cada verificação (6 h) enquanto BACKUP_DUMP_SOURCE=nas; voltar para vps deixa
+      # a série nas-dump no banco, mas sem o backup-mode-nas recente (12 h) o alerta desarma sozinho.
       - alert: NasDumpStale
         expr: >-
           (time() - galaxie_job_last_success_timestamp_seconds{job_name="nas-dump"} > 26 * 3600)
