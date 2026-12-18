@@ -76,9 +76,14 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             addView(HorizontalScrollView(context).apply { addView(menu) })
             addView(
+                // o ScrollView ignora a altura do filho direto: a WebView fica dentro de um LinearLayout
                 ScrollView(context).apply {
-                    // altura inicial até o primeiro `resized`
-                    addView(widget, LinearLayout.LayoutParams(MATCH_PARENT, dp(320)))
+                    addView(
+                        LinearLayout(context).apply {
+                            // altura inicial até o primeiro `resized`
+                            addView(widget, LinearLayout.LayoutParams(MATCH_PARENT, dp(320)))
+                        },
+                    )
                 },
                 LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f),
             )
