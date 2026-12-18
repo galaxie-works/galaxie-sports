@@ -23,6 +23,7 @@ export {
   nbaBoxScorePlayer,
   normalizeNbaGameBoxScore,
   readBoxScore,
+  startersKnown,
   type BasketballPlayerStatCode,
   type BoxScore,
   type BoxScorePlayer,
