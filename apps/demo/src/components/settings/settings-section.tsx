@@ -31,7 +31,7 @@ export function SettingsSection({
           <h2 id={id} className="text-base font-semibold">
             {title}
           </h2>
-          {description ? <div className="text-muted-foreground text-sm">{description}</div> : null}
+          {description ? <div className="text-muted-foreground max-w-3xl text-sm">{description}</div> : null}
         </div>
         {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
       </div>

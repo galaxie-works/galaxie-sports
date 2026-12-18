@@ -24,10 +24,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Na main, a execução em andamento nunca é cancelada (o deploy exige o CI verde do SHA); o grupo continua por ref para
-  # as tags main/staging saírem em ordem, então só uma execução ainda na fila pode ser trocada pela do commit seguinte.
-  # Na fila de merge cada grupo tem a própria ref.
-  group: docker-${{ github.ref }}
+  # Na main cada commit tem o próprio grupo, como no ci.yml (#2237): nenhuma execução é cancelada nem trocada pela do
+  # commit seguinte, e o portão do deploy nunca vê `cancelled` no SHA que vai publicar. A ordem das tags main/staging
+  # fica com o último passo (só o commit que ainda é a ponta da main as move). Na fila de merge cada grupo tem a própria
+  # ref; nos PRs o push novo cancela o anterior.
+  group: docker-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -118,10 +119,6 @@ jobs:
             echo 'tags<<FIM'
             echo "$IMAGE:$GITHUB_SHA"
             echo "$IMAGE:in-$hash"
-            if [ "$GITHUB_EVENT_NAME" = push ]; then
-              echo "$IMAGE:main"
-              echo "$IMAGE:staging"
-            fi
             echo FIM
           } >> "$GITHUB_OUTPUT"
 
@@ -202,6 +199,19 @@ jobs:
           fi
           echo "nenhum .env na imagem"
 
+      # Tags main e staging (#2237): com um grupo de concorrência por SHA, execuções de commits seguidos da main correm em
+      # paralelo. Só o commit que ainda é a ponta da main move as tags; um mais velho que termina depois não as volta.
+      - name: Tags main e staging (só a ponta da main)
+        if: env.PUBLISH == 'true' && github.event_name == 'push'
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::a main já está em ${head:0:7}: as tags main/staging ficam com a execução dele"
+            exit 0
+          fi
+          docker buildx imagetools create -t "$IMAGE:main" -t "$IMAGE:staging" "$IMAGE:$GITHUB_SHA"
+          echo "main e staging → $GITHUB_SHA"
+
   # A stack de dev do NAS (Portainer, GitOps por polling; infra/nas-dev/compose.yml) acompanha a branch `nas-dev`, não a
   # main: este job avança a branch para o SHA só depois de TODAS as imagens do commit terem saído com a tag `main`.
   # Assim o redeploy do Portainer nunca vê um commit cujas imagens ainda não existem: o poll de 5 min caía no meio do
@@ -223,8 +233,14 @@ jobs:
 
       - name: nas-dev = este SHA (imagens main publicadas)
         run: |
-          # execuções da main saem em ordem (concurrency acima), mas se a branch já estiver à frente deste SHA
+          # execuções da main correm em paralelo, uma por SHA (concurrency acima): se a branch já estiver à frente deste SHA
           # (commit seguinte publicado antes), não há o que fazer: avançar para trás seria voltar o dev
+          # só a ponta da main anda (#2237): as tags main só se movem por ela, e o dev sobe com as imagens `:main`
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$(git rev-parse HEAD)" ]; then
+            echo "::notice::a main já está em ${head:0:7}: a nas-dev anda com a execução dele"
+            exit 0
+          fi
           if git fetch origin nas-dev 2>/dev/null && git merge-base --is-ancestor HEAD FETCH_HEAD; then
             echo "::notice::nas-dev já está em $(git rev-parse --short FETCH_HEAD), à frente de $(git rev-parse --short HEAD); nada a fazer"
             exit 0
@@ -251,7 +267,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -435,9 +451,9 @@ jobs:
       - name: Alertas — teste simulado (promtool)
         run: |
           docker run --rm -v "$PWD/infra/observability/prometheus:/w" -w /w --entrypoint promtool \
-            prom/prometheus:v3.16.0 test rules alerts.test.yml slo.test.yml
+            mirror.gcr.io/prom/prometheus:v3.16.0 test rules alerts.test.yml slo.test.yml
           docker run --rm -v "$PWD/infra/observability/prometheus:/w" -w /w --entrypoint promtool \
-            prom/prometheus:v3.16.0 check config prometheus.yml --syntax-only
+            mirror.gcr.io/prom/prometheus:v3.16.0 check config prometheus.yml --syntax-only
 
       - name: Painel do Grafana é JSON válido
         run: jq empty infra/observability/grafana/dashboards/*.json
@@ -459,7 +475,11 @@ jobs:
             infra/vps-telemetry/prune-images.sh infra/vps-telemetry/prune-images.test.sh infra/vps-telemetry/purge-embed.sh infra/vps-telemetry/purge-embed.test.sh infra/ops/vps-stats/*.sh \
             infra/ops/migrate-dev.sh infra/ops/migrate-dev.test.sh infra/ops/image-pins.test.sh infra/ops/sem-ip-publico.test.sh \
             infra/vps-telemetry/ensure-secrets.sh infra/vps-telemetry/ensure-secrets.test.sh \
-            infra/healthcheck/selfheal.sh infra/healthcheck/selfheal.test.sh
+            infra/healthcheck/selfheal.sh infra/healthcheck/selfheal.test.sh \
+            infra/ops/diagnostico-resumo.sh infra/ops/diagnostico-resumo.test.sh infra/vps-telemetry/diagnostico.sh infra/vps-telemetry/diagnostico.test.sh
+
+      - name: Diagnóstico de alerta (relatório só no arquivo da VPS, resumo chave=valor filtrado; docker falso, #2227)
+        run: bash infra/vps-telemetry/diagnostico.test.sh && bash infra/ops/diagnostico-resumo.test.sh
 
       - name: Healthcheck em shell (selfheal.sh só sobe o Node na falha; node, wget e /proc falsos)
         run: bash infra/healthcheck/selfheal.test.sh
@@ -549,7 +569,7 @@ jobs:
       - name: Espelho produção → dev (mirror-prod-to-dev.sh com psql, pg_restore, age e aws falsos)
         run: bash infra/ops/mirror-prod-to-dev.test.sh
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -579,7 +599,7 @@ jobs:
           docker compose -f infra/vps-telemetry/compose.yml --env-file infra/vps-telemetry/env.example config --format json \
             | jq -r '.configs["maintenance-caddyfile"].content' > "$RUNNER_TEMP/Caddyfile.maintenance"
           docker run --rm -v "$RUNNER_TEMP/Caddyfile.maintenance:/etc/caddy/Caddyfile:ro" \
-            caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+            mirror.gcr.io/library/caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   backup-restore:
     name: backup e restore ponta a ponta (Postgres ${{ matrix.postgres }})
@@ -593,7 +613,7 @@ jobs:
         postgres: [17, 18]
     services:
       postgres:
-        image: postgres:${{ matrix.postgres }}-alpine
+        image: mirror.gcr.io/library/postgres:${{ matrix.postgres }}-alpine
         env:
           POSTGRES_USER: galaxie
           POSTGRES_PASSWORD: galaxie
@@ -608,6 +628,8 @@ jobs:
     env:
       E2E_DB: galaxie_backup_e2e
       BACKUP_IMAGE: galaxie-sports-backup:ci
+      # RustFS do ensaio pelo espelho (#2764): o script lê a tag do compose.dados.yml e põe este prefixo.
+      E2E_IMAGE_PREFIX: mirror.gcr.io/
       DOCKER_NETWORK: host
       PGHOST: localhost
       PGPORT: '5432'
@@ -622,7 +644,7 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -632,7 +654,7 @@ jobs:
       - run: pnpm --filter "@galaxie/db..." run build
 
       - name: Imagem de backup
-        run: docker build --build-arg "POSTGRES_IMAGE=postgres:${{ matrix.postgres }}-alpine" -t "$BACKUP_IMAGE" infra/backup
+        run: docker build --build-arg "POSTGRES_IMAGE=mirror.gcr.io/library/postgres:${{ matrix.postgres }}-alpine" -t "$BACKUP_IMAGE" infra/backup
 
       - name: Banco descartável migrado
         run: |

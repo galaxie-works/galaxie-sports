@@ -106,6 +106,33 @@ export {
   type WidgetDisplay,
   type WidgetRefresh,
   type WidgetScreen,
+  WIDGET_ACTIONS,
+  WIDGET_ACTION_EVENT,
+  WIDGET_ACTION_SOURCE,
+  WIDGET_ACTION_VERSION,
+  WIDGET_NAVIGATIONS,
+  deliverWidgetAction,
+  gameSelectedData,
+  parseWidgetNavigation,
+  widgetAction,
+  type ChannelSelectedData,
+  type ErrorActionData,
+  type GameSelectedData,
+  type VideoSelectedData,
+  type WidgetAction,
+  type WidgetActionDataMap,
+  type WidgetActionType,
+  type WidgetNavigation,
+  FOCUS_KEYS,
+  FOCUSABLE_SELECTOR,
+  isBackKey,
+  nextFocusIndex,
+  TV_PAGE_SIZE,
+  TV_TABLE_PAGE_SIZE,
+  sliceGroups,
+  tvPageCount,
+  type FocusDirection,
+  type FocusRect,
 } from './core/model.js';
 
 // componentes (client components)
@@ -116,6 +143,9 @@ export {
   FanGate,
   useFanSession,
   useGalaxieWidget,
+  useWidgetAction,
+  TvPaged,
+  errorActionCode,
   type FanTokenResult,
   type GalaxieFanSession,
   type GalaxieWidgetProviderProps,
@@ -140,6 +170,7 @@ export { TeamCard, type TeamCardProps } from './widgets/team-card.js';
 export { RaceResult, type RaceResultProps } from './widgets/race-result.js';
 export { RaceWeekend, type RaceWeekendProps } from './widgets/race-weekend.js';
 export { SeasonCalendar, type SeasonCalendarProps } from './widgets/season-calendar.js';
+export { CompetitionFixtures, type CompetitionFixturesProps } from './widgets/competition-fixtures.js';
 export { AthleteProfile, type AthleteProfileProps } from './widgets/athlete-profile.js';
 export { FightCard, type FightCardProps } from './widgets/fight-card.js';
 export { MatchTimeline, type MatchTimelineProps } from './widgets/match-timeline.js';
@@ -232,3 +263,37 @@ export {
 export { CommunityFeed, type CommunityFeedProps } from './widgets/community-feed.js';
 export { CommunityPlay, type CommunityPlayProps } from './widgets/community-play.js';
 export { CampaignBoard, type CampaignBoardProps } from './widgets/campaign-board.js';
+
+// Screens (docs/17): documento, validação e leitura dos blocos
+export {
+  SCREEN_CONTEXTS,
+  SCREEN_LIMITS,
+  SCREEN_REF_KINDS,
+  SCREEN_SCHEMA,
+  parseScreen,
+  screenLeaves,
+  tabLabel,
+  type ScreenBinding,
+  type ScreenBlock,
+  type ScreenColumnsBlock,
+  type ScreenContext,
+  type ScreenDocument,
+  type ScreenInnerBlock,
+  type ScreenLeafBlock,
+  type ScreenParseResult,
+  type ScreenProblemCode,
+  type ScreenTab,
+  type ScreenTabsBlock,
+  type ScreenWidgetBlock,
+  type ScreenWidgetRefBlock,
+} from './screen/document.js';
+export {
+  ScreenView,
+  blockConfig,
+  screenEventContext,
+  screenCompetitionContext,
+  screenTeamContext,
+  type ScreenEventTarget,
+  type ScreenEventContext,
+  type ScreenViewProps,
+} from './screen/render.js';

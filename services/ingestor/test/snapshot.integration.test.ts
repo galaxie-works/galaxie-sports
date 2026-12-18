@@ -153,6 +153,22 @@ describe('exportRawSnapshot', () => {
     expect(await importRawSnapshot(db, out)).toMatchObject({ raw: 1, imported: 1 });
   });
 
+  it('v2 leva a classe de retenção, o "visto em" e a contagem (#2038)', async () => {
+    const source = await writeSnapshot('live.ndjson.gz', [
+      { ...header, version: 2 },
+      { ...rawLine(8), retention: 'live', lastSeenAt: '2026-10-03T12:00:00.000Z', seenCount: 4 },
+      { t: 'end', raw: 1, assets: 0 },
+    ]);
+    await importRawSnapshot(db, source);
+    const out = join(dir, 'export-v2', 'raw.ndjson.gz');
+    await exportRawSnapshot(db, out, { includeAssets: false });
+    await db.delete(apiResponse);
+    await importRawSnapshot(db, out);
+    const [row] = await db.select().from(apiResponse);
+    expect(row).toMatchObject({ retention: 'live', seenCount: 4 });
+    expect(row!.lastSeenAt?.toISOString()).toBe('2026-10-03T12:00:00.000Z');
+  });
+
   it('export interrompido não deixa arquivo final nem o .part', async () => {
     // banco inexistente: a consulta do raw falha depois do cabeçalho já escrito
     const u = new URL(process.env.DATABASE_URL!);

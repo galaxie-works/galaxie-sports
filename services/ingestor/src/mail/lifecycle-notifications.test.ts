@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { mailLocale } from '@galaxie/billing/mail-texts';
 import {
   composeLifecycleMail,
   dueLifecycleNotifications,
@@ -7,7 +8,6 @@ import {
   recipientEmails,
   type NotifiableTenant,
 } from './lifecycle-notifications.js';
-import { mailLocale } from './texts.js';
 
 const NOW = new Date('2026-11-16T04:15:00Z');
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
@@ -71,7 +71,7 @@ describe('quem recebe o quê no ciclo de vida (F3, decisão 11)', () => {
       links,
       null,
     );
-    expect(mail.subject).toBe('Bem-vindo(a) à Galaxie Sports: Marca está pronta');
+    expect(mail.subject).toBe('Boas-vindas à Galaxie Sports: Marca está pronta');
     expect(mail.text).toContain('1. Primeira chamada');
     expect(mail.text).toContain('Abrir o console: https://console.example/client');
   });
@@ -193,5 +193,8 @@ describe('quem recebe o quê no ciclo de vida (F3, decisão 11)', () => {
     expect(mailLocale('en-US')).toBe('en');
     expect(mailLocale('pt-BR')).toBe('pt-BR');
     expect(mailLocale(null)).toBe('pt-BR');
+    expect(mailLocale('pt')).toBe('pt-BR');
+    expect(mailLocale('fr-CA')).toBe('en');
+    expect(mailLocale('de')).toBe('en');
   });
 });

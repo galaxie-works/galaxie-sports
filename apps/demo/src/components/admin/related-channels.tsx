@@ -97,7 +97,11 @@ function ChannelRow({ c, timeZone }: { c: ChannelRowData; timeZone: string }) {
       <TableCell>
         <div className="flex flex-wrap items-center gap-2">
           <Select items={items} value={mode} onValueChange={(v) => setMode((v as Mode) ?? 'auto')}>
-            <SelectTrigger size="sm" className="w-36" aria-label={`${T.columns.control}: ${c.title}`}>
+            <SelectTrigger
+              size="sm"
+              className="w-36"
+              aria-label={fill(t.common.labelFor, { label: T.columns.control, name: c.title })}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

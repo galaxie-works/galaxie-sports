@@ -250,6 +250,14 @@ export interface UsdBudgetStatus {
   exhausted: boolean;
 }
 
+/** Chamada em voo (`TokenBudget.hold`): a estimativa dela conta nos tetos até o uso ir para o ledger. */
+interface InFlightCall {
+  agent: string;
+  band: AiCallBand | null;
+  tokens: number;
+  usd: number;
+}
+
 export class TokenBudget {
   constructor(
     readonly store: TokenBudgetStore,
@@ -377,47 +385,92 @@ export class TokenBudget {
     estimateUsd = 0,
     band: AiCallBand | null = null,
   ): Promise<ReservedLimit[]> {
+    return (await this.reserveCall(agent, estimate, estimateUsd, band, false)).limits;
+  }
+
+  /**
+   * Como `reserve`, mas segura a estimativa até `release()`: as chamadas simultâneas deste processo contam umas às
+   * outras e não passam juntas pelo mesmo saldo (#2080). Solte só depois de gravar o uso com `record`.
+   */
+  async hold(
+    agent: string,
+    estimate: number,
+    estimateUsd = 0,
+    band: AiCallBand | null = null,
+  ): Promise<{ limits: ReservedLimit[]; release: () => void }> {
+    return this.reserveCall(agent, estimate, estimateUsd, band, true);
+  }
+
+  /** Estimativas das chamadas em voo neste processo: ainda não estão no ledger. */
+  private readonly inFlight = new Set<InFlightCall>();
+
+  private async reserveCall(
+    agent: string,
+    estimate: number,
+    estimateUsd: number,
+    band: AiCallBand | null,
+    hold: boolean,
+  ): Promise<{ limits: ReservedLimit[]; release: () => void }> {
     const dayUtc = this.today();
+    // a chamada que terminar durante as leituras abaixo pode não estar no que já foi lido: segue contando aqui
+    const atStart = [...this.inFlight];
     // desligado (AI_STATUS / AI_AGENT_STATUS): recusa antes de ler o ledger e de chamar o provedor
     if (this.policy.status === 'off') throw this.disabled(dayUtc, 'global');
     if (this.policy.agentStatus?.[agent] === 'off') throw this.disabled(dayUtc, agent);
-    const limits: ReservedLimit[] = [];
+    const limits: (ReservedLimit & { covers: (call: InFlightCall) => boolean })[] = [];
+    const sameAgent = (c: InFlightCall) => c.agent === agent;
     const pools = this.policy.tokenPools ?? {};
     if (agent in pools) {
       // pool próprio: o agente não tira tokens da margem dos outros, e eles não tiram dele
       const pool = pools[agent] ?? null;
       if (pool !== null) {
         const used = await this.store.usedTokens(dayUtc, agent);
-        limits.push({ who: agent, unit: 'tokens', used, limit: pool });
+        limits.push({ who: agent, unit: 'tokens', used, limit: pool, covers: sameAgent });
       }
     } else if (this.policy.dailyLimit !== null) {
       const used = await this.store.usedTokens(dayUtc, undefined, this.pooledAgents());
-      limits.push({ who: 'global', unit: 'tokens', used, limit: this.policy.dailyLimit });
+      const covers = (c: InFlightCall) => !(c.agent in pools);
+      limits.push({ who: 'global', unit: 'tokens', used, limit: this.policy.dailyLimit, covers });
     }
     const agentLimit = this.policy.agentLimits?.[agent];
     if (agentLimit !== undefined) {
       const used = await this.store.usedTokens(dayUtc, agent);
-      limits.push({ who: agent, unit: 'tokens', used, limit: agentLimit });
+      limits.push({ who: agent, unit: 'tokens', used, limit: agentLimit, covers: sameAgent });
     }
     const usdLimit = this.policy.dailyUsdLimit ?? null;
     if (usdLimit !== null) {
       const used = await this.store.usedUsd(dayUtc);
-      limits.push({ who: 'global', unit: 'usd', used, limit: usdLimit });
+      limits.push({ who: 'global', unit: 'usd', used, limit: usdLimit, covers: () => true });
     }
     const agentUsd = this.agentUsdLimitOf(agent);
     if (agentUsd.limit !== null) {
       if (agentUsd.isDefault) this.warnDefault(dayUtc, agent, agentUsd.limit);
       const used = await this.store.usedUsd(dayUtc, agent);
-      limits.push({ who: agent, unit: 'usd', used, limit: agentUsd.limit });
+      limits.push({ who: agent, unit: 'usd', used, limit: agentUsd.limit, covers: sameAgent });
     }
     // faixa da prioridade: só o saldo dela (a P0 com a reserva); faixa esgotada não pega de outra
     const bandLimit = band ? this.bandLimitOf(band) : null;
     if (band && bandLimit !== null) {
       const used = (await this.store.usedUsdByBand(dayUtc))[band] ?? 0;
-      limits.push({ who: `faixa:${band}`, unit: 'usd', used, limit: bandLimit });
+      limits.push({
+        who: `faixa:${band}`,
+        unit: 'usd',
+        used,
+        limit: bandLimit,
+        covers: (c) => c.band === band,
+      });
     }
-    this.check(limits, { tokens: 0, usd: 0 }, estimate, estimateUsd, false);
-    return limits;
+    // daqui até o `add` não há await: duas reservas simultâneas não veem o mesmo saldo livre
+    const others = new Set([...atStart, ...this.inFlight]);
+    const reserved = limits.map(({ covers, ...l }): ReservedLimit => {
+      let used = l.used;
+      for (const c of others) if (covers(c)) used += l.unit === 'tokens' ? c.tokens : c.usd;
+      return { ...l, used };
+    });
+    this.check(reserved, { tokens: 0, usd: 0 }, estimate, estimateUsd, false);
+    const call: InFlightCall = { agent, band, tokens: estimate, usd: estimateUsd };
+    if (hold) this.inFlight.add(call);
+    return { limits: reserved, release: () => void this.inFlight.delete(call) };
   }
 
   /**

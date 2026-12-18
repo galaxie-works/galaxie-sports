@@ -136,7 +136,7 @@ function ProfileTab({ user }: { user: DemoUser }) {
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <Frame>
+    <Frame className="max-w-3xl">
       <FramePanel className="p-0">
         <FrameHeader className="px-4 pt-4">
           <FrameTitle>{t.admin.profile.title}</FrameTitle>

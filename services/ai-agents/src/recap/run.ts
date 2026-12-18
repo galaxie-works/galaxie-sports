@@ -57,6 +57,8 @@ import {
 export interface RecapRunOptions {
   /** Eventos ao mesmo tempo (padrão `AGENT_EVENT_CONCURRENCY`, #2080). */
   concurrency?: number;
+  /** Relógio de parede para a espera depois de erro do LLM (testes; padrão: agora, #2067). */
+  wallClock?: () => Date;
   now?: Date;
   eventId?: string;
   /** Janela para trás, em horas, a partir do início do jogo (padrão 36). */
@@ -192,6 +194,7 @@ export async function runRecapAgent(db: Database, opts: RecapRunOptions): Promis
           const previous = await latestFactsHashes(db, id, 'recap', {
             now,
             ...(opts.budgetDay ? { budgetDay: opts.budgetDay } : {}),
+            ...(opts.wallClock ? { wall: opts.wallClock() } : {}),
             // determinístico por orçamento: tenta de novo no mesmo dia se a faixa tiver saldo agora
             ...(llm?.hasRoom ? { hasRoom: (need) => llm.hasRoom!('context', competitionRef, need) } : {}),
           });

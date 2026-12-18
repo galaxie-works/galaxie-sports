@@ -1,3 +1,4 @@
+import { LlmError } from '@galaxie/llm';
 import { COSMOS_LIMIT_DEFAULTS } from '@galaxie/runtime-config';
 import { randomBytes } from 'node:crypto';
 import { ledger, reservation, staffUsage, tenant, type Database } from '@galaxie/db';
@@ -11,6 +12,9 @@ import {
   getWallet,
   parseModelJson,
   runCosmosTask,
+  TASK_RESERVATION_TTL_SECONDS,
+  TaskRoundsExceededError,
+  taskReservationTtlSeconds,
   upsertFunctionDef,
   type CosmosSettings,
   type TaskInput,
@@ -136,6 +140,31 @@ describe('tarefa de uma chamada da Cosmos (#1005)', () => {
     expect(await usage(t)).toHaveLength(0);
   });
 
+  it('tempo esgotado: pode ter sido cobrado, então o custo estimado vai para o extrato sem débito (#2066)', async () => {
+    const t = await newTenant();
+    const before = (await getWallet(db, t))!.available;
+    const timeout = Object.assign(new Error('Request timed out.'), { name: 'TimeoutError' });
+    const r = await runCosmosTask(db, input(t), { client: fakeClient(timeout), env, settings });
+    expect(r).toEqual({ ok: false, error: 'failed' });
+    expect(await getWallet(db, t)).toMatchObject({ available: before, reserved: 0 });
+    const [row] = await usage(t);
+    expect(Number(row!.credits)).toBe(0);
+    expect(Number(row!.costUsd)).toBeGreaterThan(0);
+    expect(row!.metadata).toMatchObject({ failed: 'timeout', estimatedCost: true });
+  });
+
+  it('o nosso relógio cancela a chamada (cancelamento com causa TimeoutError): também entra pelo custo estimado', async () => {
+    const t = await newTenant();
+    const reason = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    const cancelled = new LlmError('anthropic: chamada cancelada por quem chamou.', 'provider', false, {
+      cause: reason,
+    });
+    const r = await runCosmosTask(db, input(t), { client: fakeClient(cancelled), env, settings });
+    expect(r).toEqual({ ok: false, error: 'failed' });
+    const [row] = await usage(t);
+    expect(Number(row!.costUsd)).toBeGreaterThan(0);
+  });
+
   it('conferência que quebra depois da resposta: o custo vai para o extrato sem débito', async () => {
     const t = await newTenant();
     const before = (await getWallet(db, t))!.available;
@@ -227,6 +256,36 @@ describe('tarefa de uma chamada da Cosmos (#1005)', () => {
     // duas chamadas de 1200 + 300 tokens no mesmo lançamento
     expect(u).toMatchObject({ tokensIn: 2400, tokensOut: 600 });
     expect((await getWallet(db, t))!.reserved).toBe(0);
+  });
+
+  it('não passa das rodadas que a reserva cobre e estica o prazo da reserva por rodada (#2083)', async () => {
+    const t = await newTenant();
+    const client = fakeClient('{"x":1}');
+    let thrown: unknown = null;
+    const r = await runCosmosTask(
+      db,
+      input(t, {
+        rounds: 2,
+        execute: async (ask) => {
+          await ask({ system: 's', message: 'm', maxOutputTokens: 100 });
+          await ask({ system: 's', message: 'm', maxOutputTokens: 100 });
+          try {
+            await ask({ system: 's', message: 'm', maxOutputTokens: 100 });
+          } catch (err) {
+            thrown = err;
+            throw err;
+          }
+          return { usable: true, value: ['três'] };
+        },
+      }),
+      { client, env, settings },
+    );
+    expect(thrown).toBeInstanceOf(TaskRoundsExceededError);
+    // duas chamadas já cobradas: vira resposta que não serve, com o custo no extrato e a reserva fechada
+    expect(r.ok).toBe(false);
+    expect((await getWallet(db, t))!.reserved).toBe(0);
+    expect(taskReservationTtlSeconds(1)).toBe(TASK_RESERVATION_TTL_SECONDS);
+    expect(taskReservationTtlSeconds(5, 45_000)).toBe(5 * 45 + 60);
   });
 
   it('keepUnusable: a resposta que não serve volta para a tela, sem débito', async () => {

@@ -21,6 +21,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: api
               slo: api-disponibilidade
             exp_annotations:
@@ -77,6 +78,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: api
               slo: api-disponibilidade
             exp_annotations:
@@ -98,6 +100,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: api
               slo: api-latencia
             exp_annotations:
@@ -122,6 +125,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               slo: ao-vivo
             exp_annotations:
               summary: 'SLO ao-vivo queimando o orçamento de erro rápido'
@@ -131,6 +135,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               slo: ao-vivo
             exp_annotations:
               summary: 'SLO ao-vivo queimando o orçamento de erro devagar'
@@ -276,27 +281,80 @@ tests:
           - labels: 'slo:backup:ok'
             value: 0
 
-  # dump diário na réplica do NAS (job nas-dump, pelo recibo) e semanal na VPS: vale o mais recente dos dois
-  - name: backup bom com o dump do NAS recente e o da VPS velho
+  # Backup (#2786): nas-dump diário até 32 h (o recibo chega pelo backup-check, a cada 6 h), contado só com o modo NAS
+  # ligado (backup-mode-nas há menos de 12 h), e pg-backup semanal até 8 dias. Idades no eval de 10 min (time() = 600):
+  # valor = 600 - idade.
+  - name: backup bom com nas-dump de 31 h e pg-backup de 7 dias (#2786)
     interval: 1m
     input_series:
-      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="pg-backup"}'
-        values: '0x3300'
       - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="nas-dump"}'
-        values: '93600x3300'
+        values: '-111000x20'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="pg-backup"}'
+        values: '-604200x20'
       - series: 'galaxie_job_consecutive_failures{job="galaxie-api",job_name="backup-check"}'
-        values: '0x3300'
+        values: '0x20'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="backup-mode-nas"}'
+        values: '0x20'
     promql_expr_test:
       - expr: slo:backup:ok
-        eval_time: 27h
+        eval_time: 10m
         exp_samples:
           - labels: 'slo:backup:ok'
             value: 1
+
+  - name: nas-dump de 33 h gasta orçamento do backup (#2786)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="nas-dump"}'
+        values: '-118200x20'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="pg-backup"}'
+        values: '-604200x20'
+      - series: 'galaxie_job_consecutive_failures{job="galaxie-api",job_name="backup-check"}'
+        values: '0x20'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="backup-mode-nas"}'
+        values: '0x20'
+    promql_expr_test:
       - expr: slo:backup:ok
-        eval_time: 54h
+        eval_time: 10m
         exp_samples:
           - labels: 'slo:backup:ok'
             value: 0
+
+  - name: pg-backup de 9 dias gasta orçamento do backup (#2786)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="nas-dump"}'
+        values: '-111000x20'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="pg-backup"}'
+        values: '-777000x20'
+      - series: 'galaxie_job_consecutive_failures{job="galaxie-api",job_name="backup-check"}'
+        values: '0x20'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="backup-mode-nas"}'
+        values: '0x20'
+    promql_expr_test:
+      - expr: slo:backup:ok
+        eval_time: 10m
+        exp_samples:
+          - labels: 'slo:backup:ok'
+            value: 0
+
+  - name: de volta ao modo vps, o nas-dump velho não conta (#2786)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="nas-dump"}'
+        values: '-863400x20'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="pg-backup"}'
+        values: '-172200x20'
+      - series: 'galaxie_job_consecutive_failures{job="galaxie-api",job_name="backup-check"}'
+        values: '0x20'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="backup-mode-nas"}'
+        values: '-46200x20'
+    promql_expr_test:
+      - expr: slo:backup:ok
+        eval_time: 10m
+        exp_samples:
+          - labels: 'slo:backup:ok'
+            value: 1
 
   - name: sync diário parado por horas esgota o orçamento do frescor
     interval: 1m
@@ -315,6 +373,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               slo: frescor-diario
             exp_annotations:
               summary: 'Orçamento de erro do SLO frescor-diario acabou'
@@ -324,7 +383,86 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               slo: frescor-diario
             exp_annotations:
               summary: 'Orçamento de erro do SLO frescor-diario acabou'
               description: 'O erro dos últimos 28 dias passou do permitido pelo SLO. Vale a política de docs/14-slos-e-error-budget.md: segurar features do componente e priorizar confiabilidade até o orçamento voltar.'
+
+  # Serviço parado por ordem do dono (ALERT_PAUSED_SERVICES, #2247): o SLO dele conta como ok e os alertas calam.
+  - name: live e ingestor pausados não gastam orçamento nem alertam (#2247)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_service_paused{service="live"}'
+        values: '1x120'
+      - series: 'galaxie_service_paused{service="ingestor"}'
+        values: '1x120'
+      - series: 'galaxie_live_poll_interval_seconds{job="galaxie-api"}'
+        values: '300x120'
+      - series: 'galaxie_live_events{job="galaxie-api",sport="football",coverage="poller"}'
+        values: '2x120'
+      - series: 'galaxie_live_event_max_staleness_seconds{job="galaxie-api",sport="football",coverage="poller"}'
+        values: '9999x120'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="sync-daily"}'
+        values: '-100800x120'
+    promql_expr_test:
+      - expr: slo:ao_vivo:ok
+        eval_time: 10m
+        exp_samples: []
+      - expr: slo:frescor_diario:ok
+        eval_time: 10m
+        exp_samples:
+          - labels: 'slo:frescor_diario:ok'
+            value: 1
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: SloBurnRateFast
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: SloBurnRateSlow
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: ErrorBudgetExhausted
+        exp_alerts: []
+
+  - name: sem pausa, o frescor vencido continua gastando orçamento (#2247)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_service_paused{service="live"}'
+        values: '1x30'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job="galaxie-api",job_name="sync-daily"}'
+        # último sucesso 28 h antes do início do teste
+        values: '-100800x30'
+    promql_expr_test:
+      - expr: slo:frescor_diario:ok
+        eval_time: 10m
+        exp_samples:
+          - labels: 'slo:frescor_diario:ok'
+            value: 0
+
+  - name: ao vivo com erro e depois pausado cala a queima rápida que já disparava (#2247)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_live_poll_interval_seconds{job="galaxie-api"}'
+        values: '300x60'
+      - series: 'galaxie_live_events{job="galaxie-api",sport="football",coverage="poller"}'
+        values: '2x60'
+      - series: 'galaxie_live_event_max_staleness_seconds{job="galaxie-api",sport="football",coverage="poller"}'
+        values: '9999x60'
+      # pausado a partir de 30 min
+      - series: 'galaxie_service_paused{service="live"}'
+        values: '_x30 1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: SloBurnRateFast
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              owner: ops
+              slo: ao-vivo
+            exp_annotations:
+              summary: 'SLO ao-vivo queimando o orçamento de erro rápido'
+              description: 'Erro de 6x a 14,4x o permitido pelo SLO na última hora ou nas últimas 6 h. Primeiro passo em docs/runbooks/on-call.md; queima por janela no painel "SLOs e orçamento de erro".'
+      - eval_time: 40m
+        alertname: SloBurnRateFast
+        exp_alerts: []

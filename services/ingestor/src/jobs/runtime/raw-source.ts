@@ -68,6 +68,36 @@ export interface RawSource {
   ): Promise<Map<string, { current: number; total: number } | null>>;
 }
 
+/**
+ * Conversores das linhas cruas do banco (#2055): um tipo inesperado (`fetched_ms` em texto, `paging` fora do formato)
+ * falha aqui, com o nome do campo, em vez de virar `Invalid Date` ou `NaN` longe da origem.
+ */
+export function rowMs(value: unknown, field = 'fetched_ms'): number {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  if (!Number.isFinite(n)) throw new TypeError(`raw.api_response: ${field} inválido (${String(value)})`);
+  return n;
+}
+
+export function rowInt(value: unknown, field: string): number | null {
+  if (value === null || value === undefined) return null;
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  if (!Number.isInteger(n)) throw new TypeError(`raw.api_response: ${field} inválido (${String(value)})`);
+  return n;
+}
+
+export function rowPaging(value: unknown): { current: number; total: number } | null {
+  if (value === null || value === undefined) return null;
+  const p = value as { current?: unknown; total?: unknown };
+  if (typeof value !== 'object' || typeof p.current !== 'number' || typeof p.total !== 'number') return null;
+  return { current: p.current, total: p.total };
+}
+
+export function rowParams(value: unknown): Record<string, string> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    throw new TypeError(`raw.api_response: params inválido (${JSON.stringify(value)})`);
+  return value as Record<string, string>;
+}
+
 function isSuccess(r: Pick<RawRecord, 'statusCode' | 'errors'>): boolean {
   if (r.statusCode < 200 || r.statusCode >= 300) return false;
   const e = r.errors;
@@ -169,17 +199,12 @@ export class PgRawSource implements RawSource {
       order by r.request_hash`;
     const cursor = this.db.$client.unsafe(text, values as never[]).cursor(this.batchSize);
     for await (const rows of cursor) {
-      for (const row of rows as unknown as {
-        params: Record<string, string>;
-        response: unknown;
-        paging: { current: number; total: number } | null;
-        fetched_ms: number;
-      }[]) {
+      for (const row of rows as Record<string, unknown>[]) {
         yield {
-          params: row.params,
+          params: rowParams(row.params),
           response: row.response,
-          paging: row.paging,
-          fetchedAt: new Date(row.fetched_ms),
+          paging: rowPaging(row.paging),
+          fetchedAt: new Date(rowMs(row.fetched_ms)),
         };
       }
     }
@@ -235,27 +260,18 @@ export class PgRawSource implements RawSource {
     };
     const cursor = this.db.$client.unsafe(text, values as never[]).cursor(this.fixtureBatchSize);
     for await (const rows of cursor) {
-      for (const r of rows as unknown as {
-        id: number;
-        status: string;
-        date: string;
-        league_id: number;
-        season: number;
-        round: string | null;
-        home_id: number | null;
-        away_id: number | null;
-        fetched_ms: number;
-      }[]) {
+      for (const r of rows as Record<string, unknown>[]) {
+        // id e liga já vêm filtrados como inteiros na consulta: não são null aqui
         yield {
-          id: r.id,
-          status: r.status,
-          date: r.date,
-          leagueId: r.league_id,
-          season: r.season,
-          round: r.round,
-          homeId: r.home_id,
-          awayId: r.away_id,
-          fetchedAt: dateOf(r.fetched_ms),
+          id: rowInt(r.id, 'fixture.id')!,
+          status: String(r.status),
+          date: String(r.date),
+          leagueId: rowInt(r.league_id, 'league.id')!,
+          season: rowInt(r.season, 'league.season')!,
+          round: r.round === null || r.round === undefined ? null : String(r.round),
+          homeId: rowInt(r.home_id, 'teams.home.id'),
+          awayId: rowInt(r.away_id, 'teams.away.id'),
+          fetchedAt: dateOf(rowMs(r.fetched_ms)),
         };
       }
     }
@@ -300,8 +316,8 @@ export class PgRawSource implements RawSource {
             and (errors is null or errors in ('[]'::jsonb, '{}'::jsonb))
           group by request_hash`,
         (scope ? [chunk, scope.sport, scope.endpoint] : [chunk]) as never[],
-      )) as unknown as { request_hash: string; fetched_ms: number }[];
-      for (const r of rows) out.set(r.request_hash, new Date(r.fetched_ms));
+      )) as Record<string, unknown>[];
+      for (const r of rows) out.set(String(r.request_hash), new Date(rowMs(r.fetched_ms)));
     }
     return out;
   }
@@ -323,8 +339,8 @@ export class PgRawSource implements RawSource {
             and (errors is null or errors in ('[]'::jsonb, '{}'::jsonb))
           order by request_hash, fetched_at desc`,
         [sport, endpoint, unique.slice(i, i + 5000)] as never[],
-      )) as unknown as { request_hash: string; paging: { current: number; total: number } | null }[];
-      for (const r of rows) out.set(r.request_hash, r.paging);
+      )) as Record<string, unknown>[];
+      for (const r of rows) out.set(String(r.request_hash), rowPaging(r.paging));
     }
     return out;
   }

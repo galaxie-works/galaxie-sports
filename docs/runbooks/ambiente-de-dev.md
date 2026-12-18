@@ -43,7 +43,7 @@ relógio dos eventos, importância, retenção, qualidade) funcionam normalmente
 falham de propósito com uma mensagem clara: `quota-status` ("Defina APISPORTS_KEY"), `live-run` e `live-reconcile`
 ("Sem APISPORTS_KEY ..."). Para restaurar dados no dev use `snapshot:import` (também sem chave).
 
-Com a chave, valem as travas do **Quota Governor**. Como o ambiente não tem `APP_ENV` (a produção usa `staging`; nunca
+Com a chave, valem as travas do **Quota Governor**. Como o ambiente não tem `APP_ENV` (a produção usa `production`; nunca
 copie essa variável para o dev), o dev é tratado como dev: a reserva é de **pelo menos 70 %** da conta do dia, para tudo,
 inclusive o ao vivo, ou seja, o dev para quando a conta chega a 30 %. O Governor vê o contador real da conta pelo
 cabeçalho `x-ratelimit-requests-remaining` de cada resposta, e um 429 pausa a API por 30 s em todo o banco. Além disso o
@@ -129,7 +129,7 @@ gerado no dev não tinha o Barcelona BA (#525) e importá-lo teria tirado um esc
 semana o dev vira uma cópia da produção **sem segredos, sem sessões e com usuários fictícios** (#551). A produção fica
 intacta: o espelho lê a cópia dos dumps que o NAS já guarda e escreve só no Postgres e no RustFS do dev.
 
-Roda no NAS, no serviço `espelho` da própria stack `galaxie-sports-dev` (um `postgres:17-alpine` com `age` e `aws-cli`
+Roda no NAS, no serviço `espelho` da própria stack `galaxie-sports-dev` (um `postgres:17.12-alpine` com `age` e `aws-cli`
 instalados na partida, como o `backup-nas` faz com o `rsync`), pelo `crond`, com o script
 [infra/ops/mirror-prod-to-dev.sh](../../infra/ops/mirror-prod-to-dev.sh) e a SQL
 [infra/ops/mirror-prod-to-dev.sql](../../infra/ops/mirror-prod-to-dev.sql) copiados para a pasta da stack

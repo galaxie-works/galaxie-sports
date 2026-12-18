@@ -12,6 +12,7 @@ import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Slider } from '@/components/ui/slider';
 import { useI18n } from '@/lib/i18n/client';
+import { numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 import type { LlmSpend, OpsSetting } from '@/lib/ops/types';
 import { cn } from '@/lib/utils';
@@ -121,11 +122,13 @@ export function SpendPanel({
   day: { start: string; timeZone: string };
   money: (v: number) => string;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const B = t.ops.blocks.ai;
   // valor em dólar com o símbolo e a ordem do idioma de quem vê (US$ 1,50 / $1.50)
   const usd = (v: number) =>
-    new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(v);
+    numberFormat({ locale, region }, { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(
+      v,
+    );
   const pct = capPercent(spent, cap);
   const { parts, others } = spendParts(agents);
   return (

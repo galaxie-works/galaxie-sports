@@ -166,6 +166,12 @@ export interface CompletionRequest {
    * (o pedido falha com `kind: 'config'`, sem chamar o provedor).
    */
   attachments?: CompletionAttachment[];
+  /**
+   * Conferência do orçamento antes de cada retentativa (#2070), como `LlmJsonRequest.budgetCheck`: recebe o gasto
+   * conhecido das tentativas anteriores e lança (ex.: BudgetExceededError) se mais uma não couber. A retentativa só
+   * acontece depois de falha sem resposta aproveitável (timeout, conexão, 429/5xx), que não traz uso: o gasto vai zero.
+   */
+  budgetCheck?: (spent: { tokens: number; usd: number }) => void | Promise<void>;
 }
 
 export interface CompletionResult {

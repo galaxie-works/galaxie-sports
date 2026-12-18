@@ -6,6 +6,7 @@ import { fill } from '@/lib/i18n/text';
 import { HEADLINE, MARKETS } from '@/lib/showcase';
 
 import { Chip, Flag } from './parts';
+import { numberFormat } from '@/lib/i18n/format';
 
 type Text = Dictionary['landing']['markets'];
 
@@ -16,7 +17,7 @@ type Text = Dictionary['landing']['markets'];
 export function MarketsGrid({ t, locale }: { t: Text; locale: Locale }) {
   const regions = new Intl.DisplayNames([locale], { type: 'region' });
   const languages = new Intl.DisplayNames([locale], { type: 'language' });
-  const nf = new Intl.NumberFormat(locale);
+  const nf = numberFormat(locale);
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {MARKETS.map((m) => (

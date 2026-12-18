@@ -7,12 +7,18 @@ import sport from './i18n/messages/sport';
 import { winPct, zoneClass, zoneLabel } from './standings';
 
 describe('winPct', () => {
-  it('formata como a NFL: três casas, sem o zero à esquerda; empate vale meia vitória', () => {
-    expect(winPct(13, 0, 17)).toBe('.765');
-    expect(winPct(8, 1, 17)).toBe('.500');
-    expect(winPct(17, 0, 17)).toBe('1.000');
-    expect(winPct(0, 0, 17)).toBe('.000');
-    expect(winPct(0, 0, 0)).toBe('—');
+  it('em inglês formata como a NFL: três casas, sem o zero à esquerda; empate vale meia vitória', () => {
+    expect(winPct(13, 0, 17, 'en')).toBe('.765');
+    expect(winPct(8, 1, 17, 'en')).toBe('.500');
+    expect(winPct(17, 0, 17, 'en')).toBe('1.000');
+    expect(winPct(0, 0, 17, 'en')).toBe('.000');
+    expect(winPct(0, 0, 0, 'en')).toBe('—');
+  });
+
+  it('em português e espanhol usa a vírgula e mantém o zero (#2217)', () => {
+    expect(winPct(13, 0, 17, 'pt-BR')).toBe('0,765');
+    expect(winPct(17, 0, 17, 'pt-BR')).toBe('1,000');
+    expect(winPct(8, 1, 17, 'es')).toBe('0,500');
   });
 });
 
@@ -55,7 +61,7 @@ describe('zoneClass', () => {
 
 describe('zoneLabel', () => {
   const pt = sport['pt-BR'].standings.zones;
-  const es = sport['es-AR'].standings.zones;
+  const es = sport.es.standings.zones;
 
   it('traduz o código da zona', () => {
     expect(zoneLabel('libertadores_group_stage', pt)).toBe('Libertadores (fase de grupos)');
@@ -76,7 +82,7 @@ describe('zoneLabel', () => {
     expect(codes.size).toBeGreaterThan(10);
     for (const code of codes) {
       expect(zoneClass(code), code).not.toBe('bg-muted-foreground');
-      for (const locale of ['pt-BR', 'en', 'es-AR'] as const)
+      for (const locale of ['pt-BR', 'en', 'es'] as const)
         expect(sport[locale].standings.zones[code], `${locale} ${code}`).toBeTruthy();
     }
   });

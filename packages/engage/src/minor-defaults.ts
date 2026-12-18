@@ -228,14 +228,17 @@ export function effectiveVisibility(
   return minorDefaultsApply(fan) ? { ...ALL_PRIVATE } : stored;
 }
 
-/** Idioma das proteções: o do torcedor se houver texto nele (`es-AR` vale `es`), senão o pt-BR. */
+/**
+ * Idioma das proteções: o do torcedor se houver texto nele (`es-AR` vale `es`). Sem idioma ou em português, pt-BR;
+ * idioma sem texto (`de`, `it`…), inglês (#2212).
+ */
 export function minorProtectionLocale(locale: string): MinorProtectionLocale {
   if ((MINOR_PROTECTION_LOCALES as readonly string[]).includes(locale))
     return locale as MinorProtectionLocale;
   const lang = locale.split('-')[0]!.toLowerCase();
   if (lang === 'fr') return 'fr-CA';
   if (lang === 'es' || lang === 'en') return lang;
-  return 'pt-BR';
+  return lang === '' || lang === 'pt' ? 'pt-BR' : 'en';
 }
 
 /** As proteções, com o texto no idioma do torcedor, na ordem da lista. */

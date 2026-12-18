@@ -176,7 +176,7 @@ test.describe('autoatendimento ligado', () => {
         (m) => m.Subject,
       );
     };
-    await expect.poll(subjects).toContain(`Bem-vindo(a) à Galaxie Sports: ${brand.name} está pronta`);
+    await expect.poll(subjects).toContain(`Boas-vindas à Galaxie Sports: ${brand.name} está pronta`);
   });
 
   test('a chave de teste responde 200 numa rota do plano', async ({ request }) => {
@@ -256,12 +256,12 @@ test.describe('autoatendimento ligado', () => {
     } finally {
       await sql.end();
     }
-    // a data no fuso de referência do México, no idioma da organização (o do cadastro)
+    // a data no fuso de referência do México, no idioma de quem se cadastrou (a tela em pt-BR), com o nome do fuso depois
     const expected = new Intl.DateTimeFormat('pt-BR', {
       dateStyle: 'long',
       timeZone: 'America/Mexico_City',
     }).format(trialEndsAt);
-    const subject = `Bem-vindo(a) à Galaxie Sports: ${mxBrand.name} está pronta`;
+    const subject = `Boas-vindas à Galaxie Sports: ${mxBrand.name} está pronta`;
     // o primeiro e-mail é o código; o de boas-vindas vem depois
     let welcomeId = '';
     await expect

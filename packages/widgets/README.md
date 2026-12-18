@@ -3,24 +3,24 @@
 Widgets React da Galaxie Sports e o gerador do item de registry shadcn usado pelo **Galaxie Sports Builder**.
 A operadora monta o widget com a identidade dela na demo e instala no app dela com `npx shadcn add <url>`.
 
-| `kind`           | Componente       | No registry             | Props obrigatórias  | Rota da API (módulo)                                 |
-| ---------------- | ---------------- | ----------------------- | ------------------- | ---------------------------------------------------- |
-| `match_card`     | `MatchCard`      | `GalaxieMatchCard`      | `eventId`           | `/v1/events/{id}`                                    |
-| `live_list`      | `LiveList`       | `GalaxieLiveList`       | —                   | `/v1/events`, `/v1/events/live`                      |
-| `standings`      | `StandingsTable` | `GalaxieStandingsTable` | `competitionId`     | `/v1/competitions/{id}/seasons/{s}/standings`        |
-| `where_to_watch` | `WhereToWatch`   | `GalaxieWhereToWatch`   | `eventId`, `market` | `/v1/events/{id}/where-to-watch` (`where_to_watch`)  |
-| `ai_context`     | `AiContext`      | `GalaxieAiContext`      | `eventId`           | `/v1/events/{id}/context` (`live_intelligence`)      |
-| `match_stakes`   | `MatchStakes`    | `GalaxieMatchStakes`    | `eventId`           | `/v1/events/{id}` (stakes, `fan_tags`, `cheer`)      |
-| `head_to_head`   | `HeadToHead`     | `GalaxieHeadToHead`     | `eventId`           | `/v1/events/{id}/h2h`                                |
-| `team_schedule`  | `TeamSchedule`   | `GalaxieTeamSchedule`   | `teamId`            | `/v1/teams/{id}/events`                              |
-| `sidelined`      | `Sidelined`      | `GalaxieSidelined`      | `eventId` ou `teamId` | `/v1/events/{id}/sidelined`, `/v1/teams/{id}/sidelined` |
-| `team_card`      | `TeamCard`       | `GalaxieTeamCard`       | `teamId`            | `/v1/teams/{id}/overview`                            |
-| `team_squad`     | `TeamSquad`      | `GalaxieTeamSquad`      | `teamId`            | `/v1/teams/{id}/squad`, `/v1/teams/{id}`             |
-| `match_prediction` | `MatchPrediction` | `GalaxieMatchPrediction` | `eventId`         | `/v1/events/{id}/predictions`                        |
-| `match_odds`     | `MatchOdds`      | `GalaxieMatchOdds`      | `eventId`           | `/v1/events/{id}/odds` (módulo `odds`)                |
-| `team_stats`     | `TeamStats`      | `GalaxieTeamStats`      | `teamId`            | `/v1/teams/{id}/statistics`, `/v1/teams/{id}`        |
-| `transfer_market` | `TransferMarket` | `GalaxieTransferMarket` | `teamId` ou `competitionId` | `/v1/teams/{id}/transfers`, `/v1/competitions/{id}/transfers` |
-| `bracket` | `Bracket` | `GalaxieBracket` | `competitionId` | `/v1/competitions/{id}/seasons/{s}/bracket` |
+| `kind`             | Componente        | No registry              | Props obrigatórias          | Rota da API (módulo)                                          |
+| ------------------ | ----------------- | ------------------------ | --------------------------- | ------------------------------------------------------------- |
+| `match_card`       | `MatchCard`       | `GalaxieMatchCard`       | `eventId`                   | `/v1/events/{id}`                                             |
+| `live_list`        | `LiveList`        | `GalaxieLiveList`        | —                           | `/v1/events`, `/v1/events/live`                               |
+| `standings`        | `StandingsTable`  | `GalaxieStandingsTable`  | `competitionId`             | `/v1/competitions/{id}/seasons/{s}/standings`                 |
+| `where_to_watch`   | `WhereToWatch`    | `GalaxieWhereToWatch`    | `eventId`, `market`         | `/v1/events/{id}/where-to-watch` (`where_to_watch`)           |
+| `ai_context`       | `AiContext`       | `GalaxieAiContext`       | `eventId`                   | `/v1/events/{id}/context` (`live_intelligence`)               |
+| `match_stakes`     | `MatchStakes`     | `GalaxieMatchStakes`     | `eventId`                   | `/v1/events/{id}` (stakes, `fan_tags`, `cheer`)               |
+| `head_to_head`     | `HeadToHead`      | `GalaxieHeadToHead`      | `eventId`                   | `/v1/events/{id}/h2h`                                         |
+| `team_schedule`    | `TeamSchedule`    | `GalaxieTeamSchedule`    | `teamId`                    | `/v1/teams/{id}/events`                                       |
+| `sidelined`        | `Sidelined`       | `GalaxieSidelined`       | `eventId` ou `teamId`       | `/v1/events/{id}/sidelined`, `/v1/teams/{id}/sidelined`       |
+| `team_card`        | `TeamCard`        | `GalaxieTeamCard`        | `teamId`                    | `/v1/teams/{id}/overview`                                     |
+| `team_squad`       | `TeamSquad`       | `GalaxieTeamSquad`       | `teamId`                    | `/v1/teams/{id}/squad`, `/v1/teams/{id}`                      |
+| `match_prediction` | `MatchPrediction` | `GalaxieMatchPrediction` | `eventId`                   | `/v1/events/{id}/predictions`                                 |
+| `match_odds`       | `MatchOdds`       | `GalaxieMatchOdds`       | `eventId`                   | `/v1/events/{id}/odds` (módulo `odds`)                        |
+| `team_stats`       | `TeamStats`       | `GalaxieTeamStats`       | `teamId`                    | `/v1/teams/{id}/statistics`, `/v1/teams/{id}`                 |
+| `transfer_market`  | `TransferMarket`  | `GalaxieTransferMarket`  | `teamId` ou `competitionId` | `/v1/teams/{id}/transfers`, `/v1/competitions/{id}/transfers` |
+| `bracket`          | `Bracket`         | `GalaxieBracket`         | `competitionId`             | `/v1/competitions/{id}/seasons/{s}/bracket`                   |
 
 Sem módulo indicado, a rota é do `core_data`. Uma chave publicável presa a um widget só alcança os módulos do
 tipo dele (`WIDGET_KIND_MODULES` em `@galaxie/db`); o tenant sem o módulo vê o aviso de 403 no lugar do widget.
@@ -108,13 +108,13 @@ import { DEFAULT_THEMES, GalaxieWidgetProvider, MatchCard, createPreviewFetch } 
 Os mesmos nomes valem em três lugares: atributo do `<galaxie-widget>`, prop `display` do `GalaxieWidgetProvider` e
 (em breve) a URL da página hospedada `/w/<id>`. Parâmetro inválido é ignorado e vale o salvo no Builder.
 
-| Atributo / URL  | Prop `display`  | Valores                           | Efeito                                                   |
-| --------------- | --------------- | --------------------------------- | -------------------------------------------------------- |
-| `display`       | `screen`        | `web` (padrão), `mobile`, `tv`    | Preset de tela; `tv` aumenta tudo 1,7× (leitura a 3 m).  |
-| `scale`         | `scale`         | 0.5 a 4                           | Ajuste fino do tamanho; vale mais que o do preset.       |
-| `transparent`   | `transparent`   | presente, `true`, `false`         | Cartão sem fundo nem borda, sobre o fundo/vídeo do app.  |
-| `refresh`       | `refresh`       | `auto`, `off` ou segundos (≥ 10)  | `off` para a atualização; número é o intervalo mínimo.   |
-| `primary-color` | `primaryColor`  | `#rrggbb`                         | Só a cor principal, por cima do tema.                    |
+| Atributo / URL  | Prop `display` | Valores                          | Efeito                                                  |
+| --------------- | -------------- | -------------------------------- | ------------------------------------------------------- |
+| `display`       | `screen`       | `web` (padrão), `mobile`, `tv`   | Preset de tela; `tv` aumenta tudo 1,7× (leitura a 3 m). |
+| `scale`         | `scale`        | 0.5 a 4                          | Ajuste fino do tamanho; vale mais que o do preset.      |
+| `transparent`   | `transparent`  | presente, `true`, `false`        | Cartão sem fundo nem borda, sobre o fundo/vídeo do app. |
+| `refresh`       | `refresh`      | `auto`, `off` ou segundos (≥ 10) | `off` para a atualização; número é o intervalo mínimo.  |
+| `primary-color` | `primaryColor` | `#rrggbb`                        | Só a cor principal, por cima do tema.                   |
 
 ```html
 <galaxie-widget widget="<id>" key="gs_pk_live_..." display="tv" transparent refresh="60"></galaxie-widget>
@@ -130,6 +130,70 @@ widgets de TV (faixa de placares, contagem regressiva, grade) continua valendo c
 multiplica com o zoom: quem já usava `--gs-scale: 1.7` deve voltar a 1 ao passar para `display=tv`. A letra da faixa de
 placares segue a largura (`cqw`) e pode crescer menos que 1,7× entre os limites de 16 e 44 px; confira na TV. `display=tv`
 não liga o chat de TV: para ele, continue usando `mode="tv"` (#983).
+
+## Ações para o app (#700)
+
+O widget avisa quando a pessoa escolhe algo. Nomes fixos: `game_selected`, `channel_selected`, `video_selected`,
+`loaded` e `error`. Cada mensagem é um objeto:
+
+```json
+{
+  "source": "galaxie-sports",
+  "version": 1,
+  "type": "channel_selected",
+  "widget": { "id": "<id do widget>", "kind": "where_to_watch" },
+  "data": {
+    "event_id": "…",
+    "channel_id": "…",
+    "channel_name": "SporTV",
+    "operator_channel": { "id": "sportv-hd", "number": "39" },
+    "url": null
+  }
+}
+```
+
+`operator_channel` é o canal na grade da operadora (lista de canais confirmada, #702), para o app ir direto ao canal no
+guia dele; `channel_id` é o id da emissora na biblioteca e `channel_name`, o nome mostrado na linha. `game_selected` traz o
+jogo, os times, o horário e o campeonato; `video_selected`, o id, o título e o link. `error` traz o status HTTP e um código
+fixo: `missing_key`, `invalid_key`, `forbidden`, `not_found`, `rate_limited`, `server_error`, `network_error`,
+`invalid_response` ou `error`. `loaded` só sai com o conteúdo na tela (não junto do aviso de erro).
+
+- **React:** `onAction={(action) => …}` no `GalaxieWidgetProvider`.
+- **Embed:** evento DOM `galaxie:action` no `<galaxie-widget>` (sobe até o documento), com a ação no `detail`.
+- **Página hospedada `/w/<id>` em WebView ou iframe:** repassa no formato de `deliverWidgetAction`, que manda por `postMessage` ao pai,
+  `window.GalaxieBridge.postMessage(json)` (Android, `@JavascriptInterface`),
+  `window.webkit.messageHandlers.galaxie.postMessage(obj)` (iOS) e `window.ReactNativeWebView.postMessage(json)`.
+
+No `message` do iframe, confira `event.origin` (a origem da página hospedada) além do `source`, que qualquer página pode
+imitar.
+
+`navigation="app"` (atributo) ou `navigation: 'app'` (prop) faz o widget só avisar: nenhum link abre, o vídeo não toca
+dentro do widget, e jogos e canais sem link viram botões que dá para escolher. O padrão, `widget`, abre o link como hoje e
+avisa também.
+
+## Listas em páginas na TV (#697)
+
+Com `display="tv"`, as listas longas viram páginas em vez de rolar: jogos do dia (6 por página), agenda do time (6) e
+tabela de classificação (10 linhas). Embaixo aparecem "‹ 1/3 ›", que o controle alcança pelas setas e troca com o OK.
+No site e no celular a lista continua inteira. Para listas próprias, use `<TvPaged total={n}>{(start, end) => …}</TvPaged>`
+e `sliceGroups` quando a lista tem grupos.
+
+## Controle remoto (#698)
+
+Com `display="tv"` o widget anda pelo controle remoto sem código do app:
+
+- **Setas** levam o foco ao item mais próximo naquela direção (linha de baixo, botão ao lado). Dentro de campo de texto,
+  esquerda e direita continuam mexendo no cursor.
+- **OK/Enter** abre o item com foco, como um clique; com `navigation="app"`, só manda a ação (`game_selected` etc.).
+- **Voltar** (Escape, `GoBack`, Tizen 10009, webOS 461) manda a ação `back`, com `data` vazio, para o app fechar o
+  widget ou voltar de tela. O widget não fecha sozinho.
+- O primeiro item recebe o foco quando aparece, e o item com foco ganha contorno de 4 px na cor principal e cresce 4%.
+
+Com vários widgets na mesma tela, as teclas valem para o que tem o foco; se o item com foco some (a lista ao vivo
+atualizou), a próxima seta volta para perto de onde ele estava. App com navegação própria (setas e foco dele) desliga com
+`remote-control="off"` (atributo) ou `remoteControl={false}` (prop). No site e no celular nada muda: o widget não
+pega foco nem trata as teclas. As funções `nextFocusIndex` e `isBackKey` são exportadas para o app reaproveitar a mesma
+regra fora do widget.
 
 ## Tema
 

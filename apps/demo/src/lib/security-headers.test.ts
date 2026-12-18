@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { CONTENT_SECURITY_POLICY, securityHeaders } from './security-headers';
+import {
+  APP_PAGES_SOURCE,
+  CONTENT_SECURITY_POLICY,
+  HOSTED_PAGE_CSP,
+  HOSTED_PAGE_SOURCE,
+  hostedPageHeaders,
+  securityHeaders,
+} from './security-headers';
 
 const asMap = (production: boolean) =>
   new Map(securityHeaders({ production }).map((h) => [h.key.toLowerCase(), h.value]));
@@ -48,5 +55,42 @@ describe('cabeçalhos de segurança', () => {
     );
     expect(directives.get('script-src')).toContain('https://static.cloudflareinsights.com');
     expect(directives.get('connect-src')).toEqual(["'self'", 'https://cloudflareinsights.com']);
+  });
+});
+
+describe('página hospedada dos widgets (#696)', () => {
+  const hosted = (production: boolean) =>
+    new Map(hostedPageHeaders({ production }).map((h) => [h.key.toLowerCase(), h.value]));
+
+  it('abre em iframe e WebView de qualquer origem, sem X-Frame-Options', () => {
+    for (const production of [true, false]) {
+      const h = hosted(production);
+      expect(h.has('x-frame-options')).toBe(false);
+      // sem frame-ancestors: o `*` bloquearia file://, capacitor:// e origens null de WebView
+      expect(h.get('content-security-policy') ?? '').not.toContain('frame-ancestors');
+      expect(h.get('x-content-type-options')).toBe('nosniff');
+      expect(h.get('referrer-policy')).toBe('no-referrer');
+    }
+    expect(hosted(true).get('content-security-policy')).toBe(HOSTED_PAGE_CSP);
+  });
+
+  it('o widget fala com a API por https, sem plugins nem formulários', () => {
+    const d = new Map(
+      HOSTED_PAGE_CSP.split('; ').map((x) => {
+        const [name, ...values] = x.split(' ');
+        return [name!, values];
+      }),
+    );
+    expect(d.get('connect-src')).toEqual(["'self'", 'https:']);
+    expect(d.get('object-src')).toEqual(["'none'"]);
+    expect(d.get('form-action')).toEqual(["'none'"]);
+    expect(d.get('script-src')).not.toContain("'unsafe-eval'");
+  });
+
+  it('os padrões do next.config separam /w do resto do app', () => {
+    expect(HOSTED_PAGE_SOURCE).toBe('/w/:path*');
+    const re = new RegExp(`^/${APP_PAGES_SOURCE.slice('/:path('.length, -1)}$`);
+    expect(re.test('/w/abc')).toBe(false);
+    for (const p of ['/', '/teams/1', '/wiki', '/w', '/settings']) expect(re.test(p), p).toBe(true);
   });
 });

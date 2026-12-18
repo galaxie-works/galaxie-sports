@@ -62,6 +62,17 @@ import {
   displayScale,
   normalizeWidgetDisplay,
   type WidgetDisplay,
+  widgetAction,
+  type WidgetAction,
+  type WidgetActionDataMap,
+  type WidgetActionType,
+  type WidgetNavigation,
+  FOCUS_KEYS,
+  FOCUSABLE_SELECTOR,
+  isBackKey,
+  TV_PAGE_SIZE,
+  tvPageCount,
+  nextFocusIndex,
 } from './model.js';
 
 // ─── provider ────────────────────────────────────────────────────────────────────────────────────
@@ -109,6 +120,20 @@ export interface GalaxieWidgetProviderProps {
    * atualização e cor principal. Os mesmos nomes da URL da página hospedada e dos atributos do embed.
    */
   display?: WidgetDisplay | undefined;
+  /**
+   * Ações (#700): o widget avisa quando a pessoa escolhe um jogo, um canal ou um vídeo, quando carrega e quando dá
+   * erro. O app decide o que fazer (ir ao canal no guia da operadora, abrir o player dele).
+   */
+  onAction?: ((action: WidgetAction) => void) | undefined;
+  /** `app`: o widget só avisa e não abre link nenhum; `widget` (padrão): abre o link como hoje e avisa também. */
+  navigation?: WidgetNavigation | undefined;
+  /**
+   * Controle remoto na TV (#698): `false` desliga para o app que já tem a navegação dele (setas, foco e voltar ficam
+   * com o app). Só vale com `display.screen === 'tv'`.
+   */
+  remoteControl?: boolean | undefined;
+  /** Id do widget salvo no Builder, que vai nas ações (o embed e a página hospedada preenchem). */
+  widgetId?: string | undefined;
   children?: ReactNode;
 }
 
@@ -146,9 +171,56 @@ export interface GalaxieWidgetContextValue {
   guardianRequest: boolean;
   /** Parâmetros de exibição já conferidos (vazio = o padrão, como no site). */
   display: WidgetDisplay;
+  navigation: WidgetNavigation;
+  /** Manda uma ação ao `onAction` do provider (sem `onAction`, não faz nada). */
+  emitAction: <T extends WidgetActionType>(
+    type: T,
+    data: WidgetActionDataMap[T],
+    kind?: WidgetKind | null,
+  ) => void;
 }
 
 const GalaxieWidgetContext = createContext<GalaxieWidgetContextValue | null>(null);
+
+/**
+ * Bloco dentro de uma Screen (docs/17 §7). Fora de uma Screen o contexto é null e nada muda no widget.
+ * `inactive`: o bloco está numa aba fechada, então carrega uma vez (para saber se há dado) e não atualiza
+ * sozinho até a aba abrir. `reportEmpty`: o widget diz que não tem o que mostrar neste jogo (a aba em que
+ * todos os blocos estão vazios some, decisão do dono de 15/12/2026).
+ */
+export interface ScreenSlotValue {
+  inactive: boolean;
+  reportEmpty: (empty: boolean) => void;
+}
+export const ScreenSlotContext = createContext<ScreenSlotValue | null>(null);
+
+/**
+ * Navegação da Screen de campeonato ou de time (#2545): o widget que lista jogos chama `openEvent` e a Screen abre o
+ * detalhe do jogo no lugar, com "voltar". Fora dessas Screens (ou sem Screen de jogo escolhida) é null e o widget
+ * segue o próprio link.
+ */
+export const ScreenNavContext = createContext<((eventId: string) => void) | null>(null);
+
+/** Abre o jogo na Screen (null = o widget não está numa Screen que navega). */
+export function useScreenNav(): ((eventId: string) => void) | null {
+  return useContext(ScreenNavContext);
+}
+
+/** O widget está numa aba fechada da Screen? Conexões abertas (stream, polling próprio) fecham enquanto estiver. */
+export function useScreenInactive(): boolean {
+  return useContext(ScreenSlotContext)?.inactive ?? false;
+}
+
+/** Avisa a Screen, enquanto montado, que o bloco está sem dado (só dentro de uma Screen). */
+export function useReportEmpty(empty: boolean): void {
+  const slot = useContext(ScreenSlotContext);
+  const report = slot?.reportEmpty;
+  useEffect(() => {
+    if (!report || !empty) return;
+    report(true);
+    return () => report(false);
+  }, [report, empty]);
+}
 
 export function useGalaxieWidget(): GalaxieWidgetContextValue {
   const value = useContext(GalaxieWidgetContext);
@@ -171,8 +243,28 @@ export function GalaxieWidgetProvider({
   onFanSignIn,
   guardianRequest = false,
   display: rawDisplay,
+  onAction,
+  navigation = 'widget',
+  remoteControl = true,
+  widgetId,
   children,
 }: GalaxieWidgetProviderProps) {
+  // o callback mais novo sem refazer o contexto a cada render do pai
+  const onActionRef = useRef(onAction);
+  onActionRef.current = onAction;
+  const emitAction = useCallback<GalaxieWidgetContextValue['emitAction']>(
+    (type, data, kind) => {
+      const handler = onActionRef.current;
+      if (!handler) return;
+      try {
+        handler(widgetAction(type, data, { id: widgetId, kind }));
+      } catch (err) {
+        // erro no código do app não quebra o widget
+        console.error('[galaxie-widgets] onAction lançou', err);
+      }
+    },
+    [widgetId],
+  );
   const fan = useFanSessionState({
     baseUrl: baseUrl.replace(/\/+$/, ''),
     publishableKey,
@@ -204,6 +296,8 @@ export function GalaxieWidgetProvider({
       fan,
       guardianRequest,
       display,
+      navigation,
+      emitAction,
     }),
     [
       baseUrl,
@@ -216,9 +310,13 @@ export function GalaxieWidgetProvider({
       fan,
       guardianRequest,
       display,
+      navigation,
+      emitAction,
     ],
   );
   const scale = displayScale(display);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useRemoteControl(rootRef, remoteControl && display.screen === 'tv', emitAction);
   const rootStyle = useMemo(
     () =>
       ({
@@ -236,6 +334,7 @@ export function GalaxieWidgetProvider({
         data-gs-zoom={scale !== 1 ? '' : undefined}
         data-gs-transparent={display.transparent ? '' : undefined}
         style={rootStyle}
+        ref={rootRef}
       >
         {/* uma cópia por documento (ou shadow root): o React 19 junta os <style> com o mesmo href (#2199) */}
         <style href="galaxie-widgets" precedence="default">
@@ -244,6 +343,198 @@ export function GalaxieWidgetProvider({
         {children}
       </div>
     </GalaxieWidgetContext.Provider>
+  );
+}
+
+// ─── controle remoto (#698) ────────────────────────────────────────────────────────────────────────
+
+/** Raízes com o controle remoto ligado, na ordem em que montaram. */
+const remoteRoots: HTMLElement[] = [];
+/** Raiz onde o foco esteve por último e a posição do item, para retomar quando o item some (lista ao vivo, detalhe). */
+const lastFocus: { root: HTMLElement | null; index: number } = { root: null, index: 0 };
+
+/** Itens que o controle alcança: visíveis e sem outro item dentro (o feed com `tabindex` e botões fica com os botões). */
+function focusablesIn(root: HTMLElement): HTMLElement[] {
+  const all = [...root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
+    (el) => el.getClientRects().length > 0,
+  );
+  return all.filter((el) => !all.some((other) => other !== el && el.contains(other)));
+}
+
+/** Elemento com foco, atravessando shadow roots (o embed desenha num Shadow DOM). */
+function deepActiveElement(doc: Document): Element | null {
+  let el: Element | null = doc.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
+/**
+ * Raiz que atende as teclas quando a página está sem foco: a do último foco, se ainda tem itens; senão, a primeira
+ * que tem algum (contagem regressiva sem links não segura o controle dos widgets seguintes).
+ */
+function idleOwner(): HTMLElement | null {
+  const last = lastFocus.root;
+  if (last && remoteRoots.includes(last) && focusablesIn(last).length) return last;
+  return remoteRoots.find((r) => focusablesIn(r).length > 0) ?? null;
+}
+
+/**
+ * Direcional e voltar no modo TV (#698): as setas levam o foco ao item mais perto naquele sentido, Enter escolhe
+ * (link ou botão), e voltar manda a ação `back` para o app retomar o controle. Sem foco nenhum na página, a primeira
+ * raiz de TV com itens recebe o foco no primeiro item assim que ele aparece; se o item com foco some, a próxima seta
+ * volta para perto de onde ele estava. Tecla já tratada (`preventDefault`, ex.: voltar fecha o detalhe da carta) não
+ * passa daqui. Funciona com o teclado no computador.
+ */
+function useRemoteControl(
+  rootRef: { current: HTMLDivElement | null },
+  enabled: boolean,
+  emitAction: GalaxieWidgetContextValue['emitAction'],
+) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!enabled || !root) return;
+    const doc = root.ownerDocument;
+    remoteRoots.push(root);
+    const nothingFocused = () => {
+      const active = deepActiveElement(doc);
+      return !active || active === doc.body || active === doc.documentElement;
+    };
+    const inside = (e: Event) => e.composedPath().includes(root);
+
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.composedPath()[0];
+      if (!(target instanceof HTMLElement)) return;
+      const i = focusablesIn(root).indexOf(target);
+      if (i >= 0) {
+        lastFocus.root = root;
+        lastFocus.index = i;
+      }
+    };
+    root.addEventListener('focusin', onFocusIn);
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const mine = inside(e);
+      if (!mine && !(nothingFocused() && idleOwner() === root)) return;
+      if (isBackKey(e)) {
+        e.preventDefault();
+        emitAction('back', {});
+        return;
+      }
+      const dir = FOCUS_KEYS[e.key];
+      if (!dir) return;
+      const target = e.composedPath()[0] as Element | undefined;
+      // campo usa as setas: cursor no texto, opção no <select>
+      const tag = target?.tagName;
+      if (tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (tag === 'INPUT' && (dir === 'left' || dir === 'right')) return;
+      const items = focusablesIn(root);
+      if (!items.length) return;
+      const current = mine ? deepActiveElement(doc) : null;
+      if (!current || !root.contains(current) || !items.includes(current as HTMLElement)) {
+        e.preventDefault();
+        const back = lastFocus.root === root ? Math.min(lastFocus.index, items.length - 1) : 0;
+        items[back]!.focus();
+        return;
+      }
+      const others = items.filter((el) => el !== current);
+      const i = nextFocusIndex(
+        current.getBoundingClientRect(),
+        others.map((el) => el.getBoundingClientRect()),
+        dir,
+      );
+      // sem item naquele sentido, a tecla segue (a página pode rolar até o texto de baixo)
+      if (i < 0) return;
+      e.preventDefault();
+      const next = others[i]!;
+      next.focus();
+      next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    };
+    doc.addEventListener('keydown', onKey);
+
+    // foco inicial (uma vez): o primeiro item, quando a página ainda não tem foco e esta é a raiz que atende
+    let focusedOnce = false;
+    const tryInitialFocus = () => {
+      if (focusedOnce || !nothingFocused() || idleOwner() !== root) return;
+      const first = focusablesIn(root)[0];
+      if (first) {
+        focusedOnce = true;
+        first.focus();
+      }
+    };
+    const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(tryInitialFocus);
+    observer?.observe(root, { childList: true, subtree: true });
+    tryInitialFocus();
+
+    return () => {
+      doc.removeEventListener('keydown', onKey);
+      root.removeEventListener('focusin', onFocusIn);
+      observer?.disconnect();
+      const at = remoteRoots.indexOf(root);
+      if (at >= 0) remoteRoots.splice(at, 1);
+      if (lastFocus.root === root) lastFocus.root = null;
+    };
+  }, [rootRef, enabled, emitAction]);
+}
+
+// ─── páginas na TV (#697) ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * Na TV a lista longa vira páginas em vez de rolar (#697): `children(start, end)` desenha só a janela de itens, e embaixo
+ * vêm "‹ 1/3 ›", que o controle remoto alcança pelas setas e troca com o OK. No site e no celular, desenha a lista
+ * inteira e nada mais. Os botões nunca ficam `disabled` (o foco sumiria com eles no fim da lista).
+ */
+export function TvPaged({
+  total,
+  size = TV_PAGE_SIZE,
+  resetKey,
+  children,
+}: {
+  total: number;
+  size?: number;
+  /** Muda quando a lista é outra (data, campeonato, time): volta à primeira página. */
+  resetKey?: string | undefined;
+  children: (start: number, end: number) => ReactNode;
+}) {
+  const { display, texts } = useGalaxieWidget();
+  const [state, setState] = useState({ page: 0, key: resetKey });
+  const pages = tvPageCount(total, size);
+  const paged = display.screen === 'tv' && pages > 1;
+  // ajuste no render: outra lista volta ao começo; lista que encolheu traz a página para dentro (e não pula de volta)
+  const page = state.key !== resetKey ? 0 : Math.min(state.page, pages - 1);
+  if (state.key !== resetKey || page !== state.page) setState({ page, key: resetKey });
+  const go = (to: number) => setState({ page: Math.min(Math.max(to, 0), pages - 1), key: resetKey });
+  const start = paged ? page * size : 0;
+  const end = paged ? Math.min(total, (page + 1) * size) : total;
+  const label = fillText(texts.pageOf, { page: page + 1, pages });
+  // a mesma árvore com ou sem páginas: as linhas não remontam quando a lista cabe numa página só
+  return (
+    <>
+      {children(start, end)}
+      {paged ? (
+        <nav className="gs-pager" aria-label={texts.pagination}>
+          <button
+            type="button"
+            aria-label={texts.previousPage}
+            aria-disabled={page === 0}
+            onClick={() => go(page - 1)}
+          >
+            ‹
+          </button>
+          <span aria-live="polite" aria-label={label}>
+            {page + 1}/{pages}
+          </span>
+          <button
+            type="button"
+            aria-label={texts.nextPage}
+            aria-disabled={page === pages - 1}
+            onClick={() => go(page + 1)}
+          >
+            ›
+          </button>
+        </nav>
+      ) : null}
+    </>
   );
 }
 
@@ -1497,6 +1788,11 @@ export function useGalaxieQuery<T>(
 ): GalaxieQueryState<T> {
   const { baseUrl, publishableKey, fetchImpl, locale, market, timeZone, display } = useGalaxieWidget();
   const refreshParam = display.refresh;
+  // aba fechada da Screen: carrega uma vez e espera a aba abrir para atualizar (como a aba escondida do navegador)
+  const inactive = useContext(ScreenSlotContext)?.inactive ?? false;
+  const inactiveRef = useRef(inactive);
+  inactiveRef.current = inactive;
+  const resumeRef = useRef<(() => void) | null>(null);
   const query = new URLSearchParams();
   const all: QueryParams = {
     locale: apiLocale(locale, market),
@@ -1550,7 +1846,7 @@ export function useGalaxieQuery<T>(
     const schedule = (ms: number | null) => {
       if (ms === null || cancelled) return;
       timer = setTimeout(() => {
-        if (doc?.hidden) waitingVisible = true;
+        if (doc?.hidden || inactiveRef.current) waitingVisible = true;
         else void load();
       }, ms);
     };
@@ -1593,21 +1889,29 @@ export function useGalaxieQuery<T>(
       }
     };
 
-    const onVisibility = () => {
-      if (doc && !doc.hidden && waitingVisible) {
+    const resume = () => {
+      if (waitingVisible && !doc?.hidden && !inactiveRef.current) {
         waitingVisible = false;
         void load();
       }
     };
+    resumeRef.current = resume;
+    const onVisibility = () => resume();
     doc?.addEventListener('visibilitychange', onVisibility);
     void load();
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      if (resumeRef.current === resume) resumeRef.current = null;
       doc?.removeEventListener('visibilitychange', onVisibility);
     };
   }, [url, baseUrl, publishableKey, fetchImpl, attempt, refreshParam]);
+
+  // a aba da Screen abriu: a atualização que esperava roda agora
+  useEffect(() => {
+    if (!inactive) resumeRef.current?.();
+  }, [inactive]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { ...state, retry };
@@ -1664,7 +1968,8 @@ let flushOnHide = false;
  */
 export function reportWidgetView(
   ctx: Pick<GalaxieWidgetContextValue, 'baseUrl' | 'publishableKey' | 'fetchImpl'>,
-  kind: WidgetKind,
+  /** `screen`: a Screen aberta conta uma visualização inteira, não uma por widget dentro dela (docs/17 §7). */
+  kind: WidgetKind | 'screen',
 ): void {
   if (ctx.fetchImpl || typeof window === 'undefined' || typeof globalThis.fetch !== 'function') return;
   const id = `${ctx.baseUrl} ${ctx.publishableKey}`;
@@ -1683,6 +1988,57 @@ export function reportWidgetView(
   }
 }
 
+/** Tipo do widget em volta (dentro da `WidgetFrame`), para as ações saírem com ele. */
+const WidgetKindContext = createContext<{
+  kind: WidgetKind;
+  /** Quantos avisos de erro estão na tela da moldura: com erro, não há `loaded`. */
+  errors: { current: number };
+} | null>(null);
+
+/** Código fixo da ação `error` (#700), em inglês, pelo status e pela mensagem do erro. */
+export function errorActionCode(error: GalaxieWidgetError): string {
+  if (error.message === 'missing_key') return 'missing_key';
+  if (error.message === 'invalid_response') return 'invalid_response';
+  switch (error.status) {
+    case 0:
+      return 'network_error';
+    case 401:
+      return 'invalid_key';
+    case 403:
+      return 'forbidden';
+    case 404:
+    case 410:
+      return 'not_found';
+    case 429:
+      return 'rate_limited';
+    default:
+      return error.status >= 500 ? 'server_error' : 'error';
+  }
+}
+
+/**
+ * Ação do widget em volta (#700). `select(type, data, event?)`: avisa o app e, com `navigation="app"`, cancela o
+ * clique (o link não abre). Devolve `appNavigates` para o widget trocar link por botão quando o app decide.
+ */
+export function useWidgetAction() {
+  const ctx = useContext(GalaxieWidgetContext);
+  const kind = useContext(WidgetKindContext)?.kind ?? null;
+  const emit = ctx?.emitAction;
+  const appNavigates = ctx?.navigation === 'app';
+  const select = useCallback(
+    <T extends WidgetActionType>(
+      type: T,
+      data: WidgetActionDataMap[T],
+      event?: { preventDefault(): void } | null,
+    ) => {
+      if (appNavigates) event?.preventDefault();
+      emit?.(type, data, kind);
+    },
+    [emit, kind, appNavigates],
+  );
+  return { select, appNavigates };
+}
+
 /** Moldura do widget (o cartão com borda e fundo do tema). Conta a visualização quando o widget termina de carregar. */
 export function WidgetFrame({
   kind,
@@ -1694,16 +2050,33 @@ export function WidgetFrame({
   children: ReactNode;
 }) {
   const ctx = useContext(GalaxieWidgetContext);
+  // dentro de uma Screen quem conta é a Screen: uma visualização por abertura (decisão do dono de 15/12/2026)
+  const inScreen = useContext(ScreenSlotContext) !== null;
   const counted = useRef(false);
+  const loadedSent = useRef(false);
+  const errors = useRef(0);
+  const frame = useMemo(() => ({ kind, errors }), [kind]);
   useEffect(() => {
-    if (busy || counted.current || !ctx) return;
-    counted.current = true;
-    reportWidgetView(ctx, kind);
-  }, [busy, ctx, kind]);
+    if (busy || !ctx) return;
+    // dentro de uma Screen a visualização é da Screen; o `loaded` continua por widget
+    if (!counted.current && !inScreen) {
+      counted.current = true;
+      reportWidgetView(ctx, kind);
+    }
+    // `loaded` só com o conteúdo na tela: o aviso de erro (efeito do filho, que roda antes) segura; um
+    // "tentar de novo" que dá certo manda o `loaded` depois
+    if (errors.current > 0) loadedSent.current = false;
+    else if (!loadedSent.current) {
+      loadedSent.current = true;
+      ctx.emitAction('loaded', {}, kind);
+    }
+  });
   return (
-    <section className="gs-card" data-gs-widget={kind} aria-busy={busy || undefined}>
-      {children}
-    </section>
+    <WidgetKindContext.Provider value={frame}>
+      <section className="gs-card" data-gs-widget={kind} aria-busy={busy || undefined}>
+        {children}
+      </section>
+    </WidgetKindContext.Provider>
   );
 }
 
@@ -1811,7 +2184,28 @@ export function LoadingState({ lines = 3 }: { lines?: number }) {
 }
 
 export function ErrorState({ error, onRetry }: { error: GalaxieWidgetError | null; onRetry: () => void }) {
-  const { texts } = useGalaxieWidget();
+  const { texts, emitAction } = useGalaxieWidget();
+  const frame = useContext(WidgetKindContext);
+  const kind = frame?.kind ?? null;
+  const status = error?.status ?? 0;
+  const code = error ? errorActionCode(error) : null;
+  // o aviso conta como erro na moldura enquanto está na tela
+  useEffect(() => {
+    if (!frame) return;
+    frame.errors.current += 1;
+    return () => {
+      frame.errors.current -= 1;
+    };
+  }, [frame]);
+  // uma ação por erro diferente (o StrictMode roda o efeito duas vezes em dev); aviso sem erro não manda nada
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!code) return;
+    const key = `${kind}|${status}|${code}`;
+    if (sent.current === key) return;
+    sent.current = key;
+    emitAction('error', { status, code }, kind);
+  }, [emitAction, kind, status, code]);
   const message =
     error?.message === 'missing_key'
       ? texts.missingKey
@@ -1822,6 +2216,8 @@ export function ErrorState({ error, onRetry }: { error: GalaxieWidgetError | nul
           : error?.status === 404
             ? texts.notFound
             : texts.error;
+  // na Screen, recurso inexistente ou fora do plano conta como bloco sem dado
+  useReportEmpty(error?.status === 404 || error?.status === 403);
   // sem chave, chave inválida ou sem módulo: tentar de novo não resolve
   const retryable = error?.message !== 'missing_key' && error?.status !== 401 && error?.status !== 403;
   return (
@@ -1837,6 +2233,7 @@ export function ErrorState({ error, onRetry }: { error: GalaxieWidgetError | nul
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
+  useReportEmpty(true);
   return <div className="gs-state">{children}</div>;
 }
 

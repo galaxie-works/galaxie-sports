@@ -128,6 +128,7 @@ export const KIND_ICONS: Record<WidgetKind, LucideIcon> = {
   channel_guide: MonitorPlay,
   match_stats: ChartNoAxesColumn,
   upcoming_derbies: Flame,
+  competition_fixtures: CalendarRange,
   shop_the_game: ShoppingBag,
   live_chat: MessagesSquare,
   fan_achievements: Trophy,

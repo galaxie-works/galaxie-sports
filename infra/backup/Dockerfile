@@ -2,7 +2,7 @@
 # opcional para S3, cópia opcional dos assets do RustFS (s3-sync.sh) e restore scriptado.
 # A versão do cliente acompanha o servidor (postgres:17) — pg_dump/pg_restore precisam ser >= o servidor.
 #   docker build -t galaxie-sports-backup infra/backup
-ARG POSTGRES_IMAGE=postgres:17-alpine
+ARG POSTGRES_IMAGE=postgres:17.12-alpine
 FROM ${POSTGRES_IMAGE}
 # age: cifragem dos dumps com chave pública (BACKUP_AGE_RECIPIENTS)
 RUN apk add --no-cache aws-cli tini age

@@ -68,6 +68,8 @@ export interface AgentRunReport {
 export interface ScenarioRunOptions {
   /** Eventos ao mesmo tempo (padrão `AGENT_EVENT_CONCURRENCY`, #2080). */
   concurrency?: number;
+  /** Relógio de parede para a espera depois de erro do LLM (testes; padrão: agora, #2067). */
+  wallClock?: () => Date;
   now?: Date;
   /** Um evento específico (ignora janela e tier). */
   eventId?: string;
@@ -274,6 +276,7 @@ export async function runScenarioAgent(db: Database, opts: ScenarioRunOptions): 
           const previous = await latestFactsHashes(db, id, 'scenario', {
             now,
             ...(opts.budgetDay ? { budgetDay: opts.budgetDay } : {}),
+            ...(opts.wallClock ? { wall: opts.wallClock() } : {}),
             // determinístico por orçamento: tenta de novo no mesmo dia se a faixa tiver saldo agora
             ...(llm?.hasRoom ? { hasRoom: (need) => llm.hasRoom!('context', competitionRef, need) } : {}),
           });

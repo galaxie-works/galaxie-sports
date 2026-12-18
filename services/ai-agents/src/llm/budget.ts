@@ -15,10 +15,11 @@
  * versão do prompt (`channels@v1` → `channels`), é a chave do limite por agente (opcional) e das métricas.
  *
  * O limite é "macio" entre processos (a checagem lê o ledger; duas execuções simultâneas podem
- * ultrapassar por no máximo uma chamada em voo cada; o Cenário e o Resumo rodam até `AGENT_EVENT_CONCURRENCY` eventos
- * ao mesmo tempo, #2080, então até esse número de chamadas por processo) — suficiente para conter custo descontrolado.
+ * ultrapassar por no máximo uma chamada em voo cada) — suficiente para conter custo descontrolado. Dentro do
+ * processo, as chamadas simultâneas (Cenário e Resumo rodam até `AGENT_EVENT_CONCURRENCY` eventos ao mesmo tempo,
+ * #2080) contam umas às outras: `TokenBudget.hold` segura a estimativa até o uso ser gravado.
  */
-import { agentOf, type TokenBudget } from '@galaxie/ai-ledger';
+import { agentOf, type ReservedLimit, type TokenBudget } from '@galaxie/ai-ledger';
 import { BudgetExceededError, LlmError } from './errors.js';
 import { estimateRequestTokens, estimateRequestUsd, type UsageWithSearches } from '@galaxie/llm';
 import type { BudgetNeed, LlmClient, LlmJsonRequest, LlmResult, LlmTier } from './types.js';
@@ -98,7 +99,27 @@ export class BudgetedLlmClient implements LlmClient {
     const estimateUsd = estimateRequestUsd(req, req.model ?? this.modelOf(req.tier), this.providerName);
     // faixa da política de execução (#357): manual, a da prioridade da competição ou a fixa do agente
     const band = this.budget.bandOfCall(agent, original.competition);
-    const limits = await this.budget.reserve(agent, estimate, estimateUsd, band);
+    const { limits, release } = await this.budget.hold(agent, estimate, estimateUsd, band);
+    try {
+      return await this.callHeld<T>(req, { agent, cap, estimate, estimateUsd, band, limits });
+    } finally {
+      // só depois de o uso (ou o erro) ir para o ledger: até lá a estimativa segura o saldo das chamadas simultâneas
+      release();
+    }
+  }
+
+  private async callHeld<T>(
+    req: LlmJsonRequest,
+    held: {
+      agent: string;
+      cap: number | null;
+      estimate: number;
+      estimateUsd: number;
+      band: ReturnType<TokenBudget['bandOfCall']>;
+      limits: ReservedLimit[];
+    },
+  ): Promise<LlmResult<T>> {
+    const { agent, cap, estimate, estimateUsd, band, limits } = held;
     // a reserva cobre uma tentativa: o provedor confere de novo antes de cada retentativa/continuação
     const call: LlmJsonRequest = {
       ...req,
@@ -110,20 +131,29 @@ export class BudgetedLlmClient implements LlmClient {
       result = await this.inner.generateJson<T>(call);
     } catch (err) {
       const partial = (err as { usage?: UsageWithSearches }).usage;
-      await this.budget.record({
-        agent,
-        purpose: req.purpose,
-        provider: this.providerName,
-        model: req.model ?? this.modelOf(req.tier),
-        tier: req.tier,
-        inputTokens: partial?.inputTokens ?? 0,
-        outputTokens: partial?.outputTokens ?? 0,
-        webSearches: partial?.webSearchCalls ?? 0,
-        costUsd: partial?.costUsd,
-        outcome: 'error',
-        error: err instanceof Error ? err.message : String(err),
-        band,
-      });
+      // o banco falhar ao gravar o uso não pode esconder o erro do LLM, que é a causa real (#2075)
+      await this.budget
+        .record({
+          agent,
+          purpose: req.purpose,
+          provider: this.providerName,
+          model: req.model ?? this.modelOf(req.tier),
+          tier: req.tier,
+          inputTokens: partial?.inputTokens ?? 0,
+          outputTokens: partial?.outputTokens ?? 0,
+          webSearches: partial?.webSearchCalls ?? 0,
+          costUsd: partial?.costUsd,
+          outcome: 'error',
+          error: err instanceof Error ? err.message : String(err),
+          band,
+        })
+        .catch((recordErr: unknown) =>
+          console.error(
+            `[orçamento de IA] ${req.purpose}: falha ao gravar o uso da chamada que falhou no ledger: ${
+              recordErr instanceof Error ? recordErr.message : String(recordErr)
+            }`,
+          ),
+        );
       throw err instanceof LlmError ? err : new LlmError(String(err), 'provider', false, { cause: err });
     }
     const usage = result.usage as UsageWithSearches;

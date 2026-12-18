@@ -41,6 +41,7 @@ import { validationMessage } from '@/lib/ops/validation-message';
 
 import { AI_POLICY_KEYS, needsConfirmation, type AiPolicyKey } from './ai-policy';
 import { useOpsAction } from './setting-row';
+import { numberFormat } from '@/lib/i18n/format';
 
 /** Faixa do slider do teto global (o registro aceita até US$ 10.000; o slider cobre o uso normal). */
 const USD_MIN = 0.5;
@@ -82,7 +83,7 @@ export function AiPolicyCard({ llm }: { llm: LlmSpend }) {
   const dirty = Object.keys(changes).length > 0;
 
   const money = (v: number) =>
-    new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+    numberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
   const preview = bandLimitsUsd(usd, shares);
   const spent = new Map(llm.bands.map((b) => [b.band, b.usedUsd]));
   const usdMax = Math.max(USD_MAX, Math.ceil(llm.usdBudget ?? 0));
