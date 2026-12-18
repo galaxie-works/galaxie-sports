@@ -1882,7 +1882,8 @@ export const WIDGET_CSS = `
 .gs-root[data-gs-screen=tv] a:focus,.gs-root[data-gs-screen=tv] button:focus,.gs-root[data-gs-screen=tv] input:focus,.gs-root[data-gs-screen=tv] select:focus,.gs-root[data-gs-screen=tv] textarea:focus,.gs-root[data-gs-screen=tv] [tabindex]:focus{outline:4px solid var(--gs-primary);outline-offset:3px;transform:scale(1.04);transition:transform .12s;position:relative;z-index:1}
 /* letras da TV (#697): título com 38 px e rótulos e selos com 20 px em Full HD, já com a escala de 1,7 */
 .gs-root[data-gs-screen=tv] .gs-title{font-size:calc(var(--gs-font-size)*1.6);line-height:1.25}
-.gs-root[data-gs-screen=tv] :is(.gs-small,.gs-meta,.gs-badge,.gs-tag,.gs-group-title,.gs-legend,.gs-line-pen,.gs-tl-marker,.gs-medal,.gs-result,.gs-thumb-badge,.gs-thumb-type,.gs-lu-name,.gs-lu-formation,.gs-lu-pos,.gs-countdown-unit small,.gs-row-tag){font-size:calc(var(--gs-font-size)*.86)}
+.gs-root[data-gs-screen=tv] :is(.gs-small,.gs-meta,.gs-badge,.gs-tag,.gs-group-title,.gs-legend,.gs-line-pen,.gs-tl-marker,.gs-medal,.gs-result,.gs-thumb-badge,.gs-thumb-type,.gs-lu-formation,.gs-lu-pos,.gs-row-tag){font-size:calc(var(--gs-font-size)*.86)}
+.gs-root[data-gs-screen=tv] .gs-countdown-unit small{font-size:calc(var(--gs-scale,1)*var(--gs-font-size)*.86)}
 .gs-root *,.gs-root *::before,.gs-root *::after{box-sizing:border-box}
 .gs-card{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-pad);background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-radius);min-width:0}
 .gs-header{display:flex;align-items:center;gap:8px;min-width:0;color:var(--gs-muted-foreground);font-size:.85em}
@@ -1949,7 +1950,9 @@ export const WIDGET_CSS = `
 .gs-group-title{display:flex;align-items:center;gap:6px;font-size:.72em;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--gs-muted-foreground)}
 .gs-row{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:var(--gs-gap);padding:calc(var(--gs-gap)*.7) 0;border-top:1px solid var(--gs-border)}
 .gs-row:first-child{border-top:0}
-.gs-root[data-gs-screen=tv] .gs-row{grid-template-columns:88px 1fr}
+/* na TV o selo cresce: a coluna alarga, também na linha clicável, e o texto mais longo quebra em vez de cobrir o escudo */
+.gs-root[data-gs-screen=tv] .gs-row,.gs-root[data-gs-screen=tv] .gs-row-link{grid-template-columns:calc(var(--gs-scale,1)*112px) 1fr}
+.gs-root[data-gs-screen=tv] .gs-row-status .gs-badge{white-space:normal}
 .gs-row-status{display:flex;justify-content:flex-start;font-size:.85em;font-variant-numeric:tabular-nums;color:var(--gs-muted-foreground)}
 .gs-row-teams{display:flex;flex-direction:column;gap:4px;min-width:0}
 .gs-line{display:flex;align-items:center;gap:8px;min-width:0}
@@ -2215,7 +2218,7 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-tv{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-tv-safe,5vh 5vw);box-sizing:border-box;font-size:clamp(20px,1.5vw,32px);line-height:1.35}
 .gs-chat-tv .gs-chat-log{overflow:hidden}
 .gs-chat-tv .gs-chat-avatar{width:1.4em;height:1.4em}
-.gs-chat-tv .gs-small{font-size:.8em}
+.gs-root .gs-chat-tv .gs-small{font-size:.8em}
 .gs-chat-reaction[data-gs-static]{cursor:default}
 .gs-chat-join{display:flex;align-items:center;gap:var(--gs-gap);margin:0}
 .gs-chat-join svg{flex:none;width:clamp(96px,8vw,160px);height:auto;border-radius:calc(var(--gs-radius)/1.5)}

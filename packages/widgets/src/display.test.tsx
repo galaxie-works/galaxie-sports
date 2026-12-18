@@ -106,6 +106,10 @@ describe('provider com display', () => {
       '.gs-root[data-gs-screen=tv] .gs-title{font-size:calc(var(--gs-font-size)*1.6)',
     );
     expect(WIDGET_CSS).toContain('.gs-title{margin:0;font-size:1em;');
+    // a coluna do selo alarga também na linha clicável (navigation=app)
+    expect(WIDGET_CSS).toContain(
+      '.gs-root[data-gs-screen=tv] .gs-row,.gs-root[data-gs-screen=tv] .gs-row-link{grid-template-columns:',
+    );
   });
 
   it('tabela herda cor e letra também em página sem doctype', () => {
