@@ -22,7 +22,7 @@ ssh root@<vps> 'cd /var/lib/docker/volumes/galaxie-sports_backups/_data && du -s
 | Dumps de antes do migrate | volume `backups`, `pre-migrate/` | ~4 GB cada, 2 guardados (`PRE_MIGRATE_KEEP`) | Sim, depois de copiados para o NAS (abaixo) |
 | Espelho dos assets | volume `backups`, `s3/` | alguns GB, cópia do `s3data` | Hoje não: o NAS puxa os assets dali (`s3-sync.sh` → `nas-pull.sh`); tirá-lo da VPS é mudança de desenho (#2697) |
 | Objetos do RustFS | volume `s3data` | alguns GB | **Não**: é o original dos assets |
-| Imagens Docker | `docker system df` | a soma passa de 10 GB; as do `lineup-render` e da base do Playwright, ~3,6 GB somadas | Sim: as que nenhum contêiner usa, mantendo a atual e a anterior de cada serviço (o deploy já poda as da stack) |
+| Imagens Docker | `docker system df` | a soma passa de 10 GB; as do `lineup-render` e da base do Playwright, ~3,6 GB somadas | Sim: as que nenhum contêiner usa, mantendo a atual e a anterior de cada serviço (o deploy já poda as da stack e as versões antigas do `lineup-render`) |
 | Métricas e logs | volumes do Prometheus e do Loki | alguns GB, com retenção própria | Não por aqui: a retenção é a da stack de observabilidade |
 
 ## Limpeza segura
@@ -75,7 +75,8 @@ volta; `DEPLOY_KEEP_IMAGES`, padrão 1), recusa imagem com contêiner, mesmo par
 ssh root@<vps> 'cd /docker/galaxie-sports && bash -s -- 1' < infra/vps-telemetry/prune-images.sh
 ```
 
-Ele não mexe no `lineup-render` (passo 4) nem em imagens de terceiros. Essas, confira à mão:
+Do `lineup-render`, ele tira as tags de versões anteriores e deixa a do `compose.yml` (#2258); a atual, quando o perfil
+`render` não está em uso, sai à mão (passo 4). Imagens de terceiros ele não toca. Essas, confira à mão:
 
 ```bash
 docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}} {{.CreatedSince}}' | sort
