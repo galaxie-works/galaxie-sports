@@ -53,11 +53,11 @@ tests:
   - name: falha congelada de job que não roda há 7 dias não alerta
     interval: 1m
     input_series:
-      # espelho de assets desligado: 5 falhas, a última execução 8 dias antes do teste
+      # espelho de assets desligado: 5 falhas, a última execução 9 dias antes do teste
       - series: 'galaxie_job_consecutive_failures{job_name="assets:discover-raw"}'
         values: '5x5'
       - series: 'galaxie_job_last_run_timestamp_seconds{job_name="assets:discover-raw"}'
-        values: '-691200x5'
+        values: '-777600x5'
       # rodou ontem: alerta
       - series: 'galaxie_job_consecutive_failures{job_name="assets.espelhar"}'
         values: '3x5'

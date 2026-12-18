@@ -228,13 +228,17 @@ groups:
           slo: frescor-diario
 
       # Backup (#2786): o nas-dump (dump diário na réplica do NAS, registrado pelo backup-check.sh a partir do recibo,
-      # que roda a cada 6 h; docs/runbooks/replica-no-nas.md) com sucesso há no máximo 30 h, o pg-backup (dump semanal
+      # que roda a cada 6 h; docs/runbooks/replica-no-nas.md) com sucesso há no máximo 32 h (o recibo leva até 6 h para ser registrado), contado só com o modo NAS ligado
+      # (backup-mode-nas há menos de 12 h, como o NasDumpStale), o pg-backup (dump semanal
       # na VPS, sábado 03:30 UTC) há no máximo 8 dias e o verificador (backup-check) sem falha. Série que não existe
       # (job nunca registrado) não conta.
       - record: slo:backup:ok
         expr: >-
           min(
-            (time() - max(galaxie_job_last_success_timestamp_seconds{job_name="nas-dump"}) <= bool 30 * 3600)
+            (
+              (time() - max(galaxie_job_last_success_timestamp_seconds{job_name="nas-dump"}) <= bool 32 * 3600)
+              and on() (time() - max(galaxie_job_last_success_timestamp_seconds{job_name="backup-mode-nas"}) < 12 * 3600)
+            )
             or label_replace(
               time() - max(galaxie_job_last_success_timestamp_seconds{job_name="pg-backup"}) <= bool 8 * 86400,
               "job_name", "pg-backup", "", ""
