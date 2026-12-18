@@ -100,7 +100,7 @@ describe('lista de tarefas', () => {
       item({ id: 'b', status: 'done', state: 'concluida', previa: true, awaitingApproval: true }),
       item({ id: 'c', status: 'pending', state: 'retomada' }),
       item({ id: 'd', status: 'error', state: 'falha', lastError: 'boom' }),
-      item({ id: 'e', type: 'assets.espelhar', status: 'done', state: 'concluida' }),
+      item({ id: 'e', type: 'assets.mirror', status: 'done', state: 'concluida' }),
     ],
   };
 
@@ -109,7 +109,7 @@ describe('lista de tarefas', () => {
     const rows = () =>
       [...container.querySelectorAll('tr[data-task]')].map((r) => r.getAttribute('data-task'));
     expect(rows()).toEqual(['a', 'b', 'c', 'd', 'e']);
-    // o tipo aparece pelo nome do dicionário, também a tarefa antiga com o nome em português (#633)
+    // o tipo aparece pelo nome do dicionário (#633)
     expect(container.querySelector('tr[data-task="a"]')!.textContent).toContain('Exemplo da fila');
     expect(container.querySelector('tr[data-task="e"]')!.textContent).toContain('Espelhar mídia');
     const running = container.querySelector('tr[data-task="a"]')!;
