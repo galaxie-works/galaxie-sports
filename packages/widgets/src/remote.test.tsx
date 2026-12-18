@@ -245,14 +245,14 @@ describe('páginas na TV (#697)', () => {
     expect(sliceGroups(groups, (g) => g.xs, 6, 12)).toEqual([{ group: groups[1], items: [7], offset: 2 }]);
   });
 
-  const list = (screenMode: 'tv' | 'web') =>
+  const list = (screenMode: 'tv' | 'web', pageSize?: number) =>
     render(
       <GalaxieWidgetProvider
         baseUrl="https://api.x"
         theme={DEFAULT_THEMES.dark}
         locale="pt-BR"
         fetch={vi.fn()}
-        display={{ screen: screenMode }}
+        display={{ screen: screenMode, pageSize }}
       >
         <TvPaged total={8} size={3}>
           {(start, end) => (
@@ -288,6 +288,16 @@ describe('páginas na TV (#697)', () => {
     list('web');
     expect(screen.getAllByRole('listitem')).toHaveLength(8);
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('page-size vale mais que o tamanho da lista e cria páginas também no site (#699)', () => {
+    list('tv', 5);
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getByText('1/2')).toBeTruthy();
+    cleanup();
+    list('web', 2);
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByText('1/4')).toBeTruthy();
   });
 });
 

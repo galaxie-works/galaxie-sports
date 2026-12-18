@@ -482,11 +482,11 @@ function useRemoteControl(
 /**
  * Na TV a lista longa vira páginas em vez de rolar (#697): `children(start, end)` desenha só a janela de itens, e embaixo
  * vêm "‹ 1/3 ›", que o controle remoto alcança pelas setas e troca com o OK. No site e no celular, desenha a lista
- * inteira e nada mais. Os botões nunca ficam `disabled` (o foco sumiria com eles no fim da lista).
+ * inteira e nada mais, a não ser que o parâmetro `page-size` peça páginas (#699), que vale em qualquer tela. Os botões nunca ficam `disabled` (o foco sumiria com eles no fim da lista).
  */
 export function TvPaged({
   total,
-  size = TV_PAGE_SIZE,
+  size: defaultSize = TV_PAGE_SIZE,
   resetKey,
   children,
 }: {
@@ -498,8 +498,9 @@ export function TvPaged({
 }) {
   const { display, texts } = useGalaxieWidget();
   const [state, setState] = useState({ page: 0, key: resetKey });
+  const size = display.pageSize ?? defaultSize;
   const pages = tvPageCount(total, size);
-  const paged = display.screen === 'tv' && pages > 1;
+  const paged = (display.screen === 'tv' || display.pageSize !== undefined) && pages > 1;
   // ajuste no render: outra lista volta ao começo; lista que encolheu traz a página para dentro (e não pula de volta)
   const page = state.key !== resetKey ? 0 : Math.min(state.page, pages - 1);
   if (state.key !== resetKey || page !== state.page) setState({ page, key: resetKey });
