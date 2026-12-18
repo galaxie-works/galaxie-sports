@@ -43,7 +43,7 @@ relógio dos eventos, importância, retenção, qualidade) funcionam normalmente
 falham de propósito com uma mensagem clara: `quota-status` ("Defina APISPORTS_KEY"), `live-run` e `live-reconcile`
 ("Sem APISPORTS_KEY ..."). Para restaurar dados no dev use `snapshot:import` (também sem chave).
 
-Com a chave, valem as travas do **Quota Governor**. Como o ambiente não tem `APP_ENV` (a produção usa `staging`; nunca
+Com a chave, valem as travas do **Quota Governor**. Como o ambiente não tem `APP_ENV` (a produção usa `production`; nunca
 copie essa variável para o dev), o dev é tratado como dev: a reserva é de **pelo menos 70 %** da conta do dia, para tudo,
 inclusive o ao vivo, ou seja, o dev para quando a conta chega a 30 %. O Governor vê o contador real da conta pelo
 cabeçalho `x-ratelimit-requests-remaining` de cada resposta, e um 429 pausa a API por 30 s em todo o banco. Além disso o

@@ -15,7 +15,7 @@
 #   sobem, nascem com tudo desligado: todo SCHEDULE_* em `off`, AI_STATUS=off, YOUTUBE_SEARCH=off, sem APISPORTS_KEY
 #   (o ingestor lê só do raw espelhado) e com um orçamento pequeno declarado para cada serviço que gasta cota.
 # - nenhum serviço recebe APP_ENV: sem ele o Quota Governor trata o ambiente como dev e segura a reserva de pelo menos
-#   70 % da conta (a produção usa APP_ENV=staging; nunca copie essa linha para cá).
+#   70 % da conta (a produção usa APP_ENV=production; nunca copie essa linha para cá).
 # - toda imagem do GHCR fica na tag `main` (IMAGE_TAG): a stack de dev sobe sempre o que acabou de entrar na main.
 # Teste que trava estas regras: services/ingestor/src/scheduler/nas-dev-compose.test.ts.
 # Validar: docker compose -f infra/nas-dev/compose.yml --env-file infra/nas-dev/env.example config -q

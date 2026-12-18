@@ -1,9 +1,9 @@
-# Prometheus do staging: raspa a API (que expõe cota, jobs, frescor e ao vivo lidos do Postgres) e avalia os alertas.
+# Prometheus da produção: raspa a API (que expõe cota, jobs, frescor e ao vivo lidos do Postgres) e avalia os alertas.
 global:
   scrape_interval: 30s
   evaluation_interval: 30s
   external_labels:
-    environment: staging
+    environment: production
 
 rule_files:
   - /etc/prometheus/rules/*.yml
