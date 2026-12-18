@@ -34,14 +34,21 @@ const SELFHEAL = ['infra/healthcheck/selfheal.mjs', 'infra/healthcheck/selfheal.
 
 /**
  * roots = os pacotes que o Dockerfile constrói (--filter "x..."); external = o que ele copia de fora do grafo.
- * A demo leva só os dicionários de emissoras e o catálogo comercial do config/, de propósito: api e ingestor levam o
+ * A demo leva só os dicionários de emissoras, o catálogo comercial e a política de IA (#2071) do config/, de propósito: api e ingestor levam o
  * config/ inteiro, e por isso qualquer mudança nele reconstrói as duas.
  */
 export const IMAGES = {
   api: { roots: ['@galaxie/api'], external: ['config', 'data/knowledge', ...SELFHEAL] },
   demo: {
     roots: ['@galaxie/demo'],
-    external: ['config/broadcast-rights', 'config/broadcasters', 'config/catalog', 'config/geo', ...SELFHEAL],
+    external: [
+      'config/broadcast-rights',
+      'config/broadcasters',
+      'config/catalog',
+      'config/geo',
+      'config/ai-policy.yaml',
+      ...SELFHEAL,
+    ],
   },
   ingestor: {
     roots: ['@galaxie/ingestor', '@galaxie/ai-agents'],
