@@ -336,7 +336,9 @@ except Exception: print("?")' 2>/dev/null)"
 # SSH_ORIGINAL_COMMAND), é sempre /root/diag
 if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then DIAG_DIR=/root/diag; else DIAG_DIR="${DIAGNOSTICO_DIR:-/root/diag}"; fi
 umask 077
-ARQ="$DIAG_DIR/$(date -u +%Y%m%dT%H%M%SZ).txt"
+# DIAGNOSTICO_AGORA (só o teste, como DIAGNOSTICO_DIR) fixa o carimbo do nome para provar a colisão sem depender do relógio
+if [ -n "${SSH_ORIGINAL_COMMAND:-}" ] || [ -z "${DIAGNOSTICO_AGORA:-}" ]; then AGORA="$(date -u +%Y%m%dT%H%M%SZ)"; else AGORA="$DIAGNOSTICO_AGORA"; fi
+ARQ="$DIAG_DIR/$AGORA.txt"
 # Grava num temporário da mesma pasta e só então cria o arquivo final (atômico): com o disco sem espaço ou sem inodes
 # (justo o caso dos alertas de disco), a escrita falha ou trunca, e aí o resumo diz arquivo=nao_gravado em vez de apontar
 # para um arquivo pela metade. A última linha do relatório é um marcador; sem ele, a gravação não terminou.

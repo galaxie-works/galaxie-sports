@@ -102,7 +102,6 @@ export default defineMessages(
       relevance: 'Relevância {score}',
       relevanceHint: 'Relevância no mercado {country}: importância do jogo mais o bônus do país (0 a 100).',
       noHighlight: 'Sem jogos nos próximos 7 dias',
-      domesticCount: { one: '{count} competição nacional', other: '{count} competições nacionais' },
       countriesCount: { one: '{count} país', other: '{count} países' },
       upcomingCount: { one: '{count} jogo em 7 dias', other: '{count} jogos em 7 dias' },
       index: {
@@ -239,7 +238,6 @@ export default defineMessages(
         relevanceHint:
           'Relevance in the {country} market: match importance plus the country bonus (0 to 100).',
         noHighlight: 'No games in the next 7 days',
-        domesticCount: { one: '{count} domestic competition', other: '{count} domestic competitions' },
         countriesCount: { one: '{count} country', other: '{count} countries' },
         upcomingCount: { one: '{count} game in 7 days', other: '{count} games in 7 days' },
         index: {
@@ -377,7 +375,6 @@ export default defineMessages(
         relevanceHint:
           'Relevancia en el mercado {country}: importancia del partido más el bono del país (0 a 100).',
         noHighlight: 'Sin partidos en los próximos 7 días',
-        domesticCount: { one: '{count} competición nacional', other: '{count} competiciones nacionales' },
         countriesCount: { one: '{count} país', other: '{count} países' },
         upcomingCount: { one: '{count} partido en 7 días', other: '{count} partidos en 7 días' },
         index: {

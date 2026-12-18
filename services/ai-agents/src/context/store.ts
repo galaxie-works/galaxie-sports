@@ -1,7 +1,9 @@
 import { and, desc, eq, gte } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import {
   eventContext,
+  eventContextReview,
   publishChange,
   readEventContext as readStoredContext,
   type Database,
@@ -183,8 +185,46 @@ export async function saveEventContexts(db: Database, input: SaveContextInput): 
   });
   // Mesma transação e mesma entidade do trigger de captura (ops.capture_context_published): o
   // ops.publish_change funde as duas publicações numa única linha do change feed, unindo as tags.
+  // o texto do LLM reprovado nas tentativas vai para a revisão humana (#2062); o determinístico segue no ar
+  const reviews = input.texts
+    .filter((t) => t.fallbackReason === 'rejected')
+    .map((t) => {
+      const tried = t.rejected.filter((r) => r.sentences?.length);
+      const last = tried.at(-1);
+      if (!last) return null;
+      return {
+        eventId: input.eventId,
+        locale: t.locale,
+        kind: input.kind,
+        sentences: last.sentences!,
+        attempts: tried.map((r) => ({
+          attempt: r.attempt,
+          sentences: r.sentences!,
+          violations: r.violations.map((v) => ({ kind: v.kind, value: v.value })),
+        })),
+        model: input.run.model,
+        factsHash: typeof input.factsHash === 'string' ? input.factsHash : input.factsHash(t.locale),
+      };
+    })
+    .filter((r) => r !== null);
   return db.transaction(async (tx) => {
     if (rows.length) await tx.insert(eventContext).values(rows);
+    if (reviews.length)
+      await tx
+        .insert(eventContextReview)
+        .values(reviews)
+        // uma pendência aberta por evento, locale e tipo: a reprovação mais nova troca o rascunho
+        .onConflictDoUpdate({
+          target: [eventContextReview.eventId, eventContextReview.locale, eventContextReview.kind],
+          targetWhere: sql`${eventContextReview.status} = 'pending_review'`,
+          set: {
+            sentences: sql`excluded.sentences`,
+            attempts: sql`excluded.attempts`,
+            model: sql`excluded.model`,
+            factsHash: sql`excluded.facts_hash`,
+            updatedAt: sql`now()`,
+          },
+        });
     return publishChange(tx, {
       topic: CONTEXT_PUBLISHED_TOPIC,
       entityType: 'event_context',

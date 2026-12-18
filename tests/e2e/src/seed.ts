@@ -24,7 +24,17 @@ import {
   transitionTenantState,
   type Catalog,
 } from '@galaxie/billing';
-import { apiKey, closeDb, createDb, organization, tenant, type ApiPlan, type Database } from '@galaxie/db';
+import {
+  apiKey,
+  closeDb,
+  createDb,
+  organization,
+  tenant,
+  tenantCountry,
+  type ApiModule,
+  type ApiPlan,
+  type Database,
+} from '@galaxie/db';
 import { createApiKey } from '@galaxie/db/api-keys';
 import type { TenantState } from '@galaxie/db/schema';
 import { createPublishableKey, saveWidget, type WidgetConfig } from '@galaxie/db/widgets';
@@ -62,6 +72,8 @@ export interface SeedResult {
   consoleTenantId: string;
   /** Chave secreta `gs_test_…` dessa marca (o passo "Primeira chamada" do checklist). */
   consoleApiKey: string;
+  /** Marca do cenário de Campanhas e Prêmios (#941, #945), com o módulo Gamificação e o Brasil como país-alvo. */
+  campaignTenantId: string;
   /** Marca do cenário do widget no ar (#1324), com a chave publicável presa à origem do portal de teste. */
   widget: { tenantId: string; publishableKey: string; portalOrigin: string; visualWidgetId: string };
   /** Marcas do cenário do painel da equipe (#1323), cada uma levada pelo teste por um caminho do ciclo de vida. */
@@ -121,6 +133,10 @@ interface BrandInput {
   reviewStatus?: 'none' | 'pending';
   /** false = nasce sem chave, como o cadastro que ficou em revisão (a aprovação emite). */
   withKey?: boolean;
+  /** Módulos além dos do plano (ex.: Gamificação, que nenhum plano traz). */
+  extraModules?: ApiModule[];
+  /** Países-alvo do cliente (`engage.tenant_country`), o primeiro é o principal. */
+  countries?: string[];
 }
 
 /** Organização + marca (draft → estado final, com os eventos da máquina de estados) + uma chave `test`. */
@@ -149,7 +165,7 @@ async function createBrand(db: Database, catalog: Catalog, input: BrandInput, no
         slug: input.slug,
         name: input.name,
         plan: input.plan,
-        modules: [...plan.modules],
+        modules: [...new Set([...plan.modules, ...(input.extraModules ?? [])])],
         markets: input.state === 'trial' ? ['BR'] : [],
         sports: input.sports ?? [],
         rateLimitPerMinute: plan.rateLimitPerMinute,
@@ -165,6 +181,8 @@ async function createBrand(db: Database, catalog: Catalog, input: BrandInput, no
       })
       .returning({ id: tenant.id });
     const id = row!.id;
+    for (const [i, country] of (input.countries ?? []).entries())
+      await tx.insert(tenantCountry).values({ tenantId: id, country, isPrimary: i === 0, updatedBy: ACTOR });
     await recordTenantCreated(tx, id, { cause: 'provision', actor: ACTOR, now });
     for (const to of STATE_PATH[input.state])
       await transitionTenantState(tx, id, to, { cause: 'provision', actor: ACTOR, now });
@@ -298,6 +316,21 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       );
       return { tenantId: brand.tenantId, name, key: brand.key };
     };
+    // Campanhas e Prêmios (#941, #945): marca com Gamificação e o Brasil como país-alvo; o Dono e o programa nascem no teste
+    const campaignBrand = await createBrand(
+      db,
+      catalog,
+      {
+        slug: 'marca-e2e-campanhas',
+        name: 'Marca E2E Campanhas',
+        isGalaxie: false,
+        plan: 'fan_experience',
+        state: 'active',
+        extraModules: ['gamification'],
+        countries: ['BR'],
+      },
+      now,
+    );
     const approve = await lifecycleBrand('marca-e2e-aprovar', 'Marca E2E Aprovar', 'pending_review', false);
     const lifecycle: LifecycleSeed = {
       approve: { tenantId: approve.tenantId, name: approve.name },
@@ -355,6 +388,7 @@ export async function seed(url: string, now = new Date()): Promise<SeedResult> {
       footballOnlyApiKey: footballOnly.key,
       consoleTenantId: consoleBrand.tenantId,
       consoleApiKey: consoleBrand.key,
+      campaignTenantId: campaignBrand.tenantId,
       lifecycle,
       widget: {
         tenantId: widgetBrand.tenantId,

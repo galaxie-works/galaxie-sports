@@ -1128,7 +1128,6 @@ export default defineMessages(
       label: 'Plano: {api}',
       description: 'Plano contratado desta API. Vazio herda o plano padrão.',
     },
-    schedulePrefix: 'Agenda: {job}',
     tasks: {
       types: {
         'example.echo': {
@@ -3470,7 +3469,6 @@ export default defineMessages(
         label: 'Plan: {api}',
         description: 'Subscribed plan for this API. Empty inherits the default plan.',
       },
-      schedulePrefix: 'Schedule: {job}',
       tasks: {
         types: {
           'example.echo': {
@@ -5840,7 +5838,6 @@ export default defineMessages(
         label: 'Plan: {api}',
         description: 'Plan contratado de esta API. Vacío hereda el plan por defecto.',
       },
-      schedulePrefix: 'Agenda: {job}',
       tasks: {
         types: {
           'example.echo': {

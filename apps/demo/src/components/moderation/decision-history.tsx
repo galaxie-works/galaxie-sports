@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { decideCase, moreDecisions, reportAuthoritiesAction } from '@/lib/moderation/queue-actions';
 import type { DecisionItem } from '@/lib/moderation/queue-data';
 import { HISTORY_FILTERS, type HistoryFilterKey, type HistoryFilters } from '@/lib/moderation/queue-utils';
+import { dateTimeFormat, hourOptions } from '@/lib/i18n/format';
 
 /**
  * Histórico de decisões (#999): a auditoria da base (#953), automática e humana, com a régua da hora e o custo, e os
@@ -54,7 +55,11 @@ export function DecisionHistory({
   const [reporting, setReporting] = useState<DecisionItem | null>(null);
   const [reference, setReference] = useState('');
   const [reported, setReported] = useState<Set<string>>(() => new Set());
-  const when = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
+  const when = dateTimeFormat(locale, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    hourCycle: hourOptions(locale).hourCycle,
+  });
 
   const labels: Record<HistoryFilterKey, Record<string, string>> = {
     module: Q.modules,

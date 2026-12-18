@@ -31,6 +31,7 @@ import { getI18n } from '@/lib/i18n/server';
 import { fill, plural } from '@/lib/i18n/text';
 import { countryHref, sportParent } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
+import { numberFormat } from '@/lib/i18n/format';
 
 /** Título da aba do navegador (e do histórico): o nome da página, não só "Galaxie Sports". */
 export async function competitionMetadata(id: string, source: DataSource): Promise<Metadata> {
@@ -332,7 +333,7 @@ export async function CompetitionContent({
                   {events.length >= COMPETITION_EVENTS_MAX ? (
                     <p className="text-muted-foreground text-xs" role="status">
                       {fill(tc.eventsCapped, {
-                        count: new Intl.NumberFormat(locale).format(COMPETITION_EVENTS_MAX),
+                        count: numberFormat(locale).format(COMPETITION_EVENTS_MAX),
                       })}
                     </p>
                   ) : null}

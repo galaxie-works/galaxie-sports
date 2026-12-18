@@ -1,11 +1,14 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import {
   LIVE_STATUSES,
   PROBLEM_STATUSES,
   TEAM_SCHEDULE_REFRESH_MS,
   fillText,
   localTimeZone,
+  sliceGroups,
   teamFixture,
   teamScheduleRequest,
   teamScheduleView,
@@ -21,10 +24,12 @@ import {
   ErrorState,
   LoadingState,
   StatusBadge,
+  TvPaged,
   WidgetFrame,
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  useScreenNav,
   nameShown,
 } from '../core/react.js';
 
@@ -117,39 +122,45 @@ export function TeamSchedule({
         ) : null}
       </header>
       {upcoming.length === 0 && results.length === 0 ? <EmptyState>{t.empty}</EmptyState> : null}
-      {upcoming.length ? (
-        <div className="gs-group">
-          <div className="gs-group-title">{t.next}</div>
-          <ul className="gs-list">
-            {upcoming.map((e) => (
-              <Fixture
-                key={e.id}
-                event={e}
-                teamId={teamId}
-                date={fmt.dayMonth(e.starts_at)}
-                time={fmt.time(e.starts_at)}
-                meta={meta}
-              />
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {results.length ? (
-        <div className="gs-group">
-          <div className="gs-group-title">{t.recent}</div>
-          <ul className="gs-list">
-            {results.map((e) => (
-              <Fixture
-                key={e.id}
-                event={e}
-                teamId={teamId}
-                date={fmt.date(e.starts_at)}
-                meta={{ ...meta, calendar: false }}
-              />
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <TvPaged total={upcoming.length + results.length} resetKey={req.path ?? undefined}>
+        {(start, end) =>
+          sliceGroups(
+            [
+              { key: 'next', title: t.next, events: upcoming },
+              { key: 'recent', title: t.recent, events: results },
+            ],
+            (g) => g.events,
+            start,
+            end,
+          ).map(({ group, items }) => (
+            <div key={group.key} className="gs-group">
+              <div className="gs-group-title">{group.title}</div>
+              <ul className="gs-list">
+                {items.map((e) =>
+                  group.key === 'next' ? (
+                    <Fixture
+                      key={e.id}
+                      event={e}
+                      teamId={teamId}
+                      date={fmt.dayMonth(e.starts_at)}
+                      time={fmt.time(e.starts_at)}
+                      meta={meta}
+                    />
+                  ) : (
+                    <Fixture
+                      key={e.id}
+                      event={e}
+                      teamId={teamId}
+                      date={fmt.date(e.starts_at)}
+                      meta={{ ...meta, calendar: false }}
+                    />
+                  ),
+                )}
+              </ul>
+            </div>
+          ))
+        }
+      </TvPaged>
     </WidgetFrame>
   );
 }
@@ -170,6 +181,8 @@ function Fixture({
   const { texts } = useGalaxieWidget();
   const t = texts.schedule;
   const { rival, home, result, started, mine, theirs } = teamFixture(event, teamId);
+  // Screen de time que navega (#2545): o jogo abre dentro dela
+  const open = useScreenNav();
   if (!rival) return null;
   const place = [meta.venue ? event.venue?.name : null, meta.city ? event.venue?.city : null].filter(Boolean);
   const details = [meta.round ? event.stage?.name : null, place.join(', ')].filter(Boolean) as string[];
@@ -179,7 +192,7 @@ function Fixture({
         {date}
         {time && !started ? ` · ${time}` : null}
       </time>
-      <span className="gs-grow" style={{ minWidth: 0 }}>
+      <ScheduleOpen open={open} eventId={event.id}>
         <span className="gs-line">
           <Crest decorative={nameShown(rival)} src={rival.logo} name={rival.name} size="xs" />
           <span className="gs-truncate">{rival.short_name ?? rival.name}</span>
@@ -193,7 +206,7 @@ function Fixture({
             {details.length ? <span className="gs-truncate">{details.join(' · ')}</span> : null}
           </span>
         ) : null}
-      </span>
+      </ScheduleOpen>
       {meta.calendar ? <CalendarButton event={event} compact /> : null}
       {started && mine !== null && theirs !== null ? (
         <span className="gs-line-score">
@@ -208,6 +221,34 @@ function Fixture({
         <StatusBadge event={event} />
       ) : null}
     </li>
+  );
+}
+
+/** Adversário e detalhes do jogo; na Screen que navega, um botão que abre o jogo nela. */
+function ScheduleOpen({
+  open,
+  eventId,
+  children,
+}: {
+  open: ((eventId: string) => void) | null;
+  eventId: string;
+  children: ReactNode;
+}) {
+  if (!open)
+    return (
+      <span className="gs-grow" style={{ minWidth: 0 }}>
+        {children}
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      className="gs-grow gs-row-button"
+      style={{ minWidth: 0, display: 'block', padding: 0 }}
+      onClick={() => open(eventId)}
+    >
+      {children}
+    </button>
   );
 }
 

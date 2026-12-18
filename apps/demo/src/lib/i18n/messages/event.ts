@@ -99,8 +99,6 @@ export default defineMessages(
       roundTime: '{round}º round, {time}',
       winBy: 'Vitória por {method}',
       resultPending: 'Desfecho ainda não disponível',
-      redCorner: 'Canto vermelho',
-      blueCorner: 'Canto azul',
     },
     h2h: {
       title: 'Confronto direto',
@@ -341,8 +339,6 @@ export default defineMessages(
         roundTime: 'Round {round}, {time}',
         winBy: 'Win by {method}',
         resultPending: 'Result not available yet',
-        redCorner: 'Red corner',
-        blueCorner: 'Blue corner',
       },
       h2h: {
         title: 'Head-to-head',
@@ -580,8 +576,6 @@ export default defineMessages(
         roundTime: 'Round {round}, {time}',
         winBy: 'Victoria por {method}',
         resultPending: 'Resultado aún no disponible',
-        redCorner: 'Esquina roja',
-        blueCorner: 'Esquina azul',
       },
       h2h: {
         title: 'Historial',

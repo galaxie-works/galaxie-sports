@@ -9,6 +9,7 @@ import { useRelatedPlayer } from '@/components/sport/related-player';
 import { useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
 import { cn } from '@/lib/utils';
+import { numberFormat } from '@/lib/i18n/format';
 
 /** Ordem dos tipos nas abas (rótulos em `t.media.types`; a API também manda `content_type_label`). */
 const TYPE_ORDER = [
@@ -35,7 +36,7 @@ function duration(sec: number | null): string | null {
 function VideoCard({ item, playing, onPlay }: { item: RelatedItem; playing: boolean; onPlay: () => void }) {
   const { locale, t } = useI18n();
   const compact = useMemo(
-    () => new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }),
+    () => numberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }),
     [locale],
   );
   const tier = t.media.tiers[item.channel.source_tier];

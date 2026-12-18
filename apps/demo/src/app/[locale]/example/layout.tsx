@@ -7,6 +7,7 @@ import { getI18n } from '@/lib/i18n/server';
 import { fill } from '@/lib/i18n/text';
 import { LOGO_PATH } from '@/lib/site';
 import { cn } from '@/lib/utils';
+import { dateTimeFormat } from '@/lib/i18n/format';
 
 /** Data da cópia gravada (`lib/example/snapshot.json`). */
 const SNAPSHOT_DATE = '2026-10-23';
@@ -28,9 +29,7 @@ const FLAGS = Object.fromEntries(
 export default async function ExampleLayout({ children }: LayoutProps<'/[locale]/example'>) {
   const { locale, t } = await getI18n();
   const e = t.landing.example;
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
-    new Date(SNAPSHOT_DATE),
-  );
+  const date = dateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(SNAPSHOT_DATE));
   return (
     <I18nProvider locale={locale} messages={clientDictionary(locale, EXAMPLE_NAMESPACES)}>
       <SidebarProvider className="flex-col [&_[data-sidebar=trigger]]:hidden [&_[data-sidebar=trigger]+[data-slot=separator]]:hidden">

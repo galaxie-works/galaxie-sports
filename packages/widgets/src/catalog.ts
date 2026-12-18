@@ -16,6 +16,7 @@ import type { FightCardProps } from './widgets/fight-card.js';
 import type { RaceResultProps } from './widgets/race-result.js';
 import type { RaceWeekendProps } from './widgets/race-weekend.js';
 import type { SeasonCalendarProps } from './widgets/season-calendar.js';
+import type { CompetitionFixturesProps } from './widgets/competition-fixtures.js';
 import type { WhereToWatchProps } from './widgets/where-to-watch.js';
 import type { EquestrianResultsProps } from './widgets/equestrian-results.js';
 import type { EquestrianRankingProps } from './widgets/equestrian-ranking.js';
@@ -67,6 +68,7 @@ export interface WidgetPropsByKind {
   race_result: RaceResultProps;
   race_weekend: RaceWeekendProps;
   season_calendar: SeasonCalendarProps;
+  competition_fixtures: CompetitionFixturesProps;
   athlete_profile: AthleteProfileProps;
   fight_card: FightCardProps;
   equestrian_results: EquestrianResultsProps;
@@ -122,6 +124,7 @@ export interface WidgetCatalogEntry<K extends WidgetKind = WidgetKind> {
     | 'RaceResult'
     | 'RaceWeekend'
     | 'SeasonCalendar'
+    | 'CompetitionFixtures'
     | 'AthleteProfile'
     | 'FightCard'
     | 'EquestrianResults'
@@ -523,6 +526,23 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     exampleProps: { eventId: PREVIEW_IDS.raceEvent },
     polling: true,
     sports: F1_ONLY,
+  },
+  competition_fixtures: {
+    kind: 'competition_fixtures',
+    component: 'CompetitionFixtures',
+    registryComponent: 'GalaxieCompetitionFixtures',
+    name: { 'pt-BR': 'Jogos do campeonato', es: 'Partidos de la competición', en: 'Competition matches' },
+    description: {
+      'pt-BR': 'Os jogos do campeonato rodada a rodada, abertos na rodada de hoje, com placares e horários.',
+      es: 'Los partidos de la competición fecha a fecha, abiertos en la fecha de hoy, con marcadores y horarios.',
+      en: "The competition's matches round by round, opened on today's round, with scores and kick-off times.",
+    },
+    requiredProps: ['competitionId'],
+    optionalProps: ['groupBy', 'shortNames', 'eventLink', 'eventLinkNewTab'],
+    exampleProps: { competitionId: PREVIEW_IDS.competition },
+    polling: true,
+    // só os esportes com rodada de verdade e poucos jogos por semana (nos outros a janela passa de 200 jogos)
+    sports: ['football', 'american-football'],
   },
   season_calendar: {
     kind: 'season_calendar',
@@ -1115,9 +1135,9 @@ export const WIDGET_CATALOG: { [K in WidgetKind]: WidgetCatalogEntry<K> } = {
     name: { 'pt-BR': 'Conquistas e Ranking', es: 'Logros y ranking', en: 'Achievements and leaderboard' },
     description: {
       'pt-BR':
-        'A estante do torcedor: Conquistas ganhas e bloqueadas, o Degrau de cada uma (Bronze a Lendário), quanto falta para o próximo, a raridade e o Ranking do programa. Precisa do login do torcedor.',
-      es: 'La vitrina del hincha: logros ganados y bloqueados, el escalón de cada uno (Bronce a Legendario), cuánto falta para el siguiente, la rareza y el ranking del programa. Requiere la sesión del hincha.',
-      en: "The fan's shelf: earned and locked achievements, each one's tier (Bronze to Legendary), progress to the next, rarity and the program leaderboard. Needs the fan's sign-in.",
+        'A estante do torcedor: Conquistas ganhas e bloqueadas, o Degrau de cada uma (Bronze a Lendário), o que falta, a raridade, o Ranking e o Perfil, com a Vitrine. Precisa do login do torcedor.',
+      es: 'La vitrina del hincha: logros ganados y bloqueados, el escalón de cada uno (Bronce a Legendario), lo que falta, la rareza, el ranking y el perfil, con la vitrina. Requiere la sesión del hincha.',
+      en: "The fan's shelf: earned and locked achievements, each one's tier (Bronze to Legendary), progress, rarity, leaderboard and profile with showcase. Needs the fan's sign-in.",
     },
     requiredProps: [],
     optionalProps: ['view', 'sport', 'showLocked', 'rankingPeriod', 'rankingSize'],
