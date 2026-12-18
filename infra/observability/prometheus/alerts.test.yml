@@ -1036,7 +1036,7 @@ tests:
       - series: 'galaxie_db_replication_slot_info{slot="velho",wal_status="lost"}'
         values: '1x20'
     alert_rule_test:
-      - eval_time: 16m
+      - eval_time: 2m
         alertname: ReplicationSlotWalStatus
         exp_alerts:
           - exp_labels:

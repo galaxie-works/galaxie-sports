@@ -41,7 +41,7 @@ VPS (produção)                                   NAS (LAN do dono)
    (`/var/lib/postgresql/data/basebackup.tmp`); completo, vira `PGDATA` (`…/data/pgdata`, um subdiretório do volume
    nomeado `nas-replica_pgdata`) e o Postgres sobe lendo o `standby.signal`. Dali em diante recebe o WAL em streaming pelo slot `nas_replica`,
    que a produção criou no basebackup: a produção guarda o WAL que a réplica ainda não recebeu, até o teto
-   `max_slot_wal_keep_size` da VPS (4 GB; passou disso com o NAS fora, o slot é invalidado e a réplica se refaz). A
+   `max_slot_wal_keep_size` da VPS (8 GB; passou disso com o NAS fora, o slot é invalidado e a réplica se refaz). A
    réplica aceita leitura (`hot_standby=on`), nunca escrita, e **nunca é promovida**: o entrypoint recusa subir um
    cluster sem `standby.signal`, e o `dump.sh` recusa dumpar uma réplica que não está em recuperação.
 3. **`dumper`** roda o `dump.sh` no horário `DUMP_CRON` (03:30 UTC, o mesmo do dump que a VPS fazia), na partida

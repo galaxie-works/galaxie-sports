@@ -94,7 +94,7 @@ groups:
           description: 'O serviço backup deveria gerar um dump por dia (ou o dump do NAS, com BACKUP_DUMP_SOURCE=nas, deixar o recibo). Veja os logs do container backup e, no NAS, o last_dump.txt da stack nas-replica.'
 
       # Slot de replicação (#2248): o da réplica do NAS segura WAL enquanto a réplica não lê, e o disco da VPS é apertado.
-      # Metade do teto (max_slot_wal_keep_size, 4 GB; docs/runbooks/replica-no-nas.md) já é aviso; slot unreserved ou
+      # Metade do teto (max_slot_wal_keep_size, 8 GB; docs/runbooks/replica-no-nas.md) já é aviso; slot unreserved ou
       # lost (WAL removido: a réplica precisa ser refeita) também. extended (passou do max_wal_size) fica de fora: com o
       # max_wal_size padrão de 1 GB ele chega antes da metade do teto, que já avisa.
       - alert: ReplicationSlotWalRetained
@@ -109,9 +109,10 @@ groups:
           summary: 'Slot {{ $labels.slot }} segura mais da metade do teto de WAL'
           description: 'O slot retém {{ $value | humanizePercentage }} do max_slot_wal_keep_size: a réplica do NAS está atrasada ou desconectada (docs/runbooks/replica-no-nas.md).'
 
+      # 1 min: em unreserved o WAL sai já no próximo checkpoint (5 min no padrão do Postgres)
       - alert: ReplicationSlotWalStatus
         expr: galaxie_db_replication_slot_info{wal_status=~"unreserved|lost"} == 1
-        for: 15m
+        for: 1m
         labels:
           severity: warning
           owner: ops
