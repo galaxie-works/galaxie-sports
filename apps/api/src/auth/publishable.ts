@@ -170,7 +170,7 @@ export class PublishableAuthenticator {
       keyKind: 'publishable',
       env: key.env,
       widgetId: key.widgetId,
-      ...(key.screenId ? { screenId: key.screenId } : {}),
+      ...(key.screenId ? { screenId: key.screenId, screenWidgetIds: key.screenWidgetIds ?? [] } : {}),
       modules,
       keyAllows,
       markets: key.tenant.markets,

@@ -864,6 +864,8 @@ export interface VerifiedPublishableKey {
    * restringir os módulos à união dos deles. null = a chave não está presa a uma Screen.
    */
   screenKinds?: WidgetKind[] | null;
+  /** Widgets salvos ativos que a versão publicada da Screen presa usa (rotas por widget só abrem esses). */
+  screenWidgetIds?: string[] | null;
 }
 
 const UUID_REF = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -919,6 +921,7 @@ export async function verifyPublishableKey(
   if (row.widgetId && (row.widgetArchivedAt || row.widgetTenantId !== row.tenant.id)) return null;
   // chave presa a uma Screen (#2539): os tipos de widget da versão publicada; arquivada ou de outro tenant não vale
   let screenKinds: WidgetKind[] | null = null;
+  let screenWidgetIds: string[] | null = null;
   if (row.screenId) {
     const [sc] = await db
       .select({ tenantId: screen.tenantId, archivedAt: screen.archivedAt, document: screenVersion.document })
@@ -933,11 +936,12 @@ export async function verifyPublishableKey(
     const { kinds, refs } = screenDocumentRefs(sc.document);
     const refKinds = refs.some((r) => UUID_REF.test(r))
       ? await db
-          .select({ kind: widget.kind })
+          .select({ id: widget.id, kind: widget.kind })
           .from(widget)
           .where(
             and(
               eq(widget.tenantId, row.tenant.id),
+              isNull(widget.archivedAt),
               inArray(
                 widget.id,
                 refs.filter((r) => UUID_REF.test(r)),
@@ -945,6 +949,7 @@ export async function verifyPublishableKey(
             ),
           )
       : [];
+    screenWidgetIds = refKinds.map((r) => r.id);
     const known = new Set<string>(WIDGET_KINDS);
     screenKinds = [...new Set([...kinds, ...refKinds.map((r) => r.kind)])].filter((k): k is WidgetKind =>
       known.has(k),
@@ -974,6 +979,7 @@ export async function verifyPublishableKey(
     widgetKind: row.widgetId ? (row.widgetKind ?? null) : null,
     screenId: row.screenId,
     screenKinds,
+    screenWidgetIds,
   };
 }
 

@@ -256,6 +256,7 @@ describe('screens', () => {
     const v = await verifyPublishableKey(db, key);
     expect(v?.screenId).toBe(s.id);
     expect([...(v?.screenKinds ?? [])].sort()).toEqual(['live_chat', 'match_card', 'shop_the_game']);
+    expect(v?.screenWidgetIds).toEqual([shop.id]);
 
     // a chave não fica presa a um widget e a uma Screen ao mesmo tempo, nem a Screen de outro tenant
     await expect(

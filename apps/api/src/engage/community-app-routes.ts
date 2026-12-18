@@ -124,8 +124,8 @@ export async function communityAppRoutes(app: FastifyInstance, deps: CommunityAp
       const problem =
         !verified || verified.tenantId !== tenant.tenantId
           ? 'Unknown or revoked publishable key of this client.'
-          : verified.widgetId
-            ? 'Use a site publishable key, not one bound to a widget.'
+          : verified.widgetId || verified.screenId
+            ? 'Use a site publishable key, not one bound to a widget or a Screen.'
             : verified.env !== 'live' && !local
               ? 'Use a live publishable key.'
               : !isOriginAllowed(

@@ -103,6 +103,7 @@ describe('PublishableAuthenticator', () => {
     const ctx = await new PublishableAuthenticator(s).authenticate(key, 'https://app.exemplo.test');
     expect([...ctx.modules].sort()).toEqual(['core_data', 'where_to_watch']);
     expect(ctx.screenId).toBe('s-1');
+    expect(ctx.screenWidgetIds).toEqual([]);
     expect(ctx.widgetId).toBeNull();
   });
 
