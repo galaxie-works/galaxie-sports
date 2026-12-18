@@ -114,7 +114,9 @@ export function useGalaxieQuery<T>(
           const problem = (await res.json().catch(() => null)) as { title?: string } | null;
           throw new GalaxieNativeError(res.status, problem?.title ?? `HTTP ${res.status}`);
         }
-        const data = (await res.json()) as T;
+        const data = (await res.json()) as T | null;
+        // 200 com `null` (proxy ou base errada) não é dado: vira erro, como no pacote web
+        if (data === null) throw new GalaxieNativeError(res.status, 'invalid_response');
         if (cancelled) return;
         hasData.current = true;
         setState({ data, error: null, loading: false });
