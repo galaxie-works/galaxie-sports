@@ -237,6 +237,7 @@ groups:
         for: 2m
         labels:
           severity: critical
+          owner: ops
           sinal: api
         annotations:
           summary: 'SLO {{ $labels.slo }} queimando o orçamento de erro rápido'
@@ -258,6 +259,7 @@ groups:
         for: 2m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'SLO {{ $labels.slo }} queimando o orçamento de erro rápido'
           description: 'Erro de 6x a 14,4x o permitido pelo SLO na última hora ou nas últimas 6 h. Primeiro passo em docs/runbooks/on-call.md; queima por janela no painel "SLOs e orçamento de erro".'
@@ -279,6 +281,7 @@ groups:
         for: 15m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'SLO {{ $labels.slo }} queimando o orçamento de erro devagar'
           description: 'Erro de 1x a 3x o permitido pelo SLO no último dia ou nos últimos 3 dias: nesse ritmo o orçamento de 28 dias acaba antes da hora. Veja o painel "SLOs e orçamento de erro".'
@@ -331,6 +334,7 @@ groups:
         expr: last_over_time(slo:error_budget_remaining:ratio[10m]) <= 0
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Orçamento de erro do SLO {{ $labels.slo }} acabou'
           description: 'O erro dos últimos 28 dias passou do permitido pelo SLO. Vale a política de docs/14-slos-e-error-budget.md: segurar features do componente e priorizar confiabilidade até o orçamento voltar.'
