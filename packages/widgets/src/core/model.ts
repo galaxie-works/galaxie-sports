@@ -1880,6 +1880,9 @@ export const WIDGET_CSS = `
 .gs-root[data-gs-transparent] .gs-card{background:transparent;border-color:transparent}
 /* foco do controle remoto (#698): borda grossa na cor principal e leve aumento, visível a 3 metros */
 .gs-root[data-gs-screen=tv] a:focus,.gs-root[data-gs-screen=tv] button:focus,.gs-root[data-gs-screen=tv] input:focus,.gs-root[data-gs-screen=tv] select:focus,.gs-root[data-gs-screen=tv] textarea:focus,.gs-root[data-gs-screen=tv] [tabindex]:focus{outline:4px solid var(--gs-primary);outline-offset:3px;transform:scale(1.04);transition:transform .12s;position:relative;z-index:1}
+/* letras da TV (#697): título com 38 px e rótulos e selos com 20 px em Full HD, já com a escala de 1,7 */
+.gs-root[data-gs-screen=tv] .gs-title{font-size:calc(var(--gs-font-size)*1.6);line-height:1.25}
+.gs-root[data-gs-screen=tv] :is(.gs-small,.gs-meta,.gs-badge,.gs-tag,.gs-group-title,.gs-legend,.gs-line-pen,.gs-tl-marker,.gs-medal,.gs-result,.gs-thumb-badge,.gs-thumb-type,.gs-lu-name,.gs-lu-formation,.gs-lu-pos,.gs-countdown-unit small,.gs-row-tag){font-size:calc(var(--gs-font-size)*.86)}
 .gs-root *,.gs-root *::before,.gs-root *::after{box-sizing:border-box}
 .gs-card{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-pad);background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-radius);min-width:0}
 .gs-header{display:flex;align-items:center;gap:8px;min-width:0;color:var(--gs-muted-foreground);font-size:.85em}
@@ -1946,6 +1949,7 @@ export const WIDGET_CSS = `
 .gs-group-title{display:flex;align-items:center;gap:6px;font-size:.72em;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--gs-muted-foreground)}
 .gs-row{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:var(--gs-gap);padding:calc(var(--gs-gap)*.7) 0;border-top:1px solid var(--gs-border)}
 .gs-row:first-child{border-top:0}
+.gs-root[data-gs-screen=tv] .gs-row{grid-template-columns:88px 1fr}
 .gs-row-status{display:flex;justify-content:flex-start;font-size:.85em;font-variant-numeric:tabular-nums;color:var(--gs-muted-foreground)}
 .gs-row-teams{display:flex;flex-direction:column;gap:4px;min-width:0}
 .gs-line{display:flex;align-items:center;gap:8px;min-width:0}
@@ -1971,7 +1975,7 @@ button.gs-row-link:hover,button.gs-row-link:focus-visible{background:color-mix(i
 .gs-line-pen{font-size:.75em;font-weight:600;color:var(--gs-muted-foreground);margin-left:3px}
 .gs-line-score{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
 .gs-scroll{overflow-x:auto;margin:0 calc(var(--gs-pad)*-1);padding:0 var(--gs-pad)}
-.gs-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.gs-table{width:100%;color:inherit;font-size:inherit;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .gs-table th{padding:4px 6px;border-bottom:1px solid var(--gs-border);font-size:.75em;font-weight:700;text-align:right;color:var(--gs-muted-foreground)}
 .gs-table td{padding:calc(var(--gs-gap)*.55) 6px;border-bottom:1px solid var(--gs-border);text-align:right}
 .gs-table tr:last-child td{border-bottom:0}

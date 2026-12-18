@@ -100,4 +100,15 @@ describe('provider com display', () => {
     expect(WIDGET_CSS).toContain('.gs-root[data-gs-zoom]{zoom:var(--gs-screen-zoom,1)}');
     expect(WIDGET_CSS).toContain('.gs-root[data-gs-transparent] .gs-card{background:transparent');
   });
+
+  it('letras da TV: título e rótulos maiores só em display=tv', () => {
+    expect(WIDGET_CSS).toContain(
+      '.gs-root[data-gs-screen=tv] .gs-title{font-size:calc(var(--gs-font-size)*1.6)',
+    );
+    expect(WIDGET_CSS).toContain('.gs-title{margin:0;font-size:1em;');
+  });
+
+  it('tabela herda cor e letra também em página sem doctype', () => {
+    expect(WIDGET_CSS).toMatch(/\.gs-table\{[^}]*color:inherit;font-size:inherit/);
+  });
 });
