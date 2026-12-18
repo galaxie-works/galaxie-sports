@@ -1499,6 +1499,20 @@
       "when": 1797546365093,
       "tag": "0302_api_response_transfers_team_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1797556194199,
+      "tag": "0304_contrair_auditoria_banco",
+      "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1797556218335,
+      "tag": "0305_lista_canais_enum_ingles",
+      "breakpoints": true
     }
   ]
 }

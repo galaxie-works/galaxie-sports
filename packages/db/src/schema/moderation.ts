@@ -185,7 +185,8 @@ export const moderationReport = engage.table(
       columns: [t.tenantId, t.caseId],
       foreignColumns: [moderationCase.tenantId, moderationCase.id],
     }).onDelete('cascade'),
-    // uma denúncia por torcedor em cada caso (caso dispensado e denunciado de novo abre outro caso)
+    // uma denúncia por torcedor em cada caso (caso dispensado e denunciado de novo abre outro caso); serve também a
+    // busca por (tenant_id, case_id), que tinha índice próprio até a 0304 (#2100)
     uniqueIndex('moderation_report_once_uq').on(t.tenantId, t.caseId, t.reporterProfileId),
     foreignKey({
       name: 'moderation_report_reporter_fk',
@@ -193,7 +194,6 @@ export const moderationReport = engage.table(
       foreignColumns: [fanProfile.tenantId, fanProfile.id],
     }).onDelete('cascade'),
     index('moderation_report_reporter_idx').on(t.tenantId, t.reporterProfileId, t.createdAt),
-    index('moderation_report_case_idx').on(t.tenantId, t.caseId),
     // relatório de transparência do mês (#1707)
     index('moderation_report_created_idx').on(t.tenantId, t.createdAt),
     check('moderation_report_reason', inList(t.reason, MODERATION_REASONS)),

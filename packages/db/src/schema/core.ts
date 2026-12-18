@@ -977,12 +977,8 @@ export const eventIncident = core.table(
     index('event_incident_assist_person_idx')
       .on(t.assistPersonId)
       .where(sql`${t.assistPersonId} is not null`),
-    // lances de VAR (alguns milhares): a métrica de veredito desconhecido não desce no índice de cada jogo (0156)
-    index('event_incident_var_idx')
-      .on(t.eventId)
-      .where(sql`${t.type} = 'var'`),
-    // o mesmo recorte com o `detail` junto: a métrica lê só o índice (index-only scan), sem ir ao heap frio de ~10 mi
-    // de linhas (#1250). O 0156 fica até um PR `contrair` tirá-lo.
+    // lances de VAR com o `detail` junto: a métrica de veredito desconhecido lê só o índice (index-only scan), sem ir
+    // ao heap frio de ~10 mi de linhas (#1250). Substituiu o event_incident_var_idx da 0156 (sai na 0304, #2100).
     index('event_incident_var_detail_idx')
       .on(t.eventId, t.detail)
       .where(sql`${t.type} = 'var'`),
