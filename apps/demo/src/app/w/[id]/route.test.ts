@@ -7,7 +7,7 @@ vi.mock('@/lib/builder/store', () => ({
   getWidget: (...a: unknown[]) => getWidget(...a),
 }));
 
-const { GET, BRIDGE_SCRIPT } = await import('./route');
+const { GET, BRIDGE_SCRIPT, resizeScript } = await import('./route');
 
 const ID = '01a16029-9283-77d0-b2e5-1d89336b2dbc';
 
@@ -120,5 +120,46 @@ describe('página hospedada /w/[id] (#696)', () => {
     listener!({ detail: action });
     expect(log).toEqual(expected);
     expect(log).toHaveLength(4);
+  });
+
+  it('altura: avisa ao medir e só quando muda, com o id e o tipo do widget (#716, #717)', () => {
+    let height = 0;
+    let observed: unknown;
+    let notify = () => {};
+    const sent: unknown[] = [];
+    const el = { getBoundingClientRect: () => ({ height }) };
+    class FakeObserver {
+      constructor(cb: () => void) {
+        notify = cb;
+      }
+      observe(target: unknown) {
+        observed = target;
+      }
+    }
+    const doc = {
+      querySelector: () => el,
+      dispatchEvent: (e: CustomEvent) => sent.push(e.detail),
+    };
+    new Function('document', 'window', resizeScript(ID, 'live_list'))(doc, { ResizeObserver: FakeObserver });
+    expect(observed).toBe(el);
+    notify(); // ainda sem conteúdo
+    height = 320.4;
+    notify();
+    notify();
+    height = 500;
+    notify();
+    height = 0; // o widget se escondeu (contagem regressiva que acabou)
+    notify();
+    expect(sent).toEqual(
+      [321, 500, 0].map((h) => widgetAction('resized', { height: h }, { id: ID, kind: 'live_list' })),
+    );
+    // navegador sem ResizeObserver: segue sem o aviso
+    expect(() => new Function('document', 'window', resizeScript(ID, 'live_list'))(doc, {})).not.toThrow();
+  });
+
+  it('altura: a página manda o aviso no site e no celular, não na TV', async () => {
+    getWidget.mockResolvedValue(widget());
+    expect(await (await call(ID, '?display=mobile')).text()).toContain(resizeScript(ID, 'live_list'));
+    expect(await (await call(ID, '?display=tv')).text()).not.toContain('ResizeObserver');
   });
 });

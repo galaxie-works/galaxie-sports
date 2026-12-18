@@ -174,6 +174,31 @@ function ClientNavGroup({ pathname }: { pathname: string | null }) {
   const { t } = useI18n();
   const { data } = authClient.useSession();
   if (!canAccessClientPanel(data?.user.role)) return null;
+  // dentro do painel o menu agrupado da página (ClientSideNav, que filtra por estado, cargo e módulo) já lista as
+  // áreas: aqui fica só a entrada do painel, sem repetir a lista (#2672)
+  if (isActive(pathname, '/client')) {
+    return (
+      <SidebarGroup>
+        <SidebarGroupLabel>{t.shell.sidebar.client}</SidebarGroupLabel>
+        <SidebarGroupContent>
+          <SidebarMenu>
+            {CLIENT_NAV.filter(({ href }) => href === '/client').map(({ id, href, icon: Icon }) => (
+              <SidebarMenuItem key={id}>
+                <SidebarMenuButton
+                  isActive
+                  tooltip={t.client.title}
+                  render={<Link href={href} onClick={topLevelClick(href)} />}
+                >
+                  <Icon />
+                  <span>{t.client.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+    );
+  }
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{t.shell.sidebar.client}</SidebarGroupLabel>

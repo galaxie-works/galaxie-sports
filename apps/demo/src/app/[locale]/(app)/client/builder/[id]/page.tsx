@@ -40,7 +40,7 @@ async function Editor({ params }: { params: Params }) {
           { path: '/client/builder', label: t.client.builder.title, kind: 'cliente' },
         ]}
       />
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <ClientArea section="builder">
           {async ({ tenant }) => {
             // instalação com a Cosmos (#1005): só para quem pode usar e com a função cadastrada no catálogo
@@ -75,7 +75,7 @@ export default function WidgetPage({ params }: PageProps<'/[locale]/client/build
       fallback={
         <>
           <PageHeader title={<Skeleton className="h-4 w-32" />} />
-          <LoadingStatus className="mx-auto w-full max-w-7xl p-4 md:p-6">
+          <LoadingStatus className="w-full p-4 md:p-6">
             <EditorSkeleton />
           </LoadingStatus>
         </>

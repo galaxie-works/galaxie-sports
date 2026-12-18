@@ -43,6 +43,7 @@ if (minReviewStatus && !REVIEW_STATUSES.includes(minReviewStatus))
  * métricas) valem do banco na partida (banco > env > padrão; mudanças exigem reiniciar a API). O env do
  * contêiner vai para ops.runtime_env, com segredos só como configurado/não configurado.
  */
+let rewriteEnvReport: (() => Promise<void>) | undefined;
 if (db) {
   try {
     const containerEnv = { ...process.env };
@@ -52,7 +53,7 @@ if (db) {
       services: ['api'],
     });
     for (const key of [...applied, ...secrets]) process.env[key] = env[key];
-    await reportRuntimeEnv(db, 'api', [
+    const envReport = [
       ...envReportWithKek('api', containerEnv),
       // piso editorial efetivo: a revisão semântica (Ajustes → Revisão) mostra se o item é servido hoje
       {
@@ -60,7 +61,9 @@ if (db) {
         value: minReviewStatus ?? 'approved',
         configured: Boolean(minReviewStatus),
       },
-    ]);
+    ];
+    rewriteEnvReport = () => reportRuntimeEnv(db, 'api', envReport);
+    await rewriteEnvReport();
   } catch (err) {
     console.warn('configuração do painel indisponível na partida; seguindo com o env', err);
   }
@@ -102,6 +105,7 @@ const app = buildServer({
   mirrorRoute: process.env.MIRROR_ROUTE === 'on',
   ...(cdnPurger ? { cdnPurger } : {}),
   ...(db ? { db } : {}),
+  ...(rewriteEnvReport ? { rewriteEnvReport } : {}),
   ...(redis ? { redis } : {}),
   // prefixo próprio no Valkey (cache, rate limit, uso, liderança e canal do relay do SSE): o candidato do deploy
   // (api-candidate, infra/vps-telemetry/deploy-gh.sh) roda ao lado da versão no ar sem misturar as chaves dela

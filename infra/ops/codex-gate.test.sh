@@ -23,7 +23,9 @@ done
 case "$ep" in
   repos/*/pulls/*) j="{\"created_at\":\"$FAKE_CREATED\",\"head\":{\"sha\":\"$FAKE_HEAD\"}}" ;;
   repos/*/commits/*) j="{\"commit\":{\"committer\":{\"date\":\"$FAKE_CREATED\"}}}" ;;
-  repos/*/reactions) j="$FAKE_REACTIONS" ;;
+  repos/*/reactions)
+    [ -z "${FAKE_REACTIONS_FAIL:-}" ] || { echo "unexpected end of JSON input" >&2; exit 1; }
+    j="$FAKE_REACTIONS" ;;
   repos/*/comments) j="$FAKE_COMMENTS" ;;
   graphql) j="$FAKE_THREADS" ;;
   *) echo "gh falso: chamada inesperada $ep" >&2; exit 1 ;;
@@ -76,6 +78,8 @@ caso "rodando além da folga com CODEX_REQUIRE_CURRENT falha" 1 "::error::" \
   120 eyes running $head "$sem_p1" CODEX_REQUIRE_CURRENT=1
 caso "review do atual terminado, sem P1" 0 "nenhuma thread P1" \
   120 +1 completed $head "$sem_p1"
+caso "leitura das reações que falha conta como rodando e tenta de novo (#2478)" 124 "esperando terminar" \
+  15 +1 completed $head "$sem_p1" FAKE_REACTIONS_FAIL=1
 caso "review que falhou passa com aviso" 0 "falhou" \
   120 eyes failed $old "$sem_p1"
 

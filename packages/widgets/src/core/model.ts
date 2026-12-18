@@ -11094,6 +11094,7 @@ export const WIDGET_ACTIONS = [
   'loaded',
   'error',
   'back',
+  'resized',
 ] as const;
 export type WidgetActionType = (typeof WIDGET_ACTIONS)[number];
 
@@ -11163,6 +11164,11 @@ export interface WidgetActionDataMap {
   error: ErrorActionData;
   /** Tecla voltar do controle (#698): o app retoma o controle (fecha a tela, volta ao player). */
   back: Record<string, never>;
+  /**
+   * Altura do conteúdo em pixels CSS, só na página hospedada (`/w/<id>`, fora de `display=tv`): o app ajusta a WebView
+   * ou o iframe dentro de uma tela com rolagem (#716, #717).
+   */
+  resized: { height: number };
 }
 
 export interface WidgetAction<T extends WidgetActionType = WidgetActionType> {
