@@ -39,6 +39,14 @@ describe('parâmetros de exibição (#697, #699)', () => {
     expect(parseWidgetDisplay((n) => (n === 'refresh' ? 'auto' : null))).toEqual({ refresh: 'auto' });
   });
 
+  it('page-size: inteiro de 1 a 50, igual na URL e na prop', () => {
+    expect(displayFromSearchParams(new URLSearchParams('page-size=4'))).toEqual({ pageSize: 4 });
+    for (const bad of ['0', '51', '2.5', '-3', 'seis', ''])
+      expect(displayFromSearchParams(new URLSearchParams({ 'page-size': bad }))).toEqual({});
+    expect(normalizeWidgetDisplay({ pageSize: 10 })).toEqual({ pageSize: 10 });
+    expect(normalizeWidgetDisplay({ pageSize: 0 })).toEqual({});
+  });
+
   it('confere a prop do provider como os parâmetros', () => {
     expect(normalizeWidgetDisplay({ screen: 'tv', scale: 10, refresh: 2, primaryColor: 'x' })).toEqual({
       screen: 'tv',

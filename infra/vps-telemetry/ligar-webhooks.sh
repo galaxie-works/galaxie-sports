@@ -147,7 +147,7 @@ if [ -n "$TESTE_TENANT" ]; then
           values ('$id', -(extract(epoch from now()) * 1000)::bigint, 'webhook.test',
                   jsonb_build_object('id', 'teste', 'topic', 'webhook.test', 'test', true, 'event_id', null,
                     'sport', null, 'competition_id', null, 'changed', '[]'::jsonb,
-                    'data', jsonb_build_object('message', 'Entrega de teste do Galaxie Sports'),
+                    'data', jsonb_build_object('code', 'test_delivery', 'message', 'Galaxie Sports test delivery'),
                     'occurred_at', to_char(now() at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')));" | psql_q
     st=""
     for _ in $(seq 1 20); do

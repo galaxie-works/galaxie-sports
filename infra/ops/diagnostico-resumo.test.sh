@@ -58,7 +58,7 @@ Arquivo: /root/diag/20261216T210000Z.txt'
 out="$(printf '%s\n' 'servicos_com_erro=2' 'servicos_com_erro_nomes=live,worker' 'backup=falha' | bash "$S" texto)"
 want='Serviços com erro: 2
   live, worker
-Backup: falha (nenhum sucesso nas últimas 26 h)'
+Backup: falha (nenhum sucesso recente)'
 [ "$out" = "$want" ] || fail "texto com nomes: $out"
 
 echo "ok: diagnostico-resumo.sh"
