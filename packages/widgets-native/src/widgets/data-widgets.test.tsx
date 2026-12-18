@@ -116,7 +116,9 @@ describe('Agenda do time em React Native', () => {
     // os dois lados montam os jogos de exemplo a partir do relógio: com o relógio solto, uma virada de minuto entre
     // o nativo e o web dava "23:16" contra "23:15". Só o Date fica parado; os timers do waitFor seguem reais.
     vi.useFakeTimers({ now: new Date('2026-12-18T15:00:00Z'), toFake: ['Date'] });
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const n = native(<TeamSchedule teamId={PREVIEW_IDS.team} showStanding showRound showVenue />);
     await waitFor(() => expect(n.queryByTestId('gs-schedule-next')).not.toBeNull());
     await waitFor(() => expect(n.queryByTestId('gs-team-standing')).not.toBeNull());
