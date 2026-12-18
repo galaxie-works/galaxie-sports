@@ -3,6 +3,6 @@
   "private": true,
   "description": "Servidor do Playwright (run-server) da imagem lineup-render; fora do workspace pnpm",
   "dependencies": {
-    "playwright": "1.64.0"
+    "playwright": "1.65.2"
   }
 }
