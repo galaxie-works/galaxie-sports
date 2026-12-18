@@ -49,11 +49,19 @@ await runCli(async () => {
 
   const ctx = contextFromEnv();
   try {
-    const enabledNow = enabledIn(process.env);
-    await closeLiveStates(
-      ctx.db,
-      sports.filter((s) => !enabledNow.includes(s)),
-    );
+    const panel = async (): Promise<NodeJS.ProcessEnv> =>
+      applyOverrides(baseEnv, await readRuntimeOverrides(ctx.db), {
+        secrets: settingsSecretBox(baseEnv),
+        services: ['live'],
+      }).env;
+    const enabledNow = enabledIn(await panel());
+    // só o scheduler tem a trava do job: à mão, pode haver outra cópia no ar, e o estado e a execução são dela
+    const owner = process.env.GALAXIE_INVOKER === 'scheduler';
+    if (owner)
+      await closeLiveStates(
+        ctx.db,
+        sports.filter((s) => !enabledNow.includes(s)),
+      );
     if (!enabledNow.length) {
       console.log(
         'Nenhum esporte com o ao vivo ligado (Ajustes → Dados → Módulos por esporte); nada a fazer.',
@@ -61,14 +69,9 @@ await runCli(async () => {
       return;
     }
     if (ctx.offline) throw new Error('Sem APISPORTS_KEY o ao vivo não tem fonte.');
-    const panel = async (): Promise<NodeJS.ProcessEnv> =>
-      applyOverrides(baseEnv, await readRuntimeOverrides(ctx.db), {
-        secrets: settingsSecretBox(baseEnv),
-        services: ['live'],
-      }).env;
     const runs = new PgJobRunStore(ctx.db);
-    // uma cópia por vez (trava do job): execução ainda aberta é de um processo que morreu
-    await runs.closeInterrupted(JOB, 'interrompido: o processo morreu sem encerrar');
+    // com a trava do job, execução ainda aberta é de um processo que morreu
+    if (owner) await runs.closeInterrupted(JOB, 'interrompido: o processo morreu sem encerrar');
     const runId = await runs.start(JOB);
     const jobId = `job-run:${runId}`;
     const controller = new AbortController();

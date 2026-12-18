@@ -112,6 +112,27 @@ describe('ao vivo do basquete no Postgres', () => {
     expect(await closeLiveStates(db, ['basketball'])).toBe(0);
   });
 
+  it('resposta sem fase não rebaixa a importância de um jogo que tem fase no core (ao vivo da NBA)', async () => {
+    const seeded = new Date('2026-12-18T00:20:00Z');
+    const final = { ...game(3, 120, 'NS', [null, null]), stage: 'Finals' };
+    await upsertBatch(db, normalizeSportGames('basketball', [final], seeded));
+    const before = await rowOf(3);
+    expect(before.stageId).not.toBeNull();
+    const live = normalizeSportGames('basketball', [{ ...final, ...game(3, 120, 'Q1', [10, 8]) }], at(5));
+    live.stages = [];
+    live.events = live.events.map((e) => ({ ...e, stageLabel: null }));
+    await upsertBatch(db, live);
+    const after = await rowOf(3);
+    expect(after.status).toBe('live');
+    expect(after).toMatchObject({
+      stageId: before.stageId,
+      importance: before.importance,
+      importanceBreakdown: before.importanceBreakdown,
+    });
+    // fora da noite simulada abaixo
+    await db.update(event).set({ status: 'finished' }).where(eq(event.id, before.id));
+  });
+
   it('acompanha o jogo depois da meia-noite, grava só o tier ligado e para quando acaba', async () => {
     const dates: string[] = [];
     let now = at(-4).getTime();

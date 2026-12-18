@@ -97,13 +97,14 @@ as rotas que os widgets e a demo chamam em toda página de jogo, de ao vivo, de 
 Fração ruim = minutos com jogo do plano do ao vivo em andamento (`coverage="poller"`) em que algum jogo está mais de
 2 intervalos do poller sem atualização válida (o limite do push `LiveEventStale`) **ou** o `live-run` está fora do
 ritmo: a idade do último tick, de qualquer cópia, passa do intervalo do plano mais 15 s. Minuto sem jogo não conta.
+Só o futebol entra: os outros esportes (`live-sports`, #2744) não têm cópia reserva.
 
 ```promql
 # slo:ao_vivo:tick_gap_ok, por esporte (1 bom, 0 ruim; sem série fora da janela ou em pausa de propósito); max by sport
 # porque cada cópia do serviço live expõe as mesmas séries
 (
-  max by (sport) (live_last_tick_age_seconds)
-  <= bool on(sport) (max by (sport) (live_tick_planned_interval_seconds) + 15)
+  max by (sport) (live_last_tick_age_seconds{sport="football"})
+  <= bool on(sport) (max by (sport) (live_tick_planned_interval_seconds{sport="football"}) + 15)
 )
 and on(sport) (max by (sport) (live_window_open) == 1)
 and on(sport) (max by (sport) (live_tick_paused) == 0)
@@ -111,12 +112,12 @@ and on(sport) (max by (sport) (live_tick_paused) == 0)
 # slo:ao_vivo:ok (1 bom, 0 ruim, sem série sem jogo)
 (
   (
-    max(galaxie_live_event_max_staleness_seconds{coverage="poller"})
+    max(galaxie_live_event_max_staleness_seconds{sport="football",coverage="poller"})
     <= bool on() 2 * max(galaxie_live_poll_interval_seconds)
   )
   * on() (min(slo:ao_vivo:tick_gap_ok) or vector(1))
 )
-and on() (sum(galaxie_live_events{coverage="poller"}) > 0)
+and on() (sum(galaxie_live_events{sport="football",coverage="poller"}) > 0)
 
 # fração ruim na janela W
 1 - avg_over_time(slo:ao_vivo:ok[W])
