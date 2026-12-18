@@ -125,7 +125,8 @@ Let's Encrypt precisa do domínio apontando para a VPS. Com TTL baixo (300) a tr
 
 ```bash
 mkdir -p /docker/traefik && cd /docker/traefik
-# docker-compose.yml = infra/traefik/compose.yml do repositório; .env com ACME_EMAIL (chmod 600)
+# docker-compose.yml = infra/traefik/compose.yml e dynamic.yml = infra/traefik/dynamic.yml, do repositório;
+# .env com ACME_EMAIL (chmod 600)
 docker compose config -q && docker compose up -d
 ```
 

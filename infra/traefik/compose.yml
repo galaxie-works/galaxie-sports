@@ -6,16 +6,54 @@
 # Validar: docker compose -f infra/traefik/compose.yml --env-file infra/traefik/env.example config -q
 
 services:
+  # O Traefik lê os contêineres por aqui, e não pelo socket do Docker (#2241, #2268): montar o socket com `:ro` não limita a
+  # API, e quem tomasse o Traefik mandaria no host. Só GET em containers, networks, events, version e ping; o resto é 403.
+  # Publicado só no loopback, porque o Traefik está na rede do host. O inspect ainda mostra o env dos contêineres.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    restart: unless-stopped
+    mem_limit: 64m
+    environment:
+      CONTAINERS: '1'
+      NETWORKS: '1'
+      POST: '0'
+    ports:
+      - 127.0.0.1:2375:2375
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
   traefik:
     image: traefik:v3.8.0
     restart: unless-stopped
     # rede do host: as stacks não publicam porta; o Traefik chega a cada uma pelo gateway da rede dela
     network_mode: host
+    depends_on:
+      - docker-proxy
+    mem_limit: 512m
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
     command:
       - --api.dashboard=false
       - --api.insecure=false
       - --log.level=WARN
       - --providers.docker=true
+      - --providers.docker.endpoint=tcp://127.0.0.1:2375
+      # opções de TLS (dynamic.yml): sniStrict recusa quem não pede um domínio com certificado (#2276)
+      - --providers.file.filename=/etc/traefik/dynamic.yml
       - --providers.docker.exposedbydefault=false
       - --entrypoints.web.address=:80
       - --entrypoints.websecure.address=:443
@@ -47,7 +85,7 @@ services:
       CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:-}
     volumes:
       - traefik-letsencrypt:/letsencrypt
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./dynamic.yml:/etc/traefik/dynamic.yml:ro
     # novo: com o access log, a saída cresce a cada requisição; 5 × 20 MB (~uns dias de tráfego), igual às outras stacks
     logging:
       driver: json-file

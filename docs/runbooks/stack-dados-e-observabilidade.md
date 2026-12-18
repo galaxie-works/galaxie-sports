@@ -68,6 +68,36 @@ Risco por serviço:
 | `valkey` | Cache e rate limit fora por segundos |
 | `postgres` | API, demo e jobs falham até ele voltar. Faça um backup antes e veja a página de manutenção abaixo |
 
+### Parâmetros do Postgres (#2246, #2284, #2285, #2286)
+
+Ficam no `command` do `compose.dados.yml`; mudar um deles recria o Postgres. Confira depois:
+
+```bash
+docker compose -f compose.dados.yml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select name, setting, unit from pg_settings where name in ('"'"'shared_buffers'"'"','"'"'max_wal_size'"'"','"'"'wal_compression'"'"','"'"'temp_file_limit'"'"','"'"'shared_preload_libraries'"'"','"'"'track_io_timing'"'"')"'
+docker compose -f compose.dados.yml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select client_addr, state, replay_lag from pg_stat_replication"'
+```
+
+- **Réplica do NAS:** ela não sobe com `max_connections`, `max_worker_processes`, `max_wal_senders` ou
+  `max_locks_per_transaction` menores que os daqui. Para subir um deles, mude o NAS primeiro.
+- **Consultas mais caras:** o `pg_stat_statements` já está carregado. Falta criar a extensão no banco, uma vez e como dono:
+  `create extension if not exists pg_stat_statements`.
+- **`temp_file_limit` (5 GB por sessão):** a consulta que passa disso falha com `temporary file size exceeds temp_file_limit`.
+
+### Senha do Valkey (#2274)
+
+A senha vale para todos os clientes ao mesmo tempo, então a troca é com a aplicação parada:
+
+1. Grave `VALKEY_PASSWORD` no `.env` (`openssl rand -hex 32`), sem deploy em andamento.
+2. `docker compose -f compose.dados.yml up -d --no-deps --wait valkey`
+3. Recrie os apps que estavam no ar, com `docker compose up -d --no-deps <serviços>`. O `REDIS_URL` deles sai da mesma
+   variável. Não suba os de fundo que estavam parados. Quando eles voltarem, use `up -d`, e não `start`: o contêiner
+   parado guarda a URL sem a senha.
+4. Confira: `docker compose -f compose.dados.yml exec -T valkey valkey-cli ping` responde `PONG`, e
+   `docker compose -f compose.dados.yml exec -T valkey env -u REDISCLI_AUTH valkey-cli ping` responde `NOAUTH`.
+
+Voltar: tire `VALKEY_PASSWORD` do `.env`, volte o `compose.dados.yml` anterior (o atual exige a senha) e repita os passos 2
+e 3.
+
 ### Bucket privado das tarefas (#587)
 
 O `s3-init` cria, além do bucket de assets, o privado das tarefas (`S3_TASKS_BUCKET`, padrão `galaxie-sports-tasks`):

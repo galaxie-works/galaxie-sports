@@ -17,34 +17,63 @@ services:
     restart: unless-stopped
     # Com o banco em ~18 GB (carga completa de 11–12/11), 1,25 GB deixava quase nada de cache de disco: no Docker o
     # page cache conta no limite do contêiner, e cada dump pré-migrate esfriava a home por 20–30 s (smoke do 13/11).
-    # 2,5 GB: ~768 MB presos (shared_buffers 512 e conexões) e o resto para o cache do SO. A VPS tem 8 GB e usa ~4,2.
+    # 2,5 GB: ~1 GB preso (shared_buffers 768 e conexões) e o resto para o cache do SO. A VPS tem 8 GB e usa ~4,2.
     mem_limit: 2560m
+    # sem swap: com ele, o banco ficaria lento em vez de acusar falta de memória (#2279)
+    memswap_limit: 2560m
+    # o dobro do peso dos outros quando a CPU da VPS falta (#2280); sem teto, para a consulta pesada terminar
+    cpu_shares: 2048
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-galaxie}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-galaxie_sports}
     shm_size: 256mb
-    # Ajustado ao contêiner de 2,5 GB: cache próprio de 512 MB, o resto para o cache do SO, as sessões e o work_mem.
+    # Ajustado ao contêiner de 2,5 GB: cache próprio de 768 MB (#2284), o resto para o cache do SO, as sessões e o work_mem.
     # max_connections em 130 (eram os 100 do padrão): com live em duas cópias, site, console e worker a soma dos pools
     # no pico chega a 97, as 97 vagas de antes (conta no README › Conexões). Cada conexão ociosa custa ~5 MB: 130 × 5 =
-    # 650 MB + 512 MB de shared_buffers cabem no limite de 2,5 GB mesmo no pior caso (o uso real fica em ~600 MB). Teto
+    # 650 MB + 768 MB de shared_buffers cabem no limite de 2,5 GB mesmo no pior caso (o uso real fica em ~700 MB). Teto
     # para sessão esquecida em transação (psql à mão); os da aplicação vêm por pool (packages/db/src/client.ts).
     # Réplica no NAS (docs/runbooks/replica-no-nas.md): wal_level=replica, max_wal_senders=10 e max_replication_slots=10
     # são os padrões do Postgres 17 e bastam; wal_keep_size e max_slot_wal_keep_size (contexto sighup) são aplicados pelo
     # preparar-replica.sh com ALTER SYSTEM a partir do .env (REPLICA_WAL_KEEP_SIZE, REPLICA_MAX_SLOT_WAL_KEEP_SIZE), sem
     # recriar este serviço; ficam no postgresql.auto.conf do volume. Um -c aqui ganharia deles: mantenha os valores iguais.
+    # max_connections, max_worker_processes, max_wal_senders e max_locks_per_transaction: a réplica não sobe com menos
+    # que aqui. Para subir um deles, mude o NAS primeiro.
+    # maintenance_work_mem vale para índice e dump; o autovacuum (3 processos) tem o dele, para não somar 768 MB.
+    # pg_stat_statements só junta os números; a consulta precisa da extensão criada no banco.
+    # temp_file_limit é por sessão: a consulta que passa disso falha em vez de encher o disco (#2286).
     command:
       - postgres
       - -c
       - max_connections=130
       - -c
-      - shared_buffers=512MB
+      - shared_buffers=768MB
       - -c
-      - effective_cache_size=1792MB
+      - effective_cache_size=2GB
       - -c
       - work_mem=8MB
       - -c
-      - maintenance_work_mem=64MB
+      - maintenance_work_mem=256MB
+      - -c
+      - autovacuum_work_mem=64MB
+      - -c
+      - autovacuum_vacuum_scale_factor=0.05
+      - -c
+      - log_autovacuum_min_duration=10s
+      - -c
+      - max_wal_size=2GB
+      - -c
+      - wal_compression=lz4
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - temp_file_limit=5GB
+      - -c
+      - track_io_timing=on
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
       - -c
       - idle_in_transaction_session_timeout=30min
       - -c
@@ -84,10 +113,25 @@ services:
     image: valkey/valkey:8.1.12-alpine
     restart: unless-stopped
     mem_limit: 256m
+    memswap_limit: 256m
     # maxmemory abaixo do mem_limit (folga para o fork do AOF e a fragmentação): cheio, despeja pela LRU só chave
     # com TTL — todas têm (cache, rate limit, uso, leases do SSE), menos o contador gs:purge-seq, que não pode sumir.
+    # Senha obrigatória (#2274): com ela vazia, o valkey-cli manda um AUTH que o servidor recusa, e a limpeza do cache do
+    # deploy falharia com o healthcheck verde. Vale para todos os clientes ao mesmo tempo (REDIS_URL dos apps sai da mesma
+    # variável): gravar VALKEY_PASSWORD no .env e recriar o Valkey e os apps juntos, com a aplicação parada.
     command:
-      ['valkey-server', '--appendonly', 'yes', '--maxmemory', '160mb', '--maxmemory-policy', 'volatile-lru']
+      - valkey-server
+      - --appendonly
+      - 'yes'
+      - --maxmemory
+      - 160mb
+      - --maxmemory-policy
+      - volatile-lru
+      - --requirepass
+      - ${VALKEY_PASSWORD:?defina VALKEY_PASSWORD (openssl rand -hex 32)}
+    # o valkey-cli do healthcheck e dos scripts (dados exec valkey …) lê a senha daqui
+    environment:
+      REDISCLI_AUTH: ${VALKEY_PASSWORD:?defina VALKEY_PASSWORD (openssl rand -hex 32)}
     volumes:
       - valkeydata:/data
     healthcheck:
@@ -103,6 +147,7 @@ services:
     restart: unless-stopped
     # memória presa de 924 MiB medida no limite de 1 g, e OOM em 29/10 (#533); pico 973 × 1,4
     mem_limit: 1344m
+    cpus: 1.0
     environment:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?defina S3_ACCESS_KEY}
       RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?defina S3_SECRET_KEY}
@@ -127,7 +172,7 @@ services:
       - traefik.http.middlewares.gsports-retry.retry.initialinterval=100ms
       - traefik.http.routers.gsports-assets.rule=Host(`${ASSETS_DOMAIN:?defina ASSETS_DOMAIN}`) && PathPrefix(`/${S3_BUCKET:-galaxie-sports-assets}/`) && (Method(`GET`) || Method(`HEAD`))
       - traefik.http.routers.gsports-assets.entrypoints=websecure
-      - traefik.http.routers.gsports-assets.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-assets.tls.certresolver=${ASSETS_CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.gsports-assets.middlewares=${EDGE_MIDDLEWARES:-}
       - traefik.http.services.gsports-assets.loadbalancer.server.port=9000
     logging: *logging
@@ -180,9 +225,9 @@ services:
       PGHOST: postgres
       PGPORT: '5432'
       PGDATABASE: ${POSTGRES_DB:-galaxie_sports}
-      # usuário e senha saem da URL (infra/backup/lib.sh): o papel galaxie_backup (pg_read_all_data) ou, antes da
-      # troca, o dono. A restauração real (restore.sh) roda com o dono: README › Papéis do banco
-      DB_URL_BACKUP: ${DB_URL_BACKUP:-postgres://${POSTGRES_USER:-galaxie}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-galaxie_sports}}
+      # usuário e senha saem da URL (infra/backup/lib.sh): o papel galaxie_backup (pg_read_all_data).
+      # A restauração real (restore.sh) roda com o dono: README › Papéis do banco
+      DB_URL_BACKUP: ${DB_URL_BACKUP:?defina DB_URL_BACKUP (docs/runbooks/papeis-do-banco.md)}
       BACKUP_TIME: ${BACKUP_TIME:-03:30}
       # dias da semana do dump (vazio = todo dia; 0 = só domingo, o semanal da VPS quando o diário vem da réplica do NAS),
       # de onde vem a prova de backup que o verificador cobra (vps | nas) e a idade máxima do dump local nesse modo
