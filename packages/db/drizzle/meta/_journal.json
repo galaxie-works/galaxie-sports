@@ -1517,21 +1517,28 @@
     {
       "idx": 216,
       "version": "7",
-      "when": 1797556390968,
-      "tag": "0308_roster_id",
+      "when": 1797556542680,
+      "tag": "0306_esporte_es_glossario",
       "breakpoints": true
     },
     {
       "idx": 217,
       "version": "7",
-      "when": 1797556396116,
-      "tag": "0309_roster_id_indice",
+      "when": 1797556543680,
+      "tag": "0308_roster_id",
       "breakpoints": true
     },
     {
       "idx": 218,
       "version": "7",
-      "when": 1797556424441,
+      "when": 1797556544680,
+      "tag": "0309_roster_id_indice",
+      "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1797556545680,
       "tag": "0310_roster_pk",
       "breakpoints": true
     }
