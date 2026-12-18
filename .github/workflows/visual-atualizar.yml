@@ -8,8 +8,9 @@ name: Atualizar capturas do teste visual
 #   - rótulo `atualizar-capturas` no PR (o workflow tira o rótulo no fim);
 #   - à mão: gh workflow run visual-atualizar.yml -f pr=<número>
 #
-# O commit sai com o secret MERGE_TRAIN_TOKEN (token fino do repositório), para o CI rodar de novo no commit novo;
-# sem ele, sai com o GITHUB_TOKEN e o CI do PR só roda no próximo push (limitação do GitHub). PR de fork fica de fora.
+# O commit sai com o GITHUB_TOKEN, e o CI do PR só roda no próximo push (limitação do GitHub: evento desse token não
+# dispara workflow). Antes saía com o MERGE_TRAIN_TOKEN, que agora é do ambiente producao (#2228): o ambiente só aceita
+# a main, e este job roda no ref do PR. PR de fork fica de fora.
 on:
   pull_request:
     types: [labeled]
@@ -42,7 +43,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
     services:
       postgres:
-        image: postgres:17-alpine
+        image: mirror.gcr.io/library/postgres:17.12-alpine
         env:
           POSTGRES_USER: galaxie
           POSTGRES_PASSWORD: galaxie
@@ -53,14 +54,14 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       valkey:
-        image: valkey/valkey:8-alpine
+        image: mirror.gcr.io/valkey/valkey:8.1.12-alpine
         options: >-
           --health-cmd "valkey-cli ping"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
       mailpit:
-        image: axllent/mailpit:v1.34.0
+        image: mirror.gcr.io/axllent/mailpit:v1.34.1
         env:
           MP_SMTP_AUTH_ACCEPT_ANY: 1
           MP_SMTP_AUTH_ALLOW_INSECURE: 1
@@ -106,7 +107,7 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -129,7 +130,8 @@ jobs:
         env:
           REF: ${{ steps.pr.outputs.ref }}
           REPO: ${{ github.repository }}
-          PUSH_TOKEN: ${{ secrets.MERGE_TRAIN_TOKEN || github.token }}
+          # não o MERGE_TRAIN_TOKEN: ele mergeia na main e é do ambiente producao (#2228); ver o cabeçalho
+          PUSH_TOKEN: ${{ github.token }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config user.name 'github-actions[bot]'

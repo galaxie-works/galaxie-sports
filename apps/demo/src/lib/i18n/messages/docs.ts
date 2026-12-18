@@ -1018,7 +1018,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       meta: {
         title: '{page} · Documentación',
       },
@@ -1030,13 +1030,13 @@ export default defineMessages(
       },
       requests: {
         overview:
-          'Ficha del equipo: posición en las competencias, racha, últimos partidos y próximo partido.',
+          'Ficha del equipo: posición en las competiciones, racha, últimos partidos y próximo partido.',
         teamEvents: 'Partidos del equipo a partir de una fecha.',
         event: 'Evento completo.',
         account: 'Plan, módulos, mercados y la clave en uso.',
         usage: 'Solicitudes por día y ruta.',
-        competitionEs: 'La misma competencia con nombres y horarios para Argentina.',
-        competitions: 'Competencias de fútbol de Brasil (primera página).',
+        competitionEs: 'La misma competición con nombres y horarios para Argentina.',
+        competitions: 'Competiciones de fútbol de Brasil (primera página).',
         whereToWatch: 'Dónde ver el partido en Brasil.',
         semantic: 'Tarjeta de identidad del equipo.',
         live: 'Eventos en vivo (polling con ETag).',
@@ -1053,15 +1053,15 @@ export default defineMessages(
         },
         firstCall: {
           title: '1. Primera llamada',
-          body: 'Mandá la clave en el header <c>x-galaxie-key</c> (mirá <auth>Autenticación</auth>). La ficha de un equipo trae, en una sola llamada, su posición en cada competencia, la racha reciente, los últimos partidos y el próximo — acá, Palmeiras:',
+          body: 'Envía la clave en el header <c>x-galaxie-key</c> (mira <auth>Autenticación</auth>). La ficha de un equipo trae, en una sola llamada, su posición en cada competición, la racha reciente, los últimos partidos y el próximo — aquí, Palmeiras:',
           response: 'Respuesta (resumida):',
         },
         navigate: {
-          title: '2. Navegá por los IDs',
-          body: 'Toda entidad tiene un ID canónico (UUID) que conecta las respuestas entre sí: el <c>event_id</c> de la racha abre el evento, el <c>venue.id</c> abre el estadio, el <c>competition.slug</c> abre la competencia. Para listar los partidos del equipo a partir de una fecha:',
+          title: '2. Navega por los IDs',
+          body: 'Toda entidad tiene un ID canónico (UUID) que conecta las respuestas entre sí: el <c>event_id</c> de la racha abre el evento, el <c>venue.id</c> abre el estadio, el <c>competition.slug</c> abre la competición. Para listar los partidos del equipo a partir de una fecha:',
           openEvent:
             'Y para abrir uno de esos partidos, con resultado, fase, clásico y lo que está en juego:',
-          calloutTitle: 'Mirá el código de cualquier pantalla',
+          calloutTitle: 'Mira el código de cualquier pantalla',
           callout:
             'En las páginas de la demo, el botón <b>Ver código</b> (ícono {icon}) en el encabezado y en cada sección muestra la solicitud exacta que generó esos datos, con los IDs de la página.',
         },
@@ -1070,7 +1070,7 @@ export default defineMessages(
           headArea: 'Área',
           headRoute: 'Ruta de entrada',
           headWhat: 'Qué tiene',
-          catalog: { area: 'Catálogo', what: 'Deportes, países, competencias, tablas y estadios.' },
+          catalog: { area: 'Catálogo', what: 'Deportes, países, competiciones, tablas y estadios.' },
           navigation: {
             area: 'Navegación',
             what: 'Menú listo: deportes y países con bandera y confederación.',
@@ -1104,7 +1104,7 @@ export default defineMessages(
         lead: 'Cada solicitud lleva la clave de tu contrato en el header x-galaxie-key. La clave define el plan, los módulos, los mercados y el límite de uso.',
         key: {
           title: 'La clave en el header',
-          body: 'Mandá <c>x-galaxie-key: {key}</c> en todas las rutas <c>/v1</c>. Solo <c>/openapi.json</c> y la referencia <c>/docs</c> son públicos. Sin clave, o con una clave inválida, la respuesta es <c>401 INVALID_KEY</c>.',
+          body: 'Envía <c>x-galaxie-key: {key}</c> en todas las rutas <c>/v1</c>. Solo <c>/openapi.json</c> y la referencia <c>/docs</c> son públicos. Sin clave, o con una clave inválida, la respuesta es <c>401 INVALID_KEY</c>.',
           headItem: 'Ítem',
           headHow: 'Cómo funciona',
           format: {
@@ -1128,10 +1128,10 @@ export default defineMessages(
           },
           calloutTitle: 'La clave queda en el servidor',
           callout:
-            'No pongas la clave en apps, páginas ni repositorios. Llamá a la API desde tu backend (esta demo lo hace así: el navegador habla con un proxy del servidor, que inyecta la clave). En los ejemplos, reemplazá <c>{key}</c> por la variable de entorno con tu clave.',
+            'No pongas la clave en apps, páginas ni repositorios. Llama a la API desde tu backend (esta demo lo hace así: el navegador habla con un proxy del servidor, que inyecta la clave). En los ejemplos, reemplaza <c>{key}</c> por la variable de entorno con tu clave.',
         },
         account: {
-          title: 'Revisá tu contrato',
+          title: 'Revisa tu contrato',
           body: '<c>GET /v1/account</c> no requiere módulo: devuelve el plan, los módulos contratados, los mercados (países), los deportes, el límite por minuto y los datos de la clave en uso — <c>effectiveModules</c> es lo que esa clave realmente habilita (módulos del contrato ∩ alcances de la clave).',
           sampleTitle: '200 OK (ejemplo)',
           selfService:
@@ -1139,12 +1139,12 @@ export default defineMessages(
         },
         rotation: {
           title: 'Rotación sin downtime',
-          body: '<c>POST /v1/account/keys/rotate</c> crea una clave nueva (mismo rótulo, alcances, entorno y vencimiento) y mantiene la actual válida durante <c>graceSeconds</c> (por defecto 86400 = 24 h; 0 la revoca ya; máximo 7 días). Publicá la nueva clave en tus servidores dentro de ese plazo. Cada clave se rota una sola vez: rotar de nuevo la anterior, ya en su período de gracia, responde 409 <c>CONFLICT</c>; rotá la nueva.',
+          body: '<c>POST /v1/account/keys/rotate</c> crea una clave nueva (mismo rótulo, alcances, entorno y vencimiento) y mantiene la actual válida durante <c>graceSeconds</c> (por defecto 86400 = 24 h; 0 la revoca ya; máximo 7 días). Publica la nueva clave en tus servidores dentro de ese plazo. Cada clave se rota una sola vez: rotar de nuevo la anterior, ya en su período de gracia, responde 409 <c>CONFLICT</c>; rota la nueva.',
           code: {
             grace: 'la clave actual sigue valiendo 24 h más',
             failed: 'la rotación falló',
             newKey:
-              'key.key es la clave nueva completa: aparece solo en esta respuesta, guardala ya en tu bóveda de secretos',
+              'key.key es la clave nueva completa: aparece solo en esta respuesta, guárdala ya en tu bóveda de secretos',
             newKeyPy: 'rotated["key"]["key"] es la clave nueva completa: aparece solo en esta respuesta',
           },
         },
@@ -1158,9 +1158,9 @@ export default defineMessages(
           reset: 'Segundos hasta que la ventana se reinicie.',
           retryAfter: 'Solo en el 429 RATE_LIMITED: cuánto esperar antes de reintentar.',
           cache:
-            'Respetá la caché (<c>ETag</c> y <c>Cache-Control</c>): una respuesta 304 es más rápida y tu CDN la puede servir sin llamar a la API.',
+            'Respeta la caché (<c>ETag</c> y <c>Cache-Control</c>): una respuesta 304 es más rápida y tu CDN la puede servir sin llamar a la API.',
           realtime:
-            'Para resultados en vivo, preferí el tiempo real (SSE o webhook) antes que un polling corto.',
+            'Para resultados en vivo, prefiere el tiempo real (SSE o webhook) antes que un polling corto.',
           code: {
             headers: '-i muestra los headers de la respuesta',
             retry: 'GET con un reintento cuando se supera el límite (el 429 trae retry-after en segundos).',
@@ -1171,31 +1171,31 @@ export default defineMessages(
         lead: 'Lo que vale para todas las rutas: identificadores, idioma y huso horario, caché, paginación, errores y versionado.',
         ids: {
           title: 'IDs canónicos',
-          body: 'Toda entidad (competencia, temporada, equipo, persona, evento, estadio) tiene un ID propio de Galaxie, un UUID estable: no cambia cuando cambia la fuente de datos y es el mismo en todos los locales. Usalo como clave en tu base.',
-          competitions: 'Las competencias aceptan el UUID o el slug: <c>{path}</c>.',
+          body: 'Toda entidad (competición, temporada, equipo, persona, evento, estadio) tiene un ID propio de Galaxie, un UUID estable: no cambia cuando cambia la fuente de datos y es el mismo en todos los locales. Úsalo como clave en tu base.',
+          competitions: 'Las competiciones aceptan el UUID o el slug: <c>{path}</c>.',
           derbies:
             'Los clásicos usan el slug: <c>{path}</c>. Las rutas de semántica del equipo aceptan el UUID o el slug del perfil (<c>/v1/teams/palmeiras/semantic</c>).',
           externalIds:
-            '<c>external_ids</c> (equipos, competencias, personas) trae los IDs en fuentes abiertas (Wikidata, F1DB, FEI), para cruzarlos con una base que ya tengas.',
+            '<c>external_ids</c> (equipos, competiciones, personas) trae los IDs en fuentes abiertas (Wikidata, F1DB, FEI), para cruzarlos con una base que ya tengas.',
           links:
-            'Las respuestas se conectan por los IDs: el <c>participants[].id</c> del evento abre el equipo, <c>venue.id</c> abre el estadio, <c>competition.slug</c> abre la competencia.',
+            'Las respuestas se conectan por los IDs: el <c>participants[].id</c> del evento abre el equipo, <c>venue.id</c> abre el estadio, <c>competition.slug</c> abre la competición.',
         },
         locales: {
           title: 'Locales y huso horario',
-          body: 'Nombres, apodos, fases y textos salen en el idioma del mercado. Indicá <c>?locale=</c> (tiene prioridad) o el header <c>Accept-Language</c>; sin ninguno de los dos, vale <c>pt-BR</c>. La respuesta trae <c>Content-Language</c>. Fechas y horas salen en ISO 8601 en el huso de <c>?tz=</c> (cualquier huso IANA; por defecto UTC).',
+          body: 'Nombres, apodos, fases y textos salen en el idioma del mercado. Indica <c>?locale=</c> (tiene prioridad) o el header <c>Accept-Language</c>; sin ninguno de los dos, vale <c>pt-BR</c>. La respuesta trae <c>Content-Language</c>. Fechas y horas salen en ISO 8601 en el huso de <c>?tz=</c> (cualquier huso IANA; por defecto UTC).',
           headLocale: 'Locale',
           headMarket: 'Mercado',
-          argentina: 'La misma competencia para el público argentino, con horarios de Buenos Aires:',
+          argentina: 'La misma competición para el público argentino, con horarios de Buenos Aires:',
           fallbackTitle: 'Fallback de idioma',
           fallback:
             'Si no hay texto en el locale pedido, la API prueba con el idioma (<c>es-AR → es</c>) y después con el inglés; por último, el nombre oficial. Un locale fuera de la lista responde <c>400 INVALID_PARAMS</c>.',
         },
         cache: {
           title: 'Caché y ETag',
-          body: 'Toda respuesta <c>200</c> trae <c>ETag</c> y <c>Cache-Control</c>. Reenviá el ETag en <c>If-None-Match</c>: si nada cambió, la respuesta es <c>304</c> sin cuerpo. El TTL depende del tipo de dato:',
+          body: 'Toda respuesta <c>200</c> trae <c>ETag</c> y <c>Cache-Control</c>. Reenvía el ETag en <c>If-None-Match</c>: si nada cambió, la respuesta es <c>304</c> sin cuerpo. El TTL depende del tipo de dato:',
           headResource: 'Recurso',
           headTtl: 'TTL en la CDN',
-          catalog: { name: 'Países, competencias, equipos, estadios, navegación', ttl: '24 h' },
+          catalog: { name: 'Países, competiciones, equipos, estadios, navegación', ttl: '24 h' },
           squads: { name: 'Planteles y tablas', ttl: '1 h' },
           today: { name: 'Agenda del día', ttl: '5 min' },
           live: { name: 'Evento en vivo', ttl: '5–15 s' },
@@ -1212,30 +1212,30 @@ export default defineMessages(
           purge:
             'Los cambios importantes (resultado, estado, dónde ver) también purgan la caché en el momento y llegan por <a>tiempo real</a>.',
           code: {
-            first: '1.ª llamada: guardá el ETag',
+            first: '1.ª llamada: guarda el ETag',
             revalidate: 'Revalidación: 304 sin cuerpo mientras nada cambie',
-            unchanged: 'nada cambió: reutilizá',
+            unchanged: 'nada cambió: reutiliza',
           },
         },
         images: {
           title: 'Escudos e imágenes',
-          body: 'Toda imagen llega en <c>logo</c>, <c>image</c> o <c>photo</c> como una URL de nuestro CDN. La URL es inmutable: cuando el archivo cambia, cambia la URL, así que podés guardarla en caché por 30 días.',
+          body: 'Toda imagen llega en <c>logo</c>, <c>image</c> o <c>photo</c> como una URL de nuestro CDN. La URL es inmutable: cuando el archivo cambia, cambia la URL, así que puedes guardarla en caché por 30 días.',
           source:
-            '<c>logo_source</c> (detalle del equipo y de la competencia) indica el origen del escudo: <c>provider</c>, la fuente de datos; <c>acervo</c>, los escudos en alta resolución de Galaxie; <c>commons</c>, un archivo de licencia libre, con el crédito en <c>logo_credit</c>.',
+            '<c>logo_source</c> (detalle del equipo y de la competición) indica el origen del escudo: <c>provider</c>, la fuente de datos; <c>acervo</c>, los escudos en alta resolución de Galaxie; <c>commons</c>, un archivo de licencia libre, con el crédito en <c>logo_credit</c>.',
           formats:
-            '<c>logo_formats</c> trae el mismo escudo en <c>svg</c>, <c>png</c> y <c>webp</c> cuando <c>logo_source</c> es <c>acervo</c>. Usá el SVG para pantallas y TV en cualquier tamaño, y el PNG o el WebP donde el vector no funcione. El formato que falte llega <c>null</c>, y el campo entero es <c>null</c> en los demás escudos.',
+            '<c>logo_formats</c> trae el mismo escudo en <c>svg</c>, <c>png</c> y <c>webp</c> cuando <c>logo_source</c> es <c>acervo</c>. Usa el SVG para pantallas y TV en cualquier tamaño, y el PNG o el WebP donde el vector no funcione. El formato que falte llega <c>null</c>, y el campo entero es <c>null</c> en los demás escudos.',
           colors:
             'Los <c>colors</c> del equipo salen del escudo en uso: el color predominante, el secundario y un degradé listo para fondos.',
         },
         pagination: {
           title: 'Paginación por cursor',
-          body: 'Las listas largas (<c>/v1/events</c>, <c>/v1/competitions</c>, <c>/v1/teams</c>, partidos del equipo…) responden <c>{page}</c>. Repetí la misma query con <c>?cursor=</c> hasta que <c>next_cursor</c> venga <c>null</c>. <c>limit</c> va de 1 a 200 (por defecto 50). Las listas cortas (<c>/v1/sports</c>, <c>/v1/countries</c>) vienen enteras en <c>{list}</c>.',
+          body: 'Las listas largas (<c>/v1/events</c>, <c>/v1/competitions</c>, <c>/v1/teams</c>, partidos del equipo…) responden <c>{page}</c>. Repite la misma query con <c>?cursor=</c> hasta que <c>next_cursor</c> venga <c>null</c>. <c>limit</c> va de 1 a 200 (por defecto 50). Las listas cortas (<c>/v1/sports</c>, <c>/v1/countries</c>) vienen enteras en <c>{list}</c>.',
           calloutTitle: 'El cursor es opaco',
           callout:
-            'No armes ni modifiques el cursor: codifica la posición en el orden pedido. Si cambiaste un filtro, empezá de nuevo desde la primera página.',
+            'No armes ni modifiques el cursor: codifica la posición en el orden pedido. Si cambiaste un filtro, empieza de nuevo desde la primera página.',
           code: {
             first: '1.ª página',
-            next: 'Siguiente: repetí la misma query con el cursor recibido',
+            next: 'Siguiente: repite la misma query con el cursor recibido',
             paginate: 'Recorre todas las páginas de una lista paginada por cursor.',
           },
         },
@@ -1260,24 +1260,24 @@ export default defineMessages(
           competitionNotInPlan:
             'La competición (o su evento) está fuera de la cobertura de datos de tu plan y paquetes. Las listas no dan error: solo filtran.',
           notFound: 'Entidad o ruta inexistente.',
-          rateLimited: 'Se alcanzó el límite de la ventana; mirá retry-after.',
+          rateLimited: 'Se alcanzó el límite de la ventana; mira retry-after.',
           quotaExceeded:
             'La cuota diaria del plan pasó del 110%; vuelve con el cambio de día (UTC). Desde el 80%, las respuestas traen x-galaxie-quota-warning.',
           degraded: 'Poco común: fuente no disponible y ningún dato anterior válido.',
           maintenance:
-            'Actualización de la plataforma en curso (segundos); probá de nuevo después de retry-after.',
+            'Actualización de la plataforma en curso (segundos); prueba de nuevo después de retry-after.',
           internal: 'Error inesperado (registrado de nuestro lado).',
           code: {
             notFound: 'la entidad no existe (o salió del catálogo)',
             outsidePlan: 'fuera del contrato',
-            retry: 'esperá retry-after segundos y volvé a intentar',
+            retry: 'espera retry-after segundos y vuelve a intentar',
           },
         },
         versioning: {
           title: 'Versionado',
           stable:
             '<c>/v1</c> es estable: los cambios incompatibles van a <c>/v2</c>, con 6 meses de convivencia.',
-          newFields: 'Pueden aparecer campos nuevos en cualquier momento: ignorá los que no conozcas.',
+          newFields: 'Pueden aparecer campos nuevos en cualquier momento: ignora los que no conozcas.',
           missing:
             'Los datos que la fuente todavía no entregó vienen como <c>null</c> o lista vacía, nunca como error (por ej.: formación con <c>available: false</c>).',
         },
@@ -1296,7 +1296,7 @@ export default defineMessages(
           title: 'Módulos y rutas',
           coreData: {
             name: 'Core Data',
-            what: 'Catálogo, agenda, eventos, equipos, personas, estadios, contexto de la competencia, tiempo real de resultado/estado/jugadas.',
+            what: 'Catálogo, agenda, eventos, equipos, personas, estadios, contexto de la competición, tiempo real de resultado/estado/jugadas.',
           },
           whereToWatch: {
             name: 'Dónde ver',
@@ -1373,10 +1373,10 @@ export default defineMessages(
         },
       },
       realtime: {
-        lead: 'Resultado, estado, jugadas, dónde ver y contexto de IA cambian todo el tiempo. En vez de volver a consultar, recibí solo lo que cambió: por SSE (conexión abierta) o webhook (POST firmado en tu servidor).',
+        lead: 'Resultado, estado, jugadas, dónde ver y contexto de IA cambian todo el tiempo. En vez de volver a consultar, recibe solo lo que cambió: por SSE (conexión abierta) o webhook (POST firmado en tu servidor).',
         feed: {
           title: 'Change feed',
-          body: 'Todo cambio visible para el cliente entra en un change feed ordenado, con un <c>id</c> creciente. El mismo registro sale por SSE y por los webhooks — y además purga la caché de la API y de la CDN, así que la próxima lectura REST ya viene actualizada. El mensaje es compacto (el tópico, los campos que cambiaron y los valores nuevos); para el estado completo, leé la ruta REST del evento.',
+          body: 'Todo cambio visible para el cliente entra en un change feed ordenado, con un <c>id</c> creciente. El mismo registro sale por SSE y por los webhooks — y además purga la caché de la API y de la CDN, así que la próxima lectura REST ya viene actualizada. El mensaje es compacto (el tópico, los campos que cambiaron y los valores nuevos); para el estado completo, lee la ruta REST del evento.',
           headShort: 'Corto (?topics=)',
           headTopic: 'Tópico',
           headWhen: 'Cuándo',
@@ -1394,15 +1394,15 @@ export default defineMessages(
           headParam: 'Parámetro',
           headRule: 'Regla',
           events: 'Hasta 200 IDs de evento, separados por coma. Vacío = todos los eventos del contrato.',
-          filters: 'Filtros adicionales (hasta 50 competencias, 20 deportes).',
+          filters: 'Filtros adicionales (hasta 50 competiciones, 20 deportes).',
           topics: 'Nombres cortos o completos; por defecto: todos los del plan.',
           resume: 'Retoma: reenvía en orden los cambios posteriores a ese id.',
           token:
-            'Token corto (5 min) para el EventSource del navegador, que no manda headers: pedilo con POST /v1/stream/token desde tu backend.',
-          key: 'Obsoleto: se acepta hasta el 27/12/2026, con los headers Deprecation y Sunset; después, 401. Usá ?token= en el navegador o el header.',
+            'Token corto (5 min) para el EventSource del navegador, que no manda headers: pídelo con POST /v1/stream/token desde tu backend.',
+          key: 'Obsoleto: se acepta hasta el 27/12/2026, con los headers Deprecation y Sunset; después, 401. Usa ?token= en el navegador o el header.',
           body: 'Cada mensaje tiene <c>id:</c>, <c>event:</c> (el tópico) y <c>data:</c> (JSON). El stream arranca con <c>retry: 3000</c>, manda <c>event: ready</c> después de la retoma y un comentario de heartbeat cada 15 s.',
           atLeastOnce:
-            'Entrega al menos una vez, en orden de id: tratá los cambios como idempotentes por su <c>id</c>.',
+            'Entrega al menos una vez, en orden de id: trata los cambios como idempotentes por su <c>id</c>.',
           replay:
             'La retoma guarda hasta 5000 cambios; por encima de eso llega <c>event: replay_truncated</c> y el cliente tiene que recargar el estado por REST.',
           connections:
@@ -1412,8 +1412,8 @@ export default defineMessages(
             noBuffer: '-N: sin buffer, muestra los mensajes a medida que llegan',
             resumeAfter: 'opcional: retoma después de este cambio',
             server: 'Servidor (Node 20+): fetch con la clave en el header y lectura del stream.',
-            keepId: 'guardalo para retomar después de una caída',
-            dropped: 'se cayó la conexión: llamá a listen() de nuevo (retoma desde lastEventId)',
+            keepId: 'guárdalo para retomar después de una caída',
+            dropped: 'se cayó la conexión: llama a listen() de nuevo (retoma desde lastEventId)',
             heartbeat: 'heartbeat cada 15 s',
             control: 'retry/ready: control del stream',
             readTimeout: 'lectura > heartbeat de 15 s',
@@ -1425,19 +1425,19 @@ export default defineMessages(
               'la clave en el header y devuelve un token de 5 min. La clave nunca llega al navegador.',
             updateScore: 'actualizarResultado',
             reconnect:
-              'Caída o token vencido: cerrá, pedí otro token y reabrí con &last_event_id= (el último e.lastEventId).',
+              'Caída o token vencido: cierra, pide otro token y reabre con &last_event_id= (el último e.lastEventId).',
           },
         },
         webhooks: {
           title: 'Webhooks',
-          body: 'Galaxie hace un <c>POST</c> con el <c>RealtimeChange</c> en el cuerpo a la URL HTTPS que registres en el panel del cliente (<c>/client/webhooks</c>), con los mismos filtros del SSE (tópicos, eventos, competencias, deportes). El secreto de firma (<c>whsec_…</c>) se muestra una sola vez, al registrar o al generar uno nuevo. El botón Enviar prueba manda una entrega firmada con el tópico <c>webhook.test</c>.',
+          body: 'Galaxie hace un <c>POST</c> con el <c>RealtimeChange</c> en el cuerpo a la URL HTTPS que registres en el panel del cliente (<c>/client/webhooks</c>), con los mismos filtros del SSE (tópicos, eventos, competiciones, deportes). El secreto de firma (<c>whsec_…</c>) se muestra una sola vez, al registrar o al generar uno nuevo. El botón Enviar prueba manda una entrega firmada con el tópico <c>webhook.test</c>.',
           headHeader: 'Header',
           headValue: 'Valor',
           signature: 't=<segundos unix>,v1=<hex de HMAC-SHA256(secreto, "<t>.<cuerpo crudo>")>',
           event: 'Tópico (por ej.: event.score_changed)',
           delivery: 'ID de la entrega',
           attempt: 'Intento (1, 2, …)',
-          idempotency: 'Igual en todos los intentos: descartá duplicados con él',
+          idempotency: 'Igual en todos los intentos: descarta duplicados con él',
           topicsBody:
             'Tópicos de webhook, del registro central: cada uno aparece solo para quien tiene el módulo activo. Los de engagement llevan solo el `profile_id` opaco del hincha, nunca e-mail ni documento.',
           headTopic: 'Tópico',
@@ -1453,22 +1453,22 @@ export default defineMessages(
             verify: 'Verifica x-galaxie-signature sobre el cuerpo CRUDO (antes del JSON.parse).',
             verifyPy: 'Verifica x-galaxie-signature sobre el cuerpo CRUDO (antes del json.loads).',
             replay: 'protección contra replay',
-            dedupe: 'descartá duplicados con el header idempotency-key',
-            respondFast: 'respondé rápido; procesá de forma asíncrona',
+            dedupe: 'descarta duplicados con el header idempotency-key',
+            respondFast: 'responde rápido; procesa de forma asíncrona',
           },
         },
         polling: {
           title: 'Polling (clientes simples)',
-          body: 'Sin SSE ni webhook, consultá <c>GET /v1/events/live</c> con <c>If-None-Match</c>: mientras nada cambie, la respuesta es <c>304</c> sin cuerpo. El TTL de esta ruta es de 10 s.',
+          body: 'Sin SSE ni webhook, consulta <c>GET /v1/events/live</c> con <c>If-None-Match</c>: mientras nada cambie, la respuesta es <c>304</c> sin cuerpo. El TTL de esta ruta es de 10 s.',
         },
       },
       reference: {
-        lead: 'Las {total} operaciones de la especificación OpenAPI 3.1 (versión {version}), generadas a partir de los mismos schemas que valida la API. Para probar llamadas, usá la referencia interactiva.',
+        lead: 'Las {total} operaciones de la especificación OpenAPI 3.1 (versión {version}), generadas a partir de los mismos schemas que valida la API. Para probar llamadas, usa la referencia interactiva.',
         interactive: 'Referencia interactiva',
         external:
-          'La referencia interactiva (Scalar) se abre en otra pestaña: la API no permite mostrarse dentro de otras páginas (protección contra clickjacking). Importá el <c>openapi.json</c> en Postman, Insomnia o en un generador de clientes.',
+          'La referencia interactiva (Scalar) se abre en otra pestaña: la API no permite mostrarse dentro de otras páginas (protección contra clickjacking). Importa el <c>openapi.json</c> en Postman, Insomnia o en un generador de clientes.',
         common:
-          'Las rutas marcadas con <c>locale · tz</c> aceptan <c>?locale=</c> (o <c>Accept-Language</c>) y <c>?tz=</c> (mirá <a>Conceptos</a>). Los códigos después del tipo de respuesta son los errores posibles, siempre en <c>application/problem+json</c>; <c>304</c> es la revalidación por ETag.',
+          'Las rutas marcadas con <c>locale · tz</c> aceptan <c>?locale=</c> (o <c>Accept-Language</c>) y <c>?tz=</c> (mira <a>Conceptos</a>). Los códigos después del tipo de respuesta son los errores posibles, siempre en <c>application/problem+json</c>; <c>304</c> es la revalidación por ETag.',
         sections: 'Secciones de la referencia',
         path: 'ruta',
         required: 'obligatorio',
@@ -1477,10 +1477,10 @@ export default defineMessages(
         body: 'Cuerpo (JSON):',
         errors: 'Errores en application/problem+json',
         tags: {
-          catalog: { name: 'Catálogo', description: 'Deportes, países, competencias, tablas y estadios.' },
+          catalog: { name: 'Catálogo', description: 'Deportes, países, competiciones, tablas y estadios.' },
           search: {
             name: 'Búsqueda',
-            description: 'Búsqueda global en equipos, competencias, partidos, personas, estadios y países.',
+            description: 'Búsqueda global en equipos, competiciones, partidos, personas, estadios y países.',
           },
           events: {
             name: 'Eventos',

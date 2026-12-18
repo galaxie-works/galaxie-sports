@@ -378,6 +378,21 @@ describe('ApiSportsClient', () => {
     expect(api.calls).toHaveLength(1);
   });
 
+  it('/status com erro HTTP ou corpo de erro lança e não reconcilia', async () => {
+    let mode: 'http' | 'errors' = 'http';
+    const { client, governor } = setup((url) =>
+      url.pathname === '/status'
+        ? mode === 'http'
+          ? { status: 500, body: { response: [] } }
+          : { body: { errors: { token: 'Error/Missing application key.' }, response: [] } }
+        : { body: envelope([]) },
+    );
+    await expect(client.status('football')).rejects.toThrow(/HTTP 500/);
+    mode = 'errors';
+    await expect(client.status('football')).rejects.toThrow(/sem contador/);
+    expect((await governor.usage('football')).providerUsed ?? 0).toBe(0);
+  });
+
   it('não reaproveita resposta HTTP de erro mesmo com envelope sem erros', async () => {
     let n = 0;
     const { client, api } = setup(() => {

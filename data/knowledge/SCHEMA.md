@@ -23,7 +23,7 @@ data/knowledge/
 │   ├── liveries.yaml               # cores das equipes por época (pintura de cada temporada) — ver abaixo
 │   └── editorial/<locale>.yaml     # perfil editorial dos pilotos (pt-BR e es), cada item com fonte — ver abaixo
 ├── competitions/*.yaml             # apelidos e semântica de competições (ex.: "Glória Eterna" = Libertadores)
-├── copy/<locale>.yaml              # biblioteca de microcopy por mercado (pt-BR e 7 variantes de espanhol)
+├── copy/<locale>.yaml              # biblioteca de microcopy por mercado (pt-BR e 7 variantes de espanhol) e as bases en e es
 ├── glossary/<locale>.yaml          # glossário esportivo por mercado (GET /v1/glossary)
 ├── i18n/<locale>.yaml              # textos livres traduzidos (pt-BR, es neutro e es-XX) — ver abaixo
 └── schemas/*.schema.json           # JSON Schemas (draft-07) de cada tipo de arquivo
@@ -77,6 +77,8 @@ teams:
       - { team: sao-paulo, derby: choque-rei, intensity: 4 }
     identity:                                    # fatos curtos de identidade para cards/IA
       - "Fundado por imigrantes italianos como Palestra Itália."
+    # findings: só quando um agente gera a identidade (f1:bio, #2068): frase que continuou reprovada entra marcada
+    # (campo identity[N], trecho, regra, motivo, gravidade) e o painel de revisão mostra; não vai para a API
     copy_hints:                                  # sugestões de microcopy por locale (tom torcedor, sem ofensa)
       pt-BR:
         cheer: ["Avanti, Palestra!", "Vai, Verdão!"]
@@ -244,7 +246,7 @@ competitions:
 
 ## `copy/<locale>.yaml`
 
-Microcopy localizada **pela intenção** (docs/06 §4), um arquivo por mercado: `pt-BR`, `es-AR`, `es-MX`, `es-CO`, `es-CL`, `es-PE`, `es-UY`, `es-EC`.
+Microcopy localizada **pela intenção** (docs/06 §4), um arquivo por mercado: `pt-BR`, `es-AR`, `es-MX`, `es-CO`, `es-CL`, `es-PE`, `es-UY`, `es-EC`; e duas bases (#2219): `en` (todo pedido em inglês) e `es` (espanhol neutro com tú, sem regionalismo, para o espanhol sem biblioteca do país). O `selectCopy` usa a biblioteca do locale e, sem copy que sirva nela, a do idioma (`es-PY` → `es`, `en-US` → `en`); nunca outro idioma.
 
 ```yaml
 schema_version: 1

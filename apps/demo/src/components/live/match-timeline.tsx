@@ -121,10 +121,10 @@ function OccurredAt({
   return (
     <time
       dateTime={at}
-      title={`${at} (UTC) · ${origin}`}
+      title={fill(how.title, { at, origin })}
       className="text-muted-foreground text-[0.7rem] tabular-nums"
     >
-      {f.time(at)} · {createFormatters(f.locale, 'UTC').time(at)} UTC
+      {fill(how.localAndUtc, { local: f.time(at), utc: createFormatters(f.locale, 'UTC').time(at) })}
     </time>
   );
 }
@@ -513,7 +513,7 @@ export function MatchTimeline({
   const f = useFormatters(timeZone);
   const id = initial.event_id;
   const q = useQuery({
-    queryKey: timelineKey(id),
+    queryKey: timelineKey(id, content ?? locale),
     queryFn: () => fetchTimeline(id, content ?? locale),
     initialData: initial,
     initialDataUpdatedAt: Date.parse(initial.generated_at),
@@ -521,7 +521,7 @@ export function MatchTimeline({
   });
   const t = q.data;
   const refresh = useLiveRefresh({
-    queryKey: timelineKey(id),
+    queryKey: timelineKey(id, content ?? locale),
     eventIds: t.live ? [id] : [],
     enabled: t.live,
     dataUpdatedAt: q.dataUpdatedAt,

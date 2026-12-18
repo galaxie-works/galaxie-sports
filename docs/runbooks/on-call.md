@@ -30,6 +30,24 @@ Convenções dos comandos: a VPS é `root@<vps>` (endereço no [runbook do deplo
    rápido que achar o bug. O conserto vem depois, com calma.
 5. **Anote a hora (UTC) de cada passo.** Vira a linha do tempo do postmortem.
 
+## Push de diagnóstico (`Galaxie Sports: diagnostico #<issue>`)
+
+Todo alerta que abre ou reabre issue dispara um diagnóstico só leitura da produção. Ele chega como um segundo push, logo
+depois do alerta, com o resumo: uso do disco, alertas disparando, serviços com erro (reiniciando ou com
+healthcheck reprovado; parado de propósito não conta), trava do deploy (`livre`/`ocupada`), backup (`ok`/`falha`) e o
+arquivo. `?` é valor que o script não conseguiu ler.
+
+O relatório completo (SQL, logs, backup, dono e SHA da trava) fica só na VPS, porque o repositório e as issues são
+públicos (#2227); a issue recebe só o caminho do arquivo. Para ler, pelo SSH:
+
+```bash
+ssh root@<vps> 'ls -t /root/diag | head'               # os mais recentes primeiro; ficam os 30 últimos
+ssh root@<vps> 'cat /root/diag/<AAAAMMDDTHHMMSSZ>.txt'  # o nome vem no push e na issue
+```
+
+Detalhes (o que vai em cada lugar, as chaves do resumo, retenção) em
+[alertas e monitoramento](alertas-e-monitoramento.md#onde-fica-o-diagnóstico-2227).
+
 ## Sinal por sinal
 
 | Sinal | Alertas | Primeiro passo |
@@ -37,7 +55,7 @@ Convenções dos comandos: a VPS é `root@<vps>` (endereço no [runbook do deplo
 | `api` | `ApiDown`, `SloBurnRateFast` (`api-disponibilidade`, `api-latencia`), monitor externo | Ver se a API responde e se houve deploy; voltar a versão se o deploy for a causa |
 | `ao-vivo` | `LiveEventStale`, `LiveTickGap` | Ver se o `live-run` está rodando e se a cota LIVE acabou. No painel "SLOs e orçamento de erro", a linha "Ritmo do ao vivo" mostra a idade do último tick, o intervalo através do deploy e quem é a líder |
 | `ia` | `AiCreditExhausted`, `AiSpendNearDailyBudget` | Crédito: recarregar e "verificar agora". Gasto: ver o agente que mais gastou |
-| `backup-disco` | `BackupStale`, `BackupCheckFailed`, `RestoreDrillFailed`, `DiskAlmostFull` | Logs do contêiner `backup`; para disco, `df -h` (sem `prune`) |
+| `backup-disco` | `BackupStale`, `BackupCheckFailed`, `RestoreDrillFailed`, `DiskFilling`, `DiskAlmostFull` | Logs do contêiner `backup`; para disco, `df -h` (sem `prune`) |
 | `deploy` | "Aviso por push" do `deploy.yml` | Abrir o run: ver se o deploy voltou sozinho para a versão anterior |
 | (alertador cego) | `DatasourceError` do Grafana | Ver se o Prometheus está de pé |
 
@@ -50,7 +68,7 @@ Convenções dos comandos: a VPS é `root@<vps>` (endereço no [runbook do deplo
   ```
 
   - Contêiner reiniciando em laço: os logs dizem o porquê (banco, variável faltando). Se começou com um deploy,
-    volte a versão: `gh workflow run deploy.yml -f sha=<sha anterior> -f force=1` (o SHA anterior está na release
+    volte a versão: `gh workflow run deploy.yml -f sha=<sha anterior> -f force=1 -f chave="$(cat <arquivo da chave>)"` (o SHA anterior está na release
     anterior).
   - Contêiner `healthy` e `curl` de fora com `200`: o problema é entre o Prometheus e a API (rede da stack,
     `METRICS_TOKEN`). O cliente não está sentindo; siga sem pressa.
@@ -115,14 +133,18 @@ A queima do SLO `ao-vivo` não manda push: ela chega no resumo diário e diz se 
   [replica-no-nas.md › Paradas](replica-no-nas.md#paradas). O semanal da VPS continua existindo enquanto isso, e a produção segue no ar nos dois casos.
 - **`RestoreDrillFailed`**: o dump mais recente não restaurou. É sério, mas não urgente de madrugada: siga o
   [runbook de DR](exercicio-dr.md) no dia seguinte e confira se o dump de antes restaura.
-- **`DiskAlmostFull`** (acima de 85%):
+- **`DiskFilling`** (aviso, acima de 80% por 30 min) e **`DiskAlmostFull`** (crítico, acima de 85%). Com o disco cheio o
+  Postgres para em PANIC; o dump antes do migrate também recusa rodar sem deixar max(10% do disco, 5 GB) livres depois
+  dele (#2232):
 
   ```bash
   ssh root@<vps> 'df -h && docker system df'
   ```
 
-  Não rode `docker system prune` nem apague volume: os dumps e o banco estão lá. Imagens antigas saem com
-  `docker image prune` (só imagens sem contêiner); dumps antigos, pela rotação do serviço `backup`.
+  Não rode `docker system prune` nem apague volume: os dumps e o banco estão lá. Imagens antigas dos serviços saem com o
+  [`prune-images.sh`](../../infra/vps-telemetry/prune-images.sh) (fica a no ar e a anterior de cada um); as de terceiros,
+  à mão, com `docker image rm`, só as sem contêiner; dumps antigos, pela rotação do serviço `backup`. O roteiro
+  completo, com o que pode sair e em que ordem: [disco-da-vps.md](disco-da-vps.md).
 
 ### `deploy`: deploy falhou, foi cancelado ou travou
 

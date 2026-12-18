@@ -29,6 +29,7 @@ const WIDGETS = {
   race_result: { file: 'src/widgets/race-result.tsx', component: 'RaceResult' },
   race_weekend: { file: 'src/widgets/race-weekend.tsx', component: 'RaceWeekend' },
   season_calendar: { file: 'src/widgets/season-calendar.tsx', component: 'SeasonCalendar' },
+  competition_fixtures: { file: 'src/widgets/competition-fixtures.tsx', component: 'CompetitionFixtures' },
   athlete_profile: { file: 'src/widgets/athlete-profile.tsx', component: 'AthleteProfile' },
   fight_card: { file: 'src/widgets/fight-card.tsx', component: 'FightCard' },
   equestrian_results: { file: 'src/widgets/equestrian-results.tsx', component: 'EquestrianResults' },

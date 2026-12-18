@@ -54,7 +54,7 @@ export default defineMessages(
       reasonHint: 'Obrigatório: a lista vale para todos os clientes.',
       cancel: 'Cancelar',
       save: 'Gravar',
-      saved: '{list} gravada na versão {version} ({count} itens).',
+      saved: '{list} gravada na versão {version} ({count} {count|item|itens}).',
     },
     log: {
       title: 'Histórico',
@@ -164,7 +164,7 @@ export default defineMessages(
         reasonHint: 'Required: the list applies to every client.',
         cancel: 'Cancel',
         save: 'Save',
-        saved: '{list} saved as version {version} ({count} items).',
+        saved: '{list} saved as version {version} ({count} {count|item|items}).',
       },
       log: {
         title: 'History',
@@ -221,7 +221,7 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Moderación · Ajustes' },
       lists: {
         title: 'Listas de moderación',
@@ -274,7 +274,7 @@ export default defineMessages(
         reasonHint: 'Obligatorio: la lista vale para todos los clientes.',
         cancel: 'Cancelar',
         save: 'Guardar',
-        saved: '{list} guardada en la versión {version} ({count} ítems).',
+        saved: '{list} guardada en la versión {version} ({count} {count|ítem|ítems}).',
       },
       log: {
         title: 'Historial',
@@ -313,7 +313,7 @@ export default defineMessages(
         shadow: 'Se oculta solo para los demás',
       },
       reasons: {
-        link: 'Link fuera de la lista',
+        link: 'Enlace fuera de la lista',
         personal_data: 'Dato personal (teléfono, e-mail, documento)',
         contact: 'Contacto fuera de la sala (redes sociales, otra app)',
         betting: 'Apuestas',
@@ -325,10 +325,10 @@ export default defineMessages(
       },
       errors: {
         invalid: 'Lista o idioma inválido.',
-        stale: 'Otra persona guardó esta lista antes. Abrila de nuevo para ver la versión actual.',
+        stale: 'Otra persona guardó esta lista antes. Ábrela de nuevo para ver la versión actual.',
         too_many: 'La lista pasa de 5.000 ítems.',
-        reason: 'Escribí el motivo del cambio.',
-        generic: 'No se pudo guardar. Probá de nuevo.',
+        reason: 'Escribe el motivo del cambio.',
+        generic: 'No se pudo guardar. Prueba de nuevo.',
       },
     },
   },

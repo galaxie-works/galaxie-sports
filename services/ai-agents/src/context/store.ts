@@ -1,6 +1,9 @@
+import { and, desc, eq, gte } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import {
   eventContext,
+  eventContextReview,
   publishChange,
   readEventContext as readStoredContext,
   type Database,
@@ -182,8 +185,46 @@ export async function saveEventContexts(db: Database, input: SaveContextInput): 
   });
   // Mesma transação e mesma entidade do trigger de captura (ops.capture_context_published): o
   // ops.publish_change funde as duas publicações numa única linha do change feed, unindo as tags.
+  // o texto do LLM reprovado nas tentativas vai para a revisão humana (#2062); o determinístico segue no ar
+  const reviews = input.texts
+    .filter((t) => t.fallbackReason === 'rejected')
+    .map((t) => {
+      const tried = t.rejected.filter((r) => r.sentences?.length);
+      const last = tried.at(-1);
+      if (!last) return null;
+      return {
+        eventId: input.eventId,
+        locale: t.locale,
+        kind: input.kind,
+        sentences: last.sentences!,
+        attempts: tried.map((r) => ({
+          attempt: r.attempt,
+          sentences: r.sentences!,
+          violations: r.violations.map((v) => ({ kind: v.kind, value: v.value })),
+        })),
+        model: input.run.model,
+        factsHash: typeof input.factsHash === 'string' ? input.factsHash : input.factsHash(t.locale),
+      };
+    })
+    .filter((r) => r !== null);
   return db.transaction(async (tx) => {
     if (rows.length) await tx.insert(eventContext).values(rows);
+    if (reviews.length)
+      await tx
+        .insert(eventContextReview)
+        .values(reviews)
+        // uma pendência aberta por evento, locale e tipo: a reprovação mais nova troca o rascunho
+        .onConflictDoUpdate({
+          target: [eventContextReview.eventId, eventContextReview.locale, eventContextReview.kind],
+          targetWhere: sql`${eventContextReview.status} = 'pending_review'`,
+          set: {
+            sentences: sql`excluded.sentences`,
+            attempts: sql`excluded.attempts`,
+            model: sql`excluded.model`,
+            factsHash: sql`excluded.facts_hash`,
+            updatedAt: sql`now()`,
+          },
+        });
     return publishChange(tx, {
       topic: CONTEXT_PUBLISHED_TOPIC,
       entityType: 'event_context',
@@ -225,9 +266,59 @@ export function fellBackOnLlmError(content: StoredContextContent): boolean {
   return content.run.llmCalls > 0 && content.run.errors.length > 0;
 }
 
+/**
+ * Espera entre as tentativas de um locale que caiu no determinístico por erro do LLM (#2067): 15 min depois da 1ª,
+ * 30 min depois da 2ª, e no máximo 3 tentativas com os mesmos fatos em 24 h. Fatos novos começam a conta de novo.
+ */
+export const LLM_ERROR_RETRY = { firstWaitMs: 15 * 60_000, maxPerDay: 3, windowMs: 24 * 3_600_000 } as const;
+
+/**
+ * Hora de tentar o LLM de novo? `failures`: os horários das gerações que caíram por erro do LLM com os mesmos fatos,
+ * nas últimas 24 h.
+ */
+export function llmErrorRetryDue(failures: readonly Date[], now: Date): boolean {
+  if (failures.length >= LLM_ERROR_RETRY.maxPerDay) return false;
+  const last = Math.max(...failures.map((d) => d.getTime()));
+  if (!Number.isFinite(last)) return true;
+  return now.getTime() - last >= LLM_ERROR_RETRY.firstWaitMs * 2 ** (failures.length - 1);
+}
+
+/** Horários das gerações por erro do LLM do evento nas últimas 24 h, por locale e hash dos fatos. */
+async function llmErrorFailures(
+  db: Database,
+  eventId: string,
+  kind: ContextKind,
+  now: Date,
+): Promise<Map<string, Date[]>> {
+  const rows = await db
+    .select({ locale: eventContext.locale, content: eventContext.content, createdAt: eventContext.createdAt })
+    .from(eventContext)
+    .where(
+      and(
+        eq(eventContext.eventId, eventId),
+        eq(eventContext.kind, kind),
+        gte(eventContext.createdAt, new Date(now.getTime() - LLM_ERROR_RETRY.windowMs)),
+      ),
+    )
+    .orderBy(desc(eventContext.createdAt));
+  const out = new Map<string, Date[]>();
+  for (const r of rows) {
+    const content = r.content as StoredContextContent;
+    if (!fellBackOnLlmError(content)) continue;
+    const key = `${r.locale}|${content.factsHash}`;
+    out.set(key, [...(out.get(key) ?? []), r.createdAt]);
+  }
+  return out;
+}
+
 /** Quando o determinístico por orçamento volta a tentar o LLM: o dia de orçamento de agora e a virada. */
 export interface BudgetRetry {
   now: Date;
+  /**
+   * Relógio de parede, o mesmo do `created_at` das gerações, para a espera depois de erro do LLM (#2067). Padrão: a
+   * hora de agora (o `now` da rodada pode ser simulado nos testes e no --plan).
+   */
+  wall?: Date;
   budgetDay?: BudgetDay;
   /**
    * A faixa (e os outros tetos) tem saldo agora para a chamada recusada? Com saldo (o operador subiu o
@@ -260,9 +351,20 @@ export async function latestFactsHashes(
   const rows = await readEventContext(db, eventId, { kinds: [kind] });
   // a consulta ao saldo é uma só por evento (todas as linhas `budget` vêm da mesma recusa)
   let room: Promise<boolean> | undefined;
+  let failures: Promise<Map<string, Date[]>> | undefined;
   const out = new Map<string, string>();
   for (const r of rows) {
-    if (fellBackOnLlmError(r.content) || budgetFallbackExpired(r.content, retry)) continue;
+    if (fellBackOnLlmError(r.content)) {
+      // erro do LLM: tenta de novo com espera e teto por dia (#2067); fora disso, a linha fica como está
+      // relógio de parede, o mesmo do `created_at` das gerações (o `now` da rodada pode ser simulado)
+      const wall = retry.wall ?? new Date();
+      failures ??= llmErrorFailures(db, eventId, kind, wall);
+      const tried = (await failures).get(`${r.locale}|${r.content.factsHash}`) ?? [r.createdAt];
+      if (llmErrorRetryDue(tried, wall)) continue;
+      out.set(r.locale, r.content.factsHash);
+      continue;
+    }
+    if (budgetFallbackExpired(r.content, retry)) continue;
     if (r.content.origin === 'fallback' && r.content.fallbackReason === 'budget' && retry.hasRoom) {
       room ??= retry.hasRoom(r.content.budgetRefusal);
       if (await room) continue;

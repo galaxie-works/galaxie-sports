@@ -20,12 +20,18 @@ import { StandingsTable } from '@/components/sport/standings-table';
 import { UrlTabs } from '@/components/sport/url-tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { competitionEventsRequest, competitionRequest, standingsRequest } from '@/lib/galaxie/api';
+import {
+  COMPETITION_EVENTS_MAX,
+  competitionEventsRequest,
+  competitionRequest,
+  standingsRequest,
+} from '@/lib/galaxie/api';
 import { apiLocale, contentLocale } from '@/lib/i18n/config';
 import { getI18n } from '@/lib/i18n/server';
 import { fill, plural } from '@/lib/i18n/text';
 import { countryHref, sportParent } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
+import { numberFormat } from '@/lib/i18n/format';
 
 /** Título da aba do navegador (e do histórico): o nome da página, não só "Galaxie Sports". */
 export async function competitionMetadata(id: string, source: DataSource): Promise<Metadata> {
@@ -40,6 +46,7 @@ export async function competitionMetadata(id: string, source: DataSource): Promi
 /** Quantas temporadas (das mais recentes) a demo verifica e oferece. */
 import type { DataSource } from '@/lib/galaxie/source';
 import type { PageContentProps } from './types';
+import { safeExternalUrl } from '@/lib/safe-external-url';
 
 const MAX_SEASONS = 6;
 
@@ -53,7 +60,10 @@ function groupByRound(events: Event[], fallback: string): Round[] {
   const rounds = new Map<string, Event[]>();
   for (const e of [...events].sort((a, b) => a.starts_at.localeCompare(b.starts_at))) {
     const name = e.stage?.name ?? fallback;
-    rounds.set(name, [...(rounds.get(name) ?? []), e]);
+    // push, não spread: até 2.000 jogos por temporada (#2154)
+    const list = rounds.get(name);
+    if (list) list.push(e);
+    else rounds.set(name, [e]);
   }
   return [...rounds].map(([name, evs]) => ({ name, events: evs }));
 }
@@ -88,9 +98,7 @@ export async function CompetitionContent({
   source,
   mount,
 }: PageContentProps & { mount?: CompetitionMount }) {
-  const { id } = await params;
-  const query = await searchParams;
-  const { locale, t } = await getI18n();
+  const [{ id }, query, { locale, t }] = await Promise.all([params, searchParams, getI18n()]);
   const tc = t.pages.competition;
   const first = await source.getCompetition(id, locale);
   // nomes, fases e tags na voz do país da competição (Primera División do Chile em es-CL); continentais
@@ -201,7 +209,7 @@ export async function CompetitionContent({
             </div>
             {competition.logo_credit ? (
               <a
-                href={competition.logo_credit.page_url}
+                href={safeExternalUrl(competition.logo_credit.page_url)}
                 target="_blank"
                 rel="noreferrer"
                 title={tc.hub.logoCredit}
@@ -322,6 +330,13 @@ export async function CompetitionContent({
                 </TabsContent>
 
                 <TabsContent value={TAB.matches} className="flex flex-col gap-4 pt-4">
+                  {events.length >= COMPETITION_EVENTS_MAX ? (
+                    <p className="text-muted-foreground text-xs" role="status">
+                      {fill(tc.eventsCapped, {
+                        count: numberFormat(locale).format(COMPETITION_EVENTS_MAX),
+                      })}
+                    </p>
+                  ) : null}
                   {rounds.length > 1 ? (
                     // a largura dos chips (45 cards de MMA, 24 GPs) não alarga a página: a fileira rola, sem barra nativa
                     <ScrollRow

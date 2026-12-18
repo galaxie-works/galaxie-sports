@@ -3,7 +3,7 @@
 # docs/runbooks/replica-no-nas.md). Três serviços:
 #   tunnel    túnel SSH NAS → VPS com uma chave que só encaminha porta (restrict,port-forwarding,permitopen); o Postgres
 #             de produção aparece como tunnel:5432 dentro da rede desta stack. Nada entra na LAN: a conexão sai do NAS.
-#   postgres  hot standby (postgres:17-alpine, a mesma major da produção). Na primeira subida, replica-entrypoint.sh faz
+#   postgres  hot standby (postgres:17.12-alpine, a mesma major da produção). Na primeira subida, replica-entrypoint.sh faz
 #             o pg_basebackup pelo túnel (slot nas_replica criado pelo próprio basebackup) e depois sobe lendo o
 #             standby.signal. Só leitura; nunca é promovido.
 #   dumper    pg_dump -Fc da réplica todo dia (DUMP_CRON), a pedido do deploy (a cada minuto consulta na VPS o pedido
@@ -60,7 +60,7 @@ services:
     logging: *logging
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     mem_limit: ${REPLICA_MEM_LIMIT:-2560m}
     shm_size: 256mb
@@ -122,7 +122,7 @@ services:
     logging: *logging
 
   dumper:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     # 512m: o ensaio mensal (drill.sh) sobe um Postgres temporário aqui dentro, com shared_buffers de 32 MB
     mem_limit: 512m

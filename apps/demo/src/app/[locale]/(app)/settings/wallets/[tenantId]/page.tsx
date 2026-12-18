@@ -39,7 +39,7 @@ export default async function WalletPage({ params, searchParams }: Props) {
         kind="ajustes"
         parents={[{ path: '/settings/wallets', label: t.cosmosStaff.title, kind: 'ajustes' }]}
       />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <SettingsArea active="subscriptions">
           <Suspense
             fallback={

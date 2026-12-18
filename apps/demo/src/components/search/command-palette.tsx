@@ -87,7 +87,7 @@ function useApiSearch(term: string, locale: Locale) {
     staleTime: 60_000,
     retry: false,
     queryFn: async ({ signal }) => {
-      // A API não fala inglês: a tela em inglês busca com nomes em es-AR (como o resto da demo).
+      // A API não fala inglês: a tela em inglês busca com nomes em espanhol (como o resto da demo).
       const qs = new URLSearchParams({ q: term, limit: '5', locale: apiLocale(locale) });
       const res = await fetch(`/api/galaxie/v1/search?${qs}`, { signal });
       if (!res.ok) throw new Error(`search ${res.status}`);

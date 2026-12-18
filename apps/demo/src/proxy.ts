@@ -24,10 +24,16 @@ import { REVALIDATE_HEADER, REVALIDATE_ROUTE } from '@/lib/cache/signature';
 import { auth, isAccessExpired } from '@/lib/auth/server';
 import { COOKIE_MAX_AGE, LOCALE_COOKIE, type Locale, isLocale, resolveLocale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/dictionary';
-import { legacyQueryTarget, legacyRedirectStatus, legacyTarget } from '@/lib/legacy-routes';
+import { LANG_PARAM, localeFromLangParam } from '@/lib/i18n/lang-param';
+import {
+  legacyLocaleTarget,
+  legacyQueryTarget,
+  legacyRedirectStatus,
+  legacyTarget,
+} from '@/lib/legacy-routes';
 import { SMOKE_HEADER } from '@/lib/ops/smoke';
 import { legacySettingsRedirect } from '@/lib/ops/system-routes';
-import { GUARDIAN_PAGE, LANDING_PAGE, isPublicPath } from '@/lib/public-routes';
+import { GUARDIAN_PAGE, LANDING_PAGE, SMARTTV_API, SMARTTV_PAGE, isPublicPath } from '@/lib/public-routes';
 import { legacySportRedirect } from '@/lib/sport-families';
 
 /**
@@ -43,7 +49,8 @@ const SMOKE_ROUTE = '/api/settings/operations';
 const LEGACY_PASSWORD_PAGES = ['/definir-senha', '/esqueci-senha'];
 
 /** Rotas fora de `app/[locale]` que não são API nem arquivo: seguem sem o prefixo de idioma. */
-const LOCALELESS_ROUTES = ['/docs-handoff', '/docs-logout', '/community-handoff'];
+// `/w`: página hospedada de um widget (#696), um route handler fora do segmento de idioma
+const LOCALELESS_ROUTES = ['/docs-handoff', '/docs-logout', '/community-handoff', '/w'];
 
 /** Páginas passam pelo segmento de idioma; API, arquivos, rotas internas do Next e as de cima, não. */
 const isPage = (pathname: string) =>
@@ -56,14 +63,12 @@ const localeOf = (request: NextRequest) =>
   resolveLocale(request.cookies.get(LOCALE_COOKIE)?.value, request.headers.get('accept-language'));
 
 /**
- * Idioma do pedido na página do responsável (#1983): o link do e-mail leva `?lang=` com o idioma do adolescente, que
- * vale mais que o navegador de quem abre. `fr` não tem tela própria aqui: a página troca para fr-CA sozinha.
+ * Idioma pedido na URL (`?lang=pt|en|es`, lib/i18n/lang-param.ts), que vale mais que o cookie e o navegador: o endereço
+ * próprio de cada idioma das páginas públicas (#2153) e o link do e-mail do responsável, com o idioma do adolescente
+ * (#1983). `fr` não tem tela própria aqui: a página do responsável troca para fr-CA sozinha.
  */
-const GUARDIAN_LANGS: Record<string, Locale> = { pt: 'pt-BR', en: 'en', es: 'es-AR' };
-const guardianLocaleOf = (request: NextRequest): Locale | null =>
-  request.nextUrl.pathname === GUARDIAN_PAGE
-    ? (GUARDIAN_LANGS[request.nextUrl.searchParams.get('lang') ?? ''] ?? null)
-    : null;
+const askedLocaleOf = (request: NextRequest): Locale | null =>
+  localeFromLangParam(request.nextUrl.searchParams.get(LANG_PARAM));
 
 /**
  * Segue para a página no idioma da pessoa (e grava o cookie no primeiro acesso). `page` troca a página
@@ -73,12 +78,19 @@ function render(request: NextRequest, pathname = request.nextUrl.pathname) {
   const { search } = request.nextUrl;
   if (!isPage(pathname)) return NextResponse.next();
   const cookie = request.cookies.get(LOCALE_COOKIE)?.value;
-  // o idioma do pedido vale só para esta página: não vira a preferência gravada no cookie
-  const asked = guardianLocaleOf(request);
+  // o idioma da URL vale para esta página e não troca a preferência já gravada. Sem preferência, vira a do cookie (quem
+  // chega do buscador em `?lang=en` segue em inglês nos links), menos na página do responsável, cujo idioma é o do
+  // adolescente, não o de quem abre
+  const asked = askedLocaleOf(request);
   const locale = asked ?? localeOf(request);
+  const remember = !isLocale(cookie) && !(asked && request.nextUrl.pathname === GUARDIAN_PAGE);
   const url = new URL(`/${locale}${pathname === '/' ? '' : pathname}${search}`, request.url);
   const response = NextResponse.rewrite(url);
-  if (!asked && !isLocale(cookie)) {
+  // a mesma URL sai em três idiomas, escolhidos pelo cookie ou pelo Accept-Language: um cache no caminho guarda uma
+  // cópia por combinação, nunca a página em espanhol para quem pediu português (#2153). O Next soma o Vary dele
+  // (RSC e cabeçalhos do roteador) a este.
+  response.headers.set('vary', 'Cookie, Accept-Language');
+  if (remember) {
     response.cookies.set(LOCALE_COOKIE, locale, { path: '/', maxAge: COOKIE_MAX_AGE, sameSite: 'lax' });
   }
   return response;
@@ -101,10 +113,13 @@ function notServedHere(request: NextRequest) {
  * Links antigos, antes do papel do processo: o caminho antigo pode ser de um papel e o novo, do outro, e o Traefik ainda
  * manda os prefixos antigos do console para ele. Tudo num salto só: caminho, slug da família e query em português
  * (`/pt-BR/esportes/futebol?aba=jogos` → `/pt-BR/sports/football?tab=matches`). 301 para GET/HEAD e 308 para o resto,
- * por 12 meses, até 15/11/2027 (lib/legacy-routes.ts). Null quando não há nada antigo no endereço.
+ * por 12 meses, até 15/11/2027 (lib/legacy-routes.ts). O prefixo de idioma que saiu da interface entra no mesmo salto
+ * (`/es-AR/ajustes` → `/es/settings`, #2207). Null quando não há nada antigo no endereço.
  */
 function legacyRedirect(request: NextRequest): NextResponse | null {
-  const { pathname, searchParams } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  const localeMoved = legacyLocaleTarget(request.nextUrl.pathname);
+  const pathname = localeMoved ?? request.nextUrl.pathname;
   const page = isPage(pathname);
   // esporte por API do fornecedor (`/sports/nba`, `/pt-BR/esportes/formula-1`) → página da família
   const sport = legacySportRedirect(pathname);
@@ -119,13 +134,37 @@ function legacyRedirect(request: NextRequest): NextResponse | null {
   } else {
     // rotas, slugs de família e parâmetros em português de antes do #630 (`/times/1?temporada=2025` → `/teams/1?season=2025`)
     const target = legacyTarget(pathname, searchParams, page);
-    if (!target) return null;
-    url = new URL(target, request.url);
+    if (!target && !localeMoved) return null;
+    url = new URL(target ?? `${pathname}${request.nextUrl.search}`, request.url);
   }
   return NextResponse.redirect(url, legacyRedirectStatus(request.method));
 }
+/**
+ * App de smart TV (#710): o endereço próprio (`SMARTTV_DOMAIN`) só serve o app. A raiz e qualquer outra página abrem a
+ * tela da TV (o login e o resto do site ficam no endereço da plataforma); APIs fora do proxy da TV não respondem ali;
+ * arquivos e rotas internas do Next seguem.
+ */
+export function smartTvRedirect(
+  request: NextRequest,
+  tvHost = process.env.SMARTTV_DOMAIN,
+): NextResponse | null {
+  if (!tvHost) return null;
+  const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '').split(':')[0];
+  if (host?.toLowerCase() !== tvHost.toLowerCase()) return null;
+  const { pathname } = request.nextUrl;
+  if (pathname === SMARTTV_PAGE || pathname.startsWith(`${SMARTTV_API}/`)) return null;
+  if (pathname.startsWith('/api/')) return NextResponse.json({ title: 'Not found' }, { status: 404 });
+  if (!isPage(pathname)) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = SMARTTV_PAGE;
+  url.search = '';
+  return NextResponse.redirect(url, 307);
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const tv = smartTvRedirect(request);
+  if (tv) return tv;
   const legacy = legacyRedirect(request);
   if (legacy) return legacy;
   if (!servesPath(appRole(), pathname)) return notServedHere(request);

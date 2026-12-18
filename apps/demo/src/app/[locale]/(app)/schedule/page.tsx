@@ -21,6 +21,7 @@ import { getI18n } from '@/lib/i18n/server';
 import { fill, plural } from '@/lib/i18n/text';
 import { countryName } from '@/lib/navigation';
 import type { TrailVisit } from '@/lib/trail';
+import { dateTimeFormat } from '@/lib/i18n/format';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -42,7 +43,7 @@ function withLimit(href: string, limit: number) {
 function dayLabel(date: string, index: number, locale: Locale, t: Dictionary) {
   if (index === 0) return t.nav.explore.index.today;
   if (index === 1) return t.nav.explore.index.tomorrow;
-  return new Intl.DateTimeFormat(locale, {
+  return dateTimeFormat(locale, {
     weekday: 'short',
     day: '2-digit',
     month: '2-digit',

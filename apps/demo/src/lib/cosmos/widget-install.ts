@@ -5,6 +5,7 @@
  * do cliente (`installPrompt` e `parseInstallAnswer`).
  */
 import { PUBLISHABLE_KEY_ENV } from '@galaxie/widgets';
+import { EMBED_INTEGRITY, EMBED_VERSION } from '@galaxie/widgets/embed-meta';
 
 import { installCommand, REGISTRY_BASE_URL, REGISTRY_COMPONENTS, usageSnippet } from '@/lib/builder/config';
 import type { WidgetKind } from '@/lib/builder/types';
@@ -43,6 +44,7 @@ export interface InstallFile {
     | 'env'
     | 'usage'
     | 'block'
+    | 'pinned'
     | 'plugin'
     | 'shortcode'
     | 'page'
@@ -65,6 +67,26 @@ function embedTag(id: string, key: string) {
 function embedHtml(id: string, key: string, base: string) {
   return [`<script src="${attr(base)}/embed.js" async></script>`, embedTag(id, key)].join('\n');
 }
+
+/**
+ * O mesmo trecho com a versão fixa e o hash SRI (#2185), para quem exige `integrity` (CSP ou política de
+ * fornecedores): os bytes da URL nunca mudam e o navegador recusa o script se não baterem. A atualização é manual
+ * (trocar versão e hash); a lista com o hash de cada versão está em `<base>/embed/versions.json`.
+ */
+function pinnedEmbedHtml(id: string, key: string, base: string, embed: EmbedRelease) {
+  return [
+    `<script src="${attr(base)}/embed/v/${attr(embed.version)}/embed.js" integrity="${attr(embed.integrity)}" crossorigin="anonymous" async></script>`,
+    embedTag(id, key),
+  ].join('\n');
+}
+
+/** Versão do `embed.js` no ar e o hash SRI dela. */
+export interface EmbedRelease {
+  version: string;
+  integrity: string;
+}
+
+const CURRENT_EMBED: EmbedRelease = { version: EMBED_VERSION, integrity: EMBED_INTEGRITY };
 
 /** Página inteira para a WebView: carregada com uma origem permitida da chave como base. */
 function webviewPage(id: string, key: string, base: string) {
@@ -106,13 +128,20 @@ export function checkAppOrigin(raw: string): { ok: true; origin: string | null }
 export function installFiles(
   target: InstallTarget,
   widget: { id: string; kind: WidgetKind; name: string },
-  opts: { key: string | null; base?: string; origin?: string },
+  opts: { key: string | null; base?: string; origin?: string; embed?: EmbedRelease },
 ): InstallFile[] {
   const base = (opts.base ?? REGISTRY_BASE_URL).replace(/\/+$/, '');
   const key = opts.key ?? KEY_PLACEHOLDER;
   switch (target) {
     case 'html':
-      return [{ part: 'block', language: 'html', code: embedHtml(widget.id, key, base) }];
+      return [
+        { part: 'block', language: 'html', code: embedHtml(widget.id, key, base) },
+        {
+          part: 'pinned',
+          language: 'html',
+          code: pinnedEmbedHtml(widget.id, key, base, opts.embed ?? CURRENT_EMBED),
+        },
+      ];
     case 'wordpress': {
       const plugin = [
         '<?php',
@@ -225,6 +254,7 @@ const PART_NAMES: Record<InstallFile['part'], string> = {
   env: 'environment variable',
   usage: 'usage',
   block: 'HTML snippet (Custom HTML block)',
+  pinned: 'HTML snippet with a fixed version and SRI hash (optional)',
   plugin: 'small plugin with a shortcode',
   shortcode: 'shortcode',
   page: 'HTML page',
@@ -253,6 +283,7 @@ export function installPrompt(input: {
     },
   ).map((f) => PART_NAMES[f.part]);
   const system = [
+    // i18n-ignore-next-line: prompt do modelo
     'You help a client of a sports data platform install an embeddable widget on their site or app.',
     `Target: ${TARGET_NAMES[input.target]}. The screen already shows these code pieces, ready to copy: ${parts.join('; ')}.`,
     'Write the steps to install them in the client setup described inside <site> (theme, builder, page, place on the page).',

@@ -5,7 +5,7 @@
  * tenant nunca vem do navegador, e toda escrita leva o tenant da sessão (um cliente não toca em widget ou
  * chave de outro tenant, nem com um id conhecido).
  */
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 import { cookies } from 'next/headers';
 import { isSupportedLocale } from '@galaxie/contracts';
 
@@ -27,6 +27,7 @@ import {
   deleteWidgetTheme,
   saveWidgetTheme,
   createPublishableKey,
+  getScreen,
   getWidget,
   normalizeAllowedOrigin,
   originsOutsideEnv,
@@ -80,7 +81,7 @@ async function tenantOrError(action: 'keys.manage' | 'builder.manage') {
   return { ctx, tenant: ctx.tenant } as const;
 }
 
-const revalidateClient = () => revalidatePath('/client', 'layout');
+const revalidateClient = () => revalidateRoute('/client', 'layout');
 
 /**
  * Qual tenant acompanhar: a equipe, qualquer um; o cliente, entre os em que tem cargo (cookie conferido a cada
@@ -133,6 +134,8 @@ export const createKey = withStaffAudit(
     name: string;
     origins: string;
     widgetId: string | null;
+    /** Screen a que a chave fica presa (#2539); não vale junto com `widgetId`. */
+    screenId?: string | null;
     /** `live` (padrão, domínios públicos) ou `test` (gs_pk_test_, só localhost). */
     env?: PublishableKeyEnv;
     /** Idioma padrão das respostas desta chave (#1445); null = o do tenant. */
@@ -166,6 +169,14 @@ export const createKey = withStaffAudit(
         return { ok: false, error: t.errors.widgetNotFound };
       widgetId = w.id;
     }
+    let screenId: string | null = null;
+    if (input.screenId) {
+      if (widgetId) return { ok: false, error: t.errors.screenNotFound };
+      const sc = await getScreen(builderDb(), input.screenId);
+      if (!sc || sc.tenantId !== r.tenant.id || sc.archivedAt)
+        return { ok: false, error: t.errors.screenNotFound };
+      screenId = sc.id;
+    }
     // teto de chaves ativas dos direitos do tenant (faixa core_data.publishable_keys, #1449)
     const maxKeys = await tenantLimitOf(r.tenant.id, 'publishableKeys');
     try {
@@ -174,6 +185,7 @@ export const createKey = withStaffAudit(
         name,
         allowedOrigins: origins,
         widgetId,
+        screenId,
         env,
         defaultLocale: input.defaultLocale || null,
         actor: `panel:${r.ctx.userId}`,

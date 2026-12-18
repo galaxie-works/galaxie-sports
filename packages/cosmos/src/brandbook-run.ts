@@ -8,6 +8,7 @@
  *   real vai para o extrato (o provedor cobrou e o teto do dia conta).
  * - Tema montado: acerta pelo custo real, nunca acima da reserva (o "cerca de N créditos" que o cliente viu).
  */
+import { cosmosCall, reservationTtlSeconds } from './policy.js';
 import { and, count, eq, gt, gte, sql } from 'drizzle-orm';
 import type { Database } from '@galaxie/db/client';
 import { ledger, reservation, staffUsage } from '@galaxie/db/schema';
@@ -15,7 +16,6 @@ import { estimateCostUsd } from '@galaxie/ai-ledger/pricing';
 import { createCompletionClient, type CompletionClient } from '@galaxie/llm';
 import {
   BRANDBOOK_FUNCTION,
-  BRANDBOOK_MAX_OUTPUT_TOKENS,
   BRANDBOOK_PROVIDERS,
   brandbookPrompt,
   brandbookTokens,
@@ -30,7 +30,15 @@ import { creditsFor } from './credits.js';
 import { isCosmosError } from './errors.js';
 import { cosmosApiKey, type CosmosProvider } from './models.js';
 import { cosmosLimits, type CosmosSettings } from './settings.js';
-import { activeFunction, getWallet, release, reserve, settle, utcDayStart } from './wallet.js';
+import {
+  activeFunction,
+  getWallet,
+  release,
+  reserve,
+  safetyCeilingReached,
+  settle,
+  utcDayStart,
+} from './wallet.js';
 
 /** Prazo da reserva: maior que o tempo máximo da chamada, com folga para o acerto. */
 export const BRANDBOOK_RESERVATION_TTL_SECONDS = 300;
@@ -237,6 +245,9 @@ export async function runBrandbook(
   const apiKey = cosmosApiKey(quote.provider, env);
   if (!input.client && !apiKey) return { ok: false, error: 'unavailable' };
   if (!input.pdf === !input.site) return { ok: false, error: 'unavailable' };
+  // a equipe não reserva na carteira: o teto de segurança do dia é checado aqui, antes do provedor (#2063)
+  if (input.staff && (await safetyCeilingReached(db, new Date(), input.settings)))
+    return { ok: false, error: 'unavailable' };
   if (input.staff) return runBrandbookAsStaff(db, { ...input, staff: input.staff }, apiKey);
   let reservation: { id: string; credits: number };
   try {
@@ -258,7 +269,10 @@ export async function runBrandbook(
             estimatedCredits: quote.credits,
             scope: 'builder.theme',
             userId: input.userId,
-            ttlSeconds: BRANDBOOK_RESERVATION_TTL_SECONDS,
+            ttlSeconds: reservationTtlSeconds(
+              BRANDBOOK_RESERVATION_TTL_SECONDS,
+              cosmosCall('cosmos.brandbook').timeoutMs,
+            ),
           },
           { settings: input.settings },
         ),
@@ -355,7 +369,7 @@ function readSource(input: BrandbookCallInput, apiKey: string | null) {
     createCompletionClient(quote.provider, {
       apiKey: apiKey!,
       maxRetries: 0,
-      timeoutMs: BRANDBOOK_TIMEOUT_MS,
+      timeoutMs: cosmosCall('cosmos.brandbook').timeoutMs,
     });
   if (input.site) {
     const prompt = brandSitePrompt(input.locale, input.site.digest);
@@ -363,8 +377,8 @@ function readSource(input: BrandbookCallInput, apiKey: string | null) {
       model: quote.model,
       system: prompt.system,
       messages: [{ role: 'user', content: prompt.message }],
-      maxOutputTokens: BRANDBOOK_MAX_OUTPUT_TOKENS,
-      timeoutMs: BRANDBOOK_TIMEOUT_MS,
+      maxOutputTokens: cosmosCall('cosmos.brandbook').maxOutputTokens,
+      timeoutMs: cosmosCall('cosmos.brandbook').timeoutMs,
       purpose: `cosmos:brandsite:${input.tenantId}`,
       ...(input.signal ? { signal: input.signal } : {}),
     });
@@ -384,8 +398,8 @@ function readSource(input: BrandbookCallInput, apiKey: string | null) {
     ],
     // sem `temperature`: os modelos atuais da Anthropic e os de raciocínio da OpenAI recusam valor fora do padrão,
     // e a resposta é validada campo a campo de qualquer jeito
-    maxOutputTokens: BRANDBOOK_MAX_OUTPUT_TOKENS,
-    timeoutMs: BRANDBOOK_TIMEOUT_MS,
+    maxOutputTokens: cosmosCall('cosmos.brandbook').maxOutputTokens,
+    timeoutMs: cosmosCall('cosmos.brandbook').timeoutMs,
     purpose: `cosmos:brandbook:${input.tenantId}`,
     ...(input.signal ? { signal: input.signal } : {}),
   });

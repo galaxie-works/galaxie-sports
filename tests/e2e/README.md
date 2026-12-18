@@ -69,7 +69,7 @@ Projetos `visual-desktop` (1440×900) e `visual-mobile` (390×844), ligados só 
 `visual/*.visual.ts` contra as referências de `visual/__screenshots__/<projeto>/<arquivo>/`.
 
 - **Telas:** home (inteira em pt-BR; nos outros idiomas, a primeira dobra, para não pesar o repositório), as quatro
-  páginas de `/example`, login e cadastro em pt-BR, en e es-AR; visão geral do console,
+  páginas de `/example`, login e cadastro em pt-BR, en e es; visão geral do console,
   Chaves, Planos e módulos, Builder (lista e editor com o widget fixo do seed), a ficha da organização em Ajustes ›
   Organizações (a lista muda com os cadastros de cada execução), os passos do cadastro depois do código e o widget no
   portal de teste, em pt-BR.
@@ -101,7 +101,7 @@ antes de commitar.
 
 `smoke/prod.spec.ts`, com a configuração própria `playwright.smoke.config.ts` (sem banco, sem servidor, sem `setup`):
 de fora da VPS e **só GET**, o caminho que o cliente usa. API (`/health` e `/version` com a imagem que o deploy
-publicou), demo (`/api/version`), o exemplo público (`/example/team`) em pt-BR, en e es-AR sem erro de console,
+publicou), demo (`/api/version`), o exemplo público (`/example/team`) em pt-BR, en e es sem erro de console,
 `/embed.js` com `etag` e cache, e o widget de referência desenhado numa página de portal que o próprio teste serve na
 origem do site (`page.route`). Cada teste falha se o navegador pedir outro método aos hosts da produção. O tempo de
 cada passo vai para o resumo do job.

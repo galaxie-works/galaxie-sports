@@ -3,7 +3,7 @@ import { SettingsSecretBox } from '@galaxie/runtime-config/sealed';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RunResult, RunTrigger } from './runner.js';
 import type { ScheduledJob } from './schedule.js';
-import { SchedulerService } from './service.js';
+import { ENV_HEARTBEAT_MS, envReportAction, SchedulerService } from './service.js';
 
 const logger = createLogger({ service: 'test', level: 'silent' });
 
@@ -202,5 +202,14 @@ describe('SchedulerService: volume do painel nos args (#1443)', () => {
       ['--max', '10'],
       ['--max', '3'],
     ]);
+  });
+});
+
+describe('envReportAction (#2033)', () => {
+  it('reescreve só quando o relatório muda; sem mudança, renova o sinal de vida a cada minuto', () => {
+    expect(envReportAction(undefined, 'a', 0)).toBe('write');
+    expect(envReportAction({ hash: 'a', at: 0 }, 'b', 1_000)).toBe('write');
+    expect(envReportAction({ hash: 'a', at: 0 }, 'a', 30_000)).toBe('skip');
+    expect(envReportAction({ hash: 'a', at: 0 }, 'a', ENV_HEARTBEAT_MS)).toBe('touch');
   });
 });

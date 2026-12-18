@@ -2,6 +2,7 @@
  * Resumo do que revisar num item (coluna "O que revisar" da lista): o texto que a pessoa precisa
  * conferir, sem abrir o detalhe. Puro: o servidor monta e os testes conferem o mesmo cálculo.
  */
+import { fill } from '../i18n/text';
 import type { ReviewKind } from './types';
 
 type Rec = Record<string, unknown>;
@@ -47,7 +48,7 @@ function allTime(c: Rec, words: SummaryWords) {
   });
   if (!teams.length) return flatten(c);
   return [
-    `${words.matches.replace('{count}', String(Number(a.matches ?? 0)))}: ${teams.join(', ')}, ${words.draws.replace('{count}', String(Number(a.draws ?? 0)))}`,
+    `${fill(words.matches, { count: Number(a.matches ?? 0) })}: ${teams.join(', ')}, ${fill(words.draws, { count: Number(a.draws ?? 0) })}`,
     ...[str(a.basis), str(a.as_of)].filter((x): x is string => x !== null),
   ];
 }

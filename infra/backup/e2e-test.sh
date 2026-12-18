@@ -180,7 +180,7 @@ s3_ep="http://localhost:$s3_port"
 # fora do modo host (rede da stack), o RustFS fala pelo nome do contêiner
 [ "$DOCKER_NETWORK" = host ] || s3_ep="http://$s3_name:$s3_port"
 # a mesma versão do RustFS da stack: lida do compose de dados da produção, não fixada aqui (#1432)
-rustfs_image="${E2E_RUSTFS_IMAGE:-$(grep -oE 'rustfs/rustfs:[A-Za-z0-9._-]+' "$(dirname "$0")/../vps-telemetry/compose.dados.yml" | head -n 1)}"
+rustfs_image="${E2E_RUSTFS_IMAGE:-${E2E_IMAGE_PREFIX:-}$(grep -oE 'rustfs/rustfs:[A-Za-z0-9._-]+' "$(dirname "$0")/../vps-telemetry/compose.dados.yml" | head -n 1)}"
 [ -n "$rustfs_image" ] || { echo "não achei a imagem do RustFS em infra/vps-telemetry/compose.dados.yml" >&2; exit 1; }
 docker run -d --rm --name "$s3_name" "${s3_net[@]}" -e RUSTFS_ACCESS_KEY="$s3_key" -e RUSTFS_SECRET_KEY="$s3_secret"   -e RUSTFS_CONSOLE_ENABLE=false -e RUSTFS_ADDRESS=":$s3_port" "$rustfs_image" >/dev/null
 trap 'docker rm -f "$s3_name" >/dev/null 2>&1 || true; cleanup' EXIT

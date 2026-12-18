@@ -409,6 +409,24 @@ describe('direitos pesquisados por temporada', () => {
     })),
   });
 
+  it('duas pesquisas do mesmo país ao mesmo tempo deixam uma versão vigente só (#2040)', async () => {
+    await Promise.all(
+      [['fox'], ['fox', 'tv_azteca'], ['tv_azteca']].map((holders, i) =>
+        applyRightsResult(db, {
+          competition: 'liga-paralela',
+          season: 2026,
+          result: result(holders, i === 1 ? 'split' : undefined),
+          now: NOW,
+        }),
+      ),
+    );
+    const all = await db
+      .select()
+      .from(broadcastRights)
+      .where(eq(broadcastRights.competitionSlug, 'liga-paralela'));
+    expect(all.filter((r) => r.supersededBy === null)).toHaveLength(1);
+  });
+
   it('versiona só quando muda (detentores/distribuição); sem mudança renova a verificação', async () => {
     const a = await applyRightsResult(db, {
       competition: 'liga-x',

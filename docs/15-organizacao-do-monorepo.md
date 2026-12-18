@@ -187,7 +187,7 @@ Caddy oficial (imagem de terceiros, sem build nosso).
 ### Unidades de deploy
 
 A stack da VPS se divide em sete unidades que sobem, caem e voltam de versão sozinhas (épico #558). O que cada uma roda, o
-smoke dela, como voltar uma versão (`TAG_*` no `.env` ou `deploy.yml -f sha=<sha> -f force=1`) e com quem ela conversa estão
+smoke dela, como voltar uma versão (`TAG_*` no `.env` ou `deploy.yml -f sha=<sha> -f force=1 -f chave="$(cat <arquivo da chave>)"`) e com quem ela conversa estão
 em [`infra/vps-telemetry/UNIDADES.md`](../infra/vps-telemetry/UNIDADES.md). Onde mora o código de cada uma:
 
 | Unidade | Código e arquivos |

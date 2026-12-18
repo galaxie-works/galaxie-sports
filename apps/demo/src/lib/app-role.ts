@@ -15,7 +15,7 @@
  * Puro: serve ao proxy, à partida do servidor, à rota de versão e aos testes.
  */
 import { accessPathname } from '@/lib/auth/roles';
-import { LOCALES } from '@/lib/i18n/config';
+import { LEGACY_LOCALES, LOCALES } from '@/lib/i18n/config';
 
 export const APP_ROLES = ['site', 'console', 'all'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
@@ -65,6 +65,8 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   { path: '/api/version', owner: 'comum' },
   // proxy autenticado da API: explorador, docs, busca e a pré-visualização do Builder
   { path: '/api/galaxie', owner: 'comum' },
+  // proxy de leitura do app de smart TV (#710), da página /tv do site
+  { path: '/api/tv', owner: 'site' },
   // trilha de navegação do menu (as telas dos dois papéis)
   { path: '/api/activity', owner: 'comum' },
   // token do torcedor da pessoa logada (#1020): o perfil de torcedor fica no menu dos dois papéis
@@ -81,6 +83,8 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   // ── site: público, demo, docs, exemplo, embed e registry
   { path: '/', owner: 'site' },
   { path: '/about', owner: 'site' },
+  // app de smart TV (#710): público, abre também por smarttv.galaxiesports.com
+  { path: '/tv', owner: 'site' },
   { path: '/terms', owner: 'site' },
   { path: '/api-terms', owner: 'site' },
   { path: '/privacy', owner: 'site' },
@@ -91,8 +95,13 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   { path: '/example', owner: 'site' },
   { path: '/docs', owner: 'site' },
   { path: '/embed.js', owner: 'site' },
+  // versões fixas do embed com SRI (#2185): /embed/v/<versão>/embed.js e /embed/versions.json
+  { path: '/embed', owner: 'site' },
   { path: '/e', owner: 'site' },
   { path: '/r', owner: 'site' },
+  // página hospedada de um widget, para TV, apps e iframes de parceiros (#696)
+  { path: '/w', owner: 'site' },
+  { path: '/s', owner: 'site' },
   { path: '/schedule', owner: 'site' },
   { path: '/live', owner: 'site' },
   { path: '/derbies', owner: 'site' },
@@ -156,5 +165,7 @@ export const CONSOLE_PATHS = ROLE_ROUTES.filter((r) => r.owner === 'console')
 /**
  * Expressão do Traefik: os caminhos do console, com ou sem o prefixo de idioma (/pt-BR/settings/users), que o proxy
  * aceita e tira ao decidir o dono (ccessPathname).
+ * O prefixo antigo (/es-AR, #2207) segue no console para o 301 a /es sair de lá, como o das rotas em português.
  */
-export const CONSOLE_PATH_REGEXP = `^/((${LOCALES.join('|')})/)?(${CONSOLE_PATHS.map((p) => p.slice(1)).join('|')})(/|$)`;
+const PREFIXES = [...LOCALES, ...Object.keys(LEGACY_LOCALES)];
+export const CONSOLE_PATH_REGEXP = `^/((${PREFIXES.join('|')})/)?(${CONSOLE_PATHS.map((p) => p.slice(1)).join('|')})(/|$)`;

@@ -8,7 +8,7 @@
  */
 import { CrestError, prepareCrest } from '@galaxie/crests';
 import { CrestTargetError, revertPanelCrest, setPanelCrest } from '@galaxie/db/crests';
-import { revalidatePath } from 'next/cache';
+import { revalidateRoute } from '@/lib/revalidate-route';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { CREST_MAX_MB, isCrestTargetId, isCrestTargetType } from '@/lib/crests/types';
@@ -50,7 +50,7 @@ export async function uploadCrest(form: FormData): Promise<CrestActionResult> {
     console.error('[ajustes] falha no envio do escudo', err);
     return { ok: false, error: t.generic };
   }
-  revalidatePath('/settings/crests');
+  revalidateRoute('/settings/crests');
   return { ok: true };
 }
 
@@ -67,6 +67,6 @@ export async function revertCrest(target: { type: string; id: string }): Promise
     console.error('[ajustes] falha ao voltar o escudo', err);
     return { ok: false, error: t.generic };
   }
-  revalidatePath('/settings/crests');
+  revalidateRoute('/settings/crests');
   return { ok: true };
 }

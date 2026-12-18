@@ -54,6 +54,7 @@ import { settingBlock, settingPage } from '@/lib/ops/setting-page';
 import { useReportPageChrome } from '@/components/settings/page-chrome/page-state';
 
 import { SettingLinks } from './setting-link';
+import { numberFormat } from '@/lib/i18n/format';
 
 export { SETTINGS_VIEWS, type SettingsView };
 
@@ -537,7 +538,7 @@ function LlmCard({ snapshot, timeZone }: Ctx) {
       })),
   ];
   const usd = (v: number) =>
-    new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(v);
+    numberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(v);
   return (
     <CardShell
       icon={Bot}

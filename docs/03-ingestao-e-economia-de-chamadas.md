@@ -407,7 +407,7 @@ flowchart TB
 
 - **Piso pelo header.** A cada resposta, `limite − x-ratelimit-requests-remaining` (o header conta a conta inteira) vira piso do contador do fornecedor em `ops.quota_snapshot`, como uma leitura do `/status` — que continua de hora em hora, com a mesma regra de nunca baixar o piso. Cada processo grava no máximo a cada 5 s por API. Não vale para `quota_exhausted` (que tem a espera de 15 min) nem nos 5 primeiros minutos do dia UTC.
 - **Pausa por limite por minuto.** Um 429 ou um aviso `errors.rateLimit` (HTTP 200) pausa a API por 30 s para todos os jobs daquele banco, inclusive o ao vivo: a reserva espera a pausa acabar (o job que levou o 429 para, como antes).
-- **Reserva por ambiente.** `APP_ENV` `production` ou `staging` (as stacks da VPS e do Portainer) é produção: abaixo de `QUOTA_LIVE_RESERVE_PERCENT` (padrão 25%) só o LIVE chama, e só a parte do plano do LIVE que a reserva não cobre fica protegida dos outros. Sem `APP_ENV` é dev: a reserva é de pelo menos 70% e vale para todos, inclusive o LIVE — o dev para quando a conta inteira chega a 30% do dia.
+- **Reserva por ambiente.** `APP_ENV` `production` (o compose da VPS) ou `staging` (o valor de antes, ainda aceito) é produção: abaixo de `QUOTA_LIVE_RESERVE_PERCENT` (padrão 25%) só o LIVE chama, e só a parte do plano do LIVE que a reserva não cobre fica protegida dos outros. Sem `APP_ENV` é dev: a reserva é de pelo menos 70% e vale para todos, inclusive o LIVE — o dev para quando a conta inteira chega a 30% do dia.
 
 Implementação: [`packages/apisports-client`](../packages/apisports-client/README.md) (`PgQuotaGovernor`, `ApiSportsClient`). Relatório de cota do dia: `pnpm --filter @galaxie/ingestor quota`.
 
@@ -544,7 +544,7 @@ pnpm snapshot:restore                     # local: restaura o snapshot mais rece
 pnpm --filter @galaxie/ingestor bootstrap:catalog   # sem APISPORTS_KEY: modo offline, reprocessa do raw
 ```
 
-Sem `APISPORTS_KEY`, o `ApiSportsClient` entra em **modo offline**: serve a resposta mais recente do raw (de qualquer idade) e nunca chama o fornecedor (`OfflineMissError`). Os assets em si ficam no object storage; o snapshot leva só o manifesto (URL de origem → `storage_key`, `sha256`). O export grava em `<arquivo>.part` e só renomeia no fim (interrompido, não vira o "mais recente" da pasta); o restore roda numa transação e só confirma se a linha `end` bate com o que foi lido; asset que o banco local já marcou como ausente (tentado e sem arquivo) não é religado pelo manifesto.
+Sem `APISPORTS_KEY`, o `ApiSportsClient` entra em **modo offline**: serve a resposta mais recente do raw (de qualquer idade) e nunca chama o fornecedor (`OfflineMissError`). Os assets em si ficam no object storage; o snapshot leva só o manifesto (URL de origem → `storage_key`, `sha256`). O export grava em `<arquivo>.part` e só renomeia no fim (interrompido, não vira o "mais recente" da pasta); o restore lê o arquivo inteiro antes e só grava se a linha `end` bate com o que foi lido; depois grava com um commit por lote (rodar de novo completa um restore interrompido, #2038); desde a versão 2 o snapshot leva a classe de retenção, o "visto em" e a contagem de cada resposta; asset que o banco local já marcou como ausente (tentado e sem arquivo) não é religado pelo manifesto.
 
 ### 11.5 Espelho configurável pelo painel
 
