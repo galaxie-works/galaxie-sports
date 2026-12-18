@@ -247,7 +247,7 @@ de `app/`:
 | Serviço | Atende | Responde 404 a | Na partida | `mem_limit` |
 | --- | --- | --- | --- | --- |
 | `site` | público, demo (explorador), `/docs`, `/example`, `/embed.js`, `/e/*`, `/r/*` (registry), `/api/related`, `/api/internal/revalidate` | `/client` (com o Builder), `/settings`, `/api/client`, `/api/settings` | banco do login, seguidor do change feed | 512m (heap 320) |
-| `console` | `/client`, `/client/builder`, `/settings`, `/api/client`, `/api/settings` | o resto | banco do login (sem o change feed: o cache do explorador é do site) | 384m (heap 224) |
+| `console` | `/client`, `/client/builder`, `/settings`, `/api/client`, `/api/settings` | o resto | banco do login (sem o change feed: o cache do explorador é do site) | 512m (heap 224) |
 | os dois | `/login`, `/api/auth`, `/api/version` (com `service: site\|console`), `/api/galaxie` (o proxy da API; a pré-visualização do Builder usa), `/api/activity`, `/robots.txt` (healthcheck da imagem), ícones, `/_next` | | | |
 
 **Traefik, no mesmo host.** `gsports-console` casa `Host(DEMO_DOMAIN) && PathRegexp(^/(ajustes|api/ajustes|api/cliente|cliente)(/|$))`
@@ -651,7 +651,7 @@ Postgres, Grafana e backup têm limite abaixo de pico × 1,5, e o RustFS, que é
 | `backup` | 255 | 160m | a leitura de 255 é cache do dump; em uso, ~80 |
 | `api` | 262 | 512m | heap 320; 503 de RSS em 30/10; ~0,4 MiB por stream SSE (conta) |
 | `site` | 386 | 512m | heap 320 |
-| `console` | 320 | 512m | heap 224; 193 em 04/11; em 18/12 bateu no limite antigo de 320m e o kernel o matou 3 vezes (#2766) |
+| `console` | ~317 | 512m | heap 224; 193 em 04/11; em 18/12 o kernel o matou 3 vezes no limite antigo de 320m (#2766), então o pico sem corte não é conhecido |
 | `webhooks` | 71 | 192m | heap 128; sem entrega real sob carga |
 | `maintenance` | 35 | 64m | |
 | `live` × 2 | 237 | 448m cada | sem rodada cheia de fim de semana |
@@ -662,8 +662,9 @@ Postgres, Grafana e backup têm limite abaixo de pico × 1,5, e o RustFS, que é
 | `grafana` | 482 | 288m | 215 presos; o resto é cache |
 | `node-exporter` | 16 | 64m | |
 
-Soma dos 17 contêineres: **7424 MiB**. Com a reserva de 512 para o que roda sem limite na mesma máquina (`traefik` 323, `openobserve`
-176, `coturn` e `signaling` 7): **7936 de 7940**. Fora dessa conta, só por minutos: os candidatos do deploy (1344 de limite, 565 medidos)
+Soma dos limites dos 17 contêineres: **8896 MiB**; com o `community` (320), 9216. Com a reserva de 512 para o que roda sem limite na
+mesma máquina (`traefik` 323, `openobserve` 176, `coturn` e `signaling` 7): **9728, acima dos 7940 da máquina**. Os limites são teto de
+cada um, não reserva: o que cabe é o uso real (abaixo). Fora dessa conta, só por minutos: os candidatos do deploy (1536 de limite, 565 medidos)
 e o `lineup-render` (1024, perfil `render`). A 2ª cópia da API somaria 512 de limite e ~260 reais.
 
 O pico real do host, no pior caso medido (jobs em par, SSE e HTTP juntos), foi **4110 MiB (52 %)**. Quem manda é a CPU: em repouso, média de

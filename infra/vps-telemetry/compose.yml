@@ -189,7 +189,7 @@ services:
   # ele sai do ar, e o de manutenção da demo (1) o resto. Um contêiner `demo` de antes da divisão (rótulo sem prioridade:
   # a do tamanho da regra, ~30) perde dos dois; o deploy o tira depois que eles sobem (deploy-plan.sh › SAI). Login e /api/auth ficam no site: o cookie de sessão é do host, vale nos dois.
   # Healthcheck: o da imagem (/robots.txt, que os dois papéis atendem), com o intervalo da partida curto para a troca.
-  # Memória: README › Memória dos jobs (site 512m como a demo de antes; console 384m, heap 224).
+  # Memória: README › Memória dos jobs (site 512m como a demo de antes; console 512m, heap 224).
   site: &site
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-demo:${TAG_DEMO:?defina TAG_DEMO}
     pull_policy: ${PULL_POLICY:-always}
