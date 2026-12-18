@@ -15,26 +15,26 @@ O app de demonstração (`apps/demo`) mostra o serviço funcionando de ponta a p
 | i18n | Dicionários próprios em três idiomas de interface (pt-BR, en e `es` neutro, [06 §3.4](06-semantica-e-conteudo.md#34-espanhol-da-interface-es-neutro-decisão-16122026)); o conteúdo vem da API no locale do mercado |
 | Outras bibliotecas | Lista recebida em 21/10/2026 — ver §1.1; avaliação e escolha final na issue [#72](https://github.com/galaxie-works/galaxie-sports/issues/72) |
 
-### 1.1 Bibliotecas de componentes candidatas
+### 1.1 Bibliotecas de componentes
 
-Todas são do ecossistema shadcn/ui (Tailwind + React). Base: **shadcn/ui + ReUI**; as demais entram por necessidade concreta de tela, depois da avaliação na [#72](https://github.com/galaxie-works/galaxie-sports/issues/72).
+Todas são do ecossistema shadcn/ui (Tailwind + React). Base: **shadcn/ui + ReUI**. As demais foram avaliadas na [#72](https://github.com/galaxie-works/galaxie-sports/issues/72) em 18/12/2026, pelo que cada site e repositório publica; nenhuma foi instalada nem medida no projeto. "Não informa" quer dizer que as páginas lidas não dizem.
 
-| Biblioteca | Link | Uso previsto na demo |
-|---|---|---|
-| **ReUI** | <https://reui.io/> | Base: data-grid, filters, kanban, gantt (tabelas de classificação, agenda, painel de operação) |
-| Aceternity UI | <https://ui.aceternity.com/components> | Efeitos de destaque em telas de apresentação (hero do "Meu dia esportivo") |
-| Magic UI | <https://magicui.design/> | Animações e micro-interações (placar ao vivo, contadores) |
-| Animate UI | <https://animate-ui.com/> | Variantes animadas de componentes shadcn |
-| iconiq UI | <https://iconiqui.com/> | A avaliar |
-| Vengeance UI | <https://www.vengenceui.com/> | A avaliar |
-| cuicui (Application UI) | <https://cuicui.day/application-ui> | Padrões de aplicação (formulários, listas, navegação) |
-| Shadcnblocks | <https://www.shadcnblocks.com/> | Blocos de página prontos |
-| shadcn/space | <https://shadcnspace.com/> | Blocos e templates |
-| blocks.so | <https://blocks.so/> | Blocos de página prontos |
-| Morphin | <https://morphin.dev/> | A avaliar |
-| Unlumen UI | <https://ui.unlumen.com/components> | A avaliar |
+| Biblioteca | Licença do que é grátis | Pago | Registry do `shadcn` | Animação | Acessibilidade declarada | Decisão |
+|---|---|---|---|---|---|---|
+| **[ReUI](https://reui.io/)** | Já em uso | Blocos Pro | `@reui` | — | — | **Base** |
+| [Animate UI](https://animate-ui.com/) | MIT com Commons Clause (não revender os componentes) | Não informa | `@animate-ui` (já no `components.json`) | Motion | Mantém a do primitivo e respeita `prefers-reduced-motion` | **Pontual** |
+| [Magic UI](https://magicui.design/) | MIT | Pro | `@magicui` | Motion | Não informa | Só efeito de apresentação |
+| [Aceternity UI](https://ui.aceternity.com/components) | Não informa | Pro | `@aceternity` | Motion | Não informa | Não usar sem licença clara |
+| [iconiq UI](https://iconiqui.com/) | MIT | Não informa | `@iconiq` | Motion | Não informa | Não adotar: sobrepõe shadcn e ReUI |
+| [Vengeance UI](https://www.vengenceui.com/) | MIT | Só patrocínio | `@vengeanceui` | Framer Motion | Não informa | Não adotar: só efeitos |
+| [cuicui](https://cuicui.day/application-ui) | MIT | Não informa | Não informa | Framer Motion | Não informa | Não adotar: sem registry |
+| [Shadcnblocks](https://www.shadcnblocks.com/) | Não verificada (o site recusou a leitura) | Não verificado | `@shadcnblocks` | Não verificada | Não verificada | Não usar até conferir a licença |
+| [shadcn/space](https://shadcnspace.com/) | "Free to use" | Pro | `@shadcn-space` | Não informa | Diz seguir a WCAG 2.2 | Só referência de bloco |
+| [blocks.so](https://blocks.so/) | MIT | Não informa | `@blocks-so` | Não informa | Diz ser acessível | Só referência de bloco |
+| [Morphin](https://morphin.dev/) | MIT | Pro | `@morphin` | GSAP | Foco, setas e movimento reduzido (sobre Base UI) | Não adotar: traria uma segunda biblioteca de animação |
+| [Unlumen UI](https://ui.unlumen.com/components) | Não informa | Pro | `@unlumen-ui` | Não informa | Não informa | Não usar sem licença clara |
 
-Critérios da avaliação (#72): instalação via registry do `shadcn` CLI; licença (gratuito × Pro pago — nada de componentes Pro sem licença); compatibilidade com a versão de React/Tailwind do projeto; peso das dependências de animação; acessibilidade e navegação por foco (a demo pode ser apresentada em TV); sobreposição com o que o ReUI já oferece — **reutilizar antes de adicionar**.
+Para trazer um componente de fora da base, quem abre o PR confere: o shadcn e o ReUI não têm equivalente; a licença do componente permite uso comercial; nada de Pro sem licença comprada; funciona com teclado e foco visível (a demo pode ser apresentada em TV); respeita `prefers-reduced-motion`; e o peso que a dependência de animação acrescenta.
 
 Regras de UI (herdadas do ReUI): reutilizar componentes do registry em vez de recriar; tokens semânticos de cor; estados via variantes de Badge; espaçamento com `gap-*`; nenhum texto abaixo de `text-xs`; animações discretas (no máximo 1 entrada por tela, sem *stagger* em tabelas).
 
