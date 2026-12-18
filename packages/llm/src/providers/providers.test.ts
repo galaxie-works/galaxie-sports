@@ -319,7 +319,8 @@ describe('AnthropicLlmClient (Messages API + ferramenta de saída)', () => {
       // 4 + 2 > 5: a entrega vai numa conversa nova, sem a busca, com texto, fontes e trechos citados
       expect(toolNames(sdk.calls[2]!)).toEqual(['submit_resposta_final']);
       const delivery = lastContent(sdk.calls[2]!);
-      expect(delivery).toContain('## Resultado da pesquisa\nGlobo tem os direitos.');
+      expect(delivery).toContain('## Resultado da pesquisa\nO que está entre <resultado_web>');
+      expect(delivery).toContain('<resultado_web>\nGlobo tem os direitos.\n</resultado_web>');
       expect(delivery).toContain('- https://conmebol.com/s1 (s1)');
       expect(delivery).toContain('- https://ge.globo.com/x (t)\n   - "Globo exibe"');
       expect(sdk.calls[2]!.system).toContain('sem fonte, não entra');
