@@ -13,8 +13,15 @@ import {
   shelfProgress,
   shelfSeasons,
   stepName,
+  moveShowcase,
+  showcaseChoices,
   type GsAchievementCatalogEntry,
   type GsAchievementEarners,
+  type GsCosmeticKind,
+  type GsFanCollection,
+  type GsFanCosmetic,
+  type GsShowcase,
+  type GsShowcaseChoice,
   type GsFanAchievement,
   type GsMyRanking,
   type GsRanking,
@@ -32,8 +39,8 @@ import {
 } from '../core/react.js';
 
 export interface AchievementShelfProps {
-  /** O que mostrar: a estante, o Ranking ou os dois em abas (padrão). */
-  view?: 'both' | 'shelf' | 'ranking' | undefined;
+  /** O que mostrar: a estante, o Ranking, o Perfil (cosméticos e Vitrine, #922) ou tudo em abas (padrão). */
+  view?: 'both' | 'shelf' | 'ranking' | 'profile' | undefined;
   /** Só as Conquistas deste esporte e as comuns a todos (padrão: o Catálogo inteiro do programa). */
   sport?: string | undefined;
   /** Mostra também as que o torcedor ainda não ganhou (padrão: sim). */
@@ -45,6 +52,8 @@ export interface AchievementShelfProps {
 }
 
 const enc = encodeURIComponent;
+const TABS = ['shelf', 'ranking', 'profile'] as const;
+type Tab = (typeof TABS)[number];
 /**
  * Releitura da estante (aviso de Degrau novo) e do Ranking: a cada 5 min com a aba visível, e quando a aba volta a
  * ficar visível. A Conquista só conta no resultado definitivo do jogo, então não há o que ganhar mais rápido que isso.
@@ -82,7 +91,7 @@ function ShelfBody({
 }: AchievementShelfProps) {
   const { texts } = useGalaxieWidget();
   const T = texts.achievements;
-  const [tab, setTab] = useState<'shelf' | 'ranking'>(view === 'ranking' ? 'ranking' : 'shelf');
+  const [tab, setTab] = useState<Tab>(view === 'both' ? 'shelf' : view);
   useEffect(() => {
     if (view !== 'both') setTab(view);
   }, [view]);
@@ -101,21 +110,22 @@ function ShelfBody({
       </div>
       {view === 'both' ? (
         <span className="gs-seg" role="group" aria-label={T.title}>
-          {(['shelf', 'ranking'] as const).map((k) => (
+          {TABS.map((k) => (
             <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
-              {k === 'shelf' ? T.tabShelf : T.tabRanking}
+              {k === 'shelf' ? T.tabShelf : k === 'ranking' ? T.tabRanking : T.tabProfile}
             </button>
           ))}
         </span>
       ) : null}
       {/* com as duas abas, a estante fica montada na do Ranking para o aviso de Degrau novo continuar valendo;
           só o Ranking, a estante nem monta (nada de reler Conquistas que ninguém vê) */}
-      {view === 'ranking' ? null : (
+      {view === 'ranking' || view === 'profile' ? null : (
         <div hidden={show !== 'shelf'}>
           <Shelf sport={sport} showLocked={showLocked} onReached={setToast} />
         </div>
       )}
       {show === 'ranking' ? <Ranking period={rankingPeriod} size={rankingSize} /> : null}
+      {show === 'profile' ? <FanProfilePanel sport={sport} /> : null}
     </div>
   );
 }
@@ -481,3 +491,331 @@ function Ranking({ period, size }: { period: 'month' | 'year'; size: number }) {
     </div>
   );
 }
+
+// ─── aba Perfil (#922) ───
+
+const KINDS: readonly GsCosmeticKind[] = ['frame', 'background', 'title'];
+type Equipped = Record<GsCosmeticKind, string | null>;
+
+/**
+ * Aba Perfil da estante (#922): o torcedor equipa a moldura, o fundo e o título que destravou (Nível, Conquista ou
+ * Coleção; nada é vendido) e arruma a Vitrine com as Conquistas e as Coleções completas, até os espaços do Nível.
+ * Equipar e arrumar não publicam nada novo, então 13 a 17 anos também mexem (D1 do #904).
+ */
+function FanProfilePanel({ sport }: { sport: string | undefined }) {
+  const { texts, locale } = useGalaxieWidget();
+  const T = texts.achievements.profile;
+  const cosmetics = useFanJson<{ equipped: Equipped; cosmetics: GsFanCosmetic[] }>('/v1/fans/me/cosmetics');
+  const showcase = useFanJson<GsShowcase>('/v1/fans/me/showcase');
+  const collections = useFanJson<{ collections: GsFanCollection[] }>('/v1/fans/me/collections');
+  const catalog = useFanJson<{ achievements: GsAchievementCatalogEntry[] }>(
+    `/v1/achievements${sport ? `?sport=${encodeURIComponent(sport)}` : ''}`,
+  );
+  const mine = useFanJson<{ achievements: GsFanAchievement[] }>('/v1/fans/me/achievements');
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (cosmetics.loading || showcase.loading) return <LoadingState lines={4} />;
+  if (!cosmetics.data || !showcase.data)
+    return (
+      <ErrorState
+        error={null}
+        onRetry={() => {
+          cosmetics.reload();
+          showcase.reload();
+        }}
+      />
+    );
+  return (
+    <div className="gs-group">
+      <div aria-live="polite" role="status" className="gs-small" data-gs-profile-status="">
+        {notice}
+      </div>
+      <Cosmetics
+        equipped={cosmetics.data.equipped}
+        list={cosmetics.data.cosmetics}
+        collections={collections.data?.collections ?? []}
+        catalog={catalog.data?.achievements ?? []}
+        onNotice={setNotice}
+      />
+      <Showcase
+        showcase={showcase.data}
+        choices={(taken) =>
+          showcaseChoices(
+            catalog.data?.achievements ?? [],
+            mine.data?.achievements ?? [],
+            collections.data?.collections ?? [],
+            taken,
+            locale,
+          )
+        }
+        onNotice={setNotice}
+      />
+      <p className="gs-small gs-muted">{T.note}</p>
+    </div>
+  );
+}
+
+function Cosmetics({
+  equipped: initial,
+  list,
+  collections,
+  catalog,
+  onNotice,
+}: {
+  equipped: Equipped;
+  list: GsFanCosmetic[];
+  collections: GsFanCollection[];
+  catalog: GsAchievementCatalogEntry[];
+  onNotice: (message: string | null) => void;
+}) {
+  const { texts, locale } = useGalaxieWidget();
+  const fan = useFanSession();
+  const T = texts.achievements.profile;
+  const kinds = texts.album.cosmeticKinds;
+  const [equipped, setEquipped] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setEquipped(initial), [initial]);
+
+  const howTo = (c: GsFanCosmetic): string => {
+    if (c.unlock.kind === 'level') return fillText(T.unlockLevel, { level: c.unlock.ref });
+    if (c.unlock.kind === 'collection') {
+      const col = collections.find((x) => x.collection_id === c.unlock.ref);
+      return fillText(T.unlockCollection, { name: col ? gameText(col.name, locale) : '' }).trim();
+    }
+    const a = catalog.find((x) => x.id === c.unlock.ref);
+    const metal = stepName(c.unlock.step ?? 1);
+    return fillText(T.unlockAchievement, {
+      step: metal ? texts.achievements.steps[metal] : '',
+      name: a ? gameText(a.name, locale) : '',
+    }).trim();
+  };
+
+  const equip = async (kind: GsCosmeticKind, id: string | null) => {
+    if (busy || equipped[kind] === id) return;
+    setBusy(true);
+    onNotice(null);
+    try {
+      const res = await fan.fetch('/v1/fans/me/profile/cosmetics', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ [kind]: id }),
+      });
+      const json = (await res.json().catch(() => null)) as { data?: { equipped?: Equipped } } | null;
+      if (!res.ok || !json?.data?.equipped) throw new Error(`HTTP ${res.status}`);
+      setEquipped(json.data.equipped);
+      onNotice(T.saved);
+    } catch {
+      onNotice(T.error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-label={T.cosmeticsTitle}>
+      <h4 className="gs-ach-family">{T.cosmeticsTitle}</h4>
+      <ul className="gs-list">
+        {KINDS.map((kind) => {
+          const options = list.filter((c) => c.kind === kind);
+          return (
+            <li key={kind} className="gs-profile-row">
+              <strong className="gs-small" id={`gs-cosmetic-${kind}`}>
+                {kinds[kind]}
+              </strong>
+              <span className="gs-profile-opts" role="radiogroup" aria-labelledby={`gs-cosmetic-${kind}`}>
+                <button
+                  type="button"
+                  className="gs-button"
+                  role="radio"
+                  aria-checked={equipped[kind] === null}
+                  disabled={busy}
+                  onClick={() => void equip(kind, null)}
+                >
+                  {T.none}
+                </button>
+                {options.map((c) => {
+                  const name = gameText(c.name, locale);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className="gs-button"
+                      role="radio"
+                      aria-checked={equipped[kind] === c.id}
+                      aria-description={c.owned ? (c.animated ? T.animated : undefined) : howTo(c)}
+                      title={c.owned ? undefined : howTo(c)}
+                      // travado fica focável (aria-disabled), para o teclado e o leitor de tela chegarem ao "como destravar"
+                      aria-disabled={c.owned ? undefined : true}
+                      disabled={busy}
+                      onClick={() => {
+                        if (c.owned) void equip(kind, c.id);
+                      }}
+                    >
+                      {name}
+                    </button>
+                  );
+                })}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Showcase({
+  showcase,
+  choices,
+  onNotice,
+}: {
+  showcase: GsShowcase;
+  choices: (taken: string[]) => GsShowcaseChoice[];
+  onNotice: (message: string | null) => void;
+}) {
+  const { texts, locale } = useGalaxieWidget();
+  const fan = useFanSession();
+  const T = texts.achievements.profile;
+  const [state, setState] = useState(showcase);
+  const [pieces, setPieces] = useState<GsShowcaseChoice[]>(() => fromShowcase(showcase));
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setState(showcase);
+    setPieces(fromShowcase(showcase));
+  }, [showcase]);
+
+  const refs = pieces.map((p) => p.ref);
+  const pool = choices(refs);
+  const full = pieces.length >= state.slots;
+  const dirty = !state.custom || refs.join('|') !== state.items.map((i) => i.ref).join('|');
+  const stepLabel = (step: number | null) => {
+    const metal = step ? stepName(step) : null;
+    return metal ? texts.achievements.steps[metal] : null;
+  };
+
+  const save = async (showcaseRefs: string[] | null) => {
+    setBusy(true);
+    onNotice(null);
+    try {
+      const res = await fan.fetch('/v1/fans/me/profile/showcase', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ showcase: showcaseRefs }),
+      });
+      const json = (await res.json().catch(() => null)) as { data?: GsShowcase } | null;
+      if (!res.ok || !json?.data?.items) throw new Error(`HTTP ${res.status}`);
+      setState(json.data);
+      setPieces(fromShowcase(json.data));
+      onNotice(T.saved);
+    } catch {
+      onNotice(T.error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-label={T.showcaseTitle}>
+      <h4 className="gs-ach-family">
+        {T.showcaseTitle}{' '}
+        <span className="gs-muted">
+          · {fillText(T.showcaseSlots, { n: pieces.length, slots: state.slots, level: state.level })}
+        </span>
+      </h4>
+      {state.custom ? null : <p className="gs-small gs-muted">{T.showcaseAuto}</p>}
+      {pieces.length === 0 && pool.length === 0 ? (
+        <p className="gs-chat-note">{T.showcaseEmpty}</p>
+      ) : (
+        <ol className="gs-list">
+          {pieces.map((p, i) => {
+            const name = gameText(p.name, locale);
+            const step = stepLabel(p.step);
+            return (
+              <li key={p.ref} className="gs-profile-row" data-gs-piece={p.ref}>
+                <span className="gs-small gs-grow">
+                  {name}
+                  {step ? <span className="gs-muted"> · {step}</span> : null}
+                </span>
+                <button
+                  type="button"
+                  className="gs-button"
+                  aria-label={`${T.up}: ${name}`}
+                  disabled={busy || i === 0}
+                  onClick={() => setPieces((list) => moveShowcase(list, i, -1))}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="gs-button"
+                  aria-label={`${T.down}: ${name}`}
+                  disabled={busy || i === pieces.length - 1}
+                  onClick={() => setPieces((list) => moveShowcase(list, i, 1))}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="gs-button"
+                  aria-label={`${T.remove}: ${name}`}
+                  disabled={busy}
+                  onClick={() => setPieces((list) => list.filter((x) => x.ref !== p.ref))}
+                >
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <div className="gs-ach-top">
+        {pool.length > 0 && !full ? (
+          <span className="gs-profile-opts">
+            <label className="gs-small gs-muted">
+              {T.addLabel}{' '}
+              <select value={pick} onChange={(e) => setPick(e.target.value)} disabled={busy}>
+                <option value="" />
+                {pool.map((c) => (
+                  <option key={c.ref} value={c.ref}>
+                    {gameText(c.name, locale)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="gs-button"
+              disabled={busy || !pick}
+              onClick={() => {
+                const chosen = pool.find((c) => c.ref === pick);
+                if (chosen) setPieces((list) => [...list, chosen]);
+                setPick('');
+              }}
+            >
+              {T.add}
+            </button>
+          </span>
+        ) : null}
+        <span className="gs-profile-opts">
+          {state.custom ? (
+            <button type="button" className="gs-button" disabled={busy} onClick={() => void save(null)}>
+              {T.reset}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="gs-button"
+            disabled={busy || !dirty}
+            onClick={() => void save(refs)}
+          >
+            {T.save}
+          </button>
+        </span>
+      </div>
+    </section>
+  );
+}
+
+const fromShowcase = (s: GsShowcase): GsShowcaseChoice[] =>
+  s.items.map((i) => ({ ref: i.ref, name: i.name, step: i.step }));
