@@ -7,7 +7,7 @@ vi.mock('@/lib/auth/server', () => ({
   isAccessExpired: () => false,
 }));
 
-const { proxy } = await import('./proxy');
+const { proxy, smartTvRedirect } = await import('./proxy');
 
 const get = (path: string) => proxy(new NextRequest(new URL(path, 'http://demo.test')));
 const admin = { user: { id: 'u1', role: 'admin', email: 'a@galaxie.test' }, session: { id: 's1' } };
@@ -108,6 +108,16 @@ describe('proxy por papel (APP_ROLE)', () => {
       expect((await get(path)).status, path).toBe(200);
   });
 
+  it('página com idioma escolhido pelo cookie ou Accept-Language manda Vary (#2153)', async () => {
+    for (const path of ['/', '/teams/1', '/settings']) {
+      const res = await get(path);
+      expect(res.headers.get('x-middleware-rewrite'), path).toMatch(/\/pt-BR/);
+      expect(res.headers.get('vary'), path).toBe('Cookie, Accept-Language');
+    }
+    // a API não passa pela escolha de idioma
+    expect((await get('/api/settings/operations')).headers.get('vary')).toBeNull();
+  });
+
   it('404 em espanhol para quem navega em espanhol', async () => {
     vi.stubEnv('APP_ROLE', 'console');
     const res = await proxy(
@@ -158,7 +168,7 @@ describe('rotas em português de antes do #630', () => {
     ['/times/1?temporada=2025', '/teams/1?season=2025'],
     ['/pt-BR/eventos/abc', '/pt-BR/events/abc'],
     ['/en/hipismo/atletas/9', '/en/equestrian/athletes/9'],
-    ['/es-AR/ajustes/usuarios/1', '/es-AR/settings/users/1'],
+    ['/es-AR/ajustes/usuarios/1', '/es/settings/users/1'],
     ['/sobre', '/about'],
     ['/exemplo/jogo?detalhes=escalacao&escalacao=campo', '/example/match?details=lineups&lineup=pitch'],
     [
@@ -209,12 +219,47 @@ describe('rotas em português de antes do #630', () => {
   it.each([
     ['/pt-BR/esportes/nba', '/pt-BR/sports/basketball#nba'],
     ['/en/esportes/formula-1', '/en/sports/motorsport'],
-    ['/es-AR/sports/nba', '/es-AR/sports/basketball#nba'],
+    ['/es-AR/sports/nba', '/es/sports/basketball#nba'],
     ['/esportes/nba?temporada=2025&aba=jogos', '/sports/basketball?season=2025&tab=matches#nba'],
   ])('esporte da API (%s) chega à família num salto só', async (from, to) => {
     const res = await get(from);
     expect(res.status).toBe(301);
     expect(res.headers.get('location')).toBe(`http://demo.test${to}`);
+  });
+});
+
+describe('espanhol neutro: es-AR saiu da interface (#2207)', () => {
+  beforeEach(() => getSession.mockResolvedValue(null));
+  afterEach(() => getSession.mockReset());
+
+  it.each([
+    ['/es-AR', '/es'],
+    ['/es-AR/teams/1?season=2025', '/es/teams/1?season=2025'],
+    ['/es-ar/schedule', '/es/schedule'],
+  ])('%s responde 301 para %s, sem olhar a sessão', async (from, to) => {
+    const res = await get(from);
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe(`http://demo.test${to}`);
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it('POST em /es-AR repete o método (308)', async () => {
+    const res = await proxy(new NextRequest(new URL('/es-AR/login', 'http://demo.test'), { method: 'POST' }));
+    expect(res.status).toBe(308);
+    expect(res.headers.get('location')).toBe('http://demo.test/es/login');
+  });
+
+  it('cookie gravado em es-AR e navegador em qualquer espanhol abrem o es', async () => {
+    const cookie = await proxy(
+      new NextRequest(new URL('/about', 'http://demo.test'), { headers: { cookie: 'galaxie-idioma=es-AR' } }),
+    );
+    expect(cookie.headers.get('x-middleware-rewrite')).toBe('http://demo.test/es/about');
+    for (const lang of ['es-AR', 'es-MX', 'es-CO', 'es']) {
+      const res = await proxy(
+        new NextRequest(new URL('/about', 'http://demo.test'), { headers: { 'accept-language': lang } }),
+      );
+      expect(res.headers.get('x-middleware-rewrite'), lang).toBe('http://demo.test/es/about');
+    }
   });
 });
 
@@ -229,13 +274,13 @@ describe('página do responsável no idioma do pedido (#1983)', () => {
       'accept-language': 'en-US',
       cookie: 'galaxie-idioma=pt-BR',
     });
-    expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/es-AR/guardian?lang=es');
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/es/guardian?lang=es');
     expect(res.headers.get('set-cookie') ?? '').not.toContain('galaxie-idioma');
     const pt = await open('/guardian?lang=pt', { 'accept-language': 'en-US' });
     expect(pt.headers.get('x-middleware-rewrite')).toBe('http://demo.test/pt-BR/guardian?lang=pt');
   });
 
-  it('sem `lang` conhecido (ou `fr`, que a página troca sozinha) segue o navegador; fora da página, ignora', async () => {
+  it('sem `lang` conhecido (ou `fr`, que a página troca sozinha) segue o navegador', async () => {
     getSession.mockResolvedValue(null);
     for (const lang of ['fr', 'xx', ''])
       expect(
@@ -244,9 +289,62 @@ describe('página do responsável no idioma do pedido (#1983)', () => {
         ),
         lang,
       ).toBe(`http://demo.test/en/guardian?lang=${lang}`);
+  });
+});
+
+describe('idioma na URL das demais páginas (#2153)', () => {
+  afterEach(() => getSession.mockReset());
+  const open = (path: string, headers: Record<string, string> = {}) =>
+    proxy(new NextRequest(new URL(path, 'http://demo.test'), { headers }));
+
+  it('`?lang=` dá o idioma da página; sem preferência gravada, vira a do cookie', async () => {
     getSession.mockResolvedValue(admin);
-    expect(
-      (await open('/about?lang=es', { 'accept-language': 'en-US' })).headers.get('x-middleware-rewrite'),
-    ).toBe('http://demo.test/en/about?lang=es');
+    const res = await open('/about?lang=es', { 'accept-language': 'en-US' });
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/es/about?lang=es');
+    expect(res.headers.get('set-cookie') ?? '').toContain('galaxie-idioma=es');
+  });
+
+  it('com preferência gravada, vale só para a página', async () => {
+    getSession.mockResolvedValue(null);
+    const res = await open('/terms?lang=en', { cookie: 'galaxie-idioma=pt-BR' });
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/en/terms?lang=en');
+    expect(res.headers.get('set-cookie') ?? '').not.toContain('galaxie-idioma');
+  });
+
+  it('a mesma URL em idiomas diferentes avisa o cache pelo Vary', async () => {
+    getSession.mockResolvedValue(null);
+    const res = await open('/terms', { 'accept-language': 'es-AR' });
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/es/terms');
+    expect(res.headers.get('vary')).toContain('Accept-Language');
+  });
+});
+
+describe('app de smart TV (#710)', () => {
+  const at = (url: string) => new NextRequest(new URL(url), { headers: { host: new URL(url).host } });
+
+  it('o endereço da TV abre na tela da TV', () => {
+    const res = smartTvRedirect(at('https://smarttv.exemplo.test/'), 'smarttv.exemplo.test');
+    expect(res?.status).toBe(307);
+    expect(res?.headers.get('location')).toBe('https://smarttv.exemplo.test/tv');
+  });
+
+  it('no endereço da TV, outras páginas voltam à TV e outras APIs não respondem', () => {
+    const tv = 'smarttv.exemplo.test';
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/login?x=1'), tv)?.headers.get('location')).toBe(
+      'https://smarttv.exemplo.test/tv',
+    );
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/api/galaxie/v1/search'), tv)?.status).toBe(404);
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/tv'), tv)).toBeNull();
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/api/tv/v1/events'), tv)).toBeNull();
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/icon.png'), tv)).toBeNull();
+  });
+
+  it('outro endereço ou sem SMARTTV_DOMAIN: segue', () => {
+    expect(smartTvRedirect(at('https://plataforma.exemplo.test/'), 'smarttv.exemplo.test')).toBeNull();
+    expect(smartTvRedirect(at('https://smarttv.exemplo.test/'), undefined)).toBeNull();
+  });
+
+  it('a tela da TV e o proxy dela são públicos', async () => {
+    expect((await get('/tv')).headers.get('location') ?? '').not.toContain('/login');
   });
 });

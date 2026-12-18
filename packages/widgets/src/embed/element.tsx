@@ -36,87 +36,88 @@
  */
 import { createRoot, type Root } from 'react-dom/client';
 
-import type { WidgetDefaults, WidgetKind, WidgetLocale, WidgetTheme } from '../core/model.js';
+import type { WidgetKind, WidgetLocale, WidgetTheme } from '../core/model.js';
 import { FAN_TOKEN_TIMEOUT_MS } from '../core/model.js';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import {
   FAN_STATUS_EVENT,
   FAN_TOKEN_CHANGED_EVENT,
   WIDGET_KINDS,
+  DISPLAY_PARAMS,
   normalizeLocale,
   parseLiveListOptions,
+  parseWidgetDisplay,
+  parseWidgetNavigation,
+  WIDGET_ACTION_EVENT,
   parseStandingsOptions,
 } from '../core/model.js';
-import type { LiveListOptions, StandingsOptions } from '../core/model.js';
 import { GalaxieWidgetProvider, useFanSession } from '../core/react.js';
-import { optionProps, parseWidgetOptions, type WidgetOptions } from '../options.js';
-import { AiContext } from '../widgets/ai-context.js';
-import { AthleteProfile } from '../widgets/athlete-profile.js';
-import { Countdown } from '../widgets/countdown.js';
-import { LiveChat } from '../widgets/live-chat.js';
-import { AchievementShelf } from '../widgets/achievement-shelf.js';
-import { CardAlbum } from '../widgets/card-album.js';
-import { CommunityFeed } from '../widgets/community-feed.js';
-import { CommunityPlay } from '../widgets/community-play.js';
-import { CampaignBoard } from '../widgets/campaign-board.js';
-import { FightCard } from '../widgets/fight-card.js';
-import { MatchTimeline } from '../widgets/match-timeline.js';
-import { EquestrianResults } from '../widgets/equestrian-results.js';
-import { EquestrianRanking } from '../widgets/equestrian-ranking.js';
-import { EquestrianCalendar } from '../widgets/equestrian-calendar.js';
-import { RiderProfile } from '../widgets/rider-profile.js';
-import { HorseProfile } from '../widgets/horse-profile.js';
-import { MedalTable } from '../widgets/medal-table.js';
-import { MatchStats } from '../widgets/match-stats.js';
-import { CountryToday } from '../widgets/country-today.js';
-import { GamesSchedule } from '../widgets/games-schedule.js';
-import { CountryAthletes } from '../widgets/country-athletes.js';
-import { MedalHistory } from '../widgets/medal-history.js';
-import { Sidelined } from '../widgets/sidelined.js';
-import { ChampionsGallery } from '../widgets/champions-gallery.js';
-import { CompetitionLeaders } from '../widgets/competition-leaders.js';
-import { PlayerProfile } from '../widgets/player-profile.js';
-import { Lineups } from '../widgets/lineups.js';
-import { MatchPrediction } from '../widgets/match-prediction.js';
-import { MatchOdds } from '../widgets/match-odds.js';
-import { TeamStats } from '../widgets/team-stats.js';
-import { TransferMarket } from '../widgets/transfer-market.js';
-import { Bracket } from '../widgets/bracket.js';
-import { ChannelGuide } from '../widgets/channel-guide.js';
-import { HeadToHead } from '../widgets/head-to-head.js';
-import { LiveList } from '../widgets/live-list.js';
-import { MatchCard } from '../widgets/match-card.js';
-import { MatchStakes } from '../widgets/match-stakes.js';
-import { RaceResult } from '../widgets/race-result.js';
-import { RaceWeekend } from '../widgets/race-weekend.js';
-import { RelatedVideos } from '../widgets/related-videos.js';
-import { ScoreTicker } from '../widgets/score-ticker.js';
-import { SeasonCalendar } from '../widgets/season-calendar.js';
-import { StandingsTable } from '../widgets/standings-table.js';
-import { TeamCard } from '../widgets/team-card.js';
-import { TeamSchedule } from '../widgets/team-schedule.js';
-import { ShopTheGame } from '../widgets/shop-the-game.js';
-import { TeamSquad } from '../widgets/team-squad.js';
-import { UpcomingDerbies } from '../widgets/upcoming-derbies.js';
-import { WhereToWatch } from '../widgets/where-to-watch.js';
+import { parseWidgetOptions } from '../options.js';
+import { parseScreen, type ScreenDocument } from '../screen/document.js';
+import { ScreenView } from '../screen/render.js';
+import { EmbeddedWidget, resolveEmbed, type EmbedOverrides, type WidgetSlotConfig } from './widget-switch.js';
+
+export { EmbeddedWidget, resolveEmbed, type EmbedOverrides, type WidgetSlotConfig } from './widget-switch.js';
 
 export const EMBED_TAG = 'galaxie-widget';
+/** Elemento da Screen (docs/17 §6): `<galaxie-screen screen="<id>" event-id="<jogo>" key="…">`. */
+export const SCREEN_TAG = 'galaxie-screen';
+/** Atributos da Screen: os do widget que valem para ela e o `screen`. */
+export const SCREEN_ATTRIBUTES = [
+  'screen',
+  'key',
+  'locale',
+  'market',
+  'event-id',
+  'competition-id',
+  'team-id',
+  'fan-token',
+  'guardian-request',
+] as const;
+/** Eventos da Screen para a página (sobem até o documento, atravessando o Shadow DOM). */
+export const SCREEN_READY_EVENT = 'galaxie:screen-ready';
+export const SCREEN_TAB_EVENT = 'galaxie:screen-tab';
+export const SCREEN_ERROR_EVENT = 'galaxie:screen-error';
+/** Jogo aberto (ou fechado) dentro da Screen de campeonato ou de time (#2545). */
+export const SCREEN_NAVIGATE_EVENT = 'galaxie:screen-navigate';
 
-/** O que `/e/<id>.json` devolve: a configuração pública do widget salvo. */
-export interface EmbedConfig {
+/** O que `/s/<id>.json` devolve: a versão publicada da Screen, sem segredo. */
+export interface ScreenEmbedConfig {
   id: string;
-  kind: WidgetKind;
   version: number;
   theme: WidgetTheme;
-  locale: WidgetLocale;
-  market: string;
-  defaults: WidgetDefaults;
-  /** Legenda e cores das zonas (só na tabela de classificação). */
-  standings?: StandingsOptions | undefined;
-  /** Modo, agrupamento, atualização e dados extras (só na lista de jogos). */
-  liveList?: LiveListOptions | undefined;
-  /** Opções de conteúdo do tipo (`WIDGET_OPTIONS`): campos liga/desliga, quantidades, filtros. */
-  options?: WidgetOptions | undefined;
+  /** Tipo de cada widget salvo que a Screen referencia (Shopping, grade nos canais). */
+  refKinds: Record<string, WidgetKind>;
+  screen: ScreenDocument;
+  apiBaseUrl: string;
+}
+
+/** Lê e confere a resposta de `/s/<id>.json` (vem da rede: o documento passa por `parseScreen`). */
+export function parseScreenEmbedConfig(raw: unknown): ScreenEmbedConfig | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const c = raw as Record<string, unknown>;
+  if (typeof c.id !== 'string' || typeof c.apiBaseUrl !== 'string' || !c.theme || typeof c.theme !== 'object')
+    return null;
+  const parsed = parseScreen(c.screen);
+  if (!parsed.ok) return null;
+  const refKinds: Record<string, WidgetKind> = {};
+  if (c.refKinds && typeof c.refKinds === 'object')
+    for (const [id, kind] of Object.entries(c.refKinds as Record<string, unknown>))
+      if ((WIDGET_KINDS as readonly unknown[]).includes(kind)) refKinds[id] = kind as WidgetKind;
+  return {
+    id: c.id,
+    version: typeof c.version === 'number' ? c.version : 0,
+    theme: c.theme as WidgetTheme,
+    refKinds,
+    screen: parsed.screen,
+    apiBaseUrl: c.apiBaseUrl,
+  };
+}
+
+/** O que `/e/<id>.json` devolve: a configuração pública do widget salvo. */
+export interface EmbedConfig extends WidgetSlotConfig {
+  version: number;
+  theme: WidgetTheme;
   /** Base da API pública que o widget chama. */
   apiBaseUrl: string;
 }
@@ -137,6 +138,12 @@ export const EMBED_ATTRIBUTES = [
   'join-url',
   // adolescente sem autorização (#1108/#1113): `guardian-request` liga o pedido ao responsável pelo fluxo da Galaxie
   'guardian-request',
+  // exibição fora do site (#697, #699): os mesmos nomes da URL da página hospedada (`DISPLAY_PARAMS`)
+  ...DISPLAY_PARAMS,
+  // ações (#700): `navigation="app"` faz o widget só avisar (evento `galaxie:action`), sem abrir link
+  'navigation',
+  // controle remoto na TV (#698): `remote-control="off"` deixa setas, foco e voltar com o app
+  'remote-control',
 ] as const;
 
 /** Evento do clique em "Entrar" num recurso do torcedor (sobe até o documento, atravessando o Shadow DOM). */
@@ -190,18 +197,6 @@ export function sharedPageToken(fn: FanTokenGetter): ReturnType<FanTokenGetter> 
   return promise;
 }
 
-export interface EmbedOverrides {
-  locale?: string | null;
-  market?: string | null;
-  eventId?: string | null;
-  competitionId?: string | null;
-  teamId?: string | null;
-  personId?: string | null;
-  /** `tv`: o chat vira a faixa só leitura da smart TV (#983). */
-  mode?: string | null;
-  joinUrl?: string | null;
-}
-
 /** Aviso de widget indisponível no idioma do site (#2192): sem a configuração, não há o idioma salvo. */
 const UNAVAILABLE: Record<WidgetLocale, string> = {
   'pt-BR': 'Galaxie Sports: widget indisponível.',
@@ -238,21 +233,6 @@ export function unavailableLocale(el: Element): WidgetLocale {
   if (base === 'pt') return 'pt-BR';
   if (base === 'es' || base === 'en' || base === 'fr') return base;
   return 'en';
-}
-
-/** Configuração salva + atributos do elemento → idioma, mercado e props do componente. */
-export function resolveEmbed(config: EmbedConfig, overrides: EmbedOverrides = {}) {
-  // atributo `locale` fora da lista vai ao idioma base ou ao inglês, nunca é descartado em silêncio (#2485)
-  const attr = typeof overrides.locale === 'string' ? overrides.locale.trim() : '';
-  const locale = attr ? normalizeLocale(attr) : config.locale;
-  const market = (
-    /^[A-Za-z]{2}$/.test(overrides.market ?? '') ? overrides.market! : config.market
-  ).toUpperCase();
-  const eventId = overrides.eventId || config.defaults.eventId;
-  const competitionId = overrides.competitionId || config.defaults.competitionId;
-  const teamId = overrides.teamId || config.defaults.teamId;
-  const personId = overrides.personId || config.defaults.personId;
-  return { locale, market, eventId, competitionId, teamId, personId, sport: config.defaults.sport };
 }
 
 /** Lê e confere a resposta de `/e/<id>.json` (vem da rede: nada de confiar no formato). */
@@ -403,152 +383,6 @@ function FanStatusMirror({ host }: { host: HTMLElement }) {
   return null;
 }
 
-function EmbeddedWidget({ config, overrides }: { config: EmbedConfig; overrides: EmbedOverrides }) {
-  const { eventId, competitionId, teamId, personId, market, sport } = resolveEmbed(config, overrides);
-  const o = optionProps(config.kind, config.options);
-  switch (config.kind) {
-    case 'match_card':
-      return <MatchCard {...o} eventId={eventId ?? ''} />;
-    case 'where_to_watch':
-      return <WhereToWatch {...o} eventId={eventId ?? ''} market={market} />;
-    case 'standings':
-      return (
-        <StandingsTable
-          season="current"
-          {...o}
-          competitionId={competitionId ?? ''}
-          showLegend={config.standings?.showLegend}
-          zoneColors={config.standings?.zoneColors}
-        />
-      );
-    case 'live_list':
-      return <LiveList {...config.liveList} competitionId={competitionId} teamId={teamId} sport={sport} />;
-    case 'score_ticker':
-      return <ScoreTicker {...o} competitionId={competitionId} sport={sport} />;
-    case 'ai_context':
-      return <AiContext {...o} eventId={eventId ?? ''} />;
-    case 'match_stakes':
-      return <MatchStakes {...o} eventId={eventId ?? ''} />;
-    case 'related_videos':
-      return <RelatedVideos {...o} eventId={eventId ?? ''} />;
-    case 'head_to_head':
-      return <HeadToHead {...o} eventId={eventId ?? ''} />;
-    case 'team_schedule':
-      return <TeamSchedule {...o} teamId={teamId ?? ''} />;
-    case 'team_card':
-      return <TeamCard {...o} teamId={teamId ?? ''} />;
-    case 'race_result':
-      return <RaceResult {...o} eventId={eventId ?? ''} />;
-    case 'race_weekend':
-      return <RaceWeekend {...o} eventId={eventId ?? ''} />;
-    case 'season_calendar':
-      return <SeasonCalendar {...o} competitionId={competitionId ?? ''} />;
-    case 'athlete_profile':
-      return <AthleteProfile {...o} teamId={teamId ?? ''} />;
-    case 'fight_card':
-      return <FightCard {...o} eventId={eventId ?? ''} />;
-    case 'match_timeline':
-      return <MatchTimeline {...o} eventId={eventId ?? ''} />;
-    case 'equestrian_results':
-      return <EquestrianResults {...o} />;
-    case 'equestrian_ranking':
-      return <EquestrianRanking {...o} />;
-    case 'equestrian_calendar':
-      return <EquestrianCalendar {...o} />;
-    case 'rider_profile':
-      return <RiderProfile {...o} />;
-    case 'horse_profile':
-      return <HorseProfile {...o} />;
-    case 'medal_table':
-      return <MedalTable {...o} />;
-    case 'country_today':
-      return <CountryToday {...o} />;
-    case 'games_schedule':
-      return <GamesSchedule {...o} />;
-    case 'country_athletes':
-      return <CountryAthletes {...o} />;
-    case 'medal_history':
-      return <MedalHistory {...o} />;
-    case 'sidelined':
-      return eventId ? <Sidelined {...o} eventId={eventId} /> : <Sidelined {...o} teamId={teamId} />;
-    case 'champions_gallery':
-      return <ChampionsGallery {...o} competitionId={competitionId ?? ''} />;
-    case 'competition_leaders':
-      return <CompetitionLeaders {...o} competitionId={competitionId ?? ''} />;
-    case 'countdown':
-      return <Countdown {...o} eventId={eventId ?? ''} />;
-    case 'team_squad':
-      return <TeamSquad {...o} teamId={teamId ?? ''} />;
-    case 'player_profile':
-      return <PlayerProfile {...o} personId={personId ?? ''} />;
-    case 'lineups':
-      return <Lineups {...o} eventId={eventId ?? ''} />;
-    case 'match_prediction':
-      return <MatchPrediction {...o} eventId={eventId ?? ''} />;
-    case 'match_odds':
-      return <MatchOdds {...o} eventId={eventId ?? ''} />;
-    case 'team_stats':
-      return <TeamStats {...o} teamId={teamId ?? ''} />;
-    case 'transfer_market':
-      return <TransferMarket {...o} teamId={teamId} competitionId={teamId ? undefined : competitionId} />;
-    case 'bracket':
-      return <Bracket {...o} competitionId={competitionId ?? ''} />;
-    case 'channel_guide':
-      // a grade sai da rota presa a este widget (a lista de canais fica na API)
-      return <ChannelGuide {...o} widgetId={config.id} sport={sport} />;
-    case 'match_stats':
-      return <MatchStats {...o} eventId={eventId ?? ''} />;
-    case 'live_chat':
-      return (
-        <LiveChat
-          {...o}
-          eventId={eventId ?? ''}
-          {...(overrides.mode === 'tv' ? { tv: true, joinUrl: overrides.joinUrl ?? undefined } : {})}
-        />
-      );
-    case 'fan_achievements':
-      return <AchievementShelf {...o} sport={sport} />;
-    case 'fan_cards':
-      return <CardAlbum {...o} sport={sport} />;
-    case 'community_feed':
-      return (
-        <CommunityFeed
-          {...o}
-          teamId={teamId}
-          competitionId={competitionId}
-          personId={personId}
-          sport={sport}
-        />
-      );
-    case 'community_play':
-      return (
-        <CommunityPlay
-          {...o}
-          teamId={teamId}
-          competitionId={competitionId}
-          personId={personId}
-          sport={sport}
-        />
-      );
-    case 'fan_campaigns':
-      return <CampaignBoard {...o} />;
-    case 'upcoming_derbies':
-      return <UpcomingDerbies {...o} />;
-    case 'shop_the_game':
-      // lojas e checagem de destino ficam na configuração que só a API lê (rota presa a este widget)
-      return (
-        <ShopTheGame
-          {...o}
-          widgetId={config.id}
-          eventId={eventId}
-          teamId={eventId ? undefined : teamId}
-          competitionId={eventId || teamId ? undefined : competitionId}
-          personId={eventId || teamId ? undefined : personId}
-        />
-      );
-  }
-}
-
 /** Origem de onde o script foi carregado: é dela que sai a configuração dos widgets. */
 function scriptOrigin(): string | null {
   const src = (document.currentScript as HTMLScriptElement | null)?.src;
@@ -581,6 +415,22 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
   // vários elementos com o mesmo widget na página: uma leitura da configuração por CONFIG_TTL_MS (o mesmo
   // cache da rota), para um widget salvo de novo chegar a páginas abertas há muito tempo; falha não fica
   const configs = new Map<string, { pending: Promise<EmbedConfig | null>; expiresAt: number }>();
+  const screens = new Map<string, { pending: Promise<ScreenEmbedConfig | null>; expiresAt: number }>();
+  const loadScreen = (id: string) => {
+    const cached = screens.get(id);
+    if (cached && cached.expiresAt > Date.now()) return cached.pending;
+    const pending = fetchImpl(`${baseOrigin}/s/${encodeURIComponent(id)}.json`, { credentials: 'omit' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(parseScreenEmbedConfig)
+      .then((config) => (config && trustedApiBase(config.apiBaseUrl, baseOrigin) ? config : null))
+      .catch(() => null)
+      .then((config) => {
+        if (!config) screens.delete(id);
+        return config;
+      });
+    screens.set(id, { pending, expiresAt: Date.now() + CONFIG_TTL_MS });
+    return pending;
+  };
   const loadConfig = (id: string) => {
     const cached = configs.get(id);
     if (cached && cached.expiresAt > Date.now()) return cached.pending;
@@ -599,10 +449,10 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
   };
 
   class GalaxieWidgetElement extends HTMLElement {
-    static observedAttributes = [...EMBED_ATTRIBUTES];
-    private root: Root | null = null;
+    static observedAttributes: readonly string[] = [...EMBED_ATTRIBUTES];
+    protected root: Root | null = null;
     private mount: HTMLDivElement | null = null;
-    private renderId = 0;
+    protected renderId = 0;
     private fanGetter: FanTokenGetter | undefined;
     /** O token entregue pelo atributo ou pela propriedade (o atributo fica vazio logo depois de lido, #2201). */
     private fanTokenValue: string | null = null;
@@ -640,7 +490,7 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
      * O token na hora do pedido: a função do elemento, a da página (lida agora, então `window.galaxieSports`
      * pode vir depois do embed.js) ou o atributo `fan-token`.
      */
-    private readonly currentFanToken = (): ReturnType<FanTokenGetter> => {
+    protected readonly currentFanToken = (): ReturnType<FanTokenGetter> => {
       if (this.fanGetter) return this.fanGetter();
       const page = pageFanTokenGetter();
       return page ? sharedPageToken(page) : this.fanTokenValue;
@@ -700,7 +550,7 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
       if (this.root) void this.update();
     }
 
-    private async update() {
+    protected async update() {
       const id = this.getAttribute('widget')?.trim();
       const ticket = ++this.renderId;
       const config = id ? await loadConfig(id) : null;
@@ -721,15 +571,44 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
       };
       const { locale, market } = resolveEmbed(config, overrides);
       this.root.render(
+        this.provide(
+          { apiBaseUrl: config.apiBaseUrl, theme: config.theme, locale, market, widgetId: config.id },
+          <EmbeddedWidget config={config} overrides={overrides} />,
+        ),
+      );
+    }
+
+    /** O provider com a chave, o tema, o idioma e a sessão do torcedor deste elemento, em volta do conteúdo. */
+    protected provide(
+      base: {
+        apiBaseUrl: string;
+        theme: WidgetTheme;
+        locale: WidgetLocale;
+        market: string;
+        /** Id do widget salvo (ou da Screen) que vai nas ações para a página. */
+        widgetId: string;
+      },
+      children: ReactNode,
+    ) {
+      return (
         <GalaxieWidgetProvider
-          baseUrl={config.apiBaseUrl}
+          baseUrl={base.apiBaseUrl}
           publishableKey={this.getAttribute('key')?.trim() ?? ''}
-          theme={config.theme}
-          locale={locale}
-          market={market}
+          theme={base.theme}
+          locale={base.locale}
+          market={base.market}
           fetch={options.fetch}
           fanToken={this.fanTokenValue}
           getFanToken={this.currentFanToken}
+          display={parseWidgetDisplay((name) => this.getAttribute(name))}
+          widgetId={base.widgetId}
+          navigation={parseWidgetNavigation(this.getAttribute('navigation'))}
+          remoteControl={this.getAttribute('remote-control') !== 'off'}
+          onAction={(action) =>
+            this.dispatchEvent(
+              new CustomEvent(WIDGET_ACTION_EVENT, { bubbles: true, composed: true, detail: action }),
+            )
+          }
           guardianRequest={
             this.hasAttribute('guardian-request') && this.getAttribute('guardian-request') !== 'false'
           }
@@ -738,11 +617,93 @@ export function defineGalaxieWidgetElement(options: DefineEmbedOptions = {}): vo
           }
         >
           <FanStatusMirror host={this} />
-          <EmbeddedWidget config={config} overrides={overrides} />
-        </GalaxieWidgetProvider>,
+          {children}
+        </GalaxieWidgetProvider>
+      );
+    }
+  }
+
+  /**
+   * A Screen publicada para o jogo do `event-id` (docs/17 §6). Mesma sessão do torcedor e mesmos cuidados com a
+   * chave e a base da API do widget; trocar `event-id` atualiza sem recarregar a página.
+   */
+  class GalaxieScreenElement extends GalaxieWidgetElement {
+    static override observedAttributes: readonly string[] = [...SCREEN_ATTRIBUTES];
+
+    private emit(name: string, detail: Record<string, unknown>) {
+      this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
+    }
+
+    protected override async update() {
+      const id = this.getAttribute('screen')?.trim();
+      const ticket = ++this.renderId;
+      const config = id ? await loadScreen(id) : null;
+      if (ticket !== this.renderId || !this.root) return;
+      if (!config) {
+        this.root.render(<p className="gs-embed-error">{UNAVAILABLE[unavailableLocale(this)]}</p>);
+        this.emit(SCREEN_ERROR_EVENT, { screen: id ?? null, reason: 'screen_unavailable' });
+        return;
+      }
+      const ownLocale = this.getAttribute('locale');
+      const ownMarket = this.getAttribute('market') ?? '';
+      const locale = ownLocale?.trim() ? normalizeLocale(ownLocale.trim()) : config.screen.locale;
+      const market = (/^[A-Za-z]{2}$/.test(ownMarket) ? ownMarket : config.screen.market).toUpperCase();
+      const eventId = this.getAttribute('event-id')?.trim() || null;
+      const competitionId = this.getAttribute('competition-id')?.trim() || null;
+      const teamId = this.getAttribute('team-id')?.trim() || null;
+      // Screen de jogo que abre ao tocar num jogo: carregada junto (mesma origem, mesmo cache)
+      const target = config.screen.eventScreenId ? await loadScreen(config.screen.eventScreenId) : null;
+      if (ticket !== this.renderId || !this.root) return;
+      const eventScreen =
+        target && target.screen.context === 'event'
+          ? { screen: target.screen, refKinds: target.refKinds }
+          : null;
+      // detalhe dos eventos: o event-id de sempre e, quando houver, o campeonato ou o time do snippet
+      const subject = {
+        eventId,
+        ...(competitionId ? { competitionId } : {}),
+        ...(teamId ? { teamId } : {}),
+      };
+      this.root.render(
+        this.provide(
+          { apiBaseUrl: config.apiBaseUrl, theme: config.theme, locale, market, widgetId: config.id },
+          <ScreenView
+            key={`${eventId ?? ''}|${competitionId ?? ''}|${teamId ?? ''}`}
+            screen={config.screen}
+            eventId={eventId}
+            competitionId={competitionId}
+            teamId={teamId}
+            refKinds={config.refKinds}
+            eventScreen={eventScreen}
+            onTabChange={(tab, openEventId) =>
+              this.emit(SCREEN_TAB_EVENT, {
+                screen: config.id,
+                ...subject,
+                tab,
+                ...(openEventId ? { openEventId } : {}),
+              })
+            }
+            onStatus={(status) =>
+              status === 'ok'
+                ? this.emit(SCREEN_READY_EVENT, { screen: config.id, version: config.version, ...subject })
+                : this.emit(SCREEN_ERROR_EVENT, {
+                    screen: config.id,
+                    ...subject,
+                    reason:
+                      config.screen.context === 'event'
+                        ? 'event_not_found'
+                        : `${config.screen.context}_not_found`,
+                  })
+            }
+            onNavigate={(event) =>
+              this.emit(SCREEN_NAVIGATE_EVENT, { screen: config.id, ...subject, openEventId: event })
+            }
+          />,
+        ),
       );
     }
   }
 
   customElements.define(EMBED_TAG, GalaxieWidgetElement);
+  if (!customElements.get(SCREEN_TAG)) customElements.define(SCREEN_TAG, GalaxieScreenElement);
 }

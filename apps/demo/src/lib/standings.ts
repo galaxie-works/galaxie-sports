@@ -1,9 +1,26 @@
 import { standingsZoneLabel, standingsZoneTone, type StandingsZoneTone } from '@galaxie/widgets';
 
-/** Aproveitamento do futebol americano: (vitórias + ½ empate) ÷ jogos, no formato ".765" (1.000 invicto). */
-export function winPct(won: number, drawn: number, played: number): string {
+const pctFormats = new Map<string, Intl.NumberFormat>();
+
+/**
+ * Aproveitamento do futebol americano e do beisebol: (vitórias + ½ empate) ÷ jogos, com três casas e o
+ * separador do idioma (#2217). Em inglês segue a convenção americana sem o zero (".765", "1.000" invicto);
+ * em português e espanhol o zero fica ("0,765", "1,000").
+ * Usa o Intl com o idioma cru de propósito: o `numberFormat` leva `es` ao es-419, que escreve "0.500".
+ */
+export function winPct(won: number, drawn: number, played: number, locale: string): string {
   if (played <= 0) return '—';
-  return ((won + drawn / 2) / played).toFixed(3).replace(/^0(?=\.)/, '');
+  let fmt = pctFormats.get(locale);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 3,
+      maximumFractionDigits: 3,
+      useGrouping: false,
+    });
+    pctFormats.set(locale, fmt);
+  }
+  const text = fmt.format((won + drawn / 2) / played);
+  return locale === 'en' ? text.replace(/^0(?=\.)/, '') : text;
 }
 
 /**

@@ -10,12 +10,8 @@ import { auth, isAccessExpired } from '@/lib/auth/server';
 import { FAN_PROFILE_PARAM, requestCommunityHandoff, safeAppReturn } from '@/lib/fan/community-app';
 import { storedFanProfile } from '@/lib/fan/profile';
 import { DemoFanTokenError, issueDemoFanToken } from '@/lib/fan/token';
-
-const MESSAGES = {
-  not_configured: 'The Community app is not set up for this demo yet.',
-  under_min_age: 'Profiles under 13 cannot use the Community app. Change the age range in your fan profile.',
-  unavailable: 'The Community app is unavailable right now. Try again in a moment.',
-} as const;
+import { toLocale, DEFAULT_LOCALE } from '@/lib/i18n/config';
+import { getDictionary } from '@/lib/i18n/dictionary';
 
 const noStore = (res: NextResponse) => {
   res.headers.set('cache-control', 'no-store');
@@ -32,6 +28,10 @@ export async function GET(request: NextRequest) {
     return noStore(NextResponse.redirect(login));
   }
 
+  // a resposta é uma página de texto: sai no idioma da conta (#2172)
+  const locale = toLocale(session.user.locale) ?? DEFAULT_LOCALE;
+  const messages = getDictionary(locale).communities.handoff;
+
   const profile = storedFanProfile(session.user as Parameters<typeof storedFanProfile>[0]);
   if (!profile) {
     const back = new URL('/', request.url);
@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
     return noStore(NextResponse.redirect(back));
   }
   if (profile.ageBand === 'under13')
-    return noStore(new NextResponse(MESSAGES.under_min_age, { status: 403 }));
+    return noStore(new NextResponse(messages.under_min_age, { status: 403 }));
 
   let token: string;
   try {
@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
       return noStore(NextResponse.redirect(back));
     }
     console.error('[comunidade] token não emitido', err);
-    return noStore(new NextResponse(MESSAGES.unavailable, { status: 503 }));
+    return noStore(new NextResponse(messages.unavailable, { status: 503 }));
   }
 
   const handoff = await requestCommunityHandoff(
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
   );
   if (!handoff.ok) {
     const status = handoff.reason === 'unavailable' ? 503 : handoff.reason === 'under_min_age' ? 403 : 409;
-    return noStore(new NextResponse(MESSAGES[handoff.reason], { status }));
+    return noStore(new NextResponse(messages[handoff.reason], { status }));
   }
   return noStore(NextResponse.redirect(handoff.url));
 }

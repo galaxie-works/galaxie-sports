@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { validateSettingKey } from '@galaxie/runtime-config';
+import { SETTINGS, validateSettingKey } from '@galaxie/runtime-config';
 
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { validationMessage } from '@/lib/ops/validation-message';
 
 import { AI_POLICY_KEYS, needsConfirmation } from './ai-policy';
-import { aiStateText, tokenUsage } from './format';
+import { aiStateText, displayValue, tokenUsage } from './format';
 
 const pt = getDictionary('pt-BR').ops;
 
@@ -49,5 +49,13 @@ describe('cartão Política de IA', () => {
     expect(needsConfirmation(AI_POLICY_KEYS)).toBe(true);
     expect(needsConfirmation(['AI_DAILY_USD_BUDGET'])).toBe(true);
     expect(needsConfirmation(['AI_MAX_RETRIES'])).toBe(false);
+  });
+});
+
+describe('valor de ajuste no painel (#2665)', () => {
+  it('número pequeno não vira 0 no diálogo de confirmação', () => {
+    const def = SETTINGS.find((d) => d.key === 'COSMOS_CREDIT_USD')!;
+    const text = displayValue(pt, def, '0.000042', { locale: 'pt-BR' });
+    expect(text).toContain('0,000042');
   });
 });

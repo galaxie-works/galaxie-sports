@@ -23,7 +23,7 @@ export default defineMessages(
       none: 'Sem escudo',
     },
     hint: 'SVG, PNG ou WebP, até {mb} MB. PNG e WebP com pelo menos {min} px no lado maior. Do arquivo saem o PNG e o WebP de 512 px e os tamanhos 64, 128 e 256.',
-    results: '{count} resultados',
+    results: '{count} {count|resultado|resultados}',
     recent: 'Enviados recentemente',
     empty: {
       title: 'Nada encontrado',
@@ -77,7 +77,7 @@ export default defineMessages(
         none: 'No crest',
       },
       hint: 'SVG, PNG or WebP, up to {mb} MB. PNG and WebP at least {min} px on the longer side. The 512 px PNG and WebP and the 64, 128 and 256 sizes are made from the file.',
-      results: '{count} results',
+      results: '{count} {count|result|results}',
       recent: 'Recently uploaded',
       empty: {
         title: 'Nothing found',
@@ -110,12 +110,12 @@ export default defineMessages(
         generic: 'Could not save the crest. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Escudos' },
       page: {
         title: 'Escudos',
         description:
-          'Cambiá el escudo de un equipo o de una competición sin volver a importar el acervo entero. Buscá, revisá el escudo actual sobre fondo claro y oscuro, elegí el archivo nuevo y subilo. Vale al instante en la API (con la capa de escudos del acervo activada en Operación) y queda registrado quién lo cambió. Una importación del acervo no reemplaza un escudo subido acá; Volver deshace la última subida.',
+          'Cambia el escudo de un equipo o de una competición sin volver a importar el acervo entero. Busca, revisa el escudo actual sobre fondo claro y oscuro, elige el archivo nuevo y súbelo. Vale al instante en la API (con la capa de escudos del acervo activada en Operación) y queda registrado quién lo cambió. Una importación del acervo no reemplaza un escudo subido aquí; Volver deshace la última subida.',
       },
       search: {
         label: 'Buscar equipo o competición',
@@ -131,13 +131,13 @@ export default defineMessages(
         none: 'Sin escudo',
       },
       hint: 'SVG, PNG o WebP, hasta {mb} MB. PNG y WebP con al menos {min} px en el lado mayor. Del archivo salen el PNG y el WebP de 512 px y los tamaños 64, 128 y 256.',
-      results: '{count} resultados',
+      results: '{count} {count|resultado|resultados}',
       recent: 'Subidos recientemente',
       empty: {
         title: 'Sin resultados',
         description: 'Ningún equipo ni competición de fútbol con "{query}" en el nombre.',
-        startTitle: 'Buscá un equipo o una competición',
-        startDescription: 'Los escudos subidos acá aparecen en esta lista.',
+        startTitle: 'Busca un equipo o una competición',
+        startDescription: 'Los escudos subidos aquí aparecen en esta lista.',
       },
       today: 'Actual',
       todayDark: 'Actual, oscuro',
@@ -151,17 +151,17 @@ export default defineMessages(
       lastUpload: 'Última subida por {who} el {date}',
       unavailable: 'La subida está desactivada: el storage de assets no está configurado en este entorno.',
       errors: {
-        empty: 'Elegí un archivo.',
+        empty: 'Elige un archivo.',
         too_large: 'Archivo de más de {mb} MB.',
         unsupported_type: 'El archivo no es SVG, PNG ni WebP.',
         unsafe_svg:
-          'El SVG tiene script, enlace externo u otro contenido activo. Exportalo de nuevo solo con el dibujo.',
-        too_small: 'Imagen demasiado chica: subí el SVG o un PNG más grande.',
-        unreadable: 'No se pudo leer la imagen. Exportá el archivo de nuevo y probá otra vez.',
+          'El SVG tiene script, enlace externo u otro contenido activo. Expórtalo de nuevo solo con el dibujo.',
+        too_small: 'Imagen demasiado pequeña: sube el SVG o un PNG más grande.',
+        unreadable: 'No se pudo leer la imagen. Exporta el archivo de nuevo y prueba otra vez.',
         notFound: 'Equipo o competición no encontrado.',
         noRevert: 'No hay subida para deshacer: el escudo cambió después de la última subida.',
         storage: 'El storage de assets no está configurado en este entorno.',
-        generic: 'No se pudo guardar el escudo. Probá de nuevo.',
+        generic: 'No se pudo guardar el escudo. Prueba de nuevo.',
       },
     },
   },

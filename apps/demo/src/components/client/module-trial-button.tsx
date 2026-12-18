@@ -8,6 +8,7 @@ import { startModuleTrialAction } from '@/app/[locale]/(app)/client/plans/action
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/lib/i18n/client';
+import { dateTimeFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 /**
@@ -16,7 +17,7 @@ import { fill } from '@/lib/i18n/text';
  */
 export function ModuleTrialButton({ module, days }: { module: string; days: number }) {
   const router = useRouter();
-  const { locale, t } = useI18n();
+  const { locale, t, region } = useI18n();
   const p = t.client.planStore;
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +32,7 @@ export function ModuleTrialButton({ module, days }: { module: string; days: numb
             const res = await startModuleTrialAction({ module });
             if (!res.ok) return void setError(res.error ?? t.client.errors.generic);
             const date = res.endsAt
-              ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(res.endsAt))
+              ? dateTimeFormat({ locale, region }, { dateStyle: 'medium' }).format(new Date(res.endsAt))
               : '';
             toast.success(fill(p.trialStarted, { date }));
             router.refresh();

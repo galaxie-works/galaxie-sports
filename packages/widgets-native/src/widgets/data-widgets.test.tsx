@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   DEFAULT_THEMES,
@@ -113,6 +113,12 @@ describe('Confronto em React Native', () => {
 
 describe('Agenda do time em React Native', () => {
   it('os mesmos próximos jogos e resultados (V/E/D) do web, com posição e forma', async () => {
+    // os dois lados montam os jogos de exemplo a partir do relógio: com o relógio solto, uma virada de minuto entre
+    // o nativo e o web dava "23:16" contra "23:15". Só o Date fica parado; os timers do waitFor seguem reais.
+    vi.useFakeTimers({ now: new Date('2026-12-18T15:00:00Z'), toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const n = native(<TeamSchedule teamId={PREVIEW_IDS.team} showStanding showRound showVenue />);
     await waitFor(() => expect(n.queryByTestId('gs-schedule-next')).not.toBeNull());
     await waitFor(() => expect(n.queryByTestId('gs-team-standing')).not.toBeNull());

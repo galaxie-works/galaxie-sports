@@ -161,6 +161,7 @@ export async function loadPersonOverview(
   bctx: BuildContext,
   id: string,
   year: number | undefined,
+  log?: { warn: (obj: object, msg: string) => void },
 ): Promise<{ body: PersonOverview; teamIds: string[]; eventIds: string[] }> {
   const { db, assetsBaseUrl, customLogos, locale } = bctx;
   const nameOptions = { locale, minReview: bctx.minReview ?? 'approved' } as const;
@@ -180,9 +181,19 @@ export async function loadPersonOverview(
   const rosterTeamIds = [...new Set(person.teams.map((t) => t.team.id))];
 
   // transferências: as normalizadas (`person_transfer`); sem elas, as listas `transfers?team` do raw
+  // Leitura opcional (#2773): se ela falhar (timeout no raw, por exemplo), a página sai sem o bloco, e o resto
+  // do overview continua no ar
   const rawTransfers =
     pid && !coachId && !transferRows.length
-      ? await playerTransfers(db, pid, [...(await providerIds(db, 'participant', rosterTeamIds)).values()])
+      ? await playerTransfers(db, pid, [
+          ...(await providerIds(db, 'participant', rosterTeamIds)).values(),
+        ]).catch((err: unknown) => {
+          log?.warn(
+            { err, person: id },
+            'overview da pessoa: transferências do raw falharam; página sem o bloco',
+          );
+          return [];
+        })
       : [];
   const rawTransferTeams = await coreIds(
     db,

@@ -117,6 +117,16 @@ describe('normalizeFixtures — lista de uma temporada', () => {
   });
 });
 
+describe('normalizeFixtures — jogo sem data válida (#2059)', () => {
+  it('sai do lote, sem derrubar os outros', () => {
+    const [f] = fixtures('fixtures-league-71-2024.json');
+    const ruim = { ...f!, fixture: { ...f!.fixture, id: 999_001, timestamp: 0, date: 'não é data' } };
+    const b = normalizeFixtures([ruim as ApiFixture, f!], FETCHED);
+    expect(b.events.map((e) => e.id)).toEqual([String(f!.fixture.id)]);
+    expect(Number.isNaN(b.events[0]!.observation.startsAt.getTime())).toBe(false);
+  });
+});
+
 describe('normalizeFixtures — agenda do dia (todos os status)', () => {
   const batch = normalizeFixtures(fixtures('fixtures-date-2026-10-21.json'), FETCHED);
   const byDetail: Record<string, NormalizedEvent> = Object.fromEntries(

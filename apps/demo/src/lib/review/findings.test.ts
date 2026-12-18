@@ -79,3 +79,25 @@ describe('achados do validador (perfil editorial)', () => {
     ]);
   });
 });
+
+describe('achados na bio curta (#2068)', () => {
+  const team = {
+    identity: ['Nasceu em São Paulo.', 'Frase sem fonte.'],
+    findings: [
+      {
+        field: 'identity[1]',
+        start: 0,
+        end: 16,
+        rule: 'source_missing',
+        reason: 'sem fonte',
+        severity: 'severe',
+      },
+    ],
+  };
+
+  it('a frase marcada aparece com o texto e conta como grave', () => {
+    expect(fieldText(team, 'identity[1]')).toBe('Frase sem fonte.');
+    expect(findingCounts(team)).toEqual({ alert: 0, severe: 1 });
+    expect(findingsByField(findingsOf(team)).map(([f]) => f)).toEqual(['identity[1]']);
+  });
+});

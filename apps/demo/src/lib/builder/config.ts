@@ -81,6 +81,7 @@ export const WIDGET_KINDS = [
   'community_feed',
   'community_play',
   'fan_campaigns',
+  'competition_fixtures',
 ] as const satisfies readonly WidgetKind[];
 
 /** O que o painel oferece: vídeos fora até decisão do dono (um widget já salvo continua editável). */
@@ -97,7 +98,7 @@ export const WIDGET_LOCALES = ['pt-BR', 'es', 'en', 'fr'] as const satisfies rea
 export type WidgetLocale = (typeof WIDGET_LOCALES)[number];
 
 /** Idioma da tela da demo → idioma dos rótulos do Builder (catálogo, opções, temas). */
-export const toWidgetLocale = (locale: Locale): BuilderLocale => (locale === 'es-AR' ? 'es' : locale);
+export const toWidgetLocale = (locale: Locale): BuilderLocale => locale;
 
 export const isWidgetLocale = (v: unknown): v is WidgetLocale =>
   typeof v === 'string' && (WIDGET_LOCALES as readonly string[]).includes(v);
@@ -158,6 +159,7 @@ export const ENTITY_TYPES: Record<WidgetKind, readonly WidgetEntityType[]> = {
   community_feed: ['team', 'competition', 'person'],
   community_play: ['team', 'competition', 'person'],
   fan_campaigns: [],
+  competition_fixtures: ['competition'],
 };
 
 /**
@@ -217,6 +219,7 @@ export const REQUIRED_ENTITY: Record<WidgetKind, WidgetEntityType | null> = {
   community_feed: null,
   community_play: null,
   fan_campaigns: null,
+  competition_fixtures: 'competition',
 };
 
 /** Tipos que precisam de uma das entidades aceitas, qualquer uma (sem prop obrigatória no componente). */
@@ -617,14 +620,29 @@ export const REGISTRY_COMPONENTS: Record<WidgetKind, string> = {
   community_feed: 'GalaxieCommunityFeed',
   community_play: 'GalaxieCommunityPlay',
   fan_campaigns: 'GalaxieCampaignBoard',
+  competition_fixtures: 'GalaxieCompetitionFixtures',
 };
+
+/**
+ * Nome público do widget no registry (`/r/<id>.json`) e do arquivo instalado: o tipo e o fim do id, nunca o nome
+ * que o cliente deu no Builder, que pode trazer a marca dele numa rota pública (neutralidade, #2155). O fim do id
+ * (UUID v7: o começo é o relógio) separa dois widgets do mesmo tipo no mesmo app.
+ */
+export function registryFileName(widget: { kind: WidgetKind; id?: string | null }): string {
+  const base = `galaxie-${widget.kind.replace(/_/g, '-')}`;
+  const tail = widget.id
+    ?.replace(/[^0-9a-f]/gi, '')
+    .slice(-8)
+    .toLowerCase();
+  return tail ? `${base}-${tail}` : base;
+}
 
 /**
  * Como usar o componente instalado. O registry grava o tema, o idioma, o mercado e a entidade padrão no
  * próprio arquivo (`components/galaxie/<nome>.tsx`), então a tag vai sem props.
  */
-export function usageSnippet(widget: { kind: WidgetKind; name: string }): string {
-  const file = toRegistryName(widget.name) || `galaxie-${widget.kind.replace(/_/g, '-')}`;
+export function usageSnippet(widget: { kind: WidgetKind; id?: string | null }): string {
+  const file = registryFileName(widget);
   const component = REGISTRY_COMPONENTS[widget.kind];
   return [`import { ${component} } from '@/components/galaxie/${file}';`, ``, `<${component} />`].join('\n');
 }

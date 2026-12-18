@@ -33,6 +33,28 @@ export async function register() {
       err instanceof Error ? err.name : 'erro',
     );
   }
+  // versão fixa do embed.js (#2185): grava a versão deste build já na subida, para a URL fixa existir mesmo que
+  // ninguém peça o script antes do próximo deploy. Falha só avisa; as rotas do embed tentam de novo.
+  try {
+    const versions = await import('./lib/embed/versions');
+    if (versions.hasEmbedDb()) {
+      const [{ EMBED_SCRIPT, EMBED_VERSION }, { EMBED_INTEGRITY }, { builderDb }] = await Promise.all([
+        import('@galaxie/widgets/embed-script'),
+        import('@galaxie/widgets/embed-meta'),
+        import('./lib/builder/store'),
+      ]);
+      await versions.ensurePublished(builderDb, {
+        version: EMBED_VERSION,
+        script: EMBED_SCRIPT,
+        integrity: EMBED_INTEGRITY,
+      });
+    }
+  } catch (err) {
+    console.warn(
+      '[embed] não gravei a versão do embed.js na subida',
+      err instanceof Error ? err.name : 'erro',
+    );
+  }
   const { setupAuthDatabase } = await import('./lib/auth/setup');
   try {
     await setupAuthDatabase();

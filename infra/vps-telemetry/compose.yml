@@ -21,7 +21,8 @@ x-logging: &logging
 
 x-node-env: &node-env
   NODE_ENV: production
-  APP_ENV: staging
+  # production (#2259); o código aceita staging também, o valor de antes
+  APP_ENV: production
   LOG_LEVEL: ${LOG_LEVEL:-info}
   # Dono do banco (POSTGRES_USER): só o migrate usa. Cada serviço sobrescreve com o papel dele (DB_URL_<SERVIÇO>,
   # docs/runbooks/papeis-do-banco.md); sem a variável, o serviço segue com o dono (troca sem downtime, um por vez).
@@ -196,6 +197,8 @@ services:
     mem_limit: 512m
     environment: &demo-env
       APP_ROLE: site
+      # o painel de operação lê a reserva da cota pelo APP_ENV (#2259): sem ele, mostrava a reserva do dev
+      APP_ENV: production
       # /metrics do processo (build_info, memória) numa porta só da rede interna, para o Prometheus; sem router
       DEMO_METRICS_PORT: '9464'
       METRICS_TOKEN: ${METRICS_TOKEN:?defina METRICS_TOKEN (openssl rand -hex 32)}
@@ -215,6 +218,10 @@ services:
       BETTER_AUTH_URL: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}
       # proxies confiáveis além do Traefik (ex.: faixas da Cloudflare), para o IP do cliente: infra/traefik/README.md
       DEMO_TRUSTED_PROXIES: ${DEMO_TRUSTED_PROXIES:-}
+      # App de smart TV (#710): o endereço próprio abre direto em /tv; vazio = só pelo caminho /tv do site.
+      # SMARTTV_COMPETITION_ID liga o atalho "Campeonato" do menu (id do campeonato na API)
+      SMARTTV_DOMAIN: ${SMARTTV_DOMAIN:-}
+      SMARTTV_COMPETITION_ID: ${SMARTTV_COMPETITION_ID:-}
       # Login das docs (galaxie-sports-docs, #1484): o mesmo segredo vai no contêiner das docs; vazio = /docs-handoff responde 503
       DOCS_SSO_SECRET: ${DOCS_SSO_SECRET:-}
       DOCS_DOMAIN: ${DOCS_DOMAIN:-docs.galaxiesports.com}
@@ -282,6 +289,14 @@ services:
       - traefik.http.routers.gsports-site.priority=1000
       - traefik.http.routers.gsports-site.service=gsports-site
       - traefik.http.services.gsports-site.loadbalancer.server.port=3000
+      # app de smart TV (#709/#710): smarttv.<domínio> cai no mesmo site, que abre /tv. Sem SMARTTV_DOMAIN no .env o
+      # router fica inerte
+      - traefik.http.routers.gsports-smarttv.rule=Host(`${SMARTTV_DOMAIN:-smarttv.invalid}`)
+      - traefik.http.routers.gsports-smarttv.entrypoints=websecure
+      - traefik.http.routers.gsports-smarttv.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-smarttv.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-smarttv.priority=1000
+      - traefik.http.routers.gsports-smarttv.service=gsports-site
       # domínio antigo da plataforma (#627): 301 para o novo, mesmo caminho e query, por 12 meses (até 11/2027). O
       # app traduz o caminho antigo (#630) no salto seguinte. Sem LEGACY_DEMO_DOMAIN no .env o router fica inerte.
       - traefik.http.routers.gsports-site-legacy.rule=Host(`${LEGACY_DEMO_DOMAIN:-legacy-platform.invalid}`)
@@ -296,7 +311,7 @@ services:
       # console fora do ar (reinício, OOM): os prefixos dele vão para a página de manutenção (serviço maintenance), não
       # para o 404 do site. Fica no site para o compose do maintenance não mudar; com o site também fora, o router de
       # manutenção da demo (prioridade 1) cobre o host inteiro
-      - traefik.http.routers.gsports-console-maintenance.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`) && PathRegexp(`^/((pt-BR|en|es-AR)/)?(ajustes|api/ajustes|api/client|api/cliente|api/settings|client|cliente|settings)(/|$$)`)
+      - traefik.http.routers.gsports-console-maintenance.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`) && PathRegexp(`^/((pt-BR|en|es|es-AR)/)?(ajustes|api/ajustes|api/client|api/cliente|api/settings|client|cliente|settings)(/|$$)`)
       - traefik.http.routers.gsports-console-maintenance.entrypoints=websecure
       - traefik.http.routers.gsports-console-maintenance.tls.certresolver=letsencrypt
       - traefik.http.routers.gsports-console-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
@@ -319,7 +334,7 @@ services:
       - traefik.http.middlewares.gsports-compress.compress.includedcontenttypes=application/json,application/problem+json,text/html,text/css,text/javascript,application/javascript,image/svg+xml,text/plain
       - traefik.http.middlewares.gsports-retry.retry.attempts=2
       - traefik.http.middlewares.gsports-retry.retry.initialinterval=100ms
-      - traefik.http.routers.gsports-console.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`) && PathRegexp(`^/((pt-BR|en|es-AR)/)?(ajustes|api/ajustes|api/client|api/cliente|api/settings|client|cliente|settings)(/|$$)`)
+      - traefik.http.routers.gsports-console.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`) && PathRegexp(`^/((pt-BR|en|es|es-AR)/)?(ajustes|api/ajustes|api/client|api/cliente|api/settings|client|cliente|settings)(/|$$)`)
       - traefik.http.routers.gsports-console.entrypoints=websecure
       - traefik.http.routers.gsports-console.tls.certresolver=letsencrypt
       - traefik.http.routers.gsports-console.middlewares=${EDGE_MIDDLEWARES:-}
@@ -489,6 +504,13 @@ services:
       - traefik.http.routers.gsports-demo-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
       - traefik.http.routers.gsports-demo-maintenance.priority=${MAINTENANCE_PRIORITY:-1}
       - traefik.http.routers.gsports-demo-maintenance.service=gsports-maintenance-site
+      # app de smart TV (#709): o mesmo aviso de manutenção quando o site está fora; inerte sem SMARTTV_DOMAIN
+      - traefik.http.routers.gsports-smarttv-maintenance.rule=Host(`${SMARTTV_DOMAIN:-smarttv.invalid}`)
+      - traefik.http.routers.gsports-smarttv-maintenance.entrypoints=websecure
+      - traefik.http.routers.gsports-smarttv-maintenance.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-smarttv-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-smarttv-maintenance.priority=${MAINTENANCE_PRIORITY:-1}
+      - traefik.http.routers.gsports-smarttv-maintenance.service=gsports-maintenance-site
       - traefik.http.services.gsports-maintenance-site.loadbalancer.server.port=8080
       - traefik.http.routers.gsports-api-maintenance.rule=Host(`${API_DOMAIN:?defina API_DOMAIN}`) && !PathPrefix(`/metrics`) && !PathPrefix(`/internal`)
       - traefik.http.routers.gsports-api-maintenance.entrypoints=websecure
@@ -722,6 +744,9 @@ services:
       SCHEDULER_PROFILE: agents
       SCHEDULER_MAX_JOBS: ${AGENTS_MAX_JOBS:-3}
       SCHEDULER_JOB_HEAP_MB: ${AGENTS_JOB_HEAP_MB:-128}
+      # curador semântico (#59): fine-grained só desta repo, Contents e Pull requests em read and write; vazio = o job
+      # semanal curator-run não pesquisa nem abre PR
+      CURATOR_GITHUB_TOKEN: ${CURATOR_GITHUB_TOKEN:-}
       AI_PROVIDER: ${AI_PROVIDER:-openai}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -779,6 +804,8 @@ services:
       SCHEDULE_LINEUPS_REVISIT: ${SCHEDULE_LINEUPS_REVISIT:-}
       # página oficial do plano lida do nosso lado (sem LLM; cache de 25 dias por URL)
       SCHEDULE_LINEUPS_PAGES: ${SCHEDULE_LINEUPS_PAGES:-}
+      # curador semântico (#59), segunda 06:00 UTC; sem CURATOR_GITHUB_TOKEN sai sem pesquisar
+      SCHEDULE_CURATOR_RUN: ${SCHEDULE_CURATOR_RUN:-}
       # navegador headless para página que só mostra a grade com JavaScript (vazio = só HTML estático);
       # ex.: ws://lineup-render:3000/ com o serviço do perfil "render" no ar
       LINEUP_RENDER_WS: ${LINEUP_RENDER_WS:-}

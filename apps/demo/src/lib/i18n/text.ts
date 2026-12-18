@@ -1,7 +1,9 @@
 /**
  * Ferramentas dos textos dos dicionários (puras: servidor, navegador e testes).
  *
- * - `fill`: troca `{nome}` pelo valor (`fill('Olá, {name}!', { name: 'Ana' })`).
+ * - `fill`: troca `{nome}` pelo valor (`fill('Olá, {name}!', { name: 'Ana' })`) e escolhe a forma de
+ *   `{nome|singular|plural}` pelo valor (`'{count} {count|dia|dias}'` → "1 dia", "3 dias"; #2214). Serve para
+ *   o texto que já passa por `fill`/`rich` sem trocar quem chama; singular só quando o valor é 1.
  * - `plural`: escolhe a forma pelo número (`{ one: '1 jogo', other: '{count} jogos' }`).
  * - `rich`: texto com marcação simples (`Use <c>?locale=</c> na query`) vira nós React, cada tag
  *   desenhada pela função de mesmo nome. Sem tags aninhadas: é para trechos curtos de código e links.
@@ -18,8 +20,20 @@ export interface Plural {
   other: string;
 }
 
+/**
+ * O valor conta como 1 (número ou texto já formatado, com sinal ou não). Diferente do `plural()`,
+ * que segue o CLDR (no pt-BR, 0 e 1,5 são `one`), aqui só o 1 é singular: "0 dias".
+ */
+function isOne(value: string | number): boolean {
+  return typeof value === 'number' ? Math.abs(value) === 1 : /^[+\-−]?1$/.test(String(value).trim());
+}
+
 export function fill(template: string, vars: Vars = {}): string {
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match));
+  return template
+    .replace(/\{(\w+)\|([^|{}]*)\|([^|{}]*)\}/g, (match, name: string, one: string, other: string) =>
+      name in vars ? (isOne(vars[name]!) ? one : other) : match,
+    )
+    .replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match));
 }
 
 const pluralRules = new Map<Locale, Intl.PluralRules>();
@@ -83,8 +97,8 @@ export function localized(text: Record<string, string> | null | undefined, local
 const ordinalRules = new Intl.PluralRules('en', { type: 'ordinal' });
 const EN_SUFFIX: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
 
-/** Posição: "2º" (pt-BR), "2.º" (es-AR), "2nd" (en). */
+/** Posição: "2º" (pt-BR), "2.º" (es), "2nd" (en). */
 export function ordinal(locale: Locale, n: number): string {
   if (locale === 'en') return `${n}${EN_SUFFIX[ordinalRules.select(n)] ?? 'th'}`;
-  return locale === 'es-AR' ? `${n}.º` : `${n}º`;
+  return locale === 'es' ? `${n}.º` : `${n}º`;
 }

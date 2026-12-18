@@ -26,7 +26,7 @@ import {
 } from './assistant.js';
 import { isCosmosError } from './errors.js';
 import { cosmosLimits, type CosmosSettings } from './settings.js';
-import { getWallet, release, reserve, settle, utcDayStart } from './wallet.js';
+import { getWallet, release, reserve, safetyCeilingReached, settle, utcDayStart } from './wallet.js';
 
 /**
  * Limites do assistente. Ritmo e parte do teto do dia vêm de Ajustes → Cosmos (#1442, `settings.limits`); aqui fica só
@@ -418,7 +418,7 @@ export interface StaffAskInput {
   signingKey?: string | null;
   attachments?: readonly AttachmentMeta[];
   /** Flags da Cosmos (o ritmo por pessoa vem delas); sem elas, os padrões. */
-  settings?: Pick<CosmosSettings, 'limits'>;
+  settings?: Pick<CosmosSettings, 'limits' | 'dailyUsdCeiling'>;
 }
 
 /**
@@ -437,6 +437,11 @@ export async function* askAssistantAsStaff(
     return;
   }
   const at = now();
+  // a equipe não reserva na carteira: o teto de segurança do dia é checado aqui, antes do provedor (#2063)
+  if (await safetyCeilingReached(db, at, input.settings)) {
+    yield { type: 'error', code: 'unavailable' };
+    return;
+  }
   const [recent] = await db
     .select({ n: count() })
     .from(staffUsage)

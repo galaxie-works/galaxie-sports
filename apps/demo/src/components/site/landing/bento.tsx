@@ -17,8 +17,9 @@ import { SoccerBall } from '@/components/icons/soccer-ball';
 import { buttonVariants } from '@/components/ui/button';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
+import { dateTimeFormat, hourOptions, numberFormat } from '@/lib/i18n/format';
 import { fill, plural } from '@/lib/i18n/text';
-import { showcase, ZONES, type TimelineEntry } from '@/lib/showcase';
+import { showcase, ZONES, zoneCity, type TimelineEntry } from '@/lib/showcase';
 import { cn } from '@/lib/utils';
 
 import { ExampleDialog } from './example-dialog';
@@ -33,7 +34,7 @@ const regionName = (locale: Locale) => new Intl.DisplayNames([locale], { type: '
 /** Placar e minuto a minuto da semifinal, com o resumo gerado por IA. */
 function TimelineWidget({ t, app, locale }: { t: Text['timeline']; app: AppText; locale: Locale }) {
   const SEMI = showcase(locale).semi;
-  const nf = new Intl.NumberFormat(locale);
+  const nf = numberFormat(locale);
   const icon: Record<TimelineEntry['kind'], LucideIcon> = {
     goal: SoccerBall,
     yellow: RectangleVertical,
@@ -198,8 +199,8 @@ function StakesWidget({ t, locale }: { t: Text['stakes']; locale: Locale }) {
 function H2HWidget({ t, locale }: { t: Text['h2h']; locale: Locale }) {
   const H2H = showcase(locale).h2h;
   const all = H2H.allTime;
-  const nf = new Intl.NumberFormat(locale);
-  const date = new Intl.DateTimeFormat(locale, {
+  const nf = numberFormat(locale);
+  const date = dateTimeFormat(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -311,7 +312,7 @@ function H2HWidget({ t, locale }: { t: Text['h2h']; locale: Locale }) {
 /** Nota de relevância do jogo em cada mercado, com o motivo. */
 function RelevanceWidget({ t, locale }: { t: Text['relevance']; locale: Locale }) {
   const SEMI = showcase(locale).semi;
-  const nf = new Intl.NumberFormat(locale);
+  const nf = numberFormat(locale);
   const regions = regionName(locale);
   return (
     <div className="flex flex-col gap-3">
@@ -342,7 +343,7 @@ function RelevanceWidget({ t, locale }: { t: Text['relevance']; locale: Locale }
 /** Estatísticas lado a lado, com barras nas cores dos times. */
 function StatsWidget({ t, locale }: { t: Text['stats']; locale: Locale }) {
   const SEMI = showcase(locale).semi;
-  const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const nf = numberFormat(locale, { maximumFractionDigits: 2 });
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between text-sm font-medium">
@@ -393,7 +394,7 @@ const MEDIUM_ICONS: Record<ReturnType<typeof showcase>['round']['watch'][number]
 /** Onde assistir no Brasil, por tipo de mídia (sem nomes de canais na página pública). */
 function WatchWidget({ t, locale }: { t: Text['watch']; locale: Locale }) {
   const { round: ROUND, market } = showcase(locale);
-  const nf = new Intl.NumberFormat(locale);
+  const nf = numberFormat(locale);
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted-foreground flex items-center gap-2 text-xs">
@@ -428,13 +429,13 @@ function ScheduleWidget({ locale }: { locale: Locale }) {
   return (
     <ul className="flex flex-col gap-2">
       {ZONES.map((z) => {
-        const time = new Intl.DateTimeFormat(locale, {
+        const time = dateTimeFormat(locale, {
           timeZone: z.timeZone,
           hour: 'numeric',
           minute: '2-digit',
-          hourCycle: locale === 'en' ? 'h12' : 'h23',
+          ...hourOptions(locale),
         }).format(start);
-        const day = new Intl.DateTimeFormat(locale, {
+        const day = dateTimeFormat(locale, {
           timeZone: z.timeZone,
           weekday: 'short',
           day: 'numeric',
@@ -450,7 +451,7 @@ function ScheduleWidget({ locale }: { locale: Locale }) {
           >
             <Flag code={z.market} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{z.city}</span>
+              <span className="block truncate text-sm font-medium">{zoneCity(z, locale)}</span>
               <span className="text-muted-foreground block text-xs">{day}</span>
             </span>
             <span className="text-lg font-semibold tabular-nums">{time}</span>

@@ -182,6 +182,8 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDef[] = [
   { name: 'review-suggestions', service: 'agents', cron: '*/15 * * * *', runNow: true },
   { name: 'lineups-revisit', service: 'agents', cron: '50 4 * * 1', runNow: false },
   { name: 'lineups-pages', service: 'agents', cron: '20 5 * * *', runNow: false },
+  // curador semântico (#59): semanal, segunda 06:00 UTC; abre PR em rascunho só com CURATOR_GITHUB_TOKEN
+  { name: 'curator-run', service: 'agents', cron: '0 6 * * 1', runNow: false },
   { name: 'channel-lists', service: 'agents', cron: '*/10 * * * *', runNow: true },
 ];
 
@@ -985,9 +987,12 @@ export const SETTINGS: readonly SettingDef[] = [
     max: 100,
     zeroInvalid: true,
     allowEmpty: true,
-    services: ['demo'],
+    // a api também lê: converte o valor do crédito em reais (COSMOS_CREDIT_BRL) em dólar (#2069)
+    services: ['demo', 'api'],
     apply: 'refresh',
     default: null,
+    // entra na cobrança (#2069): trocar a cotação muda o que todos pagam, então o painel pede confirmação
+    critical: true,
   },
   // créditos de teste ao ligar a Cosmos pela primeira vez (uma vez por tenant) e a validade deles; comprados não vencem
   {
@@ -1011,8 +1016,23 @@ export const SETTINGS: readonly SettingDef[] = [
     apply: 'refresh',
     default: '90',
   },
-  // valor de 1 crédito em US$ de custo de provedor (converte o custo real em créditos). Sem padrão no código: o número
-  // é da Galaxie e fica só no banco. Vazio, cada chamada cobra o mínimo da função
+  // custo de provedor de 1 crédito em R$, como na tabela comercial interna (#2069): vira dólar pela COSMOS_USD_BRL. Sem
+  // padrão no código: o número é da Galaxie e fica só no banco. A COSMOS_CREDIT_USD abaixo, preenchida, vale no lugar
+  {
+    key: 'COSMOS_CREDIT_BRL',
+    section: 'cosmos',
+    type: 'number',
+    min: 0.000001,
+    max: 50,
+    zeroInvalid: true,
+    allowEmpty: true,
+    services: ['api', 'demo'],
+    apply: 'refresh',
+    default: null,
+    critical: true,
+  },
+  // valor de 1 crédito em US$ de custo de provedor (converte o custo real em créditos), em dólar direto: sobrescreve o
+  // valor em reais acima. Sem padrão no código. Os dois vazios (ou o em reais sem cotação), cada chamada cobra o mínimo
   {
     key: 'COSMOS_CREDIT_USD',
     section: 'cosmos',
@@ -1363,6 +1383,8 @@ export const SETTINGS: readonly SettingDef[] = [
     demo: 'refresh',
   }),
   panelSecret('QUALITY_API_KEY', 'credentials', ['ingestor'], SECRET_FORMATS.token),
+  // curador semântico (#59): token fine-grained do GitHub para abrir o PR em rascunho; vale na próxima execução do job
+  panelSecret('CURATOR_GITHUB_TOKEN', 'credentials', ['agents'], SECRET_FORMATS.token),
   panelSecret('S3_SECRET_KEY', 'credentials', ['ingestor', 'demo'], SECRET_FORMATS.plain, 'next-run', {
     demo: 'refresh',
   }),

@@ -56,6 +56,9 @@ export async function channelGuideRoutes(app: FastifyInstance, ctx: AppContext):
     if (!tenant) throw problems.invalidKey();
     // chave publicável presa a outro widget: o widget não existe para ela
     if (tenant.widgetId && tenant.widgetId !== params.id) throw problems.notFound('Widget');
+    // presa a uma Screen (#2539): só os widgets salvos que a versão publicada usa
+    if (tenant.screenWidgetIds && !tenant.screenWidgetIds.includes(params.id))
+      throw problems.notFound('Widget');
     const db = requireDb(ctx);
     const widget = await widgets.get(db, params.id);
     if (

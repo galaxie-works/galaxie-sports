@@ -18,6 +18,7 @@ export default defineMessages(
       races: 'Corridas',
       matchCount: { one: '{count} jogo', other: '{count} jogos' },
       noMatches: 'Sem jogos nesta temporada',
+      eventsCapped: 'Esta temporada tem mais jogos do que a página mostra: aparecem os {count} primeiros.',
       hub: {
         nextGp: 'Próximo GP',
         lastGp: 'Último GP',
@@ -269,6 +270,7 @@ export default defineMessages(
         races: 'Races',
         matchCount: { one: '{count} match', other: '{count} matches' },
         noMatches: 'No matches this season',
+        eventsCapped: 'This season has more matches than the page shows: the first {count} appear.',
         hub: {
           nextGp: 'Next Grand Prix',
           lastGp: 'Last Grand Prix',
@@ -503,14 +505,14 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       competition: {
         officialName: 'Nombre oficial: {name}',
         trophy: 'Trofeo: {name}',
         noData: {
           title: 'Sin partidos sincronizados',
           description:
-            'Esta competencia está en el catálogo, pero todavía no tiene temporadas con partidos ni tabla.',
+            'Esta competición está en el catálogo, pero todavía no tiene temporadas con partidos ni tabla.',
         },
         season: 'Temporada',
         rounds: 'Fechas',
@@ -519,6 +521,8 @@ export default defineMessages(
         races: 'Carreras',
         matchCount: { one: '{count} partido', other: '{count} partidos' },
         noMatches: 'No hay partidos en esta temporada',
+        eventsCapped:
+          'Esta temporada tiene más partidos de los que muestra la página: aparecen los primeros {count}.',
         hub: {
           nextGp: 'Próximo GP',
           lastGp: 'Último GP',
@@ -540,27 +544,27 @@ export default defineMessages(
         international: 'Internacionales',
         summary: '{competitions} en {groups}',
         catalogedCompetitions: {
-          one: '{count} competencia catalogada',
-          other: '{count} competencias catalogadas',
+          one: '{count} competición catalogada',
+          other: '{count} competiciones catalogadas',
         },
         groups: { one: '{count} grupo', other: '{count} grupos' },
         catalogPending: 'Catálogo en preparación',
         empty: {
-          title: '{sport}: todavía sin competencias',
+          title: '{sport}: todavía sin competiciones',
           description:
-            'Este deporte todavía no tiene competencias catalogadas. Te avisamos cuando haya novedades.',
+            'Este deporte todavía no tiene competiciones catalogadas. Te avisamos cuando haya novedades.',
         },
-        competitions: { one: '{count} competencia', other: '{count} competencias' },
+        competitions: { one: '{count} competición', other: '{count} competiciones' },
         seeCountry: 'Ver país',
       },
       country: {
-        competitions: { one: '{count} competencia', other: '{count} competencias' },
+        competitions: { one: '{count} competición', other: '{count} competiciones' },
         empty: {
-          title: 'Sin competencias catalogadas',
-          description: 'Este país todavía no tiene competencias en el catálogo.',
+          title: 'Sin competiciones catalogadas',
+          description: 'Este país todavía no tiene competiciones en el catálogo.',
         },
         scopes: {
-          domestic: 'Competencias nacionales',
+          domestic: 'Competiciones nacionales',
           continental_clubs: 'Copas continentales de clubes',
           national_teams: 'Selección',
           world_clubs: 'Mundiales de clubes',
@@ -697,7 +701,7 @@ export default defineMessages(
         emptyStats: {
           title: 'Sin números en {season}',
           description:
-            'No hay partidos con estadísticas de esta persona en la temporada. Elegí otro año en el selector.',
+            'No hay partidos con estadísticas de esta persona en la temporada. Elige otro año en el selector.',
         },
         emptyProfile: {
           title: 'Perfil en construcción',

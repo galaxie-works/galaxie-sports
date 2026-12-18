@@ -5,6 +5,22 @@
 set -eu
 umask 077
 printf '%s' "${METRICS_TOKEN:-}" >/tmp/metrics-token
+# Serviços parados por ordem do dono (#2247): ALERT_PAUSED_SERVICES (nomes separados por espaço, ex.: "live worker
+# webhooks") vira a série galaxie_service_paused{service=...}, que cala o ServiceDown e o LiveDown deles. Religou o
+# serviço: tire-o da lista e publique o obs. Nome fora de [a-z0-9_-] é ignorado.
+mkdir -p /tmp/rules
+{
+  echo 'groups:'
+  echo '  - name: galaxie-pausados'
+  echo '    rules:'
+  n=0
+  for s in ${ALERT_PAUSED_SERVICES:-}; do
+    case "$s" in *[!a-z0-9_-]*) continue ;; esac
+    printf '      - record: galaxie_service_paused\n        expr: vector(1)\n        labels:\n          service: %s\n' "$s"
+    n=$((n + 1))
+  done
+  [ "$n" -gt 0 ] || echo '      []'
+} >/tmp/rules/pausados.yml
 exec /bin/prometheus \
   --config.file=/etc/prometheus/prometheus.yml \
   --storage.tsdb.path=/prometheus \

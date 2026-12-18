@@ -37,9 +37,9 @@ export default defineMessages(
     ruleBy: 'por {who} em {date}',
     clear: 'Limpar recusas',
     clearConfirm:
-      'Apagar as {count} recusas do canal? Os vídeos voltam à vitrine e o automático recomeça a contar.',
-    saved: 'Canal atualizado. {events} jogos avisados.',
-    cleared: '{count} recusas apagadas.',
+      'Apagar {count|a|as} {count} {count|recusa|recusas} do canal? Os vídeos voltam à vitrine e o automático recomeça a contar.',
+    saved: 'Canal atualizado. {events} {events|jogo avisado|jogos avisados}.',
+    cleared: '{count} {count|recusa apagada|recusas apagadas}.',
     empty: 'Nenhum canal com vídeos relacionados.',
     errors: {
       invalid: 'Canal inválido.',
@@ -82,21 +82,21 @@ export default defineMessages(
       ruleBy: 'by {who} on {date}',
       clear: 'Clear refusals',
       clearConfirm:
-        'Delete the {count} refusals of this channel? The videos return to the showcase and the automatic rule starts counting again.',
-      saved: 'Channel updated. {events} games notified.',
-      cleared: '{count} refusals deleted.',
+        'Delete the {count} {count|refusal|refusals} of this channel? The videos return to the showcase and the automatic rule starts counting again.',
+      saved: 'Channel updated. {events} {events|game|games} notified.',
+      cleared: '{count} {count|refusal|refusals} deleted.',
       empty: 'No channel with related videos.',
       errors: {
         invalid: 'Invalid channel.',
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Videos relacionados' },
       page: {
         title: 'Videos relacionados',
         description:
-          'Canales de los videos relacionados. Cuando el reproductor de YouTube rechaza un video (embed bloqueado por el dueño del contenido, eliminado o privado), sale de la vitrina; con {threshold} rechazos, sale el canal entero, para todos los clientes, y el agente deja de gastar cuota de YouTube con él. Los rechazos se borran a los 30 días (política de YouTube); el canal que sacó la regla automática sigue afuera por una regla hasta que lo liberes o borres los rechazos. Acá bloqueás un canal a mano o liberás uno que sacó la regla automática. Dónde ver no cambia.',
+          'Canales de los videos relacionados. Cuando el reproductor de YouTube rechaza un video (embed bloqueado por el dueño del contenido, eliminado o privado), sale de la vitrina; con {threshold} rechazos, sale el canal entero, para todos los clientes, y el agente deja de gastar cuota de YouTube con él. Los rechazos se borran a los 30 días (política de YouTube); el canal que sacó la regla automática sigue afuera por una regla hasta que lo liberes o borres los rechazos. Aquí bloqueas un canal a mano o liberas uno que sacó la regla automática. Dónde ver no cambia.',
       },
       filters: {
         search: 'Buscar canal',
@@ -126,13 +126,13 @@ export default defineMessages(
       ruleBy: 'por {who} el {date}',
       clear: 'Borrar rechazos',
       clearConfirm:
-        '¿Borrar los {count} rechazos del canal? Los videos vuelven a la vitrina y la regla automática vuelve a contar.',
-      saved: 'Canal actualizado. {events} partidos avisados.',
-      cleared: '{count} rechazos borrados.',
+        '¿Borrar {count|el|los} {count} {count|rechazo|rechazos} del canal? Los videos vuelven a la vitrina y la regla automática vuelve a contar.',
+      saved: 'Canal actualizado. {events} {events|partido avisado|partidos avisados}.',
+      cleared: '{count} {count|rechazo borrado|rechazos borrados}.',
       empty: 'Ningún canal con videos relacionados.',
       errors: {
         invalid: 'Canal inválido.',
-        generic: 'No se pudo guardar. Probá de nuevo.',
+        generic: 'No se pudo guardar. Prueba de nuevo.',
       },
     },
   },

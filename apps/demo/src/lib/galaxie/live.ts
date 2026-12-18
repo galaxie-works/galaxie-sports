@@ -9,7 +9,8 @@ import { apiLocale, apiTimeZone, defaultMarket, type ContentLocale, type Locale 
 
 /** Eventos ao vivo por relevância: compartilhado pela sidebar (contador) e pela página Ao vivo. */
 export const LIVE_EVENTS_KEY = ['live-events'] as const;
-export const timelineKey = (id: string) => ['event-timeline', id] as const;
+/** Minuto a minuto de um jogo, por locale do conteúdo: a linha do tempo e a escalação leem a mesma (#2157). */
+export const timelineKey = (id: string, content: ContentLocale) => ['event-timeline', id, content] as const;
 
 async function getJson<T>(
   locale: ContentLocale,
@@ -67,8 +68,16 @@ export interface UpcomingScope {
   competition?: string;
 }
 
-export const upcomingKey = (scope: UpcomingScope) =>
-  ['upcoming-events', scope.sport ?? '', scope.country ?? '', scope.competition ?? ''] as const;
+/** Chave dos próximos: com o locale e o limite, para listas diferentes não dividirem o cache (#2157). */
+export const upcomingKey = (scope: UpcomingScope, locale: Locale, limit: number) =>
+  [
+    'upcoming-events',
+    locale,
+    limit,
+    scope.sport ?? '',
+    scope.country ?? '',
+    scope.competition ?? '',
+  ] as const;
 
 /** Próximos apitos de um recorte (a seção "Próximos" do Ao vivo). `from` é o instante atual, calculado na busca. */
 export async function fetchUpcoming(locale: Locale, scope: UpcomingScope, limit: number): Promise<Event[]> {
@@ -83,8 +92,16 @@ export async function fetchUpcoming(locale: Locale, scope: UpcomingScope, limit:
   return page.data;
 }
 
-export const finishedKey = (scope: UpcomingScope, hours: number) =>
-  ['finished-events', hours, scope.sport ?? '', scope.country ?? '', scope.competition ?? ''] as const;
+export const finishedKey = (scope: UpcomingScope, hours: number, locale: Locale, limit: number) =>
+  [
+    'finished-events',
+    locale,
+    limit,
+    hours,
+    scope.sport ?? '',
+    scope.country ?? '',
+    scope.competition ?? '',
+  ] as const;
 
 /**
  * Encerrados de um recorte (a seção "Encerrados" do Ao vivo): jogos que começaram nas últimas `hours` horas

@@ -31,7 +31,7 @@ export default async function ShoppingConnectorsPage() {
         kind="ajustes"
         parents={[{ path: '/settings/shopping', label: t.shopping.page.title, kind: 'ajustes' }]}
       />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <SettingsArea active="shopping">
           <Suspense
             fallback={

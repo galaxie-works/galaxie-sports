@@ -15,6 +15,7 @@ import { driverSlug } from './editorial.js';
 import { checkChant, checkParagraphs, checkProse, type LyricVerdict } from './lyrics.js';
 import {
   COPY_INTENTS,
+  COPY_LIBRARY_LOCALES,
   COPY_LOCALES,
   COPY_PLACEHOLDERS,
   REVIEW_STATUSES,
@@ -867,8 +868,8 @@ function validateCopy(
     )
       add('warning', 'copy-placeholder', t.file, line, `${e.key}: copy de rivalidade sem {rival} nem {team}`);
   }
-  // cobertura mínima: os 8 mercados, todas as intenções, os 4 tons
-  for (const locale of COPY_LOCALES) {
+  // cobertura mínima: os 8 mercados e as bases en/es (#2219), todas as intenções, os 4 tons
+  for (const locale of COPY_LIBRARY_LOCALES) {
     const list = byLocale.get(locale);
     if (!list) {
       if (kb.copyTemplates.length)

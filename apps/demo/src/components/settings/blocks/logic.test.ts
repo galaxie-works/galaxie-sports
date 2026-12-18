@@ -203,7 +203,7 @@ describe('filtro "Alterados no painel": uma linha por esporte no pós-jogo', () 
 });
 
 describe('esportes em ordem alfabética do idioma', () => {
-  const order = (locale: 'pt-BR' | 'en' | 'es-AR') =>
+  const order = (locale: 'pt-BR' | 'en' | 'es') =>
     sportsByLabel(APISPORTS_APIS, clientDictionary(locale).ops.apis).map((s) => s.label);
 
   it('pt-BR', () => {
@@ -241,19 +241,19 @@ describe('esportes em ordem alfabética do idioma', () => {
   });
 
   it('es', () => {
-    expect(order('es-AR')).toEqual([
-      'Básquet',
+    expect(order('es')).toEqual([
+      'Baloncesto',
+      'Balonmano',
       'Béisbol',
       'Fórmula 1',
       'Fútbol',
       'Fútbol americano',
       'Fútbol australiano',
-      'Handball',
       'Hockey',
       'MMA',
       'NBA',
       'Rugby',
-      'Vóley',
+      'Voleibol',
     ]);
   });
 });

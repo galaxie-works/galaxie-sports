@@ -93,6 +93,7 @@ export default defineMessages(
         strengths: 'Ponto forte',
         moments: 'Momento',
         rivalries: 'Rivalidade',
+        identity: 'Frase de identidade',
       } as Record<string, string>,
     },
     detail: {
@@ -163,7 +164,7 @@ export default defineMessages(
       confirmDraft: 'Voltar os itens selecionados para rascunho?',
       done: 'Feito: {changed} mudaram, {unchanged} já estavam assim, {failed} com erro.',
     },
-    summary: { matches: '{count} jogos', draws: '{count} empates' },
+    summary: { matches: '{count} {count|jogo|jogos}', draws: '{count} {count|empate|empates}' },
     errors: {
       not_found: 'Item não encontrado (o catálogo pode ter mudado no último deploy).',
       comment_required: 'Escreva um comentário para registrar a sugestão.',
@@ -286,6 +287,7 @@ export default defineMessages(
           strengths: 'Strength',
           moments: 'Moment',
           rivalries: 'Rivalry',
+          identity: 'Identity sentence',
         },
       },
       detail: {
@@ -358,7 +360,7 @@ export default defineMessages(
         confirmDraft: 'Move the selected items back to draft?',
         done: 'Done: {changed} changed, {unchanged} were already like this, {failed} failed.',
       },
-      summary: { matches: '{count} matches', draws: '{count} draws' },
+      summary: { matches: '{count} {count|match|matches}', draws: '{count} {count|draw|draws}' },
       errors: {
         not_found: 'Item not found (the catalog may have changed in the last deploy).',
         comment_required: 'Write a comment to record the suggestion.',
@@ -390,7 +392,7 @@ export default defineMessages(
         transition: '{from} → {to}',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Revisión semántica' },
       page: {
         title: 'Revisión semántica',
@@ -398,9 +400,9 @@ export default defineMessages(
           'Perfiles, clásicos, competiciones, copy, glosario y traducciones de la base semántica. La decisión rige al instante para todo cliente de la API, sea cual sea su piso editorial, y el próximo deploy no la deshace.',
         unavailableTitle: 'Revisión no disponible',
         unavailableDescription:
-          'Las tablas de la revisión todavía no existen en esta base. Corré las migrations y el seed de la base semántica.',
+          'Las tablas de la revisión todavía no existen en esta base. Ejecuta las migraciones y el seed de la base semántica.',
         empty: 'Ningún ítem con esos filtros.',
-        emptyCatalog: 'El catálogo está vacío: corré el seed de la base semántica (pnpm db:seed:semantic).',
+        emptyCatalog: 'El catálogo está vacío: ejecuta el seed de la base semántica (pnpm db:seed:semantic).',
       },
       kinds: {
         team: 'Perfil',
@@ -480,6 +482,7 @@ export default defineMessages(
           strengths: 'Punto fuerte',
           moments: 'Momento',
           rivalries: 'Rivalidad',
+          identity: 'Frase de identidad',
         },
       },
       detail: {
@@ -552,15 +555,15 @@ export default defineMessages(
         confirmDraft: '¿Volver los ítems seleccionados a borrador?',
         done: 'Listo: {changed} cambiaron, {unchanged} ya estaban así, {failed} con error.',
       },
-      summary: { matches: '{count} partidos', draws: '{count} empates' },
+      summary: { matches: '{count} {count|partido|partidos}', draws: '{count} {count|empate|empates}' },
       errors: {
         not_found: 'Ítem no encontrado (el catálogo puede haber cambiado en el último deploy).',
-        comment_required: 'Escribí un comentario para registrar la sugerencia.',
+        comment_required: 'Escribe un comentario para registrar la sugerencia.',
         comment_too_long: 'Comentario demasiado largo (hasta 2.000 caracteres).',
         invalid_fields: 'Edición propuesta inválida.',
         invalidJson: '{field}: JSON inválido.',
         invalidNumber: '{field}: número inválido.',
-        failed: 'No se pudo completar. Probá de nuevo.',
+        failed: 'No se pudo completar. Prueba de nuevo.',
       },
       serving: {
         title: 'En la API ahora',

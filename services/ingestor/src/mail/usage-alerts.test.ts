@@ -23,8 +23,8 @@ const audience: TenantNotificationAudience = {
   locale: 'pt-BR',
   country: 'BR',
   recipients: [
-    { email: 'dono@example.test', name: 'Ana Souza', role: 'owner' },
-    { email: 'fin@example.test', name: null, role: 'billing' },
+    { email: 'dono@example.test', name: 'Ana Souza', role: 'owner', locale: null },
+    { email: 'fin@example.test', name: null, role: 'billing', locale: 'es' },
   ],
 };
 
@@ -83,6 +83,12 @@ describe('avisos de uso do mês (#1138)', () => {
     expect(over?.text).toContain('6 de 5 países (Where to Watch) neste mês: 1 acima da faixa');
     const views = sent.find((m) => m.subject.includes('80%'));
     expect(views?.text).toContain('850 de 1.000 visualizações de widget (capacidade)');
+    // Cada pessoa recebe no próprio idioma (#2213): o financeiro escolheu espanhol.
+    const fin = sent.filter((m) => m.to.includes('fin@example.test'));
+    expect(fin).toHaveLength(2);
+    expect(fin.every((m) => !m.subject.includes('passou da faixa') && !m.subject.includes('A marca'))).toBe(
+      true,
+    );
 
     const again = await sendUsageAlerts(db, now, deps);
     expect(again.sent).toHaveLength(0);

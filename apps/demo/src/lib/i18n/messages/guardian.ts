@@ -101,7 +101,7 @@ export default defineMessages(
       dailyLabel: 'Tempo de uso por dia',
       dailyHint:
         'Ao chegar no limite, ele só lê até o dia seguinte. Os palpites já enviados continuam valendo.',
-      minutes: '{count} minutos',
+      minutes: '{count} {count|minuto|minutos}',
       hours: '{count} h',
       noLimit: 'Sem limite',
       save: 'Salvar ajustes',
@@ -229,7 +229,7 @@ export default defineMessages(
         dailyLabel: 'Daily usage time',
         dailyHint:
           'Once the limit is reached, they can only read until the next day. Predictions already sent still count.',
-        minutes: '{count} minutes',
+        minutes: '{count} {count|minute|minutes}',
         hours: '{count} h',
         noLimit: 'No limit',
         save: 'Save changes',
@@ -261,7 +261,7 @@ export default defineMessages(
         generic: 'Could not record it right now. Try again in a moment.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Autorización del representante legal' },
       loading: 'Cargando la solicitud…',
       invalid: {
@@ -356,7 +356,7 @@ export default defineMessages(
         dailyLabel: 'Tiempo de uso por día',
         dailyHint:
           'Al llegar al límite, solo lee hasta el día siguiente. Los pronósticos ya enviados siguen valiendo.',
-        minutes: '{count} minutos',
+        minutes: '{count} {count|minuto|minutos}',
         hours: '{count} h',
         noLimit: 'Sin límite',
         save: 'Guardar cambios',

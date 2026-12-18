@@ -1,4 +1,4 @@
-import type { Event, HeadToHead, WhereToWatch } from '@galaxie/contracts';
+import type { Event, EventTimeline, HeadToHead, WhereToWatch } from '@galaxie/contracts';
 import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
 import {
   BadgeInfo,
@@ -34,6 +34,7 @@ import { MatchDetails } from '@/components/sport/match-details';
 import { MarketTabs } from '@/components/sport/market-tabs';
 import { MatchStakes } from '@/components/sport/match-stakes';
 import { PeriodScores } from '@/components/sport/period-scores';
+import { LiveScore, LiveStatusBadge } from '@/components/live/live-scoreboard';
 import { isRaceEvent, RaceClassification, RaceScoreboard, raceTitle } from '@/components/sport/race';
 import { PhotoFigure } from '@/components/sport/race-career';
 import { RelatedContentGrid } from '@/components/sport/related-content';
@@ -42,7 +43,6 @@ import { MatchTextSlot } from '@/components/cosmos/match-text-slot';
 import { Section } from '@/components/sport/section';
 import { SourceNote } from '@/components/sport/source-note';
 import { BrandLogo, WhereToWatchGroups } from '@/components/sport/where-to-watch-groups';
-import { StatusBadge } from '@/components/sport/status-badge';
 import { ApiCodeButton } from '@/components/docs/api-code-button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -50,7 +50,14 @@ import { eventContextRequest, eventRequest, h2hRequest, whereToWatchRequest } fr
 import type { SupportedLocale } from '@galaxie/contracts';
 
 import { goalsBehinds } from '@/lib/afl';
-import { apiLocale, contentLocale, defaultMarket, type Locale } from '@/lib/i18n/config';
+import {
+  apiLocale,
+  contentLocale,
+  contentLocaleNeedsCountry,
+  watchMarket,
+  type ContentLocale,
+  type Locale,
+} from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import type { Formatters } from '@/lib/i18n/format';
 import { getFormatters, getI18n } from '@/lib/i18n/server';
@@ -61,7 +68,7 @@ import { versusColors } from '@/lib/team-colors';
 import { countryName, eventCompetitionHref, eventParents, participantHref } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { EventChatSlot } from '@/components/chat/event-chat-slot';
-import { groupWhereToWatch, hasGroups } from '@/lib/where-to-watch';
+import { groupWhereToWatch, hasGroups, tabMarkets } from '@/lib/where-to-watch';
 
 /** Título da aba do navegador (e do histórico): o nome da página, não só "Galaxie Sports". */
 export async function eventMetadata(id: string, source: DataSource): Promise<Metadata> {
@@ -77,6 +84,7 @@ export async function eventMetadata(id: string, source: DataSource): Promise<Met
 
 import type { DataSource } from '@/lib/galaxie/source';
 import type { PageContentProps } from './types';
+import { safeExternalUrl } from '@/lib/safe-external-url';
 
 const STARTED = new Set(['live', 'break', 'finished', 'suspended', 'abandoned']);
 
@@ -117,13 +125,37 @@ function Side({
   );
 }
 
-function Scoreboard({ event, t, f }: { event: Event; t: Dictionary; f: Formatters }) {
+function Scoreboard({
+  event,
+  t,
+  f,
+  timeline,
+  content,
+}: {
+  event: Event;
+  t: Dictionary;
+  f: Formatters;
+  /** Linha do tempo do servidor: o placar e o estado do topo acompanham o jogo por ela (#2146). */
+  timeline: EventTimeline | null;
+  content: SupportedLocale;
+}) {
   const tx = t.event.scoreboard;
   const home = event.participants.find((p) => p.side === 'home') ?? event.participants[0];
   const away = event.participants.find((p) => p.side === 'away') ?? event.participants[1];
   const started = STARTED.has(event.status);
   const tbc = timeToBeConfirmed(event);
   const { score, fight } = event;
+  const live = {
+    eventId: event.id,
+    initial: timeline,
+    content,
+    server: {
+      status: event.status,
+      clock: event.clock,
+      score: { home: score.home, away: score.away },
+      fight: fight ? { result: fight.result } : null,
+    },
+  };
 
   return (
     <Card>
@@ -131,7 +163,7 @@ function Scoreboard({ event, t, f }: { event: Event; t: Dictionary; f: Formatter
         <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-2 text-sm">
           {event.competition ? (
             <Link
-              href={eventCompetitionHref(event)!}
+              href={eventCompetitionHref(event, f.timeZone)!}
               className="text-foreground flex items-center gap-2 hover:underline"
             >
               <Crest src={event.competition.logo} name={event.competition.name} size="xs" />
@@ -142,7 +174,7 @@ function Scoreboard({ event, t, f }: { event: Event; t: Dictionary; f: Formatter
           {fight?.weight_class ? <span>· {fight.weight_class.name}</span> : null}
           {fight?.main_event ? <Badge variant="primary-light">{t.event.fight.mainEvent}</Badge> : null}
           <ProvisionalBadgeView event={event} t={t.sport} />
-          <StatusBadge event={event} />
+          <LiveStatusBadge {...live} />
         </div>
 
         <div className="flex items-center gap-4">
@@ -159,17 +191,17 @@ function Scoreboard({ event, t, f }: { event: Event; t: Dictionary; f: Formatter
               </span>
             ) : awaitingResult(event) ? (
               <span className="text-muted-foreground text-xl font-semibold">{t.sport.awaitingResult}</span>
-            ) : started ? (
-              // Placar ausente (ex.: jogo abandonado sem dado do fornecedor) aparece como "?", não vira 0.
-              <span className="text-4xl font-bold tabular-nums sm:text-5xl">
-                {score.home ?? <span className="text-muted-foreground">?</span>}
-                <span className="text-muted-foreground mx-2">–</span>
-                {score.away ?? <span className="text-muted-foreground">?</span>}
-              </span>
-            ) : tbc ? (
-              <span className="text-muted-foreground text-xl font-semibold">{t.sport.provisional.tbc}</span>
             ) : (
-              <span className="text-3xl font-semibold tabular-nums">{f.time(event.starts_at)}</span>
+              // placar vivo pela linha do tempo; antes do apito, o horário ou "a confirmar"
+              <LiveScore {...live}>
+                {tbc ? (
+                  <span className="text-muted-foreground text-xl font-semibold">
+                    {t.sport.provisional.tbc}
+                  </span>
+                ) : (
+                  <span className="text-3xl font-semibold tabular-nums">{f.time(event.starts_at)}</span>
+                )}
+              </LiveScore>
             )}
             {score.halftime ? (
               <span className="text-muted-foreground text-xs">{fill(tx.halftime, pair(score.halftime))}</span>
@@ -259,7 +291,7 @@ function ProvisionalNotice({
             {provisional.sources.map((s) => (
               <a
                 key={s.url}
-                href={s.url}
+                href={safeExternalUrl(s.url)}
                 target="_blank"
                 rel="noreferrer"
                 className="hover:text-foreground inline-flex items-center gap-1 underline-offset-2 hover:underline"
@@ -325,10 +357,16 @@ function WhereToWatchCard({
   content,
   t,
   relatedHref,
+  query,
+  markets,
 }: {
   eventId: string;
   wtw: WhereToWatch | null;
+  /** Países com aba (#2148): os que têm pesquisa de direitos para o jogo, mais o aberto. */
+  markets: string[];
   country: string;
+  /** Parâmetros atuais da página, mantidos ao trocar o mercado (#2158). */
+  query: Record<string, string>;
   locale: Locale;
   content: SupportedLocale;
   t: Dictionary;
@@ -349,13 +387,16 @@ function WhereToWatchCard({
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
-        <MarketTabs
-          eventId={eventId}
-          active={country}
-          // os mercados do onde assistir (`wtw_markets` de config/geo, os que têm pesquisa de direitos), não os países
-          // da navegação: Europa e os países novos do menu não têm aba sem a tabela de direitos deles
-          markets={WTW_MARKET_CODES.map((code) => ({ code, flag: code, name: countryName(t, locale, code) }))}
-        />
+        {markets.length > 0 ? (
+          <MarketTabs
+            eventId={eventId}
+            active={country}
+            query={query}
+            // os mercados do onde assistir (`wtw_markets` de config/geo), e só os que têm pesquisa de direitos para
+            // este jogo (#2148, decisão de 16/12): um nacional brasileiro não oferece a aba da Argentina
+            markets={markets.map((code) => ({ code, flag: code, name: countryName(t, locale, code) }))}
+          />
+        ) : null}
         {groups && hasGroups(groups) ? (
           <WhereToWatchGroups groups={groups} t={tx} listLocale={content} relatedHref={relatedHref} />
         ) : wtw?.to_confirm?.length ? (
@@ -498,6 +539,15 @@ function H2hSection({
   );
 }
 
+/** Parâmetros de texto da URL (os repetidos ficam com o primeiro valor). */
+const textParams = (query: Record<string, string | string[] | undefined>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(query).flatMap(([k, v]) => {
+      const value = Array.isArray(v) ? v[0] : v;
+      return typeof value === 'string' ? [[k, value]] : [];
+    }),
+  );
+
 export async function EventContent({ params, searchParams, source }: PageContentProps) {
   const [{ id }, query, { locale, t }, f] = await Promise.all([
     params,
@@ -506,27 +556,64 @@ export async function EventContent({ params, searchParams, source }: PageContent
     getFormatters(),
   ]);
   // Onde assistir começa no mercado do idioma (Argentina em espanhol; Brasil nos demais). O país dele
-  // não mexe na relevância: o card "Sobre o jogo" mostra todos os países (`relevance_by_market`).
-  const country = typeof query.country === 'string' ? query.country.toUpperCase() : defaultMarket(locale);
+  // não mexe na relevância: o card "Sobre o jogo" mostra todos os países (`relevance_by_market`). Só os
+  // mercados atendidos: país fora da lista cai no do idioma (#2147).
+  const country = watchMarket(query.country, locale);
 
-  const first = await source.getEvent(id, locale);
+  // os mercados com pesquisa de direitos para este jogo (#2148): resposta diferente de `unknown`. Cada leitura fica
+  // no cache da rota, e a do país aberto é a mesma do card. Um país que falha (403, 429, 5xx) só fica sem aba:
+  // não pode derrubar a página do jogo
+  const rightsMarkets = async (content: ContentLocale) =>
+    source.showcase
+      ? []
+      : Promise.all(
+          WTW_MARKET_CODES.map((code) =>
+            (code === country
+              ? Promise.resolve(null)
+              : source.getWhereToWatch(id, code, content).catch(() => null)
+            ).then((w) => [code, w] as const),
+          ),
+        );
   // tags do torcedor, gritos e contexto na voz do país do mandante (um jogo no Chile sai em es-CL), com a
-  // interface no idioma escolhido; em pt-BR, tudo em português
-  const home = first.participants.find((p) => p.side === 'home');
-  const homeCountry = home ? await source.getTeamCountry(home.id) : null;
-  // cenário e resumo de IA também: a tela em inglês recebe inglês
-  const content = contentLocale(locale, homeCountry);
-  const event = content === apiLocale(locale) ? first : await source.getEvent(id, content);
-  const [context, h2h, wtw, lineups, related, timeline, stats, fightCard] = await Promise.all([
-    source.getEventContext(id, content),
-    source.getH2h(id, content),
-    source.getWhereToWatch(id, country, content),
-    source.getLineups(id, content),
-    source.getRelated(id, content, country),
-    source.getTimeline(id, content),
-    source.getStats(id, content),
-    first.sport === 'mma' ? source.getEventCard(id, content) : null,
-  ]);
+  // interface no idioma escolhido; em pt-BR e en a voz não depende do país, e tudo sai de uma vez (#2145)
+  const details = (content: ContentLocale) =>
+    Promise.all([
+      source.getEventContext(id, content),
+      source.getH2h(id, content),
+      source.getWhereToWatch(id, country, content),
+      rightsMarkets(content),
+      source.getLineups(id, content),
+      source.getRelated(id, content, country),
+      source.getTimeline(id, content),
+      source.getStats(id, content),
+    ]);
+  // MMA: o card de lutas sai junto, assim que o evento diz o esporte
+  const withCard = (event: Event, content: ContentLocale) =>
+    Promise.all([event, event.sport === 'mma' ? source.getEventCard(id, content) : null] as const);
+  let event: Event;
+  let fightCard: Awaited<ReturnType<typeof source.getEventCard>> | null;
+  let fetched: Awaited<ReturnType<typeof details>>;
+  let content: ContentLocale;
+  if (contentLocaleNeedsCountry(locale)) {
+    const first = await source.getEvent(id, locale);
+    const home = first.participants.find((p) => p.side === 'home');
+    const voice = contentLocale(locale, home ? await source.getTeamCountry(home.id) : null);
+    content = voice;
+    [[event, fightCard], fetched] = await Promise.all([
+      (voice === apiLocale(locale) ? Promise.resolve(first) : source.getEvent(id, voice)).then((e) =>
+        withCard(e, voice),
+      ),
+      details(voice),
+    ]);
+  } else {
+    content = contentLocale(locale, null);
+    const voice = content;
+    [[event, fightCard], fetched] = await Promise.all([
+      source.getEvent(id, locale).then((e) => withCard(e, voice)),
+      details(voice),
+    ]);
+  }
+  const [context, h2h, wtw, others, lineups, related, timeline, stats] = fetched;
   // minuto a minuto: a partir do apito (ou quando já há lance registrado); os marcos sem lance (início,
   // intervalo, 2º tempo) são do futebol: nos outros esportes, só com lances do fornecedor
   const showTimeline =
@@ -552,7 +639,7 @@ export async function EventContent({ params, searchParams, source }: PageContent
   );
   const tx = t.event.context;
   // a trilha: esporte › competição › rodada
-  const parents = eventParents(event, t);
+  const parents = eventParents(event, t, f.timeZone);
 
   return (
     <>
@@ -563,7 +650,11 @@ export async function EventContent({ params, searchParams, source }: PageContent
         api={eventRequest(id, locale, undefined, content)}
       />
       <div className="flex flex-col gap-6 p-4 md:p-6">
-        {race ? <RaceScoreboard event={event} t={t} f={f} /> : <Scoreboard event={event} t={t} f={f} />}
+        {race ? (
+          <RaceScoreboard event={event} t={t} f={f} />
+        ) : (
+          <Scoreboard event={event} t={t} f={f} timeline={timeline} content={content} />
+        )}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="flex flex-col gap-6 lg:col-span-2">
             {race ? (
@@ -651,7 +742,12 @@ export async function EventContent({ params, searchParams, source }: PageContent
               <WhereToWatchCard
                 eventId={event.id}
                 wtw={wtw}
+                markets={tabMarkets(
+                  others.map(([code, w]) => [code, code === country ? wtw : w] as const),
+                  country,
+                )}
                 country={country}
+                query={textParams(query)}
                 locale={locale}
                 content={content}
                 t={t}

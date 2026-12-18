@@ -376,47 +376,89 @@ export function withLegalRules(p: CountryPolicy): CountryPolicy {
 export const completePolicy = (p: CountryPolicy, key?: PolicyKey): CountryPolicy =>
   withAgeVerificationRule(withLegalRules(withAgeRules(p)), key);
 
-export type PolicyIssue = { path: string; message: string };
+/**
+ * Tipo de cada problema da ficha (#2571): a tela traduz por ele, com os `params`; a `message` fica em português
+ * para logs e para quem lê o erro no servidor.
+ */
+export const POLICY_ISSUE_CODES = [
+  'int_range',
+  'below_participate',
+  'entity',
+  'currency',
+  'date_format',
+  'time_zone',
+  'one_or_more',
+  'max_value',
+  'string_list',
+  'boolean',
+  'above_parental_consent',
+  'one_of',
+  'lower_write_age',
+] as const;
+export type PolicyIssueCode = (typeof POLICY_ISSUE_CODES)[number];
+
+export type PolicyIssue = {
+  path: string;
+  message: string;
+  /** Ausente nos problemas que não vêm de `validatePolicy`/`policyChangeIssues` (ex.: os países do cliente). */
+  code?: PolicyIssueCode;
+  params?: Record<string, string | number>;
+};
 
 /** Ficha bem formada? Lista os problemas (vazia = ok). Vale para a ficha da Galaxie e para a efetiva do cliente. */
 export function validatePolicy(p: CountryPolicy): PolicyIssue[] {
   const issues: PolicyIssue[] = [];
   const int = (path: string, v: unknown, min: number, max: number) => {
     if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max)
-      issues.push({ path, message: `inteiro entre ${min} e ${max}` });
+      issues.push({
+        path,
+        message: `inteiro entre ${min} e ${max}`,
+        code: 'int_range',
+        params: { min, max },
+      });
   };
   int('minAgeParticipate', p.minAgeParticipate, 13, 21);
   int('minAgeWrite', p.minAgeWrite, 13, 21);
   if (p.minAgeWrite < p.minAgeParticipate)
-    issues.push({ path: 'minAgeWrite', message: 'não pode ser menor que a idade para participar' });
+    issues.push({
+      path: 'minAgeWrite',
+      message: 'não pode ser menor que a idade para participar',
+      code: 'below_participate',
+    });
   int('retention.accessLogDays', p.retention?.accessLogDays, 1, 3650);
   int('retention.removedContentDays', p.retention?.removedContentDays, 1, 3650);
   int('retention.moderationDecisionsDays', p.retention?.moderationDecisionsDays, 1, 3650);
   if (!(POLICY_ENTITIES as readonly string[]).includes(p.entity))
-    issues.push({ path: 'entity', message: 'ltda ou llc' });
-  if (!/^[A-Z]{3}$/.test(p.currency ?? '')) issues.push({ path: 'currency', message: 'código ISO 4217' });
+    issues.push({ path: 'entity', message: 'ltda ou llc', code: 'entity' });
+  if (!/^[A-Z]{3}$/.test(p.currency ?? ''))
+    issues.push({ path: 'currency', message: 'código ISO 4217', code: 'currency' });
   if (typeof p.dateFormat !== 'string' || !/^[dMy/.\- ]{6,12}$/.test(p.dateFormat))
-    issues.push({ path: 'dateFormat', message: 'formato como dd/MM/yyyy' });
+    issues.push({ path: 'dateFormat', message: 'formato como dd/MM/yyyy', code: 'date_format' });
   try {
     if (typeof p.timeZone !== 'string' || !p.timeZone) throw new RangeError('fuso vazio');
     new Intl.DateTimeFormat('en', { timeZone: p.timeZone });
   } catch {
-    issues.push({ path: 'timeZone', message: 'fuso IANA' });
+    issues.push({ path: 'timeZone', message: 'fuso IANA', code: 'time_zone' });
   }
   if (
     !Array.isArray(p.languages) ||
     p.languages.length === 0 ||
     p.languages.some((l) => !(POLICY_LANGUAGES as readonly string[]).includes(l))
   )
-    issues.push({ path: 'languages', message: `um ou mais de ${POLICY_LANGUAGES.join(', ')}` });
+    issues.push({
+      path: 'languages',
+      message: `um ou mais de ${POLICY_LANGUAGES.join(', ')}`,
+      code: 'one_or_more',
+      params: { options: POLICY_LANGUAGES.join(', ') },
+    });
   const mv = p.prizeCampaign?.maxValue;
   if (mv !== null && !(typeof mv === 'number' && Number.isFinite(mv) && mv >= 0))
-    issues.push({ path: 'prizeCampaign.maxValue', message: 'vazio ou um valor positivo' });
+    issues.push({ path: 'prizeCampaign.maxValue', message: 'vazio ou um valor positivo', code: 'max_value' });
   const strings = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string');
   if (!strings(p.prizeCampaign?.excludedRegions))
-    issues.push({ path: 'prizeCampaign.excludedRegions', message: 'lista de textos' });
+    issues.push({ path: 'prizeCampaign.excludedRegions', message: 'lista de textos', code: 'string_list' });
   const bool = (path: string, v: unknown) => {
-    if (typeof v !== 'boolean') issues.push({ path, message: 'sim ou não' });
+    if (typeof v !== 'boolean') issues.push({ path, message: 'sim ou não', code: 'boolean' });
   };
   bool('prizeCampaign.legalClassificationRequired', p.prizeCampaign?.legalClassificationRequired);
   // ficha gravada antes do #1884 não tem o campo: vale mostrar, como antes
@@ -427,23 +469,33 @@ export function validatePolicy(p: CountryPolicy): PolicyIssue[] {
   bool('gamification.materialExchange', p.gamification?.materialExchange);
   bool('gamification.marketplace', p.gamification?.marketplace);
   bool('gamification.raffle', p.gamification?.raffle);
-  if (!strings(p.laws)) issues.push({ path: 'laws', message: 'lista de textos' });
+  if (!strings(p.laws)) issues.push({ path: 'laws', message: 'lista de textos', code: 'string_list' });
   // idade e responsável (#1104)
   int('parentalConsentUnder', p.parentalConsentUnder, 13, 18);
   // até 18: quem participa a partir de 19 a 21 já é maior de idade, e a autorização fica em 18
   if (Number.isInteger(p.parentalConsentUnder) && p.parentalConsentUnder < Math.min(18, p.minAgeParticipate))
-    issues.push({ path: 'parentalConsentUnder', message: 'não pode ser menor que a idade para participar' });
+    issues.push({
+      path: 'parentalConsentUnder',
+      message: 'não pode ser menor que a idade para participar',
+      code: 'below_participate',
+    });
   if (p.guardianLinkRequiredUnder !== null) {
     int('guardianLinkRequiredUnder', p.guardianLinkRequiredUnder, 13, 18);
     if (Number.isInteger(p.guardianLinkRequiredUnder) && p.guardianLinkRequiredUnder > p.parentalConsentUnder)
       issues.push({
         path: 'guardianLinkRequiredUnder',
         message: 'não pode passar da idade da autorização do responsável',
+        code: 'above_parental_consent',
       });
   }
   for (const f of AGE_ASSURANCE_FEATURES)
     if (!(AGE_ASSURANCE_LEVELS as readonly string[]).includes(p.ageAssuranceMin?.[f] as string))
-      issues.push({ path: `ageAssuranceMin.${f}`, message: AGE_ASSURANCE_LEVELS.join(', ') });
+      issues.push({
+        path: `ageAssuranceMin.${f}`,
+        message: AGE_ASSURANCE_LEVELS.join(', '),
+        code: 'one_of',
+        params: { options: AGE_ASSURANCE_LEVELS.join(', ') },
+      });
   bool('hearMinor', p.hearMinor);
   if (p.consentRenewalDays !== null) int('consentRenewalDays', p.consentRenewalDays, 30, 3650);
   bool('galaxieAgeVerification', p.galaxieAgeVerification);
@@ -451,7 +503,12 @@ export function validatePolicy(p: CountryPolicy): PolicyIssue[] {
   bool('bettingContent', p.bettingContent);
   for (const c of MARKETING_CHANNELS)
     if (!(MARKETING_CONSENT_MODES as readonly string[]).includes(p.marketingConsent?.[c] as string))
-      issues.push({ path: `marketingConsent.${c}`, message: MARKETING_CONSENT_MODES.join(' ou ') });
+      issues.push({
+        path: `marketingConsent.${c}`,
+        message: MARKETING_CONSENT_MODES.join(' ou '),
+        code: 'one_of',
+        params: { options: MARKETING_CONSENT_MODES.join(', ') },
+      });
   int('legalHoldDays', p.legalHoldDays, 30, 3650);
   return issues;
 }
@@ -522,6 +579,8 @@ export function policyChangeIssues(
     issues.push({
       path: 'minAgeWrite',
       message: `baixar a idade para escrever abaixo de ${floor} exige decisão explícita`,
+      code: 'lower_write_age',
+      params: { floor },
     });
   return issues;
 }

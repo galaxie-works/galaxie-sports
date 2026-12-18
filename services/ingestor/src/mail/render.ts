@@ -3,7 +3,7 @@
  * com saudação, parágrafos, uma lista numerada (o checklist das boas-vindas), um botão e a assinatura. Devolve texto e
  * HTML.
  */
-import { fill, MAIL_TEXTS, type MailLocale } from './texts.js';
+import { fill, MAIL_TEXTS, type MailLocale } from '@galaxie/billing/mail-texts';
 
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -19,6 +19,8 @@ export interface RenderInput {
   /** Passos numerados, entre os parágrafos e o botão. */
   steps?: string[];
   action?: { label: string; url: string } | null;
+  /** Nota miúda depois do botão (a das chaves secretas nas boas-vindas). */
+  footnote?: string;
 }
 
 export interface RenderedMail {
@@ -37,6 +39,7 @@ export function renderMail(input: RenderInput): RenderedMail {
     ...input.paragraphs,
     ...(steps.length ? [steps.map((s, i) => `${i + 1}. ${s}`).join('\n')] : []),
     ...(input.action ? [`${input.action.label}: ${input.action.url}`] : []),
+    ...(input.footnote ? [input.footnote] : []),
     t.signature,
   ].join('\n\n');
   const rows = [
@@ -54,6 +57,11 @@ export function renderMail(input: RenderInput): RenderedMail {
     ...(input.action
       ? [
           `<tr><td style="padding-top:24px"><a href="${escapeHtml(input.action.url)}" style="display:inline-block;background:#6c69f2;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:8px">${escapeHtml(input.action.label)}</a></td></tr>`,
+        ]
+      : []),
+    ...(input.footnote
+      ? [
+          `<tr><td style="padding-top:20px;font-size:13px;line-height:1.5;color:#7d8794">${escapeHtml(input.footnote)}</td></tr>`,
         ]
       : []),
   ].join('\n');

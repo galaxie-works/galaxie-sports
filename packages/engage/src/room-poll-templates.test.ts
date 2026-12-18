@@ -31,7 +31,8 @@ describe('modelos de enquete da sala (#984)', () => {
   it('idioma do painel: es-AR usa espanhol, idioma sem modelo cai no português', () => {
     expect(roomPollLocale('es-AR')).toBe('es');
     expect(roomPollLocale('en-US')).toBe('en');
-    expect(roomPollLocale('fr')).toBe('pt-BR');
+    expect(roomPollLocale('fr')).toBe('en');
+    expect(roomPollLocale('')).toBe('pt-BR');
     expect(roomPollTemplates('basketball', 'es-AR', teams)[2]!.question).toBe(
       '¿Quién gana el próximo cuarto?',
     );

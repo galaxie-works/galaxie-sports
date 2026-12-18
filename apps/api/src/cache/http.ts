@@ -184,7 +184,7 @@ export function matchesEtag(header: string | undefined, etag: string): boolean {
 }
 
 /**
- * Chave do cache: método, caminho, query e as partes de `vary`. A query é a já validada pelo schema da rota
+ * Chave do cache: método, caminho, query (sem o `tz`, #2177) e as partes de `vary`. A query é a já validada pelo schema da rota
  * (`parseInput`): parâmetro desconhecido (`?x=<aleatório>`) não cria entrada nova nem vai ao banco. Rota
  * que não valida a query cai na query bruta (nunca junta respostas diferentes numa chave só).
  */
@@ -198,8 +198,10 @@ export function cacheKeyFor(request: FastifyRequest, vary: string[] = []): strin
   if (sports?.length) vary = [...vary, `sports:${[...sports].sort().join(',')}`];
   const [path] = request.url.split('?');
   const parsed = validatedInput(request.query);
+  // o `tz` fica fora da query da chave (#2177): toda rota que lê o fuso o põe no `vary` (o teste
+  // tz-vary.test.ts reprova a que esquecer), e a que não lê não ganha uma cópia por fuso
   const query = Object.entries((parsed ?? request.query ?? {}) as Record<string, unknown>)
-    .filter(([, v]) => v !== undefined)
+    .filter(([k, v]) => v !== undefined && k !== 'tz')
     .map(([k, v]) => [k, parsed === undefined ? String(v) : v] as const)
     .sort(([a], [b]) => a.localeCompare(b));
   return createHash('sha256')
