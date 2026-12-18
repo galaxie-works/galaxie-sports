@@ -153,6 +153,7 @@ function defaultProps(
     case 'team_squad':
     case 'team_stats':
       return pick(['teamId']);
+    case 'competition_fixtures':
     case 'season_calendar':
     case 'champions_gallery':
     case 'competition_leaders':

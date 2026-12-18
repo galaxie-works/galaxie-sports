@@ -96,7 +96,8 @@ export const openAlerts = (ops: Pick<OpsSnapshot, 'services' | 'credit'>) =>
  *   a assinatura dos planos ficam indisponíveis, o resto segue;
  * - `DIDIT_*`: sem eles a verificação de idade da Galaxie (#1109) responde 503, o resto segue;
  * - `METRICS_TOKEN`: só protege o `/metrics`; sem ele as métricas ficam abertas na rede interna;
- * - `QUALITY_API_KEY`: a qualidade dos dados cai na `GALAXIE_DEMO_KEY`.
+ * - `QUALITY_API_KEY`: a qualidade dos dados cai na `GALAXIE_DEMO_KEY`;
+ * - `CURATOR_GITHUB_TOKEN`: sem ele o curador semântico semanal (#59) não roda.
  */
 export const OPTIONAL_SECRETS: ReadonlySet<string> = new Set([
   'FEEDBACK_GITHUB_TOKEN',
@@ -109,6 +110,7 @@ export const OPTIONAL_SECRETS: ReadonlySet<string> = new Set([
   'DIDIT_WEBHOOK_SECRET',
   'METRICS_TOKEN',
   'QUALITY_API_KEY',
+  'CURATOR_GITHUB_TOKEN',
 ]);
 
 /** Chave de cada provedor de IA (a mesma tabela que o servidor usa ao salvar AI_PROVIDER). */

@@ -21,6 +21,8 @@ import type { Database } from '@galaxie/db/client';
 import type { ModerationClocks } from '@galaxie/db/moderation-queue';
 import type { TenantRole } from '@galaxie/engage';
 import { creditsFor } from './credits.js';
+import { estimatedFailedUsage, mayHaveBeenBilled } from './failed-call.js';
+import { IMAGE_TOKENS } from './task-run.js';
 import { screenOutcome, type ImageScreener } from './image-screen.js';
 import { isCosmosError } from './errors.js';
 import { loadModerationConfig } from './moderation-config.js';
@@ -381,9 +383,25 @@ async function decideImage(
       purpose: `cosmos:moderation-image:${input.tenantId}`,
     });
   } catch (err) {
-    await release(db, { tenantId: input.tenantId, reservationId: reservation.id }).catch((e) =>
-      console.error('[cosmos] reserva da moderação de imagem não voltou', e),
-    );
+    // tempo esgotado pode ter sido cobrado: custo estimado no extrato, sem débito, para o teto do dia (#2066)
+    const closed = mayHaveBeenBilled(err)
+      ? settle(db, {
+          tenantId: input.tenantId,
+          reservationId: reservation.id,
+          costUsd: estimateCostUsd(fn.model, {
+            ...estimatedFailedUsage(
+              { system: prompt.system, message: prompt.message, maxOutputTokens: IMAGE_LIMITS.outputTokens },
+              IMAGE_TOKENS,
+            ),
+            cachedInputTokens: 0,
+            cacheWriteTokens: 0,
+          }),
+          model: fn.model,
+          waive: true,
+          metadata: { kind: 'moderation-image', failed: 'timeout', estimatedCost: true },
+        })
+      : release(db, { tenantId: input.tenantId, reservationId: reservation.id });
+    await closed.catch((e) => console.error('[cosmos] reserva da moderação de imagem não voltou', e));
     console.error('[cosmos] moderação de imagem falhou; imagem vai para a fila', {
       tenantId: input.tenantId,
       err,

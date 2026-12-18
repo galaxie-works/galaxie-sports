@@ -125,7 +125,7 @@ export default defineMessages(
         points: 'Points issued',
       },
       catalog: {
-        title: 'Achievements in program {country}',
+        title: '{country} program achievements',
         description:
           'The catalog belongs to Galaxie. Here you turn each achievement on or off in your program. Turning on applies right away; turning off applies 30 days later, with a notice to fans in the app, as the program rules say. What fans already earned stays with them.',
         name: 'Achievement',
@@ -191,7 +191,7 @@ export default defineMessages(
         notFound: 'Program or achievement not found.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Gamificación · Cliente' },
       title: 'Gamificación',
       programs: {

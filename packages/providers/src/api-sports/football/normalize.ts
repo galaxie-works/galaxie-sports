@@ -216,9 +216,20 @@ export function incidentType(e: Pick<ApiFixtureEvent, 'type' | 'detail'>): strin
 
 // ─── partidas (fixtures, fixtures?id, fixtures?live, fixtures/headtohead) ───────────────────────
 
-function fixtureObservation(f: ApiFixture, observedAt: Date): ValidObservation {
+/**
+ * Início do jogo: `timestamp` (segundos) ou a data ISO; null quando nenhum dos dois dá uma data válida (#2059). Um
+ * `Invalid Date` derrubaria o lote inteiro no Postgres: o jogo sem data sai do lote e os outros entram.
+ */
+export function fixtureStart(f: Pick<ApiFixture, 'fixture'>): Date | null {
+  const ts = f.fixture.timestamp;
+  if (typeof ts === 'number' && Number.isFinite(ts) && ts > 0) return new Date(ts * 1000);
+  if (typeof f.fixture.date !== 'string' || !f.fixture.date) return null;
+  const d = new Date(f.fixture.date);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function fixtureObservation(f: ApiFixture, observedAt: Date, startsAt: Date): ValidObservation {
   const short = f.fixture.status.short;
-  const startsAt = new Date(f.fixture.timestamp ? f.fixture.timestamp * 1000 : f.fixture.date);
   const first = f.fixture.periods?.first;
   const score: EventScore = {
     home: f.goals.home,
@@ -258,7 +269,7 @@ function fixtureIncidents(c: Collector, events: ApiFixtureEvent[]): NormalizedIn
   }));
 }
 
-function addFixture(c: Collector, f: ApiFixture, observedAt: Date): NormalizedEvent {
+function addFixture(c: Collector, f: ApiFixture, observedAt: Date, startsAt: Date): NormalizedEvent {
   const season = c.competition(f.league);
   const stageLabel = c.stage(season, f.league.round);
   const v = f.fixture.venue;
@@ -273,7 +284,7 @@ function addFixture(c: Collector, f: ApiFixture, observedAt: Date): NormalizedEv
           capacity: null,
           surface: null,
           imageUrl: null,
-          nameSeenAt: new Date(f.fixture.timestamp ? f.fixture.timestamp * 1000 : f.fixture.date),
+          nameSeenAt: startsAt,
           reference: true,
         })
       : null;
@@ -310,7 +321,7 @@ function addFixture(c: Collector, f: ApiFixture, observedAt: Date): NormalizedEv
     stageLabel,
     venueId,
     ...(!venueId && v?.name ? { venueByName: { name: v.name, city: v.city ?? null } } : {}),
-    observation: fixtureObservation(f, observedAt),
+    observation: fixtureObservation(f, observedAt, startsAt),
     participants,
     footballFixture: {
       providerFixtureId: f.fixture.id,
@@ -329,7 +340,9 @@ export function normalizeFixtures(items: ApiFixture[], observedAt: Date): Normal
   const byId = new Map<string, NormalizedEvent>();
   for (const f of items) {
     if (f?.fixture?.id == null || !f.league) continue;
-    const e = addFixture(c, f, observedAt);
+    const startsAt = fixtureStart(f);
+    if (!startsAt) continue;
+    const e = addFixture(c, f, observedAt, startsAt);
     byId.set(e.id, e);
   }
   c.batch.events = [...byId.values()];

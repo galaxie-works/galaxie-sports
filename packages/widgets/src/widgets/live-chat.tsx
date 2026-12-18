@@ -44,6 +44,8 @@ import {
   useGalaxieQuery,
   useFanJson,
   useGalaxieWidget,
+  useScreenInactive,
+  useReportEmpty,
 } from '../core/react.js';
 
 export interface LiveChatProps {
@@ -264,6 +266,8 @@ function LiveChatRoom({
   }, []);
   useEffect(() => () => clearTimeout(crowdTimer.current), []);
   const [unavailable, setUnavailable] = useState(false);
+  // numa Screen, a sala que a marca não tem (módulo fora do plano) não ocupa a aba: a aba que ficar vazia some (#2537)
+  useReportEmpty(unavailable);
 
   // a leitura da sala (e a releitura depois de um `chat.reset`) é a base; o stream soma por cima
   useEffect(() => {
@@ -291,10 +295,12 @@ function LiveChatRoom({
   const retryRoom = query.retry;
   // aba escondida há um tempo: o stream fecha e reabre ao voltar (o cursor acima emenda)
   const asleep = useHiddenFor(STREAM_HIDDEN_CLOSE_MS);
+  // numa aba fechada da Screen o chat não fica conectado (docs/17 §7); abrir a aba reconecta e o cursor emenda
+  const offTab = useScreenInactive();
 
   const feedCursorRef = useRef<ChatFeedCursor | null>(null);
   useEffect(() => {
-    if (!mounted || hidden || !viaFeed || !feedUrl) return;
+    if (!mounted || hidden || offTab || !viaFeed || !feedUrl) return;
     const controller = new AbortController();
     const doFetch = fetchImpl ?? globalThis.fetch;
     let failures = 0;
@@ -371,10 +377,10 @@ function LiveChatRoom({
       clearTimeout(timer);
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [mounted, hidden, viaFeed, feedUrl, baseUrl, publishableKey, fetchImpl, retryRoom, markCrowd]);
+  }, [mounted, hidden, offTab, viaFeed, feedUrl, baseUrl, publishableKey, fetchImpl, retryRoom, markCrowd]);
 
   useEffect(() => {
-    if (!mounted || !path || hidden || asleep || !roomLoaded || !sessionKnown || viaFeed) return;
+    if (!mounted || !path || hidden || asleep || offTab || !roomLoaded || !sessionKnown || viaFeed) return;
     const controller = new AbortController();
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -501,6 +507,7 @@ function LiveChatRoom({
     path,
     hidden,
     asleep,
+    offTab,
     roomLoaded,
     sessionKnown,
     viaFeed,

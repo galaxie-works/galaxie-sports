@@ -150,7 +150,7 @@ export default defineMessages(
       updatingNow: 'atualizando…',
       lastSignal: '· último sinal há {age}',
       source: 'Fonte: Live Poller, a cada ≥ 15 s',
-      sourceLast: ' · última leitura há {age}',
+      sourceWithLast: 'Fonte: Live Poller, a cada ≥ 15 s · última leitura há {age}',
       sourceHint:
         'O Live Poller da Galaxie lê o fornecedor no máximo a cada 15 s, com o ritmo ajustado ao orçamento de chamadas do dia e à fase do jogo (mais rápido na reta final, pausa no intervalo). A última leitura vem de data_freshness.last_valid_at.',
       age: {
@@ -194,6 +194,10 @@ export default defineMessages(
         observed: 'observado pela Galaxie',
         clock: 'início do período + relógio de jogo',
         provider: 'informado pelo fornecedor',
+        /** Dica do horário (#2222): instante em UTC e a origem. */
+        title: '{at} (UTC) · {origin}',
+        /** Horário local e o mesmo em UTC. */
+        localAndUtc: '{local} · {utc} UTC',
       },
       fullTimePenalties: 'Fim de jogo · decidido nos pênaltis',
       kinds: {
@@ -426,7 +430,7 @@ export default defineMessages(
         updatingNow: 'updating…',
         lastSignal: '· last signal {age} ago',
         source: 'Source: Live Poller, every ≥ 15 s',
-        sourceLast: ' · last read {age} ago',
+        sourceWithLast: 'Source: Live Poller, every ≥ 15 s · last read {age} ago',
         sourceHint:
           "Galaxie's Live Poller reads the provider at most every 15 s, pacing itself to the day's call budget and the stage of the match (faster in the closing minutes, paused at half-time). The last read comes from data_freshness.last_valid_at.",
         age: {
@@ -470,6 +474,8 @@ export default defineMessages(
           observed: 'observed by Galaxie',
           clock: 'start of the period + match clock',
           provider: 'reported by the provider',
+          title: '{at} (UTC) · {origin}',
+          localAndUtc: '{local} · {utc} UTC',
         },
         fullTimePenalties: 'Full time · decided on penalties',
         kinds: {
@@ -556,7 +562,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       nav: {
         label: 'En vivo',
         count: { one: '{count} evento en vivo', other: '{count} eventos en vivo' },
@@ -568,7 +574,7 @@ export default defineMessages(
         errorDescription: 'La API no respondió. La página vuelve a intentar sola.',
         emptyTitle: 'No hay nada en vivo ahora',
         emptyDescription:
-          'Apenas empiece un evento, aparece acá solo, con el resultado y el reloj actualizados.',
+          'Apenas empiece un evento, aparece aquí solo, con el resultado y el reloj actualizados.',
         upcoming: 'A continuación',
         upcomingErrorTitle: 'No pudimos cargar lo que viene a continuación',
         upcomingErrorDescription: 'La API no respondió a la búsqueda de los próximos eventos.',
@@ -611,7 +617,7 @@ export default defineMessages(
           advancedFilter: 'Filtro avanzado',
           showRecords: 'En esta vista, mostrar',
           builderEmpty: 'Todavía no hay filtros',
-          builderEmptyHint: 'Agregá un filtro para acotar lo que ves.',
+          builderEmptyHint: 'Agrega un filtro para acotar lo que ves.',
           addCondition: 'Agregar filtro',
           addConditionGroup: 'Agregar grupo',
           addToGroup: 'Agregar filtro a este grupo',
@@ -621,10 +627,10 @@ export default defineMessages(
           moveToTopLevel: 'Mover arriba de todo',
           moveToGroup: 'Mover al grupo {position}',
           reorder: 'Reordenar',
-          reorderHint: 'Usá Alt con la flecha arriba o abajo para reordenar',
+          reorderHint: 'Usa Alt con la flecha arriba o abajo para reordenar',
           groupAll: 'Se cumplen todas estas condiciones…',
           groupAny: 'Se cumple alguna de estas condiciones…',
-          groupPlaceholder: 'Arrastrá filtros acá',
+          groupPlaceholder: 'Arrastra filtros aquí',
           rowLabel: '{condition}, nivel {depth}',
           groupLabel: '{description}, nivel {depth}',
           groupAdded: 'Grupo agregado',
@@ -658,10 +664,10 @@ export default defineMessages(
           chipMenu: 'Opciones del filtro {field}',
           filtersLabel: 'Filtros',
           readOnly: 'Solo lectura. Estos filtros no se pueden cambiar.',
-          valuePlaceholder: 'escribí…',
-          selectPlaceholder: 'Elegí…',
+          valuePlaceholder: 'escribe…',
+          selectPlaceholder: 'Elige…',
           noValue: 'sin valor',
-          selectCondition: 'Elegí la condición',
+          selectCondition: 'Elige la condición',
           incomplete: 'filtro incompleto',
           branchAffordance: 'abre una lista',
           exclusiveHint: 'no se combina con las otras opciones',
@@ -674,9 +680,9 @@ export default defineMessages(
           resultsAnnouncement: { one: '{count} resultado', other: '{count} resultados' },
           actionsLabel: 'Acciones',
           steps: {
-            field: 'Elegí un filtro. {label}',
-            operator: 'Elegí una condición para {label}',
-            value: 'Elegí un valor para {label}',
+            field: 'Elige un filtro. {label}',
+            operator: 'Elige una condición para {label}',
+            value: 'Elige un valor para {label}',
           },
           countAnnouncement: { one: '{count} filtro aplicado', other: '{count} filtros aplicados' },
           valueCount: { one: '{count} elegido', other: '{count} elegidos' },
@@ -686,9 +692,9 @@ export default defineMessages(
           rangeTo: '{field} hasta',
           rangeSeparator: 'a',
           negated: 'no {operator}',
-          issueOperator: 'Elegí una condición',
-          issueValue: 'Elegí un valor',
-          issueRange: 'Completá los dos extremos del rango',
+          issueOperator: 'Elige una condición',
+          issueValue: 'Elige un valor',
+          issueRange: 'Completa los dos extremos del rango',
           issueRangeOrder: 'El final del rango es anterior al comienzo',
           issueEmptyGroup: 'Este grupo todavía no tiene condiciones',
           issueSummary: {
@@ -704,9 +710,9 @@ export default defineMessages(
         updatingNow: 'actualizando…',
         lastSignal: '· última señal hace {age}',
         source: 'Fuente: Live Poller, cada ≥ 15 s',
-        sourceLast: ' · última lectura hace {age}',
+        sourceWithLast: 'Fuente: Live Poller, cada ≥ 15 s · última lectura hace {age}',
         sourceHint:
-          'El Live Poller de Galaxie lee al proveedor como mucho cada 15 s, con el ritmo ajustado al presupuesto de llamadas del día y a la etapa del partido (más rápido en el final, pausa en el entretiempo). La última lectura sale de data_freshness.last_valid_at.',
+          'El Live Poller de Galaxie lee al proveedor como mucho cada 15 s, con el ritmo ajustado al presupuesto de llamadas del día y a la etapa del partido (más rápido en el final, pausa en el medio tiempo). La última lectura sale de data_freshness.last_valid_at.',
         age: {
           seconds: '{n} s',
           minutes: '{n} min',
@@ -738,7 +744,7 @@ export default defineMessages(
         chronological: 'Del pitazo inicial al final',
         keyOnly: 'Solo lo principal',
         keyOnlyLabel: 'Mostrar solo los momentos clave',
-        emptyLive: 'Todavía no hay jugadas. Aparecen acá apenas suceden.',
+        emptyLive: 'Todavía no hay jugadas. Aparecen aquí apenas suceden.',
         empty: 'Sin jugadas registradas.',
         playerIn: 'Entra',
         playerOut: 'Sale',
@@ -748,6 +754,8 @@ export default defineMessages(
           observed: 'observado por Galaxie',
           clock: 'inicio del período + reloj del partido',
           provider: 'informado por el proveedor',
+          title: '{at} (UTC) · {origin}',
+          localAndUtc: '{local} · {utc} UTC',
         },
         fullTimePenalties: 'Final del partido · definido por penales',
         kinds: {
@@ -815,10 +823,10 @@ export default defineMessages(
         positions: { G: 'Arquero', D: 'Defensor', M: 'Mediocampista', F: 'Delantero' },
         markers: {
           kickoff: 'Arranca el partido',
-          halftime: 'Entretiempo',
+          halftime: 'Medio tiempo',
           second_half: 'Empieza el segundo tiempo',
           end_of_regulation: 'Fin del tiempo reglamentario',
-          extra_time: 'Empieza el alargue',
+          extra_time: 'Empieza el tiempo extra',
           penalty_shootout: 'Definición por penales',
           full_time: 'Final del partido',
         },

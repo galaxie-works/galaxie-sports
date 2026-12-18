@@ -1,5 +1,7 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import {
   LIVE_STATUSES,
   PROBLEM_STATUSES,
@@ -27,6 +29,7 @@ import {
   useFormatters,
   useGalaxieQuery,
   useGalaxieWidget,
+  useScreenNav,
   nameShown,
 } from '../core/react.js';
 
@@ -178,6 +181,8 @@ function Fixture({
   const { texts } = useGalaxieWidget();
   const t = texts.schedule;
   const { rival, home, result, started, mine, theirs } = teamFixture(event, teamId);
+  // Screen de time que navega (#2545): o jogo abre dentro dela
+  const open = useScreenNav();
   if (!rival) return null;
   const place = [meta.venue ? event.venue?.name : null, meta.city ? event.venue?.city : null].filter(Boolean);
   const details = [meta.round ? event.stage?.name : null, place.join(', ')].filter(Boolean) as string[];
@@ -187,7 +192,7 @@ function Fixture({
         {date}
         {time && !started ? ` · ${time}` : null}
       </time>
-      <span className="gs-grow" style={{ minWidth: 0 }}>
+      <ScheduleOpen open={open} eventId={event.id}>
         <span className="gs-line">
           <Crest decorative={nameShown(rival)} src={rival.logo} name={rival.name} size="xs" />
           <span className="gs-truncate">{rival.short_name ?? rival.name}</span>
@@ -201,7 +206,7 @@ function Fixture({
             {details.length ? <span className="gs-truncate">{details.join(' · ')}</span> : null}
           </span>
         ) : null}
-      </span>
+      </ScheduleOpen>
       {meta.calendar ? <CalendarButton event={event} compact /> : null}
       {started && mine !== null && theirs !== null ? (
         <span className="gs-line-score">
@@ -216,6 +221,34 @@ function Fixture({
         <StatusBadge event={event} />
       ) : null}
     </li>
+  );
+}
+
+/** Adversário e detalhes do jogo; na Screen que navega, um botão que abre o jogo nela. */
+function ScheduleOpen({
+  open,
+  eventId,
+  children,
+}: {
+  open: ((eventId: string) => void) | null;
+  eventId: string;
+  children: ReactNode;
+}) {
+  if (!open)
+    return (
+      <span className="gs-grow" style={{ minWidth: 0 }}>
+        {children}
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      className="gs-grow gs-row-button"
+      style={{ minWidth: 0, display: 'block', padding: 0 }}
+      onClick={() => open(eventId)}
+    >
+      {children}
+    </button>
   );
 }
 

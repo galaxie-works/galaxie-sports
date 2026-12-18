@@ -5,6 +5,7 @@ import {
   GS_STEP_COLORS,
   albumTotals,
   buildAlbum,
+  buildCollectionAlbum,
   fillText,
   gameText,
   isCardRarity,
@@ -14,6 +15,8 @@ import {
   type GsAlbumCard,
   type GsCardArt,
   type GsFanCard,
+  type GsFanCollection,
+  type GsFanCosmetic,
 } from '../core/model.js';
 import {
   CardFrame,
@@ -39,9 +42,10 @@ const ALBUM_REFRESH_MS = 5 * 60_000;
 const FILTERS = ['all', 'owned', 'missing'] as const;
 
 /**
- * Álbum de Cartas do torcedor (#926): as Cartas do Catálogo ativo por família de Conquista (as Coleções chegam com
- * o importador), as que ele tem, as que faltam e como ganhar cada uma. Só mostra: nada consome Carta, sem sorteio,
- * compra ou troca (decisão de 19/11). Precisa do token do torcedor; 13 anos ou mais lê.
+ * Álbum de Cartas do torcedor (#926, #922): as Cartas do Catálogo ativo por Coleção, com o progresso e o cosmético
+ * do Perfil que completar destrava, e as que não estão em Coleção nenhuma por família de Conquista. Mostra as que ele
+ * tem, as que faltam e como ganhar cada uma. Só mostra: nada consome Carta, sem sorteio, compra ou troca (decisão de
+ * 19/11). Precisa do token do torcedor; 13 anos ou mais lê.
  */
 export function CardAlbum(props: CardAlbumProps) {
   const { texts } = useGalaxieWidget();
@@ -65,6 +69,12 @@ function AlbumBody({ sport, show = 'all' }: CardAlbumProps) {
     `/v1/achievements${sport ? `?sport=${enc(sport)}` : ''}`,
   );
   const cards = useFanJson<{ cards: GsFanCard[] }>('/v1/fans/me/cards', ALBUM_REFRESH_MS);
+  // Coleções e o nome do cosmético que cada uma destrava (#922); sem elas (API antiga ou falha), o álbum por família
+  const collections = useFanJson<{ collections: GsFanCollection[] }>(
+    `/v1/fans/me/collections${sport ? `?sport=${enc(sport)}` : ''}`,
+    ALBUM_REFRESH_MS,
+  );
+  const cosmetics = useFanJson<{ cosmetics: GsFanCosmetic[] }>('/v1/fans/me/cosmetics');
   const [filter, setFilterState] = useState(show);
   const [open, setOpen] = useState<string | null>(null);
   const setFilter = (next: typeof show) => {
@@ -86,7 +96,7 @@ function AlbumBody({ sport, show = 'all' }: CardAlbumProps) {
     gridRef.current?.querySelector<HTMLButtonElement>(`[data-gs-card="${CSS.escape(key)}"]`)?.focus();
   }, [open]);
 
-  if (catalog.loading || cards.loading) return <LoadingState lines={4} />;
+  if (catalog.loading || cards.loading || collections.loading) return <LoadingState lines={4} />;
   const entries = catalog.data?.achievements;
   const mine = cards.data?.cards;
   if (catalog.error || cards.error || !entries || !mine)
@@ -106,6 +116,19 @@ function AlbumBody({ sport, show = 'all' }: CardAlbumProps) {
   const familyTotal = new Map(everything.map((g) => [g.family, g.cards.length]));
   const totals = albumTotals(entries, mine);
   const selected = open ? everything.flatMap((g) => g.cards).find((c) => c.cardKey === open) : undefined;
+  const cols = collections.data?.collections ?? [];
+  const byCollection = cols.length
+    ? buildCollectionAlbum(cols, entries, mine, { show: filter, locale })
+    : null;
+  const names = new Map((cosmetics.data?.cosmetics ?? []).map((c) => [c.id, c.name]));
+  const tile = (c: GsAlbumCard) => (
+    <li key={c.cardKey}>
+      <CardTile card={c} onOpen={() => setOpen(c.cardKey)} />
+    </li>
+  );
+  const empty = byCollection
+    ? byCollection.collections.length === 0 && byCollection.loose.length === 0
+    : groups.length === 0;
 
   return (
     <div className="gs-group" ref={gridRef}>
@@ -123,8 +146,64 @@ function AlbumBody({ sport, show = 'all' }: CardAlbumProps) {
       </div>
       {selected ? (
         <CardDetail card={selected} onClose={() => setOpen(null)} />
-      ) : groups.length === 0 ? (
+      ) : empty ? (
         <p className="gs-chat-note">{T.empty}</p>
+      ) : byCollection ? (
+        <>
+          {byCollection.collections.map((g) => {
+            const col = g.collection;
+            const name = gameText(col.name, locale);
+            const description = gameText(col.description, locale);
+            const reward = {
+              kind: T.cosmeticKinds[col.unlock.kind],
+              name: gameText(names.get(col.unlock.id) ?? {}, locale),
+            };
+            return (
+              <section key={col.collection_id} aria-label={name} data-gs-collection={col.collection_id}>
+                <h4 className="gs-ach-family">
+                  {name}{' '}
+                  <span className="gs-muted">
+                    ·{' '}
+                    {fillText(T.familyCount, {
+                      n: fmt.integer(col.cards_owned),
+                      total: fmt.integer(col.cards_total),
+                    })}
+                  </span>
+                </h4>
+                {description ? <p className="gs-small gs-muted">{description}</p> : null}
+                <p className="gs-small">
+                  {col.completed_at
+                    ? fillText(T.rewardDone, { ...reward, date: fmt.date(col.completed_at) }).trim()
+                    : col.completable
+                      ? fillText(T.reward, reward).trim()
+                      : T.paused}
+                </p>
+                <ul className="gs-album-grid">
+                  {g.cards.map(tile)}
+                  {Array.from({ length: g.unavailable }, (_, i) => (
+                    <li key={`unavailable-${i}`}>
+                      <span
+                        className="gs-album-card"
+                        role="img"
+                        data-missing
+                        data-unavailable
+                        aria-label={T.unavailable}
+                      >
+                        <span>{T.unavailable}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+          {byCollection.loose.length > 0 ? (
+            <section aria-label={T.otherCards}>
+              <h4 className="gs-ach-family">{T.otherCards}</h4>
+              <ul className="gs-album-grid">{byCollection.loose.flatMap((g) => g.cards).map(tile)}</ul>
+            </section>
+          ) : null}
+        </>
       ) : (
         groups.map((g) => {
           const family = texts.achievements.families[g.family as keyof typeof texts.achievements.families];
@@ -141,13 +220,7 @@ function AlbumBody({ sport, show = 'all' }: CardAlbumProps) {
                   })}
                 </span>
               </h4>
-              <ul className="gs-album-grid">
-                {g.cards.map((c) => (
-                  <li key={c.cardKey}>
-                    <CardTile card={c} onOpen={() => setOpen(c.cardKey)} />
-                  </li>
-                ))}
-              </ul>
+              <ul className="gs-album-grid">{g.cards.map(tile)}</ul>
             </section>
           );
         })

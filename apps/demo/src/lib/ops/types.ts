@@ -305,7 +305,7 @@ export interface ModulesSnapshot {
 }
 
 export interface MirrorSnapshot {
-  /** APP_ENV production/staging: a reserva do ao vivo vale só para os outros jobs. No dev ela é de pelo menos 70%. */
+  /** APP_ENV production (ou staging, o valor de antes): a reserva do ao vivo vale só para os outros jobs. No dev ela é de pelo menos 70%. */
   production: boolean;
   /** Reserva efetiva da cota (%): QUOTA_LIVE_RESERVE_PERCENT, no dev no mínimo 70. */
   reservePercent: number;

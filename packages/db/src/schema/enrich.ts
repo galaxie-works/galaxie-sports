@@ -259,6 +259,46 @@ export const eventContext = enrich.table(
   (t) => [primaryKey({ columns: [t.eventId, t.locale, t.kind, t.createdAt] })],
 );
 
+/**
+ * Texto do LLM que o validador reprovou nas duas tentativas (#2062): o determinístico segue no ar em `event_context`,
+ * e o rascunho espera aqui a decisão humana (validador sinaliza, humano decide). Uma pendência por evento, locale e
+ * tipo: a geração seguinte reprovada troca o rascunho da pendência aberta.
+ */
+export const EVENT_CONTEXT_REVIEW_STATUSES = ['pending_review', 'approved', 'discarded'] as const;
+export type EventContextReviewStatus = (typeof EVENT_CONTEXT_REVIEW_STATUSES)[number];
+
+export const eventContextReview = enrich.table(
+  'event_context_review',
+  {
+    id: pkUuidV7(),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => event.id, { onDelete: 'cascade' }),
+    locale: text('locale').notNull(),
+    kind: text('kind').notNull(),
+    /** As frases da última tentativa reprovada. */
+    sentences: jsonb('sentences').$type<string[]>().notNull(),
+    /** Tentativas reprovadas: frases e violações de cada uma. */
+    attempts: jsonb('attempts')
+      .$type<{ attempt: number; sentences: string[]; violations: { kind: string; value: string }[] }[]>()
+      .notNull(),
+    model: text('model'),
+    factsHash: text('facts_hash').notNull(),
+    status: text('status').$type<EventContextReviewStatus>().notNull().default('pending_review'),
+    decidedBy: text('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('event_context_review_status_ck', sql`${t.status} in ('pending_review', 'approved', 'discarded')`),
+    uniqueIndex('event_context_review_pending_uq')
+      .on(t.eventId, t.locale, t.kind)
+      .where(sql`${t.status} = 'pending_review'`),
+    index('event_context_review_queue_idx').on(t.status, t.createdAt),
+  ],
+);
+
 // ─── conteúdo relacionado por evento (docs/12) ───────────────────────────────────────────────────
 
 /** Tipo de conteúdo de um vídeo relacionado ao evento (docs/12 §4.1). */
@@ -730,6 +770,11 @@ export const broadcastRights = enrich.table(
   },
   (t) => [
     index('broadcast_rights_current_idx')
+      .on(t.competitionSlug, t.season, t.countryCode)
+      .where(sql`${t.supersededBy} is null`),
+    // uma versão vigente por competição, temporada e país (#2040): duas gravações ao mesmo tempo não deixam duas no ar.
+    // O índice comum acima fica até um PR de contração (este cobre as mesmas consultas)
+    uniqueIndex('broadcast_rights_current_uq')
       .on(t.competitionSlug, t.season, t.countryCode)
       .where(sql`${t.supersededBy} is null`),
   ],

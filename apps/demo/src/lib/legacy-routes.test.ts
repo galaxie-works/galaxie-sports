@@ -9,6 +9,7 @@ import {
   LEGACY_QUERY_PARAMS,
   LEGACY_QUERY_VALUES,
   LEGACY_ROUTES,
+  legacyLocaleTarget,
   legacyQueryTarget,
   legacyRedirectStatus,
   legacyRouteTarget,
@@ -55,7 +56,7 @@ describe('rotas antigas → novas (#630)', () => {
     ['/times/1', '/teams/1'],
     ['/pt-BR/times/1', '/pt-BR/teams/1'],
     ['/en/eventos/abc', '/en/events/abc'],
-    ['/es-AR/competicoes/libertadores', '/es-AR/competitions/libertadores'],
+    ['/es/competicoes/libertadores', '/es/competitions/libertadores'],
     ['/pt-br/agenda', '/pt-br/schedule'],
     ['/ao-vivo', '/live'],
     ['/classicos/gre-nal', '/derbies/gre-nal'],
@@ -351,5 +352,22 @@ describe('guarda dos links montados no código', () => {
     expect(hits("href: '/sports/basquete'")).toEqual(['slug de família antigo']);
     expect(hits("new URLSearchParams({ date: '2026-11-15', tab: 'matches' })")).toEqual([]);
     expect(hits('`/sports/football?season=2025&status=live`')).toEqual([]);
+  });
+});
+
+describe('idioma antigo → espanhol neutro (#2207)', () => {
+  it.each([
+    ['/es-AR', '/es'],
+    ['/es-AR/', '/es/'],
+    ['/es-AR/sports/football', '/es/sports/football'],
+    ['/es-ar/client', '/es/client'],
+  ])('%s → %s', (from, to) => {
+    expect(legacyLocaleTarget(from)).toBe(to);
+  });
+
+  it('não mexe no que não é prefixo de idioma antigo', () => {
+    for (const path of ['/es', '/es/client', '/en/x', '/es-ARG/x', '/es-MX/x', '/teams/es-AR']) {
+      expect(legacyLocaleTarget(path)).toBeNull();
+    }
   });
 });

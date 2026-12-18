@@ -21,6 +21,7 @@ import chatPanel from './messages/chat-panel';
 import chatPolls from './messages/chat-polls';
 import moderation from './messages/moderation';
 import moderationLists from './messages/moderation-lists';
+import multisport from './messages/multisport';
 import narrationAdmin from './messages/narration-admin';
 import guardian from './messages/guardian';
 import shopping from './messages/shopping';
@@ -45,6 +46,7 @@ import race from './messages/race';
 import relatedAdmin from './messages/related-admin';
 import requests from './messages/requests';
 import review from './messages/review';
+import screens from './messages/screens';
 import search from './messages/search';
 import settings from './messages/settings';
 import shell from './messages/shell';
@@ -77,6 +79,7 @@ export const NAMESPACES = {
   landing,
   moderation,
   moderationLists,
+  multisport,
   narrationAdmin,
   guardian,
   shopping,
@@ -98,6 +101,7 @@ export const NAMESPACES = {
   relatedAdmin,
   requests,
   review,
+  screens,
   search,
   settings,
   shell,
@@ -160,6 +164,7 @@ export const CLIENT_NAMESPACES = [
   'platformStaff',
   'relatedAdmin',
   'review',
+  'screens',
   'search',
   'settings',
   'shell',

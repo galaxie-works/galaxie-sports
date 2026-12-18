@@ -91,12 +91,12 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Videos relacionados' },
       page: {
         title: 'Videos relacionados',
         description:
-          'Canales de los videos relacionados. Cuando el reproductor de YouTube rechaza un video (embed bloqueado por el dueño del contenido, eliminado o privado), sale de la vitrina; con {threshold} rechazos, sale el canal entero, para todos los clientes, y el agente deja de gastar cuota de YouTube con él. Los rechazos se borran a los 30 días (política de YouTube); el canal que sacó la regla automática sigue afuera por una regla hasta que lo liberes o borres los rechazos. Acá bloqueás un canal a mano o liberás uno que sacó la regla automática. Dónde ver no cambia.',
+          'Canales de los videos relacionados. Cuando el reproductor de YouTube rechaza un video (embed bloqueado por el dueño del contenido, eliminado o privado), sale de la vitrina; con {threshold} rechazos, sale el canal entero, para todos los clientes, y el agente deja de gastar cuota de YouTube con él. Los rechazos se borran a los 30 días (política de YouTube); el canal que sacó la regla automática sigue afuera por una regla hasta que lo liberes o borres los rechazos. Aquí bloqueas un canal a mano o liberas uno que sacó la regla automática. Dónde ver no cambia.',
       },
       filters: {
         search: 'Buscar canal',
@@ -132,7 +132,7 @@ export default defineMessages(
       empty: 'Ningún canal con videos relacionados.',
       errors: {
         invalid: 'Canal inválido.',
-        generic: 'No se pudo guardar. Probá de nuevo.',
+        generic: 'No se pudo guardar. Prueba de nuevo.',
       },
     },
   },

@@ -25,6 +25,8 @@ services:
       # proteção do disco (docs/14-slos-e-error-budget.md › Retenção do Prometheus)
       PROMETHEUS_RETENTION: 35d
       PROMETHEUS_RETENTION_SIZE: 2GB
+      # Serviços parados por ordem do dono: calam o ServiceDown e o LiveDown deles (#2247). Religou um? Tire-o daqui.
+      ALERT_PAUSED_SERVICES: ${ALERT_PAUSED_SERVICES:-live worker webhooks}
     volumes:
       - promdata:/prometheus
     logging: *logging

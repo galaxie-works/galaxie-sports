@@ -119,7 +119,7 @@ Resumo; o passo a passo com as conferências está no [runbook](../../docs/runbo
    réplica responde `t`.
 5. **Primeiro dump**: `exec` no `nas-replica-dumper-1` com `/dump.sh`; confira `NAS_BACKUP_PATH/last_dump.txt` e, na
    VPS, `.nas_last_dump` (`preparar-replica.sh --status`).
-6. Só então: `DUMP_MODE=nas` no deploy e `BACKUP_DUMP_SOURCE=nas` + `BACKUP_DAYS=0` + `BACKUP_KEEP_DAILY=3` na VPS
+6. Só então: `DUMP_MODE=nas` no deploy e `BACKUP_DUMP_SOURCE=nas` + `BACKUP_DAYS=0` + `BACKUP_KEEP_DAILY=1` na VPS
    ([runbook › Ligar](../../docs/runbooks/replica-no-nas.md#7-ligar-o-modo-nas)).
 
 ## Cópia fora de casa (opcional; decisão do Wagner)

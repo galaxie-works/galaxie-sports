@@ -147,7 +147,7 @@ export function RequestReviewDialog({ item, compact }: { item: ItemView; compact
           <Button
             size={compact ? 'icon-xs' : 'xs'}
             variant="ghost"
-            aria-label={`${T.trigger}: ${item.name}`}
+            aria-label={fill(t.common.labelFor, { label: T.trigger, name: item.name })}
             title={compact ? T.trigger : undefined}
           />
         }
