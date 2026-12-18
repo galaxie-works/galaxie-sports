@@ -8,6 +8,7 @@ import {
   verifyPublishableKey,
   WIDGET_KIND_MODULES,
   type AccessErrorReason,
+  type ApiModule,
   type Database,
   type VerifiedPublishableKey,
 } from '@galaxie/db';
@@ -32,6 +33,13 @@ export interface PublishableStore {
   activeOrigins(): Promise<string[]>;
   /** Origens das chaves ativas de um tenant (CORS do SSE aberto com o token curto, #1700). */
   tenantOrigins?(tenantId: string): Promise<string[]>;
+}
+
+/** Módulos que a própria chave permite: os do widget preso ou a união dos da Screen presa; null = sem restrição. */
+function allowedByKey(key: VerifiedPublishableKey): ApiModule[] | null {
+  if (key.widgetKind) return [...WIDGET_KIND_MODULES[key.widgetKind]];
+  if (key.screenKinds) return [...new Set(key.screenKinds.flatMap((k) => WIDGET_KIND_MODULES[k]))];
+  return null;
 }
 
 export class PgPublishableStore implements PublishableStore {
@@ -143,11 +151,11 @@ export class PublishableAuthenticator {
       throw problems.originNotAllowed(origin);
     }
 
-    // chave presa a um widget: só os módulos que aquele tipo de widget consome
+    // chave presa a um widget: só os módulos que aquele tipo de widget consome; presa a uma Screen (#2539): a união
+    // dos módulos dos widgets da versão publicada
+    const keyAllows = allowedByKey(key);
     const modules = withoutClosedModules(
-      key.widgetKind
-        ? key.tenant.modules.filter((m) => WIDGET_KIND_MODULES[key.widgetKind!].includes(m))
-        : key.tenant.modules,
+      keyAllows ? key.tenant.modules.filter((m) => keyAllows.includes(m)) : key.tenant.modules,
       key.tenant.slug,
       'publishable',
     );
@@ -162,8 +170,9 @@ export class PublishableAuthenticator {
       keyKind: 'publishable',
       env: key.env,
       widgetId: key.widgetId,
+      ...(key.screenId ? { screenId: key.screenId, screenWidgetIds: key.screenWidgetIds ?? [] } : {}),
       modules,
-      keyAllows: key.widgetKind ? [...WIDGET_KIND_MODULES[key.widgetKind]] : null,
+      keyAllows,
       markets: key.tenant.markets,
       sports: key.tenant.sports,
       rateLimitPerMinute: key.tenant.rateLimitPerMinute,

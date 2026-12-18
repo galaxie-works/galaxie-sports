@@ -141,7 +141,7 @@ export const moderationList = engage.table(
     check('moderation_list_tenant_exceptions', sql`${t.tenantId} is null or ${t.list} <> 'exceptions'`),
     check('moderation_list_size', sql`cardinality(${t.terms}) <= 5000`),
     // locale por formato (#2109): mercado novo não pede migration. Substituiu o moderation_list_locale (lista fixa),
-    // que saiu na 0305
+    // que saiu na 0312
     check(
       'moderation_list_locale_format',
       sql`${t.locale} = 'all' or ${t.locale} ~ '^[a-z]{2}(-[A-Z]{2})?$'`,

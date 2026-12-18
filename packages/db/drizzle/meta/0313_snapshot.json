@@ -1,6 +1,6 @@
 {
-  "id": "6806cecc-e71d-4c83-8afb-6cb02d5e2776",
-  "prevId": "c15ca41a-71da-46da-93a9-a8a4474b54b3",
+  "id": "3b0d0b04-9c1f-49a9-bbc4-bf8a82808390",
+  "prevId": "0b1068bd-d951-4544-86fc-49fde8288424",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -17828,6 +17828,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "screen_id": {
+          "name": "screen_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -17878,6 +17884,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "publishable_key_screen_idx": {
+          "name": "publishable_key_screen_idx",
+          "columns": [
+            {
+              "expression": "screen_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -17908,12 +17929,30 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "publishable_key_screen_id_screen_id_fk": {
+          "name": "publishable_key_screen_id_screen_id_fk",
+          "tableFrom": "publishable_key",
+          "tableTo": "screen",
+          "schemaTo": "ops",
+          "columnsFrom": [
+            "screen_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "publishable_key_one_target": {
+          "name": "publishable_key_one_target",
+          "value": "\"ops\".\"publishable_key\".\"widget_id\" is null or \"ops\".\"publishable_key\".\"screen_id\" is null"
+        },
         "publishable_key_default_locale": {
           "name": "publishable_key_default_locale",
           "value": "\"ops\".\"publishable_key\".\"default_locale\" is null or \"ops\".\"publishable_key\".\"default_locale\" ~ '^[a-z]{2}(-[A-Z]{2})?$'"

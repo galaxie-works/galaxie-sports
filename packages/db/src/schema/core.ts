@@ -984,7 +984,7 @@ export const eventIncident = core.table(
       .on(t.assistPersonId)
       .where(sql`${t.assistPersonId} is not null`),
     // lances de VAR com o `detail` junto: a métrica de veredito desconhecido lê só o índice (index-only scan), sem ir
-    // ao heap frio de ~10 mi de linhas (#1250). Substituiu o event_incident_var_idx da 0156 (sai na 0304, #2100).
+    // ao heap frio de ~10 mi de linhas (#1250). Substituiu o event_incident_var_idx da 0156 (sai na 0312, #2100).
     index('event_incident_var_detail_idx')
       .on(t.eventId, t.detail)
       .where(sql`${t.type} = 'var'`),
