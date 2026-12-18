@@ -95,6 +95,8 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   { path: '/embed', owner: 'site' },
   { path: '/e', owner: 'site' },
   { path: '/r', owner: 'site' },
+  // página hospedada de um widget, para TV, apps e iframes de parceiros (#696)
+  { path: '/w', owner: 'site' },
   { path: '/s', owner: 'site' },
   { path: '/schedule', owner: 'site' },
   { path: '/live', owner: 'site' },
