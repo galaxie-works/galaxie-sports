@@ -169,15 +169,16 @@ describe('tamanho da resposta e temperature por etapa (#1441)', () => {
     expect(withStep('cosmos.task', { tier: 'light', max_output_tokens: 10 })).toThrow(/Cosmos/);
   });
 
-  it('nenhum maxOutputTokens ou temperature escrito no código dos agentes', () => {
+  it('nenhum maxOutputTokens, temperature ou tier escrito no código dos agentes', () => {
     const root = fileURLToPath(new URL('../', import.meta.url));
-    const literal = /\b(maxOutputTokens|temperature)\s*:\s*[\d.]/;
+    const literal = /\b(maxOutputTokens|temperature)\s*:\s*[\d.]|\btier\s*:\s*'(light|standard)'/;
     const offenders: string[] = [];
     const walk = (dir: string) => {
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         const path = join(dir, e.name);
         if (e.isDirectory()) {
-          if (e.name !== 'testing') walk(path);
+          // f1bio é lote manual, fora das etapas da política
+          if (e.name !== 'testing' && e.name !== 'f1bio') walk(path);
         } else if (e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') && !path.includes('/llm/'))
           readFileSync(path, 'utf8')
             .split('\n')

@@ -1,6 +1,7 @@
 import type { Event } from '@galaxie/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 
 import { EmptyState } from '@/components/app-shell/empty-state';
 import { LoadingStatus } from '@/components/app-shell/loading-status';
@@ -96,6 +97,17 @@ export interface CompetitionMount {
   title: string;
 }
 
+/** Bloco a mais da página: se a leitura falhar, ele some e o resto continua. Fora do `'use cache'`: a falha não fica guardada. */
+async function optional<T>(name: string, read: Promise<T>): Promise<T | null> {
+  try {
+    return await read;
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error(`[competição] sem ${name}`, err);
+    return null;
+  }
+}
+
 export async function CompetitionContent({
   params,
   searchParams,
@@ -130,15 +142,19 @@ export async function CompetitionContent({
     available[0];
   const window = windows.find((w) => w.year === selected?.year);
 
+  // a F1 tem os campeonatos no lugar da tabela: sem mata-mata nem "o que está em jogo"
+  const hasKnockout = competition.sport !== 'formula-1';
   const [standings, events, knockout, stakes] =
     selected && window
       ? await Promise.all([
           selected.hasStandings ? source.getStandings(competition.id, selected.year, content) : null,
           source.getCompetitionEvents(competition.id, window.start, window.end, content),
-          source.getBracket(competition.id, selected.year, content),
+          hasKnockout
+            ? optional('chaveamento', source.getBracket(competition.id, selected.year, content))
+            : null,
           // o que está em jogo é da temporada em andamento
-          selected.year === competition.current_season?.year
-            ? source.getCompetitionContext(competition.id, selected.year, content)
+          hasKnockout && selected.year === competition.current_season?.year
+            ? optional('contexto', source.getCompetitionContext(competition.id, selected.year, content))
             : null,
         ])
       : [null, [] as Event[], null, null];

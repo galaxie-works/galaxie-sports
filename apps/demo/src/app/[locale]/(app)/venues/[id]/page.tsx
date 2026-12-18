@@ -40,7 +40,7 @@ const OVER = new Set(['finished', 'cancelled', 'abandoned', 'postponed']);
 async function VenueEvents({ id }: { id: string }) {
   const { locale, t } = await getI18n();
   const tv = t.pages.venue;
-  const { window, events } = await getVenueEvents(id, locale);
+  const { upcoming, past, events } = await getVenueEvents(id, locale);
   const next = events.filter((e) => !OVER.has(e.status)).slice(0, MAX_EVENTS);
   const last = events
     .filter((e) => e.status === 'finished')
@@ -49,9 +49,9 @@ async function VenueEvents({ id }: { id: string }) {
   return (
     <>
       {[
-        { title: tv.nextMatches, list: next },
-        { title: tv.lastMatches, list: last },
-      ].map(({ title, list }) =>
+        { title: tv.nextMatches, list: next, window: upcoming },
+        { title: tv.lastMatches, list: last, window: past },
+      ].map(({ title, list, window }) =>
         list.length ? (
           <Section key={title} title={title} api={venueEventsRequest(id, window, locale)}>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">

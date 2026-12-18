@@ -13,7 +13,7 @@ O app de demonstração (`apps/demo`) mostra o serviço funcionando de ponta a p
 | Tempo real | SSE (`/v1/stream`) com reconciliação no cache do TanStack Query |
 | Gráficos | Recharts (via componentes de chart do shadcn) |
 | i18n | Dicionários próprios em três idiomas de interface (pt-BR, en e `es` neutro, [06 §3.4](06-semantica-e-conteudo.md#34-espanhol-da-interface-es-neutro-decisão-16122026)); o conteúdo vem da API no locale do mercado |
-| Outras bibliotecas | Lista recebida em 21/10/2026 — ver §1.1; avaliação e escolha final na issue [#72](https://github.com/galaxie-works/galaxie-sports/issues/72) |
+| Outras bibliotecas | Lista recebida em 21/10/2026 — ver §1.1; avaliação da issue [#72](https://github.com/galaxie-works/galaxie-sports/issues/72) |
 
 ### 1.1 Bibliotecas de componentes
 
