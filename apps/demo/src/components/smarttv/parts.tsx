@@ -8,13 +8,16 @@ import {
   STARTED_STATUSES,
   clockText,
   scoreText,
+  useGalaxieQuery,
   useGalaxieWidget,
   type GsEvent,
+  type GsStandings,
 } from '@galaxie/widgets';
 
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import type { Locale } from '@/lib/i18n/config';
-import { duelOf, shortName } from '@/lib/smarttv/view';
+import { fill } from '@/lib/i18n/text';
+import { duelOf, ordinal, rankOf, shortName, teamColor } from '@/lib/smarttv/view';
 
 export type SmartTvTexts = Dictionary['smarttv'];
 
@@ -33,7 +36,7 @@ export function Badge({
 }: {
   src: string | null;
   name: string;
-  size: 's' | 'm' | 'l' | 'xl';
+  size: 'xs' | 's' | 't' | 'm' | 'l' | 'xl';
 }) {
   return (
     <span className="tv-badge" data-size={size} aria-hidden>
@@ -88,57 +91,108 @@ export function useTitle() {
   };
 }
 
+/** Linha de baixo do cartão: os canais, quando a API já sabe; senão o clássico, ou a rodada e o estádio. */
+function useTileNote() {
+  const { t } = useTv();
+  return (e: GsEvent): string => {
+    const channels = e.broadcasts?.status === 'unknown' ? [] : (e.broadcasts?.channels ?? []);
+    if (channels.length) {
+      const names = channels
+        .slice(0, 3)
+        .map((c) => c.name)
+        .join(', ');
+      return e.broadcasts?.status === 'to_confirm' ? fill(t.channelsToConfirm, { channels: names }) : names;
+    }
+    const stage = duelOf(e) ? e.stage?.name : (e.session?.name ?? e.fight?.weight_class?.name);
+    return [e.derby?.name ?? stage, e.venue?.name].filter(Boolean).join(', ');
+  };
+}
+
+/** Cartão de jogo: campeonato e horário, cada time na faixa da cor dele, com a posição na tabela e o placar. */
 export function GameTile({
   event,
   onSelect,
   onFocus,
-  named = false,
   withDay = false,
   main = false,
 }: {
   event: GsEvent;
   onSelect: () => void;
   onFocus?: () => void;
-  /** Nomes dos times no cartão (grades); na faixa do início o nome fica no destaque. */
-  named?: boolean;
   withDay?: boolean;
   /** Recebe o foco quando a tela abre. */
   main?: boolean;
 }) {
+  const { locale } = useTv();
   const status = useStatus();
   const title = useTitle();
+  const note = useTileNote()(event);
   const { shortDay } = useTime();
   const duel = duelOf(event);
   const scored = hasScore(event);
+  const competition = event.competition;
+  // os cartões do mesmo campeonato fazem um pedido só
+  const standings = useGalaxieQuery<GsStandings>(
+    duel && competition
+      ? `/v1/competitions/${encodeURIComponent(competition.id)}/seasons/${event.season?.year ?? 'current'}/standings`
+      : null,
+  );
+  const day = withDay && !hasStarted(event) ? shortDay(event.starts_at) : null;
   return (
     <button
       type="button"
       className="tv-tile"
-      data-named={named || undefined}
       data-main={main || undefined}
       data-gs-event={event.id}
-      aria-label={[title(event), scored ? scoreText(event.score) : null, status(event)]
+      aria-label={[
+        title(event),
+        scored ? scoreText(event.score) : null,
+        day,
+        status(event),
+        competition?.name,
+        note,
+      ]
         .filter(Boolean)
         .join(', ')}
       onClick={onSelect}
       onFocus={onFocus}
     >
-      <span className="tv-row">
-        {duel ? (
-          <>
-            <Badge src={duel.home.logo} name={duel.home.name} size="m" />
-            <Badge src={duel.away.logo} name={duel.away.name} size="m" />
-          </>
-        ) : (
-          <Badge src={event.competition?.logo ?? null} name={event.competition?.name ?? ''} size="m" />
-        )}
+      <span className="tv-tile-head">
+        {duel && !withDay ? (
+          <Badge src={competition?.logo ?? null} name={competition?.name ?? ''} size="xs" />
+        ) : null}
+        {/* na tela do campeonato o nome dele já é o título: ali vai o dia */}
+        <span className="tv-cut">{withDay ? day : competition?.name}</span>
+        <b data-live={isLive(event) || undefined}>{status(event)}</b>
       </span>
-      {named ? <strong className="tv-tile-name">{title(event)}</strong> : null}
-      <span className="tv-tile-foot">
-        <span data-live={isLive(event) || undefined}>{status(event)}</span>
-        {scored ? <b>{scoreText(event.score)}</b> : null}
-        {withDay && !hasStarted(event) ? <span className="tv-mut">{shortDay(event.starts_at)}</span> : null}
-      </span>
+      {duel ? (
+        <span className="tv-tile-teams">
+          {(['home', 'away'] as const).map((side) => {
+            const team = duel[side];
+            const color = teamColor(team);
+            const rank = rankOf(standings.data, team.id);
+            return (
+              <span
+                key={side}
+                className="tv-team"
+                data-lost={(event.status === 'finished' && team.winner === false) || undefined}
+              >
+                <i style={color ? { background: color } : undefined} />
+                <Badge src={team.logo} name={team.name} size="t" />
+                <strong className="tv-cut">{shortName(team)}</strong>
+                {rank ? <small>{ordinal(rank, locale)}</small> : null}
+                {scored ? <b>{event.score[side]}</b> : null}
+              </span>
+            );
+          })}
+        </span>
+      ) : (
+        <span className="tv-tile-solo">
+          <Badge src={competition?.logo ?? null} name={competition?.name ?? ''} size="m" />
+          <strong>{title(event)}</strong>
+        </span>
+      )}
+      <span className="tv-tile-foot tv-cut">{note}</span>
     </button>
   );
 }

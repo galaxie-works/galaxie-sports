@@ -7,8 +7,11 @@ import {
   duelOf,
   hasStakes,
   headToHeadFact,
+  ordinal,
   railOrder,
+  rankOf,
   standingsAround,
+  teamColor,
   titleSize,
 } from './view';
 
@@ -119,5 +122,31 @@ describe('telas do app de smart TV', () => {
     expect(hasStakes({ ...plain, derby: { name: 'Clássico', intensity: 4 } } as unknown as GsEvent)).toBe(
       true,
     );
+  });
+
+  it('cartão: posição no grupo do time, ordinal por idioma e cor só em hexadecimal', () => {
+    const groups = table(['x', 'a'], ['y', 'z', 'b']);
+    expect([rankOf(groups, 'a'), rankOf(groups, 'b'), rankOf(groups, 'fora'), rankOf(null, 'a')]).toEqual([
+      2,
+      3,
+      null,
+      null,
+    ]);
+    expect([1, 2, 3, 4, 11, 21].map((n) => ordinal(n, 'en'))).toEqual([
+      '1st',
+      '2nd',
+      '3rd',
+      '4th',
+      '11th',
+      '21st',
+    ]);
+    expect([ordinal(4, 'pt-BR'), ordinal(4, 'es')]).toEqual(['4º', '4.º']);
+    const team = (primary: unknown) => teamColor({ colors: { primary } } as never);
+    expect([team('#e51c25'), team('red;}'), team(null), teamColor({} as never)]).toEqual([
+      '#e51c25',
+      null,
+      null,
+      null,
+    ]);
   });
 });

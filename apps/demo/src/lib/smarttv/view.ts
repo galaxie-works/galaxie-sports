@@ -104,3 +104,26 @@ export function hasStakes(event: GsEvent): boolean {
   const shown = { all: false, showResultStakes: true, showFanTags: true, showCheer: true };
   return Boolean(event.derby) || matchStakesView(event, shown).hasContent;
 }
+
+/** Cor do time para a faixa do cartão; a API manda a primária em hexadecimal, ou nada. */
+export function teamColor(p: GsParticipant): string | null {
+  const color = (p as { colors?: { primary?: string | null } | null }).colors?.primary;
+  return color && /^#[0-9a-f]{6}$/i.test(color) ? color : null;
+}
+
+/** Posição do time na tabela do campeonato (em grupos, a do grupo dele). */
+export function rankOf(standings: GsStandings | null | undefined, teamId: string): number | null {
+  for (const g of standings?.groups ?? []) {
+    const row = g.rows.find((r) => r.participant.id === teamId);
+    if (row) return row.rank;
+  }
+  return null;
+}
+
+/** 4 → "4º" (pt-BR), "4th" (en), "4.º" (es). */
+export function ordinal(n: number, locale: string): string {
+  if (locale.startsWith('pt')) return `${n}º`;
+  if (locale.startsWith('es')) return `${n}.º`;
+  const suffix: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'st', two: 'nd', few: 'rd' };
+  return `${n}${suffix[new Intl.PluralRules('en', { type: 'ordinal' }).select(n)] ?? 'th'}`;
+}

@@ -95,20 +95,21 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
   // depois, então tenta por até 2 s, e desiste na primeira tecla (a pessoa já está navegando). `data-main` marca o item
   // principal da tela quando ele não é o primeiro; `aria-busy`, a tela que ainda espera os dados
   const mainRef = useRef<HTMLElement>(null);
-  const returnTo = useRef<number[]>([]);
+  const returnTo = useRef<{ index: number; key: string }[]>([]);
   useEffect(() => {
     const saved = returnTo.current[stack.length - 1];
-    const wanted = saved ?? 0;
+    const wanted = saved?.index ?? 0;
     returnTo.current = returnTo.current.slice(0, stack.length - 1);
     let tries = 0;
     let timer = 0;
     const cancel = () => window.clearTimeout(timer);
     const place = () => {
       const items = focusables(mainRef.current);
-      const main = saved === undefined ? items.find((x) => x.matches('[data-main]')) : undefined;
+      // na volta vale o item, não a posição: a lista pode ter mudado de ordem enquanto isso
+      const main = items.find((x) => (saved ? focusKey(x) === saved.key : x.matches('[data-main]')));
       const target = main ?? items[Math.min(wanted, items.length - 1)];
       const busy = mainRef.current?.querySelector('[aria-busy=true]') != null;
-      if (target && ((items.length > wanted && !busy) || tries >= 20)) {
+      if (target && ((!busy && (main || (!saved && items.length > wanted))) || tries >= 20)) {
         document.removeEventListener('keydown', cancel, true);
         target.focus();
       } else if (tries++ < 20) timer = window.setTimeout(place, 100);
@@ -127,11 +128,16 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
   }, [notice]);
 
   const screen = stack[stack.length - 1] ?? { kind: 'home' };
-  const root = isRoot(screen.kind) ? screen.kind : (stack.findLast((x) => isRoot(x.kind))?.kind ?? 'home');
+  const root = isRoot(screen.kind)
+    ? screen.kind
+    : ([...stack].reverse().find((x) => isRoot(x.kind))?.kind ?? 'home');
   /** Guarda a posição do foco na tela que fica para trás, para a volta cair no mesmo item. */
   const keepFocus = useCallback(() => {
-    const at = focusables(mainRef.current).indexOf(document.activeElement as HTMLElement);
-    returnTo.current[stackRef.current.length - 1] = Math.max(0, at);
+    const active = document.activeElement as HTMLElement;
+    returnTo.current[stackRef.current.length - 1] = {
+      index: Math.max(0, focusables(mainRef.current).indexOf(active)),
+      key: focusKey(active),
+    };
   }, []);
   const push = useCallback(
     (next: Screen) => {
@@ -330,6 +336,9 @@ function useWidgetZoom(): number {
   }, []);
   return zoom;
 }
+
+/** O que identifica um item entre uma visita e outra da tela: o jogo, ou o texto do botão. */
+const focusKey = (el: HTMLElement) => el.dataset.gsEvent ?? el.textContent ?? '';
 
 /** Itens que o controle alcança dentro da tela: o mesmo critério do provider (visíveis e sem item dentro). */
 function focusables(root: HTMLElement | null): HTMLElement[] {

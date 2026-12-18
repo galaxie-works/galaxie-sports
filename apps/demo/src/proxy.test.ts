@@ -352,5 +352,6 @@ describe('app de smart TV (#710)', () => {
     const matcher = new RegExp(`^${config.matcher[0]}$`);
     expect(matcher.test('/smarttv/arena.jpg')).toBe(false);
     expect(matcher.test('/tv')).toBe(true);
+    expect(matcher.test('/smarttv/settings')).toBe(true);
   });
 });

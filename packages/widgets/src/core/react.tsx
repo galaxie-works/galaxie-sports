@@ -1800,7 +1800,7 @@ export function useGalaxieQuery<T>(
     ...params,
   };
   for (const [k, v] of Object.entries(all)) if (v !== undefined && v !== '') query.set(k, String(v));
-  const url = path ? `${baseUrl}${path}${query.size ? `?${query}` : ''}` : null;
+  const url = path ? `${baseUrl}${path}${query.toString() ? `?${query}` : ''}` : null;
 
   const [state, setState] = useState<Omit<GalaxieQueryState<T>, 'retry'>>({
     data: null,

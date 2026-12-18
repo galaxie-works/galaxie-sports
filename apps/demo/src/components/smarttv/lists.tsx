@@ -32,7 +32,11 @@ const relevanceOf = (e: GsEvent) => e.relevance?.score ?? e.importance ?? 0;
 export function Live({ onGame, onHome }: { onGame: (event: GsEvent) => void; onHome: () => void }) {
   const { t } = useTv();
   const { market } = useGalaxieWidget();
-  const query = useGalaxieQuery<EventList>('/v1/events/live', { market }, () => LIVE_MS);
+  const query = useGalaxieQuery<EventList>(
+    '/v1/events/live',
+    { market, include: 'broadcasts' },
+    () => LIVE_MS,
+  );
   // a rota ao vivo não tem ordem por relevância
   const events = [...(query.data?.data ?? [])].sort((a, b) => relevanceOf(b) - relevanceOf(a));
   return (
@@ -41,7 +45,7 @@ export function Live({ onGame, onHome }: { onGame: (event: GsEvent) => void; onH
       {events.length ? (
         <div className="tv-grid">
           {events.map((e) => (
-            <GameTile key={e.id} event={e} named onSelect={() => onGame(e)} />
+            <GameTile key={e.id} event={e} onSelect={() => onGame(e)} />
           ))}
         </div>
       ) : query.loading ? null : query.error ? (
@@ -87,7 +91,7 @@ export function Competitions({
     ...list.map((c) => ({ id: c.id, name: c.name, logo: c.logo, country: c.country?.name ?? null })),
   ];
   return (
-    <section className="tv-list">
+    <section className="tv-list" aria-busy={query.loading || context.loading}>
       <h1 className="tv-heading">{t.competitions}</h1>
       {items.length ? (
         <div className="tv-grid">
@@ -126,7 +130,14 @@ export function Competition({
   const today = isoDate(new Date());
   const query = useGalaxieQuery<EventList>(
     '/v1/events',
-    { competition: competition.id, from: today, to: addIsoDays(today, COMPETITION_DAYS), limit: 12, market },
+    {
+      competition: competition.id,
+      from: today,
+      to: addIsoDays(today, COMPETITION_DAYS),
+      limit: 12,
+      market,
+      include: 'broadcasts',
+    },
     () => LIST_MS,
   );
   const events = railOrder(query.data?.data ?? []);
@@ -146,7 +157,7 @@ export function Competition({
             <h2 className="tv-label">{t.nextGames}</h2>
             <div className="tv-grid" data-cols="2">
               {events.map((e, i) => (
-                <GameTile key={e.id} event={e} named withDay main={i === 0} onSelect={() => onGame(e)} />
+                <GameTile key={e.id} event={e} withDay main={i === 0} onSelect={() => onGame(e)} />
               ))}
             </div>
           </div>

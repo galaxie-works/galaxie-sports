@@ -1,7 +1,7 @@
 'use client';
 
 /** Início: o jogo em destaque sobre a maquete do esporte e a faixa dos jogos do dia. Andar na faixa troca o destaque. */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 
 import {
   addIsoDays,
@@ -65,6 +65,7 @@ export function Home({
       order: 'relevance',
       limit: RAIL_SIZE,
       market,
+      include: 'broadcasts',
     },
     (list) => (list.data.some(isLive) ? LIVE_MS : DAY_MS),
   );
@@ -73,8 +74,31 @@ export function Home({
   const sport = hero?.sport ?? null;
   useEffect(() => onBackdrop(sport), [onBackdrop, sport]);
 
+  // a faixa passa da largura da tela: pela distância, Cima pularia do 3º cartão para o menu. Aqui os andares são fixos:
+  // botões do destaque, dias e faixa (no jogo do destaque)
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    const up = e.key === 'ArrowUp';
+    if (!up && e.key !== 'ArrowDown') return;
+    const at = (e.target as HTMLElement).closest('.tv-rail, .tv-tabs, .tv-hero')?.className;
+    const to =
+      at === 'tv-rail' && up
+        ? '.tv-tab[aria-selected=true]'
+        : at === 'tv-tabs'
+          ? up
+            ? '.tv-hero button'
+            : `.tv-tile[data-gs-event="${hero?.id ?? ''}"]`
+          : at === 'tv-hero' && !up
+            ? '.tv-tab[aria-selected=true]'
+            : null;
+    const next = to ? e.currentTarget.querySelector<HTMLElement>(to) : null;
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+    next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+
   return (
-    <section className="tv-home" aria-busy={query.loading && !hero}>
+    <section onKeyDown={onKey} className="tv-home" aria-busy={query.loading && !hero}>
       {hero ? (
         <Hero event={hero} day={state.day} onGame={() => onGame(hero)} onWatch={() => onWatch(hero)} />
       ) : (
@@ -112,7 +136,7 @@ export function Home({
           />
         ))}
         {query.loading && !events.length
-          ? Array.from({ length: 6 }, (_, i) => <span key={i} className="tv-tile tv-ghost" />)
+          ? Array.from({ length: 5 }, (_, i) => <span key={i} className="tv-tile tv-ghost" />)
           : null}
       </div>
     </section>
