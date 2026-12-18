@@ -58,6 +58,12 @@ const GROUP_OF: Record<IncidentKind, string> = {
   var: 'var',
   shootout_scored: 'shootout',
   shootout_missed: 'shootout',
+  // fora do futebol: pontuações junto dos gols, penalidade junto dos cartões
+  touchdown: 'goals',
+  field_goal: 'goals',
+  safety: 'goals',
+  behind: 'goals',
+  penalty: 'cards',
   other: 'other',
 };
 
@@ -101,7 +107,10 @@ function timelineItems(
       type: 'incident',
       key: `i${i.sequence}`,
       // sem período (outros esportes): a ordem do fornecedor manda
-      sort: [period ? (PERIOD_RANK[period] ?? 0) : 0, i.minute ?? 0, i.extra ?? 0, i.sequence],
+      // (o minuto recomeça a cada período)
+      sort: i.game_period
+        ? [0, 0, 0, i.sequence]
+        : [period ? (PERIOD_RANK[period] ?? 0) : 0, i.minute ?? 0, i.extra ?? 0, i.sequence],
       incident: i,
     });
   }
@@ -262,6 +271,11 @@ function iconOf(kind: IncidentKind): string {
       return 'sub';
     case 'var':
       return 'var';
+    case 'touchdown':
+    case 'field_goal':
+    case 'safety':
+    case 'behind':
+    case 'penalty':
     case 'other':
       return 'other';
   }
@@ -303,7 +317,9 @@ function Incident({
   const subOut = kind === 'substitution' ? (i.player_out ?? i.player) : null;
   const who = kind === 'substitution' ? null : personName(i.player);
   const assist =
-    showAssists && GROUP_OF[kind] === 'goals' && kind !== 'own_goal' ? personName(i.assist) : null;
+    showAssists && GROUP_OF[kind] === 'goals' && kind !== 'own_goal'
+      ? (i.assists?.map((p) => p.name).join(', ') ?? personName(i.assist))
+      : null;
   // VAR: o texto do fornecedor diz o que houve ("Goal cancelled" → "Gol anulado")
   const label =
     kind === 'var'
@@ -333,6 +349,8 @@ function Incident({
         {subIn ? <span className="gs-tl-who">{`${t.playerIn}: ${personName(subIn)}`}</span> : null}
         {subOut ? <span className="gs-meta">{`${t.playerOut}: ${personName(subOut)}`}</span> : null}
         {assist ? <span className="gs-meta">{fillText(t.assist, { name: assist })}</span> : null}
+        {/* fora do futebol não há frase pronta: a descrição da jogada vem do fornecedor */}
+        {i.game_period && i.detail ? <span className="gs-meta">{i.detail}</span> : null}
         {i.narration ? <span className="gs-meta gs-tl-narration">{i.narration}</span> : null}
       </div>
       <span className="gs-tl-score">

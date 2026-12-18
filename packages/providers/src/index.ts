@@ -29,6 +29,12 @@ export {
   type BoxScoreTeam,
 } from './api-sports/sports/box-score.js';
 export { readGameTeamStats, type GameTeamStats } from './api-sports/sports/game-stats.js';
+export {
+  readGameEvents,
+  type GameEvent,
+  type GameEventKind,
+  type GameEvents,
+} from './api-sports/sports/game-events.js';
 export * from './event/race-session.js';
 export * from './f1db/tables.js';
 export * from './f1db/schedule.js';

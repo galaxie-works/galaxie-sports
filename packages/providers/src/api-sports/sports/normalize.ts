@@ -34,6 +34,7 @@ import {
 } from '../../model.js';
 import { mergeKnown } from '../football/normalize.js';
 import { normalizeNbaGameBoxScore } from './box-score.js';
+import { GAME_EVENTS_NORMALIZERS } from './game-events.js';
 import { GAME_STATS_NORMALIZERS } from './game-stats.js';
 import { parseRound } from '../football/round.js';
 import {
@@ -1449,6 +1450,62 @@ export function normalizeF1RaceRanking(
   return c.done();
 }
 
+/** Linha por piloto de uma corrida → `result` somado ao do piloto; a posição final não é tocada. */
+function f1DriverResults(
+  items: unknown[],
+  observedAt: Date,
+  params: Record<string, string>,
+  resultOf: (rows: Obj[]) => Record<string, unknown>,
+): NormalizedBatch {
+  const c = new SportCollector('formula-1', observedAt);
+  const byDriver = new Map<string, { raceId: string; driverId: string; rows: Obj[] }>();
+  for (const raw of items) {
+    const row = obj(raw);
+    const raceId = id(obj(row.race).id) ?? id(params.race);
+    const driverId = f1Driver(c, row.driver);
+    if (!raceId || !driverId) continue;
+    const key = `${raceId}|${driverId}`;
+    const entry = byDriver.get(key) ?? { raceId, driverId, rows: [] };
+    entry.rows.push(row);
+    byDriver.set(key, entry);
+  }
+  for (const { raceId, driverId, rows } of byDriver.values())
+    c.supplement(raceId).participants.push({
+      participantId: driverId,
+      side: 'grid',
+      position: null,
+      result: resultOf(rows),
+    });
+  return c.done();
+}
+
+/** `pitstops?race=` → `result.pit_stops` de cada piloto, na ordem das paradas (#2711). */
+export const normalizeF1PitStops = (
+  items: unknown[],
+  observedAt: Date,
+  params: Record<string, string> = {},
+): NormalizedBatch =>
+  f1DriverResults(items, observedAt, params, (rows) => ({
+    pit_stops: rows
+      .map((r) => ({ stop: int(r.stops), lap: int(r.lap), time: str(r.time) }))
+      .sort((a, b) => (a.stop ?? 0) - (b.stop ?? 0)),
+  }));
+
+/** `rankings/fastestlaps?race=` → `result.best_lap`: melhor volta do piloto e a colocação dela (#2711). */
+export const normalizeF1FastestLaps = (
+  items: unknown[],
+  observedAt: Date,
+  params: Record<string, string> = {},
+): NormalizedBatch =>
+  f1DriverResults(items, observedAt, params, ([r]) => ({
+    best_lap: {
+      rank: int(r!.position),
+      lap: int(r!.lap),
+      time: str(r!.time),
+      avg_speed: Number(str(r!.avg_speed)) || null,
+    },
+  }));
+
 /** `rankings/drivers?season` e `rankings/teams?season` → classificação do campeonato. */
 export function normalizeF1Standings(
   kind: 'drivers' | 'constructors',
@@ -1891,14 +1948,25 @@ const GAME_SPORTS = ['/games', '/games/h2h', '/standings', '/teams'] as const;
 
 /** Endpoints de cada API que viram core (o resto fica só no raw, para o espelho). */
 export const NORMALIZABLE_SPORT_ENDPOINTS: Readonly<Record<ApiSportsOtherSport, readonly string[]>> = {
-  afl: [...GAME_SPORTS, '/games/quarters', '/games/statistics/teams', '/games/statistics/players'],
+  afl: [
+    ...GAME_SPORTS,
+    '/games/quarters',
+    '/games/statistics/teams',
+    '/games/statistics/players',
+    '/games/events',
+  ],
   baseball: GAME_SPORTS,
   basketball: [...GAME_SPORTS, '/games/statistics/teams', '/games/statistics/players'],
   handball: GAME_SPORTS,
-  hockey: GAME_SPORTS,
+  hockey: [...GAME_SPORTS, '/games/events'],
   rugby: GAME_SPORTS,
   volleyball: GAME_SPORTS,
-  'american-football': [...GAME_SPORTS, '/games/statistics/teams', '/games/statistics/players'],
+  'american-football': [
+    ...GAME_SPORTS,
+    '/games/statistics/teams',
+    '/games/statistics/players',
+    '/games/events',
+  ],
   nba: ['/games', '/standings', '/teams', '/players', '/players/statistics', '/games/statistics'],
   'formula-1': [
     '/races',
@@ -1906,6 +1974,8 @@ export const NORMALIZABLE_SPORT_ENDPOINTS: Readonly<Record<ApiSportsOtherSport, 
     '/rankings/startinggrid',
     '/rankings/drivers',
     '/rankings/teams',
+    '/pitstops',
+    '/rankings/fastestlaps',
   ],
   mma: ['/fights', '/fights/results', '/fights/statistics/fighters'],
 };
@@ -1926,6 +1996,10 @@ export const SPORT_SUPPLEMENT_ENDPOINTS: ReadonlySet<string> = new Set([
   '/games/statistics/teams',
   '/games/statistics/players',
   '/fights/statistics/fighters',
+  // lances do jogo (game-events.ts) e, na F1, paradas e melhores voltas
+  '/games/events',
+  '/pitstops',
+  '/rankings/fastestlaps',
 ]);
 
 /**
@@ -1943,7 +2017,9 @@ export function normalizeSportEnvelope(
   if (!NORMALIZABLE_SPORT_ENDPOINTS[sport].includes(endpoint)) return null;
   const response = Array.isArray(envelope.response) ? (envelope.response as unknown[]) : [];
   const items = response.length;
-  const gameStats = GAME_STATS_NORMALIZERS[sport]?.[endpoint];
+  const gameStats =
+    GAME_STATS_NORMALIZERS[sport]?.[endpoint] ??
+    (endpoint === '/games/events' ? GAME_EVENTS_NORMALIZERS[sport] : undefined);
   if (gameStats) {
     const c = new SportCollector(sport, observedAt);
     gameStats(response, (g) => c.supplement(g), params);
@@ -1965,6 +2041,10 @@ export function normalizeSportEnvelope(
       return { batch: normalizeF1RaceRanking('results', response, observedAt, params), items };
     case '/rankings/startinggrid':
       return { batch: normalizeF1RaceRanking('startinggrid', response, observedAt, params), items };
+    case '/pitstops':
+      return { batch: normalizeF1PitStops(response, observedAt, params), items };
+    case '/rankings/fastestlaps':
+      return { batch: normalizeF1FastestLaps(response, observedAt, params), items };
     case '/rankings/drivers':
       return { batch: normalizeF1Standings('drivers', response, observedAt, params), items };
     case '/rankings/teams':

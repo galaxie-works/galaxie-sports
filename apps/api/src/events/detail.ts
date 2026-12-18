@@ -14,6 +14,7 @@ import {
   boxScoreTeamTotals,
   coachPersonId,
   readBoxScore,
+  readGameEvents,
   readGameTeamStats,
   type BoxScore,
   type BoxScorePlayer,
@@ -39,6 +40,7 @@ import { teamLogoId } from '../assets/custom-logos.js';
 import { loadTeamNames, type TeamNameOptions } from '../teams/display-name.js';
 import { pickText } from '../i18n.js';
 import { assetUrl } from '../util.js';
+import { GAME_EVENTS_SPORTS, gameTimelineIncidents } from './game-events.js';
 import { TEAM_STATISTIC_LABELS, teamStatistics } from './statistics.js';
 import { buildTimelineDto, uuidv7Time } from './timeline.js';
 import { venueTimezone } from './timezone.js';
@@ -228,7 +230,7 @@ export async function buildTimeline(
   };
 
   const narration = await loadNarrationOverrides(db);
-  return buildTimelineDto({
+  const timeline = buildTimelineDto({
     eventId,
     locale,
     narrationOverrides: narration.overrides,
@@ -280,6 +282,57 @@ export async function buildTimeline(
     lastValidAt: head.lastValidAt,
     isStale: head.isStale,
     now,
+  });
+  if (!GAME_EVENTS_SPORTS.has(ev.sport)) return timeline;
+  const incidents = await gameIncidents(db, ev, timeline, teams, assetsBaseUrl);
+  return incidents ? { ...timeline, incidents } : timeline;
+}
+
+/** Lances do espelho do jogo (futebol americano, hóquei, AFL), com os IDs do fornecedor resolvidos. */
+async function gameIncidents(
+  db: Database,
+  ev: { id: string; sport: string },
+  timeline: EventTimeline,
+  teams: Map<string, TeamRef>,
+  assetsBaseUrl: string | undefined,
+): Promise<EventTimeline['incidents'] | null> {
+  const [row] = await db
+    .select({ detail: sportEventDetail.detail })
+    .from(sportEventDetail)
+    .where(eq(sportEventDetail.eventId, ev.id))
+    .limit(1);
+  const events = readGameEvents(row?.detail)?.items;
+  if (!events) return null;
+  // o chutador do field goal vem só com o nome: o box score do mesmo jogo tem o ID
+  const box = readBoxScore(row?.detail)?.teams ?? [];
+  const idOf = (p: { id: number | null; name: string | null }, team: number | null) =>
+    p.id ??
+    box.find((t) => t.team.id === team)?.players.find((x) => x.player.name === p.name)?.player.id ??
+    null;
+  const people = events.flatMap((e) =>
+    [...(e.player ? [e.player] : []), ...e.assists].map((p) => idOf(p, e.team.id)),
+  );
+  const isId = (x: number | null): x is number => x != null;
+  const refs = await resolveProviderRefs(
+    db,
+    ev.sport,
+    events.map((e) => e.team.id).filter(isId),
+    people.filter(isId),
+    assetsBaseUrl,
+  );
+  return gameTimelineIncidents({
+    sport: ev.sport,
+    events,
+    finished: timeline.status === 'finished',
+    score: timeline.score,
+    team: (t) => teamRefFrom(refs.team(toRef(t)), toRef(t), teams),
+    person: (p, team) => {
+      const ref = refs.person({ id: idOf(p, team.id), name: p.name });
+      // sem cadastro e sem nome (AFL antes do elenco) não há o que mostrar
+      return ref?.name
+        ? { id: ref.id, name: ref.name, photo: ref.photo ?? null, number: null, position: null }
+        : null;
+    },
   });
 }
 

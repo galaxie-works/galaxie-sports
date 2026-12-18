@@ -120,6 +120,12 @@ export const KIND_WEIGHT: Record<TimelineKind, number> = {
   shootout_missed: 45,
   var: 40,
   yellow_card: 30,
+  // fora do futebol (pesos por esporte em game-events.ts)
+  touchdown: 60,
+  safety: 60,
+  field_goal: 45,
+  penalty: 30,
+  behind: 10,
   other: 20,
   substitution: 10,
 };

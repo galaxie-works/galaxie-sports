@@ -181,6 +181,25 @@ export const ParticipantResult = z
       .object({ id: z.uuid().nullable(), name: z.string(), logo: AssetUrl })
       .nullable()
       .meta({ description: "Driver's team in the session (constructor); `id` is the team's participant." }),
+    pit_stops: z
+      .array(
+        z.object({
+          stop: z.number().int().nullable().meta({ description: 'Stop number (1 = first).' }),
+          lap: z.number().int().nullable(),
+          time: z.string().nullable().meta({ description: 'Pit lane time, in seconds.', example: '22.565' }),
+        }),
+      )
+      .optional()
+      .meta({ description: 'Pit stops of the race, in order; absent when not collected.' }),
+    best_lap: z
+      .object({
+        rank: z.number().int().nullable().meta({ description: 'Rank of the lap in the race (1 = fastest).' }),
+        lap: z.number().int().nullable(),
+        time: z.string().nullable().meta({ example: '1:25.637' }),
+        avg_speed: z.number().nullable().meta({ description: 'Average speed, in km/h.', example: 222.002 }),
+      })
+      .optional()
+      .meta({ description: "Driver's best lap of the race; absent when not collected." }),
   })
   .meta({ id: 'ParticipantResult' });
 export type ParticipantResult = z.infer<typeof ParticipantResult>;
@@ -885,6 +904,12 @@ export const TIMELINE_KINDS = [
   'var',
   'shootout_scored',
   'shootout_missed',
+  // futebol americano, hóquei (`goal`, `penalty`) e AFL (`goal`, `behind`), #2704
+  'touchdown',
+  'field_goal',
+  'safety',
+  'behind',
+  'penalty',
   'other',
 ] as const;
 export type TimelineKind = (typeof TIMELINE_KINDS)[number];
@@ -1026,7 +1051,10 @@ export const TimelineIncident = z
     sequence: z.number().int(),
     minute: z.number().int().nullable(),
     extra: z.number().int().nullable(),
-    type: z.string().meta({ description: 'goal, own_goal, penalty_missed, card, subst, var, other.' }),
+    type: z.string().meta({
+      description:
+        'goal, own_goal, penalty_missed, card, subst, var, other. Outside football, the same as `kind`.',
+    }),
     detail: z.string().nullable().meta({ example: 'Yellow Card' }),
     comments: z.string().nullable(),
     team: TeamSideRef.nullable().meta({
@@ -1042,7 +1070,21 @@ export const TimelineIncident = z
     assist: TimelinePerson.nullable().meta({
       description: 'Assist. For a substitution, the player coming on.',
     }),
+    assists: z.array(TimelinePerson).optional().meta({
+      description: 'All assists, when there is more than one (hockey); the first is also in `assist`.',
+    }),
     kind: z.enum(TIMELINE_KINDS),
+    game_period: z
+      .string()
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'Period of the play outside football, with the codes of `score.periods` (`q1`, `p2`, `ot`). ' +
+          '`minute` counts within the period; in American football it is null and `clock.display` has the ' +
+          'time remaining. Absent in football.',
+        example: 'q2',
+      }),
     clock: MatchClock,
     ...OccurredAt,
     weight: z

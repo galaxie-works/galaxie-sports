@@ -209,6 +209,25 @@ export function raceResult(raw: unknown, teams: RaceTeams): ParticipantResult | 
       : teamName
         ? { id: null, name: teamName, logo: null }
         : null,
+    ...(Array.isArray(r.pit_stops)
+      ? {
+          pit_stops: r.pit_stops.map(obj).map((p) => ({
+            stop: int(p.stop),
+            lap: int(p.lap),
+            time: text(p.time),
+          })),
+        }
+      : {}),
+    ...(r.best_lap
+      ? {
+          best_lap: {
+            rank: int(obj(r.best_lap).rank),
+            lap: int(obj(r.best_lap).lap),
+            time: text(obj(r.best_lap).time),
+            avg_speed: Number(obj(r.best_lap).avg_speed) || null,
+          },
+        }
+      : {}),
   };
 }
 
