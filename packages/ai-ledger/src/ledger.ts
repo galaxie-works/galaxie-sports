@@ -6,7 +6,7 @@
  * Cada chamada ao LLM vira uma linha em `ops.llm_usage` (fonte da verdade); antes de chamar,
  * `TokenBudget.reserve` soma o consumo do dia de orçamento e recusa se a estimativa (de uma tentativa) não
  * couber; antes de cada retentativa ou continuação, quem chama confere de novo com o gasto parcial
- * (`checkPartial`). Agente que bate o próprio teto em US$ fica sem IA até a virada do dia (segue com o
+ * (`hold().next`). Agente que bate o próprio teto em US$ fica sem IA até a virada do dia (segue com o
  * determinístico). Ligar e desligar é outra chave, literal: AI_STATUS (global) e AI_AGENT_STATUS (por
  * agente), `on`/`off`; desligado, nenhuma chamada sai.
  *
@@ -394,8 +394,8 @@ export class TokenBudget {
 
   /**
    * Lança BudgetExceededError se `estimate` (tokens) não couber no global nem no limite do agente, ou se
-   * `estimateUsd` não couber no teto em US$ global ou do agente. Devolve os tetos conferidos (para
-   * `checkPartial` conferir de novo a cada retentativa sem reler o ledger).
+   * `estimateUsd` não couber no teto em US$ global ou do agente. Devolve os tetos conferidos.
+   * Não segura nada: para chamar o provedor com chamadas simultâneas, use `hold`.
    */
   async reserve(
     agent: string,
@@ -463,7 +463,10 @@ export class TokenBudget {
     this.marks.delete(mark);
   }
 
-  /** Tetos com o uso de agora: o lido no ledger, mais o que as outras chamadas gastaram desde então e seguram. */
+  /**
+   * Tetos com o uso de agora: o lido no ledger, mais o que as outras chamadas gastaram desde então e seguram. A que
+   * gravou o uso antes da leitura e soltou a reserva depois conta em dobro até o fim desta: recusa a mais, nunca estouro.
+   */
   private live(limits: readonly CoveredLimit[], mark: ReadMark, self?: InFlightCall): ReservedLimit[] {
     const others = [...mark.settled, ...[...this.inFlight].filter((c) => c !== self)];
     return limits.map(({ covers, ...l }) => ({
@@ -539,20 +542,6 @@ export class TokenBudget {
       });
     }
     return limits;
-  }
-
-  /**
-   * Confere os tetos da reserva somando o gasto parcial desta chamada (`spent`: retentativas e
-   * continuações já cobradas) e mais uma rodada estimada; lança BudgetExceededError (`midCall`) se não
-   * couber. A recusa aqui não é "orçamento esgotado": não consome o aviso único do dia.
-   */
-  checkPartial(
-    limits: readonly ReservedLimit[],
-    spent: { tokens: number; usd: number },
-    estimate: number,
-    estimateUsd: number,
-  ): void {
-    this.check(limits, spent, estimate, estimateUsd, true);
   }
 
   private check(

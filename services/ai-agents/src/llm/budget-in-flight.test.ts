@@ -1,6 +1,12 @@
 /** Chamadas simultâneas do mesmo processo contam umas às outras no orçamento (#2080). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BudgetedLlmClient, MemoryTokenBudgetStore, TokenBudget, estimateRequestTokens } from './budget.js';
+import {
+  BudgetedLlmClient,
+  MemoryTokenBudgetStore,
+  TokenBudget,
+  estimateRequestTokens,
+  type BudgetPolicy,
+} from './budget.js';
 import { BudgetExceededError } from './errors.js';
 import type { LlmClient, LlmJsonRequest, LlmResult } from './types.js';
 
@@ -157,6 +163,19 @@ describe('orçamento com chamadas simultâneas', () => {
         else await expect(next).resolves.toBeDefined();
       },
     );
+
+    it('a faixa conta só as chamadas em voo dela', async () => {
+      const budget = new TokenBudget(new MemoryTokenBudgetStore(), {
+        dailyLimit: null,
+        dailyUsdLimit: 100,
+        bands: {
+          shares: { p0: 60, reserve: 10, p1: 10, clients: 12, rest: 5, manual: 3 },
+        } as unknown as NonNullable<BudgetPolicy['bands']>,
+      });
+      await budget.hold('context', 0, 4, 'rest'); // faixa de US$ 5
+      await expect(budget.hold('context', 0, 4, 'p1')).resolves.toBeDefined();
+      await expect(budget.hold('context', 0, 4, 'rest')).rejects.toMatchObject({ agent: 'faixa:rest' });
+    });
 
     it('recusa só por chamadas em voo não gasta o aviso de orçamento esgotado', async () => {
       const budget = new TokenBudget(new MemoryTokenBudgetStore(), { dailyLimit: null, dailyUsdLimit: 1.5 });
