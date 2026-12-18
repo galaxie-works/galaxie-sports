@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxScoreTeamStatistics, gameTeamStatistics } from './detail.js';
+import { boxScoreLineupsAvailable, boxScoreTeamStatistics, gameTeamStatistics } from './detail.js';
 
 const player = (stats: Record<string, number>) => ({
   player: { id: 1, name: 'X' },
@@ -28,6 +28,16 @@ describe('box score no /stats (#2705)', () => {
       ['first_downs', 21, 'First downs'],
       ['possession_time', 2218, 'Tempo de posse'],
     ]);
+  });
+
+  it('escalação só sai com os titulares dos dois times', () => {
+    const team = (starter: boolean) => ({
+      team: { id: 1, name: 'T' },
+      players: [{ ...player({ minutes: 30 }), starter }],
+    });
+    expect(boxScoreLineupsAvailable({ teams: [team(true), team(true)] })).toBe(true);
+    expect(boxScoreLineupsAvailable({ teams: [team(false), team(true)] })).toBe(false);
+    expect(boxScoreLineupsAvailable({ teams: [] })).toBe(false);
   });
 
   it('total do time somado dos jogadores, com aproveitamento e rótulo no locale', () => {

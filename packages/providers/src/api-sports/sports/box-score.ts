@@ -160,6 +160,8 @@ export function normalizeNbaGameBoxScore(
       team = { team: { id: tid, name: str(t.name) }, players: [] };
       byTeam.set(key, team);
     }
+    // linha repetida tomaria uma vaga de titular e somaria duas vezes
+    if (player.player.id != null && team.players.some((p) => p.player.id === player.player.id)) continue;
     team.players.push(player);
   }
   if (!byTeam.size) return;
@@ -167,6 +169,10 @@ export function normalizeNbaGameBoxScore(
   const boxScore: BoxScore = { source: 'players', teams };
   supplement(game).detail = { box_score: boxScore };
 }
+
+/** Sabe-se quem foi titular neste time? Sem ninguém marcado é "não se sabe", e não "todos no banco". */
+export const startersKnown = (team: Pick<BoxScoreTeam, 'players'>): boolean =>
+  team.players.some((p) => p.starter);
 
 /** Total do time: a soma dos jogadores (só os códigos somáveis; jogador sem o número não conta). */
 export function boxScoreTeamTotals(
