@@ -3,6 +3,8 @@
  * app; as teclas de voltar de cada marca já chegam aos widgets pelo `isBackKey` (#698).
  */
 
+import { widgetAction } from '@galaxie/widgets';
+
 interface TizenGlobal {
   application?: { getCurrentApplication?: () => { exit?: () => void } };
 }
@@ -16,8 +18,11 @@ interface HostBridges {
   GalaxieBridge?: { postMessage: (message: string) => void };
 }
 
-/** Mensagem que pede ao app que hospeda a página (WebView) para fechar. */
-export const EXIT_MESSAGE = JSON.stringify({ source: 'galaxie', type: 'exit' });
+/**
+ * Mensagem que pede ao app que hospeda a página (WebView) para fechar: a ação `back` no mesmo envelope dos widgets
+ * (Voltar na tela inicial; o app decide se fecha ou volta à tela dele).
+ */
+export const EXIT_MESSAGE = JSON.stringify(widgetAction('back', {}, { id: 'smarttv' }));
 
 /**
  * Voltar na tela inicial: fecha o app na TV (Tizen, webOS) ou pede ao app que hospeda a página num WebView para fechar;
