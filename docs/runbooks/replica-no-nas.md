@@ -91,7 +91,7 @@ ssh root@203.0.113.10 'cd /docker/galaxie-sports && bash -s' < infra/vps-telemet
 ```
 
 O script confere `wal_level`, `max_wal_senders` e `max_replication_slots` (os padrões do 17 bastam), aplica
-`wal_keep_size=512MB` (uma queda curta do link, mesmo sem slot) e `max_slot_wal_keep_size=4GB` (o teto do slot, que é
+`wal_keep_size=512MB` (uma queda curta do link, mesmo sem slot) e `max_slot_wal_keep_size=8GB` (o teto do slot, que é
 quem guarda de verdade; `REPLICA_WAL_KEEP_SIZE`, `REPLICA_MAX_SLOT_WAL_KEEP_SIZE` no `.env`), gera
 `REPLICATOR_PASSWORD` no `.env` e cria o papel `replicador`, libera o `pg_hba.conf` só para o IP fixo do
 `replica-proxy` (`172.30.50.250/32`), sobe o `replica-proxy`, instala `/usr/local/bin/galaxie-nas-receipt` e troca o
@@ -101,6 +101,12 @@ Ele avisa que falta a chave do túnel: ela vem do passo 2.
 Variáveis que ele deixa no `.env` da VPS (todas com padrão em [`env.example`](../../infra/vps-telemetry/env.example)):
 `REPLICATOR_PASSWORD`, `REPLICA_WAL_KEEP_SIZE`, `REPLICA_MAX_SLOT_WAL_KEEP_SIZE`, `REPLICA_PROXY_IP`,
 `REPLICA_HBA_CIDR`, `REPLICA_PROXY_BIND`. Mudou um valor: rode o script de novo.
+
+**Por que 8 GB no teto do slot** (#2232): a produção gera cerca de 2,3 GB de WAL por dia, então 4 GB davam menos de 2 dias
+de NAS fora antes de perder o slot e refazer o basebackup. Com 8 GB são uns 3 dias, o bastante para um fim de semana, e o
+aviso chega na metade. O custo no pior caso é 8% do disco de 100 GB, que em 18/12/2026 estava em 71%; os avisos de disco
+em 80% e 85% continuam valendo. Na VPS que já tem `REPLICA_MAX_SLOT_WAL_KEEP_SIZE=4GB` no `.env`, troque o valor e rode o
+script: é `ALTER SYSTEM` com reload, sem reiniciar o Postgres.
 
 ### 2. NAS: pastas, chaves e a `nas-lib.sh`
 
@@ -222,8 +228,11 @@ Regra operacional que continua valendo: no máximo um deploy com migration por d
 - **Alertas** (`backup-disco`, push): `BackupCheckFailed` (verificador da VPS: sem prova de backup com até 26 h, ou dump
   semanal local com mais de 8 dias), `NasDumpStale` (sem recibo novo do NAS há 32 h, só enquanto
   `BACKUP_DUMP_SOURCE=nas`: o verificador registra o job `backup-mode-nas` a cada 6 h e o alerta exige um com menos de
-  12 h), `BackupStale` (a VPS sem dump há 26 h e o NAS há 32 h). O slot e a conexão de replicação não têm exporter: a
-  consulta está em [Paradas](#paradas) e o `--status` a imprime; conferir uma vez por semana enquanto não houver alerta.
+  12 h), `BackupStale` (a VPS sem dump há 26 h e o NAS há 32 h). O slot tem métricas na API desde o #2248
+  (`galaxie_db_replication_slot_retained_bytes`, `…_safe_bytes`, `…_active` e `…_info` com o `wal_status`) e dois avisos:
+  `ReplicationSlotWalRetained` (mais da metade do `max_slot_wal_keep_size` retida por 15 min) e
+  `ReplicationSlotWalStatus` (slot `unreserved` ou `lost` por 1 min). A consulta à mão está em [Paradas](#paradas), e o
+  `--status` a imprime.
 - **Onde ver**: logs dos três contêineres no Portainer; na VPS, `preparar-replica.sh --status`.
 
 ## Paradas
@@ -235,14 +244,14 @@ Regra operacional que continua valendo: no máximo um deploy com migration por d
 | Deploy: `o NAS não atendeu o pedido de dump em 30 min` | NAS fora, túnel caído, réplica atrasada ou ainda no basebackup, `pg_dump` mais longo que `NAS_DUMP_WAIT_MIN`, ou outro dump rodando (trava) | `last_dump.txt` e logs no Portainer; `--status` na VPS. Dump só demorou: disparar o deploy de novo (o recibo que chegou depois vale). Pressa: `DUMP_MODE=vps` por um deploy |
 | `postgres` do NAS reiniciando com `replication slot "nas_replica" already exists` (versões anteriores do entrypoint) | Sobra de um basebackup interrompido | O entrypoint atual apaga sozinho um slot inativo antes do basebackup; se não conseguir, `select pg_drop_replication_slot('nas_replica')` na VPS |
 | `--status`: slot `active=f` | A réplica não está conectada: túnel caído, `postgres` do NAS parado, ou a réplica está refazendo o basebackup | Logs de `tunnel` e `postgres` no Portainer; o `autossh` reconecta sozinho quando a VPS volta a responder |
-| `--status`: slot `wal_status=lost`; `last_dump.txt` manda refazer; log do `postgres` do NAS com "requested WAL segment … has already been removed" | O NAS ficou fora por mais WAL que `max_slot_wal_keep_size` (4 GB) e a produção invalidou o slot, de propósito, para não encher o disco | [Refazer a réplica](#refazer-a-réplica) |
+| `--status`: slot `wal_status=lost`; `last_dump.txt` manda refazer; log do `postgres` do NAS com "requested WAL segment … has already been removed" | O NAS ficou fora por mais WAL que `max_slot_wal_keep_size` (8 GB) e a produção invalidou o slot, de propósito, para não encher o disco | [Refazer a réplica](#refazer-a-réplica) |
 | `tunnel` reiniciando; `pg_isready -h tunnel` falha | Chave do túnel fora do `authorized_keys`, `known_hosts` desatualizado (VPS recriada), `replica-proxy` parado, porta ocupada | `preparar-replica.sh --status` (proxy e chaves); `ssh-keyscan -t ed25519` da VPS para o `known_hosts` do NAS |
 | `last_dump.txt`: `pouco espaço em /data` | Disco do NAS cheio | Liberar espaço (os `monthly/` mais antigos saem sozinhos pela rotação; `pre-migrate/` guarda 2) |
 | `last_dump.txt`: `a réplica NÃO está em recuperação`; `postgres` do NAS não sobe ("não é mais um standby") | Alguém promoveu a réplica (ou apagou o `standby.signal`) | Nunca dumpar daí: a cópia divergiu. [Refazer a réplica](#refazer-a-réplica) |
 | `last_dump.txt`: `a VPS não gravou o recibo`; `NasDumpStale` | A chave de recibo ainda tem o comando antigo (`touch`), ou o `galaxie-nas-receipt` saiu do lugar | `preparar-replica.sh` na VPS (idempotente) |
 | Contêiner `backup` da VPS `unhealthy` | A última verificação que passou (`backup-check.sh`, a cada `BACKUP_CHECK_INTERVAL_H` h) tem mais de `BACKUP_CHECK_INTERVAL_H` + `BACKUP_HEALTH_GRACE_H` h (6 + 3): o log do contêiner diz o que faltou (recibo do NAS, dump local, sync do S3); sem linha de verificação recente no log, o agendador está preso (dump ou sync longo) | Resolver o que o verificador acusa; `docker compose -f compose.dados.yml exec backup backup-check.sh` roda de novo na hora |
-| Disco da VPS crescendo em `pg_wal` | Slot segurando WAL com o NAS fora | É o esperado até 4 GB; passou disso, o slot é invalidado sozinho. Para cortar antes: `select pg_drop_replication_slot('nas_replica')` e refazer a réplica depois |
-| **NAS queimou, sem energia ou sem internet** | — | Nada para a produção: ela segue, o slot segura até 4 GB de WAL e depois se invalida; o dump semanal da VPS continua; o deploy com migration ou espera o NAS, ou roda com `DUMP_MODE=vps` uma vez. NAS de volta: o `autossh` reconecta; se o slot se perdeu, refazer a réplica. NAS perdido de vez: com a [cópia fora de casa](#cópia-fora-de-casa-opcional) ligada há um dump de até 24 h lá; sem ela, o semanal da VPS |
+| Disco da VPS crescendo em `pg_wal` | Slot segurando WAL com o NAS fora | É o esperado até 8 GB; passou disso, o slot é invalidado sozinho. Para cortar antes: `select pg_drop_replication_slot('nas_replica')` e refazer a réplica depois |
+| **NAS queimou, sem energia ou sem internet** | — | Nada para a produção: ela segue, o slot segura até 8 GB de WAL e depois se invalida; o dump semanal da VPS continua; o deploy com migration ou espera o NAS, ou roda com `DUMP_MODE=vps` uma vez. NAS de volta: o `autossh` reconecta; se o slot se perdeu, refazer a réplica. NAS perdido de vez: com a [cópia fora de casa](#cópia-fora-de-casa-opcional) ligada há um dump de até 24 h lá; sem ela, o semanal da VPS |
 
 Consulta do slot e da conexão (a mesma do `--status`), para quem quiser olhar à mão na VPS:
 

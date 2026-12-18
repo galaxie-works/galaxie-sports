@@ -1003,6 +1003,51 @@ tests:
               summary: 'API fora do ar para o Prometheus'
               description: 'O alvo api:8080 não responde ao /metrics há 2 minutos.'
 
+  - name: slot de replicação com mais da metade do teto de WAL (#2248)
+    interval: 1m
+    input_series:
+      # 1 GB retido, 3 GB de folga (25%) → 2,5 GB retidos, 1,5 GB de folga (62,5%)
+      - series: 'galaxie_db_replication_slot_retained_bytes{slot="nas_replica"}'
+        values: '1e9x4 2.5e9x20'
+      - series: 'galaxie_db_replication_slot_safe_bytes{slot="nas_replica"}'
+        values: '3e9x4 1.5e9x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ReplicationSlotWalRetained
+        exp_alerts: []
+      - eval_time: 21m
+        alertname: ReplicationSlotWalRetained
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              owner: ops
+              slot: nas_replica
+            exp_annotations:
+              summary: 'Slot nas_replica segura mais da metade do teto de WAL'
+              description: 'O slot retém 62.5% do max_slot_wal_keep_size: a réplica do NAS está atrasada ou desconectada (docs/runbooks/replica-no-nas.md).'
+
+  - name: slot de replicação unreserved ou lost; extended não alerta (#2248)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_db_replication_slot_info{slot="nas_replica",wal_status="reserved"}'
+        values: '1x20'
+      - series: 'galaxie_db_replication_slot_info{slot="cheio",wal_status="extended"}'
+        values: '1x20'
+      - series: 'galaxie_db_replication_slot_info{slot="velho",wal_status="lost"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ReplicationSlotWalStatus
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              owner: ops
+              slot: velho
+              wal_status: lost
+            exp_annotations:
+              summary: 'Slot velho com wal_status lost'
+              description: 'unreserved: o slot passou do max_slot_wal_keep_size e o WAL sai no próximo checkpoint; religue a réplica do NAS já, que ela ainda alcança. lost: o WAL já saiu e a réplica precisa de novo basebackup (docs/runbooks/replica-no-nas.md).'
+
   - name: site fora do ar dispara depois de 5 minutos (#2247)
     interval: 1m
     input_series:
