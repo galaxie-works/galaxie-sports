@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useMemo } from 'react';
 
 import { COOKIE_MAX_AGE, LOCALE_COOKIE, TIME_ZONE_COOKIE, type Locale } from './config';
+import { LANG_PARAM } from './lang-param';
 import type { ClientDictionary } from './dictionary';
 import { createFormatters, formatLocale, type Formatters } from './format';
 
@@ -84,7 +85,12 @@ function writeCookie(name: string, value: string) {
 /** Grava o idioma escolhido e recarrega: o servidor volta a desenhar tudo (inclusive o shell) nele. */
 export function switchLocale(next: Locale) {
   writeCookie(LOCALE_COOKIE, next);
-  window.location.reload();
+  // o `?lang=` da URL vale mais que o cookie (#2153): sai do endereço, senão a página voltaria no idioma antigo
+  const url = new URL(window.location.href);
+  if (url.searchParams.has(LANG_PARAM)) {
+    url.searchParams.delete(LANG_PARAM);
+    window.location.replace(url);
+  } else window.location.reload();
 }
 
 /**

@@ -280,7 +280,7 @@ describe('página do responsável no idioma do pedido (#1983)', () => {
     expect(pt.headers.get('x-middleware-rewrite')).toBe('http://demo.test/pt-BR/guardian?lang=pt');
   });
 
-  it('sem `lang` conhecido (ou `fr`, que a página troca sozinha) segue o navegador; fora da página, ignora', async () => {
+  it('sem `lang` conhecido (ou `fr`, que a página troca sozinha) segue o navegador', async () => {
     getSession.mockResolvedValue(null);
     for (const lang of ['fr', 'xx', ''])
       expect(
@@ -289,9 +289,32 @@ describe('página do responsável no idioma do pedido (#1983)', () => {
         ),
         lang,
       ).toBe(`http://demo.test/en/guardian?lang=${lang}`);
+  });
+});
+
+describe('idioma na URL das demais páginas (#2153)', () => {
+  afterEach(() => getSession.mockReset());
+  const open = (path: string, headers: Record<string, string> = {}) =>
+    proxy(new NextRequest(new URL(path, 'http://demo.test'), { headers }));
+
+  it('`?lang=` dá o idioma da página; sem preferência gravada, vira a do cookie', async () => {
     getSession.mockResolvedValue(admin);
-    expect(
-      (await open('/about?lang=es', { 'accept-language': 'en-US' })).headers.get('x-middleware-rewrite'),
-    ).toBe('http://demo.test/en/about?lang=es');
+    const res = await open('/about?lang=es', { 'accept-language': 'en-US' });
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/es/about?lang=es');
+    expect(res.headers.get('set-cookie') ?? '').toContain('galaxie-idioma=es');
+  });
+
+  it('com preferência gravada, vale só para a página', async () => {
+    getSession.mockResolvedValue(null);
+    const res = await open('/terms?lang=en', { cookie: 'galaxie-idioma=pt-BR' });
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/en/terms?lang=en');
+    expect(res.headers.get('set-cookie') ?? '').not.toContain('galaxie-idioma');
+  });
+
+  it('a mesma URL em idiomas diferentes avisa o cache pelo Vary', async () => {
+    getSession.mockResolvedValue(null);
+    const res = await open('/terms', { 'accept-language': 'es-AR' });
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://demo.test/es/terms');
+    expect(res.headers.get('vary')).toContain('Accept-Language');
   });
 });

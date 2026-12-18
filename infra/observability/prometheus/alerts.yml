@@ -46,6 +46,7 @@ groups:
           > on(job_name) group_left(component)
           clamp_min(2 * galaxie_job_expected_interval_seconds, 1800)
           unless on(job_name) galaxie_job_running_since_timestamp_seconds
+          unless on(component) label_replace(galaxie_service_paused, "component", "$1", "service", "(.*)")
         for: 10m
         labels:
           severity: warning
@@ -59,7 +60,10 @@ groups:
       # depois do primeiro relato (com SCHEDULER_LIVE=internal o ao vivo roda no ingestor); ao voltar para internal,
       # apague as linhas dele: delete from ops.runtime_env where service = 'live'.
       - alert: SchedulerHeartbeatStale
-        expr: time() - galaxie_service_last_report_timestamp_seconds{component=~"ingestor|agents|live"} > 600
+        # calado para o serviço parado por ordem do dono (ALERT_PAUSED_SERVICES, #2247)
+        expr: >-
+          time() - galaxie_service_last_report_timestamp_seconds{component=~"ingestor|agents|live"} > 600
+          unless on(component) label_replace(galaxie_service_paused, "component", "$1", "service", "(.*)")
         for: 5m
         labels:
           severity: warning
@@ -236,6 +240,7 @@ groups:
           max by (sport) (galaxie_live_event_max_staleness_seconds{coverage="poller"})
           > on() group_left()
           2 * max(galaxie_live_poll_interval_seconds)
+          unless on() galaxie_service_paused{service="live"}
         for: 1m
         labels:
           severity: critical
@@ -261,6 +266,7 @@ groups:
           )
           and on(sport) (max by (sport) (live_window_open) == 1)
           and on(sport) (max by (sport) (live_tick_paused) == 0)
+          unless on() galaxie_service_paused{service="live"}
         for: 1m
         labels:
           severity: critical
@@ -430,7 +436,9 @@ groups:
       # Com o worker no ar a reivindicação é a cada segundo e o atraso fica perto de 0.
       - alert: WebhookWorkerDown
         # pausa no painel (Ajustes → Webhooks): o atraso é de propósito, não é worker parado
-        expr: galaxie_webhook_overdue_seconds > 300 unless on () galaxie_webhook_delivery_paused == 1
+        expr: >-
+          galaxie_webhook_overdue_seconds > 300 unless on () galaxie_webhook_delivery_paused == 1
+          unless on() galaxie_service_paused{service="webhooks"}
         for: 5m
         labels:
           # warning pela regra dos 5 sinais (cabeçalho); a issue no GitHub sai na hora. Candidato a 6º sinal do push
@@ -490,7 +498,8 @@ groups:
       # resumo velho até 24 h e só então (ou sem resumo) monta a home na requisição, a consulta pesada que estoura o
       # statement_timeout a frio com a VPS ocupada (deploy).
       - alert: ExploreSummaryStale
-        expr: galaxie_explore_summary_age_seconds > 1800
+        # o resumo é do ingestor: parado por ordem do dono, o resumo envelhece de propósito
+        expr: galaxie_explore_summary_age_seconds > 1800 unless on() galaxie_service_paused{service="ingestor"}
         for: 5m
         labels:
           severity: warning
