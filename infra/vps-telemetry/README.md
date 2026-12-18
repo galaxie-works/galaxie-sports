@@ -164,7 +164,7 @@ lista:
    antes de sair (`docker stop -t 75`, com o `/health` acompanhado até dizer `idle`), e o novo retoma a tarefa devolvida
    do checkpoint ([tarefas › O worker](../../docs/runbooks/tarefas.md#o-worker)).
 3. O deploy guarda só a cópia anterior do `.env` e de cada compose. Das cópias apagadas ficam as tags, sem segredo, em
-   `.tags.bak-*` (as 10 mais novas, [`prune-backups.sh`](prune-backups.sh), #2300).
+   `.tags.bak-*` (as 50 mais novas, [`prune-backups.sh`](prune-backups.sh), #2300).
 
 A troca sem erro nenhum na borda depende de `EDGE_MIDDLEWARES` ter o `gsports-retry` ([infra/traefik](../traefik/README.md)).
 No log do Actions: `candidato healthy`, o resultado do smoke do candidato e `ok  <serviço> trocado sem manutenção`. Um SHA

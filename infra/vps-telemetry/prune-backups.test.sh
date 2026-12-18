@@ -40,9 +40,9 @@ before="$(ls -A | xargs)"
 bash -s < "$HERE/prune-backups.sh" >/dev/null
 confere "rodar de novo não muda nada" '[ "$(ls -A | xargs)" = "$before" ]'
 
-for i in $(seq 10 25); do copia ".env.bak-00000$i" "$i" "n$i"; done
+for i in $(seq 10 70); do copia ".env.bak-00000$i" "$i" "n$i"; done
 bash -s < "$HERE/prune-backups.sh" >/dev/null
-confere "ficam as 10 listas de tags mais novas" '[ "$(ls -d .tags.bak-* | wc -l)" = 10 ] && [ -e .tags.bak-0000024 ] && [ ! -e .tags.bak-aaaaaaa ]'
+confere "ficam as 50 listas de tags mais novas" '[ "$(ls -d .tags.bak-* | wc -l)" = 50 ] && [ -e .tags.bak-0000069 ] && [ ! -e .tags.bak-aaaaaaa ]'
 
 [ "$fail" = 0 ] && echo "PASS  poda das cópias do .env e dos compose"
 exit "$fail"
