@@ -31,4 +31,16 @@ describe('largura das telas do console', () => {
     );
     expect(narrow).toEqual([]);
   });
+
+  it('nenhuma moldura (Frame) das telas tem largura máxima de página', () => {
+    const panels = ['components/admin', 'components/client'].flatMap((dir) =>
+      readdirSync(join(SRC, dir), { recursive: true, encoding: 'utf8' })
+        .filter((f) => f.endsWith('.tsx') && !f.endsWith('.test.tsx'))
+        .map((f) => join(dir, f)),
+    );
+    const narrow = [...pages, ...panels].filter((file) =>
+      /<Frame(Panel)?\b[^>]*\bmax-w-[3-7]xl\b/.test(readFileSync(join(SRC, file), 'utf8')),
+    );
+    expect(narrow).toEqual([]);
+  });
 });
