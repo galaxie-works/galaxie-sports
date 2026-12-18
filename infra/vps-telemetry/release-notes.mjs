@@ -11,6 +11,7 @@
  *   node infra/vps-telemetry/release-notes.mjs --to <sha> --dry                  # só imprime as notas
  *   ... --versions "api=in-abc demo=in-def" --swapped "demo"                     # o deploy: seção "Serviços publicados"
  *   ... --previous "api=in-xyz demo=in-def"                                      # versões do deploy anterior (padrão: as da release dele)
+ *   ... --reason "sem dump: ..."                                                # portão pulado no disparo e por quê
  *   node infra/vps-telemetry/release-notes.mjs --rewrite deploy-A,deploy-B [--dry]   # refaz a lista de PRs de releases já publicadas
  *
  * - Tag e release saem juntas (`gh release create --target`, a tag nasce no GitHub): sem tag local, nem tag
@@ -35,6 +36,7 @@ import {
   rewritePrList,
   titleOf,
   previousVersions,
+  reasonNote,
   servicesSection,
   versionsMarker,
 } from './release-notes-lib.mjs';
@@ -214,6 +216,12 @@ publish({
   from,
   fromLabel,
   to,
-  note: servicesSection(versions, opt('swapped'), versions ? readPrevious() : undefined),
+  note:
+    [
+      reasonNote(opt('reason')),
+      servicesSection(versions, opt('swapped'), versions ? readPrevious() : undefined),
+    ]
+      .filter(Boolean)
+      .join('\n\n') || undefined,
   marker: versionsMarker(versions),
 });

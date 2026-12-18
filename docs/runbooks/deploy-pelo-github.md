@@ -85,6 +85,8 @@ o que faltar.
    - No **disparo manual**, o gate espera os workflows terminarem, até `ci_wait_min` minutos (padrão 30, no máximo
      60). Se não terminarem, ou terminarem sem sucesso, o job **falha** com o motivo (`skip_ci_check=1` pula essa
      conferência, só em emergência). O disparo manual nunca termina verde sem publicar.
+   - `skip_dump=1` e `skip_ci_check=1` exigem o **motivo** (`-f motivo="..."`, 10 letras ou mais). Ele sai no resumo do
+     job e nas notas de versão, que são públicos. Sem ele, o job falha antes de tocar a VPS (#2236).
    - Disparo manual com `sha`, `force=1` ou `skip_ci_check=1` exige a **chave de disparo** (`-f chave=...`), conferida
      no primeiro passo do job do deploy, antes de tocar a VPS. Ver [Chave de disparo](#chave-de-disparo).
    - Jogo ao vivo **não** segura o deploy: a espera por jogo de prioridade alta (28/10/2026) saiu em 02/11/2026, porque
