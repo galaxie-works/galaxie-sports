@@ -33,7 +33,7 @@ export default defineMessages(
       channel: '{name} · channel {number}',
       hint: 'Arrows to move, OK to choose, Back to leave the screen.',
     },
-    'es-AR': {
+    es: {
       menu: 'Menú',
       home: 'Inicio',
       competition: 'Torneo',
@@ -44,7 +44,7 @@ export default defineMessages(
       seeCompetition: 'Ver torneo',
       language: 'Idioma',
       country: 'País',
-      countryHint: 'Define los canales y las plataformas dónde ver.',
+      countryHint: 'Define los canales y las plataformas donde ver.',
       channel: '{name} · canal {number}',
       hint: 'Flechas para moverse, OK para elegir, Volver para salir de la pantalla.',
     },
