@@ -19,7 +19,7 @@ Janela de todos os SLOs: 28 dias corridos.
 |---|---|---|---|---|
 | `api-disponibilidade` | Requisições à API pública sem erro do servidor, com a API no ar | 99,5% | 0,5% das requisições; com a API fora, ~3 h 22 min | rápida = push (`api`); lenta = resumo |
 | `api-latencia` | Rotas principais respondem em até 1 s (p99 ≤ 1 s) | 99% | 1% das requisições acima de 1 s | rápida = push (`api`); lenta = resumo |
-| `ao-vivo` | Jogo do plano do ao vivo atualizado dentro de 2 intervalos do poller e o `live-run` no ritmo (troca de versão de até 15 s não conta) | 99% | 1% dos minutos com jogo em andamento | rápida e lenta = resumo (o push é do `LiveEventStale` e do `LiveTickGap`) |
+| `ao-vivo` | Futebol: jogo do plano do ao vivo atualizado dentro de 2 intervalos do poller e o `live-run` no ritmo (troca de versão de até 15 s não conta) | 99% | 1% dos minutos com jogo em andamento | rápida e lenta = resumo (o push é do `LiveEventStale` e do `LiveTickGap`) |
 | `frescor-diario` | Sync diário com sucesso há no máximo 26 h | 99% | ~6 h 43 min | só orçamento (o atraso já alerta no `JobOverdue`) |
 | `backup` | Dump com sucesso há no máximo 26 h e verificador sem falha | 99% | ~6 h 43 min | só orçamento (o push é do `BackupStale` e do `BackupCheckFailed`) |
 

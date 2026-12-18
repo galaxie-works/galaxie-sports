@@ -12,7 +12,7 @@ export interface SportTotals {
   errors: number;
   changes: number;
   finalized: number;
-  /** Último erro que encerrou o laço do esporte. */
+  /** O laço caiu e ainda não voltou a rodar bem. */
   error?: string;
 }
 
@@ -52,6 +52,7 @@ export async function superviseSports(
         t.errors += s.errors;
         t.changes += s.changes;
         t.finalized += s.finalized;
+        delete t.error;
       } catch (err) {
         t.errors += 1;
         t.error = err instanceof Error ? err.message : String(err);

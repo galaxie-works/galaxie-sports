@@ -102,14 +102,19 @@ NBA, futebol americano, basquete, hóquei, beisebol, AFL, handebol, rúgbi e vô
 mesmo processo: cada um com o plano, a cota e o intervalo dele, e o erro de um não derruba os outros.
 
 - **Nasce desligado.** Liga no módulo `live` de cada esporte, por tier (Ajustes → Dados → Módulos por esporte,
-  `MODULES_<ESPORTE>`); o processo relê o painel a cada minuto. Sem esporte ligado, sai sem abrir o banco nem chamar.
+  `MODULES_<ESPORTE>`); o processo relê o painel a cada minuto. Sem esporte ligado, sai sem chamar o fornecedor (só
+  fecha no banco as janelas que um esporte desligado deixou).
 - **Quem entra**: todo jogo dos tiers ligados. A `live_priority` não vale aqui: uma chamada traz todas as ligas do
   esporte, e liga a mais não custa cota.
 - **De onde vem**: `games?live=all` na NBA e no futebol americano; nos outros, `games?date=` do dia em que os jogos
   acompanhados começaram (UTC), porque o jogo que atravessa a meia-noite fica na lista da véspera. Com jogo dos dois
-  dias ao mesmo tempo são 2 chamadas por tick. Só os jogos acompanhados são gravados no core.
+  dias ao mesmo tempo são 2 chamadas por tick. As duas saem juntas, o plano conta o custo, e a
+  falha de uma mantém o último placar dos dois dias naquele tick. Só os jogos acompanhados são gravados no core.
+- **Até 6 h de jogo**: enquanto a fonte der o jogo em andamento (no futebol, 4 h).
+- **Fase da NBA**: o ao vivo não mexe nela; a final da NBA Cup só se reconhece na agenda inteira.
 - **Sem sinal de gol**: ponto no placar sai no change feed como `score`, nunca como `goal`.
-- **Sem reserva**: uma cópia por vez (trava do job). Se ela cair, o cron sobe outra em até 5 min.
+- **Sem reserva**: uma cópia por vez (trava do job). Se ela cair, o cron sobe outra em até 5 min (o `LiveTickGap` só alerta
+  depois de 7 min, e o SLO do ao vivo conta só o futebol). Sai sozinha a cada 18 h.
 - **Antes de ligar**: a resposta por data guarda o dia inteiro no raw a cada mudança (30 dias, como todo o ao vivo), e o
   processo tem heap de 128 MB no contêiner `live`. Meça disco e memória com um esporte antes de ligar os outros.
 

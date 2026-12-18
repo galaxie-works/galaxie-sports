@@ -3,7 +3,7 @@
  *   pnpm --filter @galaxie/ingestor live:sports                      # os esportes com o módulo `live` ligado no painel
  *   pnpm --filter @galaxie/ingestor live:sports --esporte nba        # só um (repita para vários), se estiver ligado
  * O módulo nasce desligado em todos os esportes e tiers (MODULES_<ESPORTE>, Ajustes → Dados → Módulos por esporte):
- * sem nenhum ligado, sai sem abrir o banco nem chamar o fornecedor. Quem entra é decidido só pelo tier: uma chamada
+ * sem nenhum ligado, sai sem chamar o fornecedor (só fecha no banco as janelas que um esporte desligado deixou). Quem entra é decidido só pelo tier: uma chamada
  * traz todas as ligas do esporte, então liga a mais não custa cota. O futebol é do live-run.
  * Roda uma cópia por vez (trava do job no scheduler); sai quando não há jogo perto, e o cron sobe de novo.
  */
@@ -17,7 +17,7 @@ import { PgJobRunStore } from '../jobs/runtime/job-run-store.js';
 import { liveTiers } from '../live/module-tiers.js';
 import { LiveRunner, systemLiveClock } from '../live/runner.js';
 import { superviseSports } from '../live/sports-supervisor.js';
-import { liveStateFromPlan, saveLiveState } from '../live/state.js';
+import { closeLiveStates, liveStateFromPlan, saveLiveState } from '../live/state.js';
 import { PgLiveStore } from '../live/store.js';
 import { PgLiveTickStore } from '../live/tick-record.js';
 import { logger } from '../logger.js';
@@ -25,6 +25,12 @@ import { runCli } from './job-cli.js';
 
 const JOB = 'live:sports';
 const IDLE_EXIT_MS = 15 * 60_000;
+/** Sai sozinho, com a execução em dia, antes do limite de 20 h do scheduler; o cron sobe outra em até 5 min. */
+const MAX_RUN_MS = 18 * 3_600_000;
+/** Jogo que a fonte ainda dá em andamento segue no plano até 6 h (beisebol com chuva, prorrogações). */
+const HARD_CAP_MIN = 360;
+/** Estado igual só é regravado neste intervalo. */
+const STATE_EVERY_MS = 60_000;
 const baseEnv = runtimeBaseEnv(process.env);
 const log = logger.child({ component: 'live-sports' });
 
@@ -40,13 +46,20 @@ await runCli(async () => {
     );
   const sports = values.esporte.length ? values.esporte : Object.keys(LIVE_GAME_SPORTS);
   const enabledIn = (env: NodeJS.ProcessEnv) => sports.filter((s) => liveTiers((k) => env[k], s).length > 0);
-  if (!enabledIn(process.env).length) {
-    console.log('Nenhum esporte com o ao vivo ligado (Ajustes → Dados → Módulos por esporte); nada a fazer.');
-    return;
-  }
 
   const ctx = contextFromEnv();
   try {
+    const enabledNow = enabledIn(process.env);
+    await closeLiveStates(
+      ctx.db,
+      sports.filter((s) => !enabledNow.includes(s)),
+    );
+    if (!enabledNow.length) {
+      console.log(
+        'Nenhum esporte com o ao vivo ligado (Ajustes → Dados → Módulos por esporte); nada a fazer.',
+      );
+      return;
+    }
     if (ctx.offline) throw new Error('Sem APISPORTS_KEY o ao vivo não tem fonte.');
     const panel = async (): Promise<NodeJS.ProcessEnv> =>
       applyOverrides(baseEnv, await readRuntimeOverrides(ctx.db), {
@@ -54,6 +67,8 @@ await runCli(async () => {
         services: ['live'],
       }).env;
     const runs = new PgJobRunStore(ctx.db);
+    // uma cópia por vez (trava do job): execução ainda aberta é de um processo que morreu
+    await runs.closeInterrupted(JOB, 'interrompido: o processo morreu sem encerrar');
     const runId = await runs.start(JOB);
     const jobId = `job-run:${runId}`;
     const controller = new AbortController();
@@ -63,6 +78,12 @@ await runCli(async () => {
         controller.abort();
       });
 
+    const deadline = setTimeout(() => {
+      log.info('tempo máximo da execução; encerrando para o cron subir outra');
+      controller.abort();
+    }, MAX_RUN_MS);
+    deadline.unref();
+
     try {
       const totals = await superviseSports(
         {
@@ -71,6 +92,7 @@ await runCli(async () => {
           log,
           run: (sport, signal) => {
             const options = (env: NodeJS.ProcessEnv) => ({ tiers: liveTiers((k) => env[k], sport) });
+            let lastState = { key: '', at: 0 };
             return new LiveRunner({
               sport,
               provider: new ApiSportsLiveGamesProvider(ctx.client, { priority: 'LIVE', jobId }),
@@ -84,14 +106,21 @@ await runCli(async () => {
                 ...options(process.env),
                 minPriority: 'none',
                 featured: 'off',
+                hardCapMin: HARD_CAP_MIN,
+                callPerDate: isLiveGameSport(sport) && LIVE_GAME_SPORTS[sport] === 'date',
                 idleExitMs: IDLE_EXIT_MS,
               },
               refresh: { everyMs: 60_000, load: async () => options(await panel()) },
               hooks: {
-                onPlan: (plan) =>
-                  saveLiveState(ctx.db, liveStateFromPlan(plan, new Date())).catch((err: unknown) =>
+                onPlan: async (plan) => {
+                  const state = liveStateFromPlan(plan, new Date());
+                  const key = JSON.stringify({ ...state, updatedAt: null });
+                  if (key === lastState.key && Date.now() - lastState.at < STATE_EVERY_MS) return;
+                  lastState = { key, at: Date.now() };
+                  await saveLiveState(ctx.db, state).catch((err: unknown) =>
                     log.warn({ sport, err }, 'não foi possível gravar o estado do ao vivo'),
-                  ),
+                  );
+                },
               },
             }).run(signal);
           },
@@ -110,6 +139,8 @@ await runCli(async () => {
     } catch (err) {
       await runs.finish(runId, { status: 'error', callsSpent: 0, stats: {}, error: String(err) });
       throw err;
+    } finally {
+      clearTimeout(deadline);
     }
   } finally {
     await closeDb(ctx.db);

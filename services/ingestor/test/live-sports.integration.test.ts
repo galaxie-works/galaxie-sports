@@ -8,6 +8,7 @@ import { changeFeed, competition, event, providerMap, sport, type Database } fro
 import { ApiSportsLiveGamesProvider, normalizeSportGames, type ApiSportsGetter } from '@galaxie/providers';
 import { upsertBatch } from '@galaxie/core-writer';
 import { LiveRunner } from '../src/live/runner.js';
+import { closeLiveStates, liveStateFromPlan, loadLiveState, saveLiveState } from '../src/live/state.js';
 import { PgLiveStore } from '../src/live/store.js';
 import { disposableDb } from './db.js';
 
@@ -82,7 +83,35 @@ afterAll(async () => {
   await disposable.teardown();
 });
 
+const usage = {
+  dailyLimit: 7500,
+  reserve: 0,
+  liveUsesReserve: true,
+  used: { BOOTSTRAP: 0, DAILY: 0, LIVE: 0, ADHOC: 0 },
+  budget: { BOOTSTRAP: 0, DAILY: 0, LIVE: 7500, ADHOC: 0 },
+  totalUsed: 0,
+};
+
 describe('ao vivo do basquete no Postgres', () => {
+  it('esporte desligado com o processo fora do ar: as janelas do estado fecham, e só as dele', async () => {
+    const runner = new LiveRunner({
+      sport: 'basketball',
+      provider: new ApiSportsLiveGamesProvider({ get: () => Promise.reject(new Error('sem chamada')) }),
+      store: new PgLiveStore(db),
+      governor: { usage: async () => usage, plan: async () => {} } as never,
+      options: { tiers: [1, 2], minPriority: 'none' },
+    });
+    const { plan } = await runner.plan(at(-60));
+    const state = liveStateFromPlan(plan, at(-60));
+    expect(state.segments.length).toBeGreaterThan(0);
+    await saveLiveState(db, state);
+    await saveLiveState(db, { ...state, sport: 'hockey' });
+    expect(await closeLiveStates(db, ['basketball', 'nba'])).toBe(1);
+    expect(await loadLiveState(db, 'basketball')).toMatchObject({ segments: [], includedEventIds: [] });
+    expect((await loadLiveState(db, 'hockey'))!.segments).toEqual(state.segments);
+    expect(await closeLiveStates(db, ['basketball'])).toBe(0);
+  });
+
   it('acompanha o jogo depois da meia-noite, grava só o tier ligado e para quando acaba', async () => {
     const dates: string[] = [];
     let now = at(-4).getTime();
@@ -113,14 +142,6 @@ describe('ao vivo do basquete no Postgres', () => {
           fetchedAt: new Date(now),
         };
       },
-    };
-    const usage = {
-      dailyLimit: 7500,
-      reserve: 0,
-      liveUsesReserve: true,
-      used: { BOOTSTRAP: 0, DAILY: 0, LIVE: 0, ADHOC: 0 },
-      budget: { BOOTSTRAP: 0, DAILY: 0, LIVE: 7500, ADHOC: 0 },
-      totalUsed: 0,
     };
     const summary = await new LiveRunner({
       sport: 'basketball',

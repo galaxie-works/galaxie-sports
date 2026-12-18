@@ -164,7 +164,7 @@ tests:
               sport: football
             exp_annotations:
               summary: 'Ao vivo de football sem tick há 2m 23s'
-              description: 'Há jogo em andamento e o último tick passou de 60 s (ou 2 intervalos do plano). Veja o painel "SLOs e orçamento de erro" (ritmo do ao vivo e líder), o job live-run em ops.job_run e os logs do live (do ingestor com SCHEDULER_LIVE=internal); troca de versão que passa de 1 min aqui é deploy que não passou o bastão (LIVE_LEADER).'
+              description: 'Há jogo em andamento e o último tick passou de 60 s (7 min fora do futebol; ou 2 intervalos do plano). Veja o painel "SLOs e orçamento de erro" (ritmo do ao vivo e líder), o job live-run (live:sports fora do futebol) em ops.job_run e os logs do live (do ingestor com SCHEDULER_LIVE=internal); troca de versão que passa de 1 min aqui é deploy que não passou o bastão (LIVE_LEADER).'
 
   # Serviço live com duas cópias (#537): cada uma expõe as mesmas séries, lidas do mesmo Postgres. O alerta agrega por
   # esporte e sai uma vez.
@@ -201,7 +201,7 @@ tests:
               sport: football
             exp_annotations:
               summary: 'Ao vivo de football sem tick há 2m 23s'
-              description: 'Há jogo em andamento e o último tick passou de 60 s (ou 2 intervalos do plano). Veja o painel "SLOs e orçamento de erro" (ritmo do ao vivo e líder), o job live-run em ops.job_run e os logs do live (do ingestor com SCHEDULER_LIVE=internal); troca de versão que passa de 1 min aqui é deploy que não passou o bastão (LIVE_LEADER).'
+              description: 'Há jogo em andamento e o último tick passou de 60 s (7 min fora do futebol; ou 2 intervalos do plano). Veja o painel "SLOs e orçamento de erro" (ritmo do ao vivo e líder), o job live-run (live:sports fora do futebol) em ops.job_run e os logs do live (do ingestor com SCHEDULER_LIVE=internal); troca de versão que passa de 1 min aqui é deploy que não passou o bastão (LIVE_LEADER).'
 
   - name: troca de líder ou de versão que cabe nos 60 s não alerta
     interval: 15s
@@ -255,6 +255,34 @@ tests:
         alertname: LiveTickGap
         exp_alerts: []
 
+  - name: fora do futebol não há reserva, o buraco só alerta depois de 7 min (#2744)
+    interval: 15s
+    input_series:
+      - series: 'live_last_tick_age_seconds{sport="basketball"}'
+        values: '0+15x80'
+      - series: 'live_tick_planned_interval_seconds{sport="basketball"}'
+        values: '15x80'
+      - series: 'live_window_open{sport="basketball"}'
+        values: '1x80'
+      - series: 'live_tick_paused{sport="basketball"}'
+        values: '0x80'
+    alert_rule_test:
+      # o cron sobe o job de novo em até 5 min
+      - eval_time: 7m
+        alertname: LiveTickGap
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: LiveTickGap
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              owner: ops
+              sinal: ao-vivo
+              sport: basketball
+            exp_annotations:
+              summary: 'Ao vivo de basketball sem tick há 9m 0s'
+              description: 'Há jogo em andamento e o último tick passou de 60 s (7 min fora do futebol; ou 2 intervalos do plano). Veja o painel "SLOs e orçamento de erro" (ritmo do ao vivo e líder), o job live-run (live:sports fora do futebol) em ops.job_run e os logs do live (do ingestor com SCHEDULER_LIVE=internal); troca de versão que passa de 1 min aqui é deploy que não passou o bastão (LIVE_LEADER).'
+
   - name: ao vivo com intervalo longo no plano (orçamento apertado) só alerta depois de 2 intervalos
     interval: 15s
     input_series:
@@ -284,7 +312,7 @@ tests:
               sport: football
             exp_annotations:
               summary: 'Ao vivo de football sem tick há 5m 23s'
-              description: 'Há jogo em andamento e o último tick passou de 60 s (ou 2 intervalos do plano). Veja o painel "SLOs e orçamento de erro" (ritmo do ao vivo e líder), o job live-run em ops.job_run e os logs do live (do ingestor com SCHEDULER_LIVE=internal); troca de versão que passa de 1 min aqui é deploy que não passou o bastão (LIVE_LEADER).'
+              description: 'Há jogo em andamento e o último tick passou de 60 s (7 min fora do futebol; ou 2 intervalos do plano). Veja o painel "SLOs e orçamento de erro" (ritmo do ao vivo e líder), o job live-run (live:sports fora do futebol) em ops.job_run e os logs do live (do ingestor com SCHEDULER_LIVE=internal); troca de versão que passa de 1 min aqui é deploy que não passou o bastão (LIVE_LEADER).'
 
   - name: o runner volta a ticar e o alerta resolve
     interval: 15s
@@ -308,7 +336,7 @@ tests:
               sport: football
             exp_annotations:
               summary: 'Ao vivo de football sem tick há 2m 23s'
-              description: 'Há jogo em andamento e o último tick passou de 60 s (ou 2 intervalos do plano). Veja o painel "SLOs e orçamento de erro" (ritmo do ao vivo e líder), o job live-run em ops.job_run e os logs do live (do ingestor com SCHEDULER_LIVE=internal); troca de versão que passa de 1 min aqui é deploy que não passou o bastão (LIVE_LEADER).'
+              description: 'Há jogo em andamento e o último tick passou de 60 s (7 min fora do futebol; ou 2 intervalos do plano). Veja o painel "SLOs e orçamento de erro" (ritmo do ao vivo e líder), o job live-run (live:sports fora do futebol) em ops.job_run e os logs do live (do ingestor com SCHEDULER_LIVE=internal); troca de versão que passa de 1 min aqui é deploy que não passou o bastão (LIVE_LEADER).'
       - eval_time: 9m
         alertname: LiveTickGap
         exp_alerts: []

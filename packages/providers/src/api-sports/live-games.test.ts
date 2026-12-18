@@ -64,6 +64,33 @@ describe('ApiSportsLiveGamesProvider', () => {
     expect(r.batch.events.map((e) => e.id)).toEqual([id]);
   });
 
+  it('NBA: um jogo sozinho em Las Vegas não vira a final da NBA Cup (a fase fica como está no core)', async () => {
+    const game = structuredClone(
+      (loadSportFixture('nba', 'games-date-2026-05-17.json').response as Record<string, unknown>[])[0]!,
+    );
+    game.stage = 2;
+    game.arena = { name: 'T-Mobile Arena', city: 'Las Vegas', state: 'NV', country: null };
+    const r = await new ApiSportsLiveGamesProvider(client(() => [game])).listLive('nba');
+    if (r.status !== 'ok') throw new Error(r.status);
+    expect(r.batch.stages).toEqual([]);
+    expect(r.batch.events[0]!.stageLabel).toBeNull();
+  });
+
+  it('duas datas: as chamadas saem juntas, para o tick caber no encerramento do job', async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const c = client(() => []);
+    const get = c.get.bind(c);
+    c.get = async (req) => {
+      peak = Math.max(peak, (inFlight += 1));
+      await new Promise((resolve) => setImmediate(resolve));
+      inFlight -= 1;
+      return get(req);
+    };
+    await new ApiSportsLiveGamesProvider(c).listLive('hockey', [], { dates: ['2026-12-18', '2026-12-19'] });
+    expect(peak).toBe(2);
+  });
+
   it('nenhum jogo acompanhado na resposta: vazio, não erro', async () => {
     const r = await new ApiSportsLiveGamesProvider(client(() => basketball)).listLive('basketball', [], {
       dates: ['2026-12-18'],

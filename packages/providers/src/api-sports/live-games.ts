@@ -4,12 +4,14 @@
  * atualiza a cada ~15 s. Uma chamada traz todas as ligas: só os jogos pedidos em `eventIds` são normalizados.
  */
 import type { CallRequest } from '@galaxie/apisports-client';
+import type { NormalizedBatch } from '../model.js';
 import {
   batchResult,
   UnsupportedQueryError,
   type CallOptions,
   type EventListQuery,
   type LiveQueryOptions,
+  type ProviderError,
   type ProviderResult,
   type SportsDataProvider,
 } from '../provider.js';
@@ -44,6 +46,15 @@ function gameIdOf(item: unknown): string | null {
   return id == null ? null : String(id);
 }
 
+/**
+ * A final da NBA Cup é deduzida da lista inteira (`nbaCupFinalIds`): com só os jogos de agora, uma semifinal passaria por
+ * final. No ao vivo a fase fica como a agenda do dia gravou (fase ausente não apaga a do core).
+ */
+function dropStages(batch: NormalizedBatch): void {
+  batch.stages = [];
+  batch.events = batch.events.map((e) => ({ ...e, stageLabel: null }));
+}
+
 export class ApiSportsLiveGamesProvider implements SportsDataProvider {
   readonly id = API_SPORTS_PROVIDER;
 
@@ -58,8 +69,9 @@ export class ApiSportsLiveGamesProvider implements SportsDataProvider {
   }
 
   /**
-   * Busca `/games` uma vez por conjunto de parâmetros e normaliza tudo junto. Uma das chamadas falhou: o resultado é
-   * erro (o poller mantém o último placar válido), contando as que já saíram.
+   * Busca `/games` uma vez por conjunto de parâmetros, todas juntas (o tick dura o tempo de uma chamada, que é o que cabe
+   * no encerramento do job), e normaliza tudo junto. Uma falhou: o resultado é erro, contando todas as que saíram. Meia
+   * resposta faria o poller tratar os jogos do outro dia como fora do ar; com o erro, ele mantém o último placar válido.
    */
   private async games(
     sport: LiveGameSport,
@@ -68,37 +80,44 @@ export class ApiSportsLiveGamesProvider implements SportsDataProvider {
     eventIds?: readonly string[],
   ): Promise<ProviderResult> {
     const opts = { ...this.defaults, ...options };
+    const settled = await Promise.allSettled(
+      queries.map((params) =>
+        this.client.get({
+          sport,
+          endpoint: '/games',
+          params,
+          priority: opts.priority ?? 'LIVE',
+          ...('id' in params ? {} : { maxAgeMs: LIVE_MAX_AGE_MS }),
+          ...(opts.jobId ? { jobId: opts.jobId } : {}),
+        } satisfies CallRequest),
+      ),
+    );
     const items: unknown[] = [];
     const hashes: string[] = [];
     let fetchedAt: Date | null = null;
     let calls = 0;
-    for (const params of queries) {
-      const req: CallRequest = {
-        sport,
-        endpoint: '/games',
-        params,
-        priority: opts.priority ?? 'LIVE',
-        ...('id' in params ? {} : { maxAgeMs: LIVE_MAX_AGE_MS }),
-        ...(opts.jobId ? { jobId: opts.jobId } : {}),
-      };
-      try {
-        const res = await this.client.get(req);
-        if (res.source === 'network') calls += 1;
-        if (Array.isArray(res.envelope.response)) items.push(...(res.envelope.response as unknown[]));
-        hashes.push(res.requestHash);
-        // a mais antiga: a observação nunca diz ser mais nova do que o dado
-        if (!fetchedAt || res.fetchedAt < fetchedAt) fetchedAt = res.fetchedAt;
-      } catch (err) {
-        const error = classifyApiSportsError(err);
-        const blocked = error.kind === 'quota' || error.kind === 'plan';
-        return { status: 'error', error, fetchedAt: this.now(), calls: calls + (blocked ? 0 : 1) };
+    let failure: ProviderError | null = null;
+    for (const r of settled) {
+      if (r.status === 'rejected') {
+        const error = classifyApiSportsError(r.reason);
+        if (error.kind !== 'quota' && error.kind !== 'plan') calls += 1;
+        failure ??= error;
+        continue;
       }
+      const res = r.value;
+      if (res.source === 'network') calls += 1;
+      if (Array.isArray(res.envelope.response)) items.push(...(res.envelope.response as unknown[]));
+      hashes.push(res.requestHash);
+      // a mais antiga: a observação nunca diz ser mais nova do que o dado
+      if (!fetchedAt || res.fetchedAt < fetchedAt) fetchedAt = res.fetchedAt;
     }
+    if (failure) return { status: 'error', error: failure, fetchedAt: this.now(), calls };
     const at = fetchedAt ?? this.now();
     const wanted = eventIds ? new Set(eventIds) : null;
     const response = wanted ? items.filter((i) => wanted.has(gameIdOf(i) ?? '')) : items;
     try {
       const { batch, items: n } = normalizeSportEnvelope(sport, '/games', { response }, at)!;
+      if (sport === 'nba') dropStages(batch);
       return { ...batchResult(batch, calls ? 'network' : 'cache', n), calls };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

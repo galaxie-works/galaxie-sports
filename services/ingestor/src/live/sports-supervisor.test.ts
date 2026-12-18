@@ -89,6 +89,28 @@ describe('superviseSports', () => {
     expect(totals.get('nba')).toMatchObject({ runs: 1, ticks: 5 });
   });
 
+  it('o erro sai do resumo quando o laço volta a rodar bem', async () => {
+    let tries = 0;
+    let finishNba = () => {};
+    const totals = await superviseSports(
+      {
+        enabled: async () => ['nba', 'hockey'],
+        run: (s) => {
+          if (s === 'nba') return new Promise((resolve) => (finishNba = () => resolve(summary(1))));
+          tries += 1;
+          if (tries === 1) return Promise.reject(new Error('fora do ar'));
+          finishNba();
+          return Promise.resolve(summary(2));
+        },
+        clock: fakeClock(),
+        log,
+      },
+      new AbortController().signal,
+    );
+    expect(totals.get('hockey')).toMatchObject({ runs: 2, errors: 1, ticks: 2 });
+    expect(totals.get('hockey')!.error).toBeUndefined();
+  });
+
   it('no encerramento, espera os laços fecharem o tick', async () => {
     const c = new AbortController();
     const totals = await superviseSports(
