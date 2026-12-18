@@ -296,7 +296,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: mirror.gcr.io/library/postgres:17-alpine
+        image: mirror.gcr.io/library/postgres:17.12-alpine
         env:
           POSTGRES_USER: galaxie
           POSTGRES_PASSWORD: galaxie
@@ -309,7 +309,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       valkey:
-        image: mirror.gcr.io/valkey/valkey:8-alpine
+        image: mirror.gcr.io/valkey/valkey:8.1.12-alpine
         ports:
           - 6379:6379
         options: >-
@@ -320,7 +320,7 @@ jobs:
       # SMTP falso (opção A do brief): a demo manda o código de acesso por ele; o teste lê pela API HTTP (porta 8025).
       # Aceita qualquer usuário e senha, sem TLS: a demo só envia com SMTP_USER e SMTP_PASSWORD preenchidos.
       mailpit:
-        image: mirror.gcr.io/axllent/mailpit:v1.34.0
+        image: mirror.gcr.io/axllent/mailpit:v1.34.1
         env:
           MP_SMTP_AUTH_ACCEPT_ANY: 1
           MP_SMTP_AUTH_ALLOW_INSECURE: 1
@@ -458,7 +458,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
     services:
       postgres:
-        image: mirror.gcr.io/library/postgres:17-alpine
+        image: mirror.gcr.io/library/postgres:17.12-alpine
         env:
           POSTGRES_USER: galaxie
           POSTGRES_PASSWORD: galaxie
@@ -469,14 +469,14 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       valkey:
-        image: mirror.gcr.io/valkey/valkey:8-alpine
+        image: mirror.gcr.io/valkey/valkey:8.1.12-alpine
         options: >-
           --health-cmd "valkey-cli ping"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
       mailpit:
-        image: mirror.gcr.io/axllent/mailpit:v1.34.0
+        image: mirror.gcr.io/axllent/mailpit:v1.34.1
         env:
           MP_SMTP_AUTH_ACCEPT_ANY: 1
           MP_SMTP_AUTH_ALLOW_INSECURE: 1

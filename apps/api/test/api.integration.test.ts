@@ -58,7 +58,7 @@ const get = (url: string, headers: Record<string, string> = {}) =>
 async function seed() {
   await db.insert(sport).values([
     { slug: 'football', name: { 'pt-BR': 'Futebol', es: 'Fútbol', en: 'Football' } },
-    { slug: 'basketball', name: { 'pt-BR': 'Basquete', es: 'Básquetbol', en: 'Basketball' } },
+    { slug: 'basketball', name: { 'pt-BR': 'Basquete', es: 'Baloncesto', en: 'Basketball' } },
   ]);
   const [flagBr, flagAr, logo, stadium] = await db
     .insert(asset)
@@ -375,7 +375,7 @@ describe('/v1 catálogo', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-language']).toBe('es-AR');
     expect(res.json().data).toEqual([
-      { slug: 'basketball', name: 'Básquetbol', competitions: 1, mirror: '/mirror/basketball' },
+      { slug: 'basketball', name: 'Baloncesto', competitions: 1, mirror: '/mirror/basketball' },
       { slug: 'football', name: 'Fútbol', competitions: 8, mirror: '/mirror/football' },
     ]);
   });

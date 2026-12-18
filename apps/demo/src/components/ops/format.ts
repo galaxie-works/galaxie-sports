@@ -3,6 +3,7 @@ import { SEPARATE_TOKEN_POOLS, isCronOff, type SettingDef } from '@galaxie/runti
 import type { ClientDictionary } from '@/lib/i18n/dictionary';
 import type { Locale } from '@/lib/i18n/config';
 import { fill } from '@/lib/i18n/text';
+import { numberFormat } from '@/lib/i18n/format';
 
 type T = ClientDictionary['ops'];
 
@@ -84,7 +85,7 @@ export function aiStateText(
 ): string {
   const s = t.status;
   if (state.status === 'off') return s.aiOff;
-  const n = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(v);
+  const n = (v: number) => numberFormat(locale, { maximumFractionDigits: 2 }).format(v);
   const limits = [
     state.usdPerDay != null ? fill(s.aiUsdPerDay, { value: n(state.usdPerDay) }) : '',
     state.tokensPerDay != null ? fill(s.aiTokensPerDay, { value: n(state.tokensPerDay) }) : '',
@@ -113,7 +114,7 @@ export function displayValue(
   if (def.type === 'enum') return optionLabel(t, def, value);
   if ((def.type === 'int' || def.type === 'number') && /^-?\d+(\.\d+)?$/.test(value)) {
     // sem o teto padrão de 3 casas: um valor pequeno (como o custo de 1 crédito) não pode virar "0" (#2665)
-    const n = new Intl.NumberFormat(ctx.locale, { maximumFractionDigits: 20 }).format(Number(value));
+    const n = numberFormat(ctx.locale, { maximumFractionDigits: 20 }).format(Number(value));
     const unit = settingText(t, def).unit;
     return unit ? `${n} ${unit}` : n;
   }
@@ -124,7 +125,7 @@ export function displayValue(
 /** "850 ms", "12 s", "3,5 min", "1,2 h". */
 export function formatDuration(locale: Locale, ms: number): string {
   const unit = (n: number, u: string, digits = 0) =>
-    new Intl.NumberFormat(locale, {
+    numberFormat(locale, {
       style: 'unit',
       unit: u,
       unitDisplay: 'short',

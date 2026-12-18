@@ -107,12 +107,13 @@ test('o Dono monta e publica uma Campanha de Ranking com Prêmio, sem sorteio (#
 
   // 5. regulamento nos três idiomas, com o Prêmio
   const regulation = frame(page, 'Regulamento');
+  // Na troca de aba o painel que sai fica no DOM durante a animação (inert): cada painel é achado pelo nome da aba.
   for (const lang of ['Português', 'Espanhol', 'Inglês']) {
     await regulation.getByRole('tab', { name: lang }).click();
-    await expect(regulation.getByRole('tabpanel')).not.toBeEmpty();
+    await expect(regulation.getByRole('tabpanel', { name: lang })).not.toBeEmpty();
   }
   await regulation.getByRole('tab', { name: 'Português' }).click();
-  await expect(regulation.getByRole('tabpanel')).toContainText(PRIZE);
+  await expect(regulation.getByRole('tabpanel', { name: 'Português' })).toContainText(PRIZE);
 
   // 6. publica
   await expect(publish).toBeEnabled();

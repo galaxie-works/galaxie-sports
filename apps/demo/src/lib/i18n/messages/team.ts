@@ -184,9 +184,9 @@ export default defineMessages(
         descriptionSeason: 'Últimos 5 resultados de {season} (haz clic para abrir el partido)',
       },
       competitions: {
-        title: 'En las competencias',
-        description: 'Campaña en la temporada actual (o la más reciente) de cada competencia',
-        descriptionSeason: 'Campaña en cada competencia en {season}',
+        title: 'En las competiciones',
+        description: 'Campaña en la temporada actual (o la más reciente) de cada competición',
+        descriptionSeason: 'Campaña en cada competición en {season}',
       },
       season: {
         label: 'Temporada',

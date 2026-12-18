@@ -215,6 +215,46 @@ describe('fill com plural em linha (#2214)', () => {
   });
 });
 
+/**
+ * Glossário único do espanhol da interface (#2220): um termo por conceito, o mesmo dos widgets e do catálogo de
+ * Conquistas. À esquerda o que não entra; o comentário diz o termo que vale.
+ */
+const SPANISH_LEXICON: [RegExp, string][] = [
+  [/(?<![\p{L}<{/])[Cc]ompetencias?(?!\p{L})/u, 'competición'],
+  // `<link>` e `{link}` são marcação e variável, não texto
+  [/(?<![\p{L}<{/])[Ll]inks?(?![\p{L}}>])/u, 'enlace'],
+  [/fuera de juego/i, 'fuera de lugar'],
+];
+
+function spanishLexiconIssues(text: string): string[] {
+  return SPANISH_LEXICON.flatMap(([re, term]) => {
+    const hit = text.match(re);
+    return hit ? [`${hit[0]} → ${term}`] : [];
+  });
+}
+
+describe('léxico único do espanhol (#2220)', () => {
+  it.each(namespaces)('%s usa o termo do glossário', (name, messages) => {
+    const spanish = LOCALES.find((l) => l.startsWith('es'))!;
+    const found = [...leaves(messages[spanish])]
+      .map(([key, text]) => [key, spanishLexiconIssues(text)] as const)
+      .filter(([, issues]) => issues.length > 0)
+      .map(([key, issues]) => `${name}.${key}: ${issues.join(', ')}`);
+    expect(found).toEqual([]);
+  });
+
+  it('a guarda pega o termo fora do glossário e deixa marcação e variável em paz', () => {
+    expect(spanishLexiconIssues('Copia el link y elige la competencia.')).toEqual([
+      'competencia → competición',
+      'link → enlace',
+    ]);
+    expect(spanishLexiconIssues('El VAR anula el gol por fuera de juego')).toEqual([
+      'fuera de juego → fuera de lugar',
+    ]);
+    expect(spanishLexiconIssues('vino de <link>{path}</link> con {link}')).toEqual([]);
+  });
+});
+
 // Nomes próprios que se escrevem igual em todo idioma (o campeonato chama Brasileirão em inglês e espanhol).
 const PROPER_NAMES = /Brasileirão/g;
 

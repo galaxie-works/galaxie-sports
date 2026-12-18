@@ -6,7 +6,7 @@ name: galaxie-sports
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-galaxie}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-galaxie}
@@ -22,7 +22,7 @@ services:
       retries: 20
 
   valkey:
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:8.1.12-alpine
     command: ['valkey-server', '--appendonly', 'yes']
     ports:
       - '${INFRA_BIND:-127.0.0.1}:${REDIS_PORT:-6379}:6379'
@@ -109,7 +109,7 @@ services:
   # SMTP falso do E2E (tests/e2e/README.md). Só sobe com o profile "e2e" (pnpm e2e:mail): a demo de teste manda o código
   # de acesso por ele (porta 1025, qualquer usuário e senha, sem TLS) e o teste lê pela API HTTP (porta 8025).
   mailpit:
-    image: axllent/mailpit:v1.34.0
+    image: axllent/mailpit:v1.34.1
     profiles: ['e2e']
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: '1'

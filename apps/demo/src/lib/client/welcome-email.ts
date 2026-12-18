@@ -1,8 +1,9 @@
 /**
  * E-mail de boas-vindas com o checklist da primeira sessão (plataforma comercial F3, decisão 11; doc 02
  * §Provisionamento, passo 9), só no servidor. Sai quando a marca entra em `trial`: no provisionamento (cadastro e
- * criação assistida) e na aprovação da revisão do cadastro (PL2), para os Donos e o Financeiro da organização, no
- * idioma dela (`billing.organization.locale`). O envio fica registrado em `billing.tenant_notification`
+ * criação assistida) e na aprovação da revisão do cadastro (PL2), para os Donos e o Financeiro da organização, cada
+ * um no seu idioma (`user.locale`, senão o da organização). Os textos são os mesmos do worker
+ * (`@galaxie/billing/mail-texts`, fonte única desde o #2213). O envio fica registrado em `billing.tenant_notification`
  * (`kind = 'welcome'`): rodar de novo não manda de novo. Se ninguém recebeu (transporte falhou ou SMTP não
  * configurado), o registro é apagado e o `tenant.lifecycle` do worker manda nos dias seguintes; só "sem destinatário"
  * fica registrado sem entrega. Nenhuma falha aqui derruba o provisionamento: quem chama registra e segue.
@@ -10,6 +11,8 @@
 import { and, eq } from 'drizzle-orm';
 
 import type { Database } from '@galaxie/db/client';
+import { fill, longDate, MAIL_TEXTS, mailLocale } from '@galaxie/billing/mail-texts';
+import { referenceTimeZone } from '@galaxie/geo/country';
 import { tenant } from '@galaxie/db/schema';
 import {
   claimTenantNotification,
@@ -21,9 +24,6 @@ import {
 import { AUTH_SCHEMA } from '@/lib/auth/db';
 import { renderNotice, sendMail } from '@/lib/auth/email';
 import { isLocale, negotiateLocale, type Locale } from '@/lib/i18n/config';
-import { getDictionary } from '@/lib/i18n/dictionary';
-import { emailLongDate } from '@/lib/i18n/email-date';
-import { fill } from '@/lib/i18n/text';
 import { SITE_URL } from '@/lib/site';
 
 /** Idioma gravado na organização (`pt-BR`, `en`, `es`, ou uma tag solta como `es-AR`) → idioma da demo. */
@@ -60,25 +60,27 @@ export async function sendWelcomeEmail(
     .from(tenant)
     .where(eq(tenant.id, input.tenantId))
     .limit(1);
-  const locale = organizationLocale(audience.locale);
-  const t = getDictionary(locale).email.welcome;
   const consoleUrl = input.consoleUrl ?? `${SITE_URL}/client`;
   const vars = { brand: audience.tenantName };
-  const intro = row?.trialEndsAt
-    ? fill(t.intro, { ...vars, date: emailLongDate(locale, audience.country, row.trialEndsAt) })
-    : fill(t.introNoDate, vars);
+  // a data no fuso de referência do país da organização, com o nome do fuso (o mesmo cálculo do worker, #2213)
+  const timeZone = referenceTimeZone(audience.country);
 
   const deliveredTo: string[] = [];
   let smtpMissing = false;
   for (const person of audience.recipients) {
+    const lang = mailLocale(person.locale ?? audience.locale);
+    const t = MAIL_TEXTS[lang].welcome;
+    const intro = row?.trialEndsAt
+      ? fill(t.intro, { ...vars, date: longDate(lang, row.trialEndsAt, timeZone) })
+      : fill(t.introNoDate ?? t.intro, vars);
     const mail = renderNotice({
-      locale,
+      locale: organizationLocale(lang),
       name: person.name ?? '',
       subject: fill(t.subject, vars),
-      paragraphs: [intro, t.checklistIntro],
-      steps: [t.steps.call, t.steps.widget, t.steps.invite, t.steps.plan],
-      action: { label: t.action, url: consoleUrl },
-      footnote: t.footnote,
+      paragraphs: [intro, t.body],
+      steps: t.steps ?? [],
+      action: { label: MAIL_TEXTS[lang].actions.console, url: consoleUrl },
+      footnote: t.footnote ?? null,
     });
     const r = await sendMail({ to: [person.email], ...mail });
     if (r.delivered) deliveredTo.push(person.email);

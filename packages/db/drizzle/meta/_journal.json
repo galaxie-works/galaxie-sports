@@ -1506,6 +1506,62 @@
       "when": 1797546965093,
       "tag": "0303_embed_script_version",
       "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1797561046635,
+      "tag": "0311_publishable_key_screen",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1797561047635,
+      "tag": "0312_contrair_auditoria_banco",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1797561048635,
+      "tag": "0313_lista_canais_enum_ingles",
+      "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "7",
+      "when": 1797561049635,
+      "tag": "0314_esporte_es_glossario",
+      "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1797561050635,
+      "tag": "0315_roster_id_coluna",
+      "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1797561051635,
+      "tag": "0316_roster_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1797561052635,
+      "tag": "0317_roster_id_indice",
+      "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1797561053635,
+      "tag": "0318_roster_pk",
+      "breakpoints": true
     }
   ]
 }

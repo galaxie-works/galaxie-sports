@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
-import { hourOptions } from '@/lib/i18n/format';
+import { dateTimeFormat, hourOptions, numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 import { HEADLINE, showcase } from '@/lib/showcase';
 import { CONTACT_EMAIL } from '@/lib/site';
@@ -16,7 +16,7 @@ type Text = Dictionary['landing'];
 /** Cartão do próximo jogo (amostra real): times, horário no Brasil e as tags do torcedor. */
 function MatchPreview({ t, locale }: { t: Text['bento']; locale: Locale }) {
   const { round: ROUND, semi: SEMI, timeZone, market, finalist } = showcase(locale);
-  const when = new Intl.DateTimeFormat(locale, {
+  const when = dateTimeFormat(locale, {
     timeZone,
     weekday: 'short',
     day: 'numeric',
@@ -63,7 +63,7 @@ function MatchPreview({ t, locale }: { t: Text['bento']; locale: Locale }) {
       <div className="bg-card/90 absolute -top-5 right-4 flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm shadow-lg backdrop-blur-md sm:-right-6">
         <Flag code={market} />
         <span className="text-muted-foreground text-xs">{t.relevance.tag}</span>
-        <span className="font-semibold tabular-nums">{new Intl.NumberFormat(locale).format(score)}</span>
+        <span className="font-semibold tabular-nums">{numberFormat(locale).format(score)}</span>
       </div>
       <div className="bg-card/90 absolute -bottom-6 left-4 flex items-center gap-2 rounded-2xl border px-3 py-2 text-sm shadow-lg backdrop-blur-md sm:-left-8">
         <TeamMark team={finalist} size="sm" />
@@ -117,7 +117,7 @@ export function Hero({ t, locale }: { t: Text; locale: Locale }) {
 
 /** Faixa com os números fixos do produto, a começar pelo que é da camada (onde assistir e idiomas). */
 export function Numbers({ t, locale }: { t: Text['stats']; locale: Locale }) {
-  const nf = new Intl.NumberFormat(locale);
+  const nf = numberFormat(locale);
   const items = [
     { value: HEADLINE.watch, label: t.watch },
     { value: HEADLINE.voices + 1, label: t.locales },

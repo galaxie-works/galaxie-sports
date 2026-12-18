@@ -13,7 +13,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/stack" "$work/ssh" "$work/backups"
 printf 'POSTGRES_PASSWORD=x\nOUTRA=mantida\n' >"$work/stack/.env"
-printf 'services:\n  postgres:\n    image: postgres:17-alpine\n  replica-proxy:\n    image: alpine:3.22\n' >"$work/stack/compose.dados.yml"
+printf 'services:\n  postgres:\n    image: postgres:17.12-alpine\n  replica-proxy:\n    image: alpine:3.22\n' >"$work/stack/compose.dados.yml"
 printf 'ssh-ed25519 AAAAdev dev\ncommand="touch /x/.nas_last_pull",restrict ssh-ed25519 AAAArecibo galaxie-nas-receipt\n' >"$work/ssh/authorized_keys"
 
 # docker falso: a SQL chega pela stdin; o resto é pelo subcomando do compose. Grava tudo em CALLS

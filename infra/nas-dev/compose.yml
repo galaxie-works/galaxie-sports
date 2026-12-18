@@ -60,7 +60,7 @@ x-logging: &logging
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-galaxie}
@@ -111,7 +111,7 @@ services:
     logging: *logging
 
   valkey:
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:8.1.12-alpine
     restart: unless-stopped
     command:
       ['valkey-server', '--appendonly', 'yes', '--maxmemory', '1gb', '--maxmemory-policy', 'allkeys-lru']
@@ -294,7 +294,7 @@ services:
   # nada aqui alcança a VPS. Script, SQL, recibo (last_run.txt) e dumps do dev de antes de cada troca ficam em
   # NAS_DEV_PATH. Runbook: docs/runbooks/ambiente-de-dev.md › Espelho semanal produção → dev.
   espelho:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     mem_limit: 512m
     depends_on:

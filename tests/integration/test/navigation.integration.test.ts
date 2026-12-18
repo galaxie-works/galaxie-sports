@@ -54,7 +54,7 @@ const slugsOf = (body: CountryCompetitions, sportSlug: string, scope: string) =>
 async function seed() {
   await db.insert(sport).values([
     { slug: 'football', name: { 'pt-BR': 'Futebol', es: 'Fútbol', en: 'Football' } },
-    { slug: 'basketball', name: { 'pt-BR': 'Basquete', es: 'Básquetbol', en: 'Basketball' } },
+    { slug: 'basketball', name: { 'pt-BR': 'Basquete', es: 'Baloncesto', en: 'Basketball' } },
   ]);
   const [flagBr, logoLib] = await db
     .insert(asset)

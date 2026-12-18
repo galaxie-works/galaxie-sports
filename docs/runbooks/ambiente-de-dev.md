@@ -129,7 +129,7 @@ gerado no dev não tinha o Barcelona BA (#525) e importá-lo teria tirado um esc
 semana o dev vira uma cópia da produção **sem segredos, sem sessões e com usuários fictícios** (#551). A produção fica
 intacta: o espelho lê a cópia dos dumps que o NAS já guarda e escreve só no Postgres e no RustFS do dev.
 
-Roda no NAS, no serviço `espelho` da própria stack `galaxie-sports-dev` (um `postgres:17-alpine` com `age` e `aws-cli`
+Roda no NAS, no serviço `espelho` da própria stack `galaxie-sports-dev` (um `postgres:17.12-alpine` com `age` e `aws-cli`
 instalados na partida, como o `backup-nas` faz com o `rsync`), pelo `crond`, com o script
 [infra/ops/mirror-prod-to-dev.sh](../../infra/ops/mirror-prod-to-dev.sh) e a SQL
 [infra/ops/mirror-prod-to-dev.sql](../../infra/ops/mirror-prod-to-dev.sql) copiados para a pasta da stack

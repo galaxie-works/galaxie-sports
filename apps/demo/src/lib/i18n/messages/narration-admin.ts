@@ -322,7 +322,7 @@ export default defineMessages(
         'score.shootout_teams': 'Marcador de la tanda con los equipos',
         'score.shootout': 'Marcador de la tanda sin los equipos',
         'var.goal_cancelled': 'El VAR anula el gol',
-        'var.goal_disallowed_offside': 'El VAR anula el gol por fuera de juego',
+        'var.goal_disallowed_offside': 'El VAR anula el gol por fuera de lugar',
         'var.goal_disallowed_foul': 'El VAR anula el gol por falta',
         'var.goal_disallowed_handball': 'El VAR anula el gol por mano',
         'var.goal_confirmed': 'El VAR confirma el gol',

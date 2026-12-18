@@ -149,10 +149,11 @@ describe('tenant.lifecycle com o banco', () => {
     // o schema do console (Better Auth) não vem das migrations: só a tabela `user` que a leitura dos destinatários usa
     await db.execute(sql`create schema if not exists demo_auth`);
     await db.execute(
-      sql`create table if not exists demo_auth."user" (id text primary key, email text not null, name text)`,
+      sql`create table if not exists demo_auth."user" (id text primary key, email text not null, name text, locale text)`,
     );
-    await db.execute(sql`insert into demo_auth."user" (id, email, name) values
-      ('u-dono', 'Dono@Exemplo.test', 'Ana Lima'), ('u-fin', 'fin@exemplo.test', 'Bia'), ('u-dev', 'dev@exemplo.test', 'Caio')`);
+    // a Bia usa a tela em espanhol: os e-mails dela saem em espanhol, os da Ana no idioma da organização (#2213)
+    await db.execute(sql`insert into demo_auth."user" (id, email, name, locale) values
+      ('u-dono', 'Dono@Exemplo.test', 'Ana Lima', null), ('u-fin', 'fin@exemplo.test', 'Bia', 'es'), ('u-dev', 'dev@exemplo.test', 'Caio', null)`);
     const [org] = await db
       .insert(organization)
       .values({
@@ -281,13 +282,27 @@ describe('tenant.lifecycle com o banco', () => {
       'mail-novo: welcome  → 2',
       'mail-vence: trial_expired  → 2',
     ]);
-    // um e-mail por pessoa, Dono e Financeiro (convite vencido não recebe), em inglês (locale da organização)
+    // um e-mail por pessoa, Dono e Financeiro (convite vencido não recebe); a Dona em inglês (locale da organização),
+    // o Financeiro no idioma dele (espanhol)
     const to = sent.flatMap((m) => m.to).sort();
     expect(to).toEqual([
       ...Array<string>(4).fill('dono@exemplo.test'),
       ...Array<string>(4).fill('fin@exemplo.test'),
     ]);
-    expect(sent.find((m) => m.subject.startsWith('Welcome'))?.text).toContain('1. First call');
+    const welcome = sent.find((m) => m.subject.startsWith('Welcome'));
+    expect(welcome?.to).toEqual(['dono@exemplo.test']);
+    expect(welcome?.text).toContain('1. First call');
+    // data no fuso do país da organização (EUA), com o nome do fuso escrito
+    expect(welcome?.text).toContain('(Eastern Time)');
+    expect(welcome?.text).toContain('Keep them in a vault');
+    const bienvenida = sent.find((m) => m.subject.startsWith('Te damos la bienvenida'));
+    expect(bienvenida?.to).toEqual(['fin@exemplo.test']);
+    expect(bienvenida?.text).toContain('1. Primera llamada');
+    expect(
+      sent
+        .filter((m) => m.to[0] === 'fin@exemplo.test')
+        .every((m) => !/^(Welcome|The |mail-)/.test(m.subject)),
+    ).toBe(true);
     const reminder = sent.find((m) => m.subject.includes("mail-dia-23's trial ends"));
     expect(reminder?.subject).toBe("mail-dia-23's trial ends in 8 days");
     expect(reminder?.text).toContain('day 23');

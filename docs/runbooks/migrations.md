@@ -82,6 +82,14 @@ dos outros comandos, então tire-o do `.sql` gerado e crie o arquivo com `pnpm d
 como na 0286 e na 0290. Coluna nova com índice: a coluna vai na migration anterior. Índice de tabela criada no mesmo
 PR (ainda não aplicada na produção) pode ficar no arquivo comum.
 
+**Índices de FK que esperam a exclusão** (#2107). A auditoria achou 108 FKs sem índice que comece pelas colunas delas.
+Hoje o código não apaga tenant, `game.rule_version` nem Perfil físico, então só a cascata dessas exclusões pagaria a
+varredura. O PR que passar a apagar algum deles cria antes, com `-- galaxie:concurrently`, os índices dos filhos:
+`enrich.broadcast_audit (event_id)`, `multisport.unit (core_event_id)`, cada tabela do `game` com FK para
+`rule_version` (`tenant_id, program_country, rule_version`: `prediction`, `program_achievement`, `step_grant`,
+`card_grant`, `collection_completed`) e `chat.message (tenant_id, profile_id)`. Confira a lista com o script da
+auditoria no snapshot da vez.
+
 **Alargar um CHECK** (aceitar um valor a mais, #2106). O padrão é não fazer `DROP CONSTRAINT` + `ADD CONSTRAINT`
 com o mesmo nome no PR de produto: o `DROP` é contração. Também não basta pôr o `VALIDATE` numa migration seguinte
 do mesmo PR, porque hoje as pendentes de um deploy rodam na mesma transação e o `ADD` seguraria a trava da

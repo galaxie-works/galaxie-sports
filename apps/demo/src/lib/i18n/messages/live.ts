@@ -569,7 +569,7 @@ export default defineMessages(
       },
       board: {
         liveGames: 'En vivo ahora',
-        description: 'Por deporte y competencia, en orden alfabético.',
+        description: 'Por deporte y competición, en orden alfabético.',
         errorTitle: 'No pudimos cargar lo que está en vivo',
         errorDescription: 'La API no respondió. La página vuelve a intentar sola.',
         emptyTitle: 'No hay nada en vivo ahora',
@@ -585,7 +585,7 @@ export default defineMessages(
         },
         finishedErrorTitle: 'No pudimos cargar los finalizados',
         finishedErrorDescription: 'La API no respondió a la búsqueda de los partidos finalizados.',
-        noCompetition: 'Sin competencia',
+        noCompetition: 'Sin competición',
       },
       filters: {
         label: 'Filtros de En vivo',
@@ -595,7 +595,7 @@ export default defineMessages(
           window: 'Finalizados',
           sport: 'Deporte',
           country: 'País',
-          competition: 'Competencia',
+          competition: 'Competición',
         },
         status: { live: 'En vivo', upcoming: 'Próximos', finished: 'Finalizados' },
         windowOperator: 'en las últimas',
@@ -603,7 +603,7 @@ export default defineMessages(
         search: {
           sport: 'Buscar deporte…',
           country: 'Buscar país…',
-          competition: 'Buscar competencia…',
+          competition: 'Buscar competición…',
         },
         liveEmptyTitle: 'No hay nada en vivo con estos filtros',
         liveEmptyDescription: {

@@ -39,6 +39,13 @@ export const DOCS_LOGOUT_ROUTE = '/docs-logout';
 const PUBLIC_PREFIXES = ['/login', '/signup', '/api/auth', GUARDIAN_PAGE, GUARDIAN_API];
 
 /**
+ * App de smart TV (#710): a página `/tv` (fora do sitemap: é `noindex`) e o proxy de leitura dela, sem sessão e com
+ * teto por IP. A página só no endereço exato; o proxy com tudo abaixo dele.
+ */
+export const SMARTTV_PAGE = '/tv';
+export const SMARTTV_API = '/api/tv';
+
+/**
  * Exemplo público (cópia gravada das páginas do app, sem a API): só as quatro páginas e as imagens
  * dele. Outro endereço em /example cai na regra geral (login).
  */
@@ -60,6 +67,8 @@ const EMBED_SCRIPT = '/embed.js';
 const EMBED_PINNED = /^\/embed\/v\/[0-9a-f]{12}\/embed\.js$/;
 const EMBED_VERSIONS = '/embed/versions.json';
 const EMBED_CONFIG = /^\/e\/[^/]+\.json$/;
+/** Página hospedada de um widget (`/w/<id>`, #696): abre em WebView e iframe de parceiros, sem sessão. */
+const HOSTED_WIDGET = /^\/w\/[^/]+$/;
 /** Versão publicada de uma Screen (`/s/<id>.json`), lida pelo `<galaxie-screen>` do portal (ver `app/s/[id]/route.ts`). */
 const SCREEN_CONFIG = /^\/s\/[^/]+\.json$/;
 
@@ -77,6 +86,8 @@ export function isPublicPath(pathname: string): boolean {
     pathname === VERSION_ROUTE ||
     pathname === DOCS_LOGOUT_ROUTE ||
     PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
+    pathname === SMARTTV_PAGE ||
+    pathname.startsWith(`${SMARTTV_API}/`) ||
     includes(PUBLIC_PAGES, pathname) ||
     includes(PUBLIC_FILES, pathname) ||
     includes(EXAMPLE_PATHS, pathname) ||
@@ -86,6 +97,7 @@ export function isPublicPath(pathname: string): boolean {
     pathname === EMBED_VERSIONS ||
     EMBED_PINNED.test(pathname) ||
     EMBED_CONFIG.test(pathname) ||
+    HOSTED_WIDGET.test(pathname) ||
     SCREEN_CONFIG.test(pathname) ||
     FEEDBACK_ATTACHMENT.test(pathname)
   );

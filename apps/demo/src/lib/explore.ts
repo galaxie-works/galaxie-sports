@@ -5,6 +5,8 @@
 import { FEATURED_COUNTRIES as GEO_FEATURED_COUNTRIES } from '@galaxie/geo/markets';
 
 import type { SportNav } from './navigation';
+import { numberFormat } from '@/lib/i18n/format';
+import type { Locale } from '@/lib/i18n/config';
 
 /** Esporte em destaque: card grande no início da grade. */
 export const FEATURED_SPORT: SportNav['slug'] = 'football';
@@ -63,6 +65,6 @@ export function countryLayout(
 }
 
 /** Números grandes em forma curta ("9,1 mil", "9.1K"), pelo idioma. */
-export function compactNumber(locale: string, n: number): string {
-  return new Intl.NumberFormat(locale, { notation: n >= 10_000 ? 'compact' : 'standard' }).format(n);
+export function compactNumber(locale: Locale, n: number): string {
+  return numberFormat(locale, { notation: n >= 10_000 ? 'compact' : 'standard' }).format(n);
 }

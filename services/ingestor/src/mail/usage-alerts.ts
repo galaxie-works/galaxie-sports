@@ -24,6 +24,7 @@ import {
   type TierUsage,
   type UsageReading,
 } from '@galaxie/billing';
+import { fill, MAIL_TEXTS, mailLocale, type MailLocale } from '@galaxie/billing/mail-texts';
 import {
   claimTenantNotification,
   markTenantNotificationSent,
@@ -42,7 +43,6 @@ import {
   type NotificationOutcome,
 } from './lifecycle-notifications.js';
 import { renderMail } from './render.js';
-import { fill, MAIL_TEXTS, mailLocale, type MailLocale } from './texts.js';
 import { mailLinks, sendMail, type MailLinks, type MailSender } from './transport.js';
 
 /** Mês corrente em UTC (`YYYY-MM`), o mesmo relógio do medidor. */
@@ -150,7 +150,6 @@ export async function sendUsageAlerts(
           report.registered.push(outcome);
           continue;
         }
-        const locale = mailLocale(audience.locale);
         const source = usage[d.check.key];
         const names = {
           metric: alertMetric(d.check.key, usage),
@@ -161,6 +160,7 @@ export async function sendUsageAlerts(
         for (const person of people) {
           if (!recipients.includes(person.email) || deliveredTo.includes(person.email)) continue;
           // envio que lança conta como falha: o registro é apagado abaixo e a próxima rodada tenta de novo
+          const locale = mailLocale(person.locale ?? audience.locale); // o da pessoa, senão o da organização (#2213)
           const r = await deps
             .send({
               to: [person.email],

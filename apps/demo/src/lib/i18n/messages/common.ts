@@ -20,7 +20,6 @@ export default defineMessages(
     labelWithContext: '{label} · {name}',
     /** Rótulo numerado (degrau 2, país 3). */
     labelWithNumber: '{label} {name}',
-    seeAll: 'Ver tudo',
     showMore: 'Ver mais {count}',
     showLess: 'Ver menos',
     unknownError: 'Não foi possível concluir a ação.',
@@ -73,7 +72,6 @@ export default defineMessages(
       copied: 'Copied',
       copyFailed: "Couldn't copy",
       back: 'Back',
-      seeAll: 'See all',
       showMore: 'Show {count} more',
       showLess: 'Show less',
       unknownError: "The action couldn't be completed.",
@@ -129,7 +127,6 @@ export default defineMessages(
       copied: 'Copiado',
       copyFailed: 'No se pudo copiar',
       back: 'Volver',
-      seeAll: 'Ver todo',
       showMore: 'Ver {count} más',
       showLess: 'Ver menos',
       unknownError: 'No se pudo completar la acción.',

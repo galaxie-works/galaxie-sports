@@ -33,7 +33,7 @@ import {
 } from '@/lib/legacy-routes';
 import { SMOKE_HEADER } from '@/lib/ops/smoke';
 import { legacySettingsRedirect } from '@/lib/ops/system-routes';
-import { GUARDIAN_PAGE, LANDING_PAGE, isPublicPath } from '@/lib/public-routes';
+import { GUARDIAN_PAGE, LANDING_PAGE, SMARTTV_API, SMARTTV_PAGE, isPublicPath } from '@/lib/public-routes';
 import { legacySportRedirect } from '@/lib/sport-families';
 
 /**
@@ -49,7 +49,8 @@ const SMOKE_ROUTE = '/api/settings/operations';
 const LEGACY_PASSWORD_PAGES = ['/definir-senha', '/esqueci-senha'];
 
 /** Rotas fora de `app/[locale]` que não são API nem arquivo: seguem sem o prefixo de idioma. */
-const LOCALELESS_ROUTES = ['/docs-handoff', '/docs-logout', '/community-handoff'];
+// `/w`: página hospedada de um widget (#696), um route handler fora do segmento de idioma
+const LOCALELESS_ROUTES = ['/docs-handoff', '/docs-logout', '/community-handoff', '/w'];
 
 /** Páginas passam pelo segmento de idioma; API, arquivos, rotas internas do Next e as de cima, não. */
 const isPage = (pathname: string) =>
@@ -138,8 +139,32 @@ function legacyRedirect(request: NextRequest): NextResponse | null {
   }
   return NextResponse.redirect(url, legacyRedirectStatus(request.method));
 }
+/**
+ * App de smart TV (#710): o endereço próprio (`SMARTTV_DOMAIN`) só serve o app. A raiz e qualquer outra página abrem a
+ * tela da TV (o login e o resto do site ficam no endereço da plataforma); APIs fora do proxy da TV não respondem ali;
+ * arquivos e rotas internas do Next seguem.
+ */
+export function smartTvRedirect(
+  request: NextRequest,
+  tvHost = process.env.SMARTTV_DOMAIN,
+): NextResponse | null {
+  if (!tvHost) return null;
+  const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '').split(':')[0];
+  if (host?.toLowerCase() !== tvHost.toLowerCase()) return null;
+  const { pathname } = request.nextUrl;
+  if (pathname === SMARTTV_PAGE || pathname.startsWith(`${SMARTTV_API}/`)) return null;
+  if (pathname.startsWith('/api/')) return NextResponse.json({ title: 'Not found' }, { status: 404 });
+  if (!isPage(pathname)) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = SMARTTV_PAGE;
+  url.search = '';
+  return NextResponse.redirect(url, 307);
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const tv = smartTvRedirect(request);
+  if (tv) return tv;
   const legacy = legacyRedirect(request);
   if (legacy) return legacy;
   if (!servesPath(appRole(), pathname)) return notServedHere(request);

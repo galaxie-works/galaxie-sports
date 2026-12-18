@@ -21,7 +21,7 @@ export function SettingsGroupsMap() {
       <h2 id="ajustes-areas" className="text-base font-semibold">
         {t.ops.home.groupsTitle}
       </h2>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]">
         {settingsNavGroups(nav).map((group) => (
           <Frame key={group.id}>
             <FramePanel className="p-0">

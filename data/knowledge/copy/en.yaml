@@ -1,0 +1,50 @@
+# Copy library — English (en), base for any English-speaking request (en-US, en-GB…). See docs/06 §4 and
+# data/knowledge/SCHEMA.md. Written for English-speaking fans, not translated from pt-BR (#2219): copy is localized
+# by intent. International English ("match", "kick-off"). Placeholders: {team}, {nickname}, {rival}, {minutes}.
+# Rivalry only for a DECLARED rival (affinity_type: rival), playful and never offensive; inferred affinity only
+# gets inform tone 1 (copy_permission). Every template starts as draft until native review.
+schema_version: 1
+locale: en
+sport: football
+templates:
+  # ------------------------------------------------------------------ inform (factual)
+  - { key: inform-1, intent: inform, tone: 1, template: "Next match: {team}", confidence: HIGH, review_status: draft }
+  - { key: inform-1-today, intent: inform, tone: 1, momentum: today, template: "{team} play today", confidence: HIGH, review_status: draft }
+  - { key: inform-1-d1, intent: inform, tone: 1, momentum: D-1, template: "{team} play tomorrow", confidence: HIGH, review_status: draft }
+  - { key: inform-1-t30, intent: inform, tone: 1, momentum: T-30, template: "{team} kick off in {minutes} min", confidence: HIGH, review_status: draft }
+  - { key: inform-1-live, intent: inform, tone: 1, momentum: live, template: "{team} are playing now", confidence: HIGH, review_status: draft }
+  - { key: inform-2-today, intent: inform, tone: 2, momentum: today, template: "It's matchday for {team}", confidence: HIGH, review_status: draft }
+  - { key: inform-2-derby, intent: inform, tone: 2, competition_context: derby, template: "Derby day: {team} vs {rival}", confidence: HIGH, review_status: draft }
+  # ------------------------------------------------------------------ anticipate
+  - { key: anticipate-1-d1, intent: anticipate, tone: 1, momentum: D-1, template: "{team} are back in action tomorrow", confidence: HIGH, review_status: draft }
+  - { key: anticipate-2-today, intent: anticipate, tone: 2, momentum: today, template: "{team} play today. Got the time blocked off?", confidence: HIGH, review_status: draft }
+  - { key: anticipate-2-t60, intent: anticipate, tone: 2, momentum: T-60, template: "{team} kick off in {minutes} min", confidence: HIGH, review_status: draft }
+  - { key: anticipate-3-today, intent: anticipate, tone: 3, momentum: today, template: "{nickname} are on today!", confidence: HIGH, review_status: draft }
+  - { key: anticipate-3-d1, intent: anticipate, tone: 3, momentum: D-1, template: "{nickname} tomorrow! The countdown is on", confidence: MEDIUM, review_status: draft }
+  - { key: anticipate-4-today, intent: anticipate, tone: 4, momentum: today, template: "It's today! Come on, {nickname}!", confidence: HIGH, review_status: draft }
+  # ------------------------------------------------------------------ cheer (declared affinity only)
+  - { key: cheer-2, intent: cheer, tone: 2, template: "Good luck, {team}!", confidence: HIGH, review_status: draft }
+  - { key: cheer-3, intent: cheer, tone: 3, template: "Come on, {team}!", confidence: HIGH, review_status: draft }
+  - { key: cheer-3-nickname, intent: cheer, tone: 3, template: "Let's go, {nickname}!", confidence: HIGH, review_status: draft }
+  - { key: cheer-3-derby, intent: cheer, tone: 3, competition_context: derby, template: "{team} vs {rival}: it's derby day. Come on, {nickname}!", confidence: HIGH, review_status: draft }
+  - { key: cheer-4, intent: cheer, tone: 4, template: "Go get them, {nickname}!", confidence: MEDIUM, review_status: draft }
+  - { key: cheer-4-final, intent: cheer, tone: 4, competition_context: final, template: "It's the final! Come on, {nickname}, bring home the trophy!", confidence: HIGH, review_status: draft }
+  # ------------------------------------------------------------------ rivalry (declared rival only; playful, never offensive)
+  - { key: rivalry-1, intent: rivalry, tone: 1, affinity_type: rival, affinity_source: explicit, template: "Your rival {rival} plays today", confidence: HIGH, review_status: draft }
+  - { key: rivalry-2, intent: rivalry, tone: 2, affinity_type: rival, affinity_source: explicit, template: "{rival} play today. Keeping an eye on them?", confidence: HIGH, review_status: draft }
+  - { key: rivalry-3, intent: rivalry, tone: 3, affinity_type: rival, affinity_source: explicit, template: "{rival} are on today. Rooting for their opponents?", confidence: MEDIUM, review_status: draft }
+  - { key: rivalry-3-live, intent: rivalry, tone: 3, affinity_type: rival, affinity_source: explicit, momentum: live, template: "{rival} are playing now. Keeping tabs on the score?", confidence: MEDIUM, review_status: draft }
+  # ------------------------------------------------------------------ urgency
+  - { key: urgency-1-t10, intent: urgency, tone: 1, momentum: T-10, template: "{team} kick off in {minutes} min", confidence: HIGH, review_status: draft }
+  - { key: urgency-2-starting, intent: urgency, tone: 2, momentum: starting, template: "Kick-off now: {team} are on", confidence: HIGH, review_status: draft }
+  - { key: urgency-2-live, intent: urgency, tone: 2, momentum: live, template: "{team} are playing now. Follow it live", confidence: HIGH, review_status: draft }
+  - { key: urgency-3-starting, intent: urgency, tone: 3, momentum: starting, template: "Almost kick-off! Come on, {nickname}!", confidence: HIGH, review_status: draft }
+  - { key: urgency-4-starting, intent: urgency, tone: 4, momentum: starting, template: "Here we go! Give it everything, {nickname}!", confidence: MEDIUM, review_status: draft }
+  # ------------------------------------------------------------------ decisive
+  - { key: decisive-1, intent: decisive, tone: 1, template: "Decisive match today: {team} are on", confidence: HIGH, review_status: draft }
+  - { key: decisive-2-final, intent: decisive, tone: 2, competition_context: final, template: "Final today: {team} go for the title", confidence: HIGH, review_status: draft }
+  - { key: decisive-2-relegation, intent: decisive, tone: 2, competition_context: relegation, template: "Key relegation battle: {team} are on", confidence: MEDIUM, review_status: draft }
+  - { key: decisive-3, intent: decisive, tone: 3, template: "Big match today. Let's go, {nickname}!", confidence: HIGH, review_status: draft }
+  - { key: decisive-3-title, intent: decisive, tone: 3, competition_context: title, template: "The title could come today. Come on, {nickname}!", confidence: HIGH, review_status: draft }
+  - { key: decisive-3-relegation, intent: decisive, tone: 3, competition_context: relegation, template: "Must-win today. Stay strong, {nickname}!", confidence: MEDIUM, review_status: draft }
+  - { key: decisive-4-final, intent: decisive, tone: 4, competition_context: final, template: "Final! It's all or nothing today, {nickname}!", confidence: HIGH, review_status: draft }
