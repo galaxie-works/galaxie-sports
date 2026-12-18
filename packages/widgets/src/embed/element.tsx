@@ -398,7 +398,7 @@ function scriptOrigin(): string | null {
 const CONFIG_TTL_MS = 60_000;
 
 const HOST_CSS =
-  ':host{display:block}:host([hidden]){display:none}.gs-embed-error{font:13px/1.4 system-ui,sans-serif;opacity:.7}';
+  ':host{display:block}:host([hidden]){display:none}.gs-embed-error{margin:0;font:13px/1.4 system-ui,sans-serif;opacity:.7}';
 
 export interface DefineEmbedOptions {
   /** Origem das configurações (`/e/<id>.json`). Padrão: a do próprio script. */
