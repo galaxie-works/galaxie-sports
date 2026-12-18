@@ -24,7 +24,7 @@ export const SPORT_SEED: SportSeed[] = [
   { code: 'ATH', name: n('Atletismo', 'Atletismo', 'Athletics') },
   { code: 'BDM', name: n('Badminton', 'Bádminton', 'Badminton') },
   { code: 'BSB', name: n('Beisebol/softbol', 'Béisbol/sóftbol', 'Baseball/Softball') },
-  { code: 'BKB', name: n('Basquete', 'Básquetbol', 'Basketball') },
+  { code: 'BKB', name: n('Basquete', 'Baloncesto', 'Basketball') },
   { code: 'BOX', name: n('Boxe', 'Boxeo', 'Boxing') },
   { code: 'BKG', name: n('Breaking', 'Breaking', 'Breaking') },
   { code: 'CAN', name: n('Canoagem', 'Piragüismo', 'Canoeing') },
@@ -50,7 +50,7 @@ export const SPORT_SEED: SportSeed[] = [
   { code: 'TKW', name: n('Taekwondo', 'Taekwondo', 'Taekwondo') },
   { code: 'TEN', name: n('Tênis', 'Tenis', 'Tennis') },
   { code: 'TRI', name: n('Triatlo', 'Triatlón', 'Triathlon') },
-  { code: 'VOL', name: n('Vôlei', 'Vóleibol', 'Volleyball') },
+  { code: 'VOL', name: n('Vôlei', 'Voleibol', 'Volleyball') },
   { code: 'WLF', name: n('Levantamento de peso', 'Halterofilia', 'Weightlifting') },
   { code: 'WRE', name: n('Wrestling', 'Lucha', 'Wrestling') },
   { code: 'RSK', name: n('Patinação', 'Patinaje', 'Roller sports') },
@@ -96,11 +96,11 @@ export const DISCIPLINE_SEED: DisciplineSeed[] = [
   { code: 'BDM', sport: 'BDM', name: n('Badminton', 'Bádminton', 'Badminton'), aliases: ['badminton'] },
   { code: 'BSB', sport: 'BSB', name: n('Beisebol', 'Béisbol', 'Baseball'), aliases: ['baseball'] },
   { code: 'SBL', sport: 'BSB', name: n('Softbol', 'Sóftbol', 'Softball'), aliases: ['softball'] },
-  { code: 'BKB', sport: 'BKB', name: n('Basquete', 'Básquetbol', 'Basketball'), aliases: ['basketball'] },
+  { code: 'BKB', sport: 'BKB', name: n('Basquete', 'Baloncesto', 'Basketball'), aliases: ['basketball'] },
   {
     code: 'BK3',
     sport: 'BKB',
-    name: n('Basquete 3x3', 'Básquetbol 3x3', '3x3 basketball'),
+    name: n('Basquete 3x3', 'Baloncesto 3x3', '3x3 basketball'),
     aliases: ['3x3 basketball'],
   },
   {
@@ -256,7 +256,7 @@ export const DISCIPLINE_SEED: DisciplineSeed[] = [
   {
     code: 'VVO',
     sport: 'VOL',
-    name: n('Vôlei', 'Vóleibol', 'Volleyball'),
+    name: n('Vôlei', 'Voleibol', 'Volleyball'),
     aliases: ['volleyball', 'indoor volleyball'],
   },
   {

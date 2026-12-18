@@ -41,45 +41,9 @@ export function sameMatches(a: StoredChannelMatch[], b: StoredChannelMatch[]): b
   return key(a) === key(b);
 }
 
-/**
- * Valores em português gravados antes do #2566. A leitura converte para os atuais; a reescrita do
- * jsonb vai num `contrair` depois do deploy (o código antigo, ainda no ar durante o migrate, só lê
- * os valores antigos). Este mapa e `normalizeRow` só saem depois desse UPDATE.
- */
-const LEGACY_MATCH: Record<string, StoredChannelMatch['match']> = {
-  exato: 'exact',
-  feed_generico: 'generic_feed',
-  nome_divergente: 'name_mismatch',
-  sem_canal_na_lista: 'not_in_list',
-};
-const LEGACY_ORIGIN: Record<string, StoredChannelMatch['origin']> = {
-  codigo: 'code',
-  ia: 'ai',
-  cliente: 'client',
-};
-
-/** Casamentos com os valores atuais (os antigos, em português, viram os novos). */
-export function normalizeStoredMatches(matches: StoredChannelMatch[]): StoredChannelMatch[] {
-  return matches.map((m) => {
-    const match = LEGACY_MATCH[m.match] ?? m.match;
-    const origin = LEGACY_ORIGIN[m.origin] ?? m.origin;
-    return match === m.match && origin === m.origin ? m : { ...m, match, origin };
-  });
-}
-
-function normalizeRow(row: TenantChannelList): TenantChannelList {
-  return {
-    ...row,
-    proposed: normalizeStoredMatches(row.proposed),
-    confirmed: row.confirmed
-      ? { ...row.confirmed, matches: normalizeStoredMatches(row.confirmed.matches) }
-      : row.confirmed,
-  };
-}
-
 export async function getChannelList(db: Database, tenantId: string): Promise<TenantChannelList | null> {
   const [row] = await db.select().from(tenantChannelList).where(eq(tenantChannelList.tenantId, tenantId));
-  return row ? normalizeRow(row) : null;
+  return row ?? null;
 }
 
 export interface SaveChannelListInput {
@@ -287,7 +251,7 @@ export async function listChannelListsForAi(
       ),
     )
     .limit(opts.limit ?? 20);
-  return rows.map(normalizeRow);
+  return rows;
 }
 
 /** A versão confirmada (o que a API serve) e quando foi confirmada; null = sem lista confirmada. */
@@ -303,6 +267,6 @@ export async function getConfirmedChannelList(
   return {
     confirmedAt: row.confirmedAt,
     channels: row.confirmed.channels,
-    matches: normalizeStoredMatches(row.confirmed.matches),
+    matches: row.confirmed.matches,
   };
 }

@@ -9,6 +9,7 @@
  *
  * O PDF não é guardado: lido na hora, vai ao provedor e é descartado; fica só o tema que o cliente salvar.
  */
+import { cosmosCall } from './policy.js';
 import type { WidgetTheme } from '@galaxie/db/widgets';
 
 /** Função do catálogo da Cosmos (mínimo, provedor e modelo cadastrados na tela Funções). */
@@ -64,7 +65,10 @@ export function estimatePdfPages(bytes: Uint8Array): number {
 
 /** Tokens estimados da leitura: páginas do PDF, as instruções e a resposta. */
 export function brandbookTokens(pages: number): { inputTokens: number; outputTokens: number } {
-  return { inputTokens: pages * TOKENS_PER_PAGE + 800, outputTokens: BRANDBOOK_MAX_OUTPUT_TOKENS };
+  return {
+    inputTokens: pages * TOKENS_PER_PAGE + 800,
+    outputTokens: cosmosCall('cosmos.brandbook').maxOutputTokens,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------

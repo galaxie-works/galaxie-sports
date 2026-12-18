@@ -3,7 +3,7 @@
 # aqui, confere a sanidade e manda o resultado à VPS pela chave de recibo ("drill …" → .nas_last_drill), de onde o
 # backup-check.sh da VPS o registra em ops.job_run como o job pg-restore-drill (alertas RestoreDrillFailed/Stale).
 # Por quê no NAS: o ensaio na VPS precisa de 2x o banco livre no disco (61 GB em 01/12, com 15 GB livres); o NAS tem
-# terabytes. Roda no contêiner `dumper` da stack nas-replica (mesma imagem postgres:17-alpine), pelo cron DRILL_CRON
+# terabytes. Roda no contêiner `dumper` da stack nas-replica (mesma imagem postgres:17.12-alpine), pelo cron DRILL_CRON
 # (mensal) ou à mão:
 #   docker exec nas-replica-dumper-1 /drill.sh
 # Conferências (as mesmas do infra/backup/restore-drill.sh da VPS):
@@ -26,7 +26,7 @@ set -eu
 : "${DRILL_JOBS:=2}"
 : "${DRILL_PORT:=5499}"
 # quem roda o Postgres temporário (o initdb recusa root): como root, o usuário postgres pelo gosu da imagem
-# postgres:17-alpine (o su-exec ficou nas versões antigas; ver replica-entrypoint.sh) ou su-exec; fora de root (testes),
+# postgres:17.12-alpine (o su-exec ficou nas versões antigas; ver replica-entrypoint.sh) ou su-exec; fora de root (testes),
 # o próprio usuário. DRILL_AS sobrepõe (vazio = o próprio usuário)
 if [ -z "${DRILL_AS+x}" ]; then
   if [ "$(id -u)" != 0 ]; then DRILL_AS=""

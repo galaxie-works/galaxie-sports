@@ -8,6 +8,8 @@ App Next.js (shadcn/ui + ReUI) que reúne, num só deploy:
 - o **portal do cliente** (`/client`): grade de canais, chaves e o **Builder** de widgets;
 - os **ajustes da operação** (`/settings`): esportes, grades e logos de canais, vídeos relacionados, painel de cota;
 - o **embed** dos widgets (`/embed.js`, `/e/[id]`, `/r/[id]`) a partir de `@galaxie/widgets`.
+- a **página hospedada** de cada widget (`/w/[id]`, #696), para TV, apps em WebView e iframes de parceiros: o mesmo
+  embed com os parâmetros da URL (`key`, `display=tv`, `navigation=app`…) e as ações repassadas às pontes do app.
 
 Telas e decisões: [docs/09-app-demonstracao.md](../../docs/09-app-demonstracao.md).
 

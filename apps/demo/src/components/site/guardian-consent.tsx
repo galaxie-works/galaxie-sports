@@ -17,6 +17,7 @@ import type { Locale } from '@/lib/i18n/config';
 import guardianFrCA from '@/lib/i18n/messages/guardian-fr-ca';
 import { guardianContentLang, guardianSpanishFor } from '@/lib/i18n/guardian-regional';
 import { fill } from '@/lib/i18n/text';
+import { formatLocale, hourOptions } from '@/lib/i18n/format';
 
 type T = Dictionary['guardian'];
 const FEATURES = ['read', 'predict', 'earnPoints', 'ranking'] as const;
@@ -136,7 +137,8 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
     () => (french ? guardianFrCA : guardianSpanishFor(siteT, siteLocale, country)),
     [french, siteT, siteLocale, country],
   );
-  const locale: string = french ? 'fr-CA' : siteLocale;
+  // formato de número e data: o fr-CA como está; o idioma do site pelo mercado (`es` → es-419, #2757)
+  const intlLocale = french ? 'fr-CA' : formatLocale(siteLocale);
   useEffect(() => {
     // `?lang=fr` no link do e-mail: francês desde o carregamento, inclusive no link vencido; guardado na aba para a
     // volta da tela do provedor
@@ -283,7 +285,7 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
 
   if (request.status === 'granted' && request.granted) {
     const granted = request.granted;
-    const at = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(granted.at));
+    const at = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'long' }).format(new Date(granted.at));
     const current = panel ?? { features: new Set(granted.features), minutes: granted.daily_minutes };
     const dirty =
       panel !== null &&
@@ -374,7 +376,7 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
                 <div key={label} className="flex items-baseline justify-between gap-3">
                   <dt className="text-muted-foreground">{label}</dt>
                   <dd className="font-semibold tabular-nums">
-                    {new Intl.NumberFormat(locale).format(value)}
+                    {new Intl.NumberFormat(intlLocale).format(value)}
                   </dd>
                 </div>
               ))}
@@ -474,9 +476,11 @@ export function GuardianConsent({ t: siteT, locale: siteLocale }: { t: T; locale
   // ainda sem poder autorizar: falta a estimativa, ou ela não existe para este pedido
   const estimated = request.verification === 'required' || request.verification === 'unavailable';
   const client = { client: request.client };
-  const expires = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
-    new Date(request.expires_at),
-  );
+  const expires = new Intl.DateTimeFormat(intlLocale, {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    ...(french ? {} : { hourCycle: hourOptions(siteLocale).hourCycle }),
+  }).format(new Date(request.expires_at));
 
   const decide = async (decision: 'grant' | 'deny') => {
     setError(null);

@@ -13,6 +13,7 @@ import {
   type VerificationView,
 } from '@/lib/lineup/types';
 import { cn } from '@/lib/utils';
+import { numberFormat } from '@/lib/i18n/format';
 
 const TIER_BADGE = {
   official: 'success-light',
@@ -29,9 +30,7 @@ function useMoney() {
   const { locale } = useI18n();
   return (amount: number, currency: string) => {
     try {
-      return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(
-        amount,
-      );
+      return numberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount);
     } catch {
       return `${amount} ${currency}`;
     }

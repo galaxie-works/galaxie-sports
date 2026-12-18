@@ -22,6 +22,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               api: football
             exp_annotations:
               summary: 'Cota da API football abaixo de 20%'
@@ -43,10 +44,36 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               job_name: quota-status
             exp_annotations:
               summary: 'Job quota-status falhou 3 vezes seguidas'
               description: 'Veja ops.job_run (coluna error) e os logs com job=quota-status.'
+
+  - name: falha congelada de job que não roda há 7 dias não alerta
+    interval: 1m
+    input_series:
+      # espelho de assets desligado: 5 falhas, a última execução 9 dias antes do teste
+      - series: 'galaxie_job_consecutive_failures{job_name="assets:discover-raw"}'
+        values: '5x5'
+      - series: 'galaxie_job_last_run_timestamp_seconds{job_name="assets:discover-raw"}'
+        values: '-777600x5'
+      # rodou ontem: alerta
+      - series: 'galaxie_job_consecutive_failures{job_name="assets.espelhar"}'
+        values: '3x5'
+      - series: 'galaxie_job_last_run_timestamp_seconds{job_name="assets.espelhar"}'
+        values: '-86400x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: JobFailingRepeatedly
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              owner: ops
+              job_name: assets.espelhar
+            exp_annotations:
+              summary: 'Job assets.espelhar falhou 3 vezes seguidas'
+              description: 'Veja ops.job_run (coluna error) e os logs com job=assets.espelhar.'
 
   - name: evento ao vivo sem atualização por mais de 2 intervalos
     interval: 1m
@@ -66,6 +93,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: ao-vivo
               sport: football
             exp_annotations:
@@ -97,6 +125,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: ao-vivo
               sport: football
             exp_annotations:
@@ -130,6 +159,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: ao-vivo
               sport: football
             exp_annotations:
@@ -166,6 +196,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: ao-vivo
               sport: football
             exp_annotations:
@@ -248,6 +279,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: ao-vivo
               sport: football
             exp_annotations:
@@ -271,6 +303,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: ao-vivo
               sport: football
             exp_annotations:
@@ -294,6 +327,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: backup-disco
               job_name: pg-backup
             exp_annotations:
@@ -326,6 +360,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: backup-disco
               job_name: nas-dump
             exp_annotations:
@@ -336,6 +371,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: backup-disco
               job_name: pg-backup
             exp_annotations:
@@ -377,6 +413,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               sport: football
             exp_annotations:
               summary: 'Nada novo no raw do futebol há 1d 3h 0m 0s'
@@ -393,6 +430,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               collector: quota
             exp_annotations:
               summary: 'Coletor de métricas quota falhando'
@@ -414,6 +452,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: backup-disco
               job_name: backup-check
             exp_annotations:
@@ -424,6 +463,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: backup-disco
               job_name: pg-restore-drill
             exp_annotations:
@@ -448,6 +488,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               job_name: pg-restore-drill
             exp_annotations:
               summary: 'Nenhum ensaio de restauração com sucesso há 36d 0h 0m 0s'
@@ -471,6 +512,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               job_name: pg-restore-drill
             exp_annotations:
               summary: 'Nenhum ensaio de restauração com sucesso há 36d 0h 0m 0s'
@@ -504,6 +546,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               sinal: backup-disco
               job: node
               instance: node-exporter:9100
@@ -533,6 +576,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: backup-disco
               job: node
               instance: node-exporter:9100
@@ -554,6 +598,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               job: node
               instance: node-exporter:9100
             exp_annotations:
@@ -577,6 +622,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               job: node
               instance: node-exporter:9100
             exp_annotations:
@@ -590,6 +636,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: api
               job: node
               instance: node-exporter:9100
@@ -620,6 +667,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: backup-disco
               job: node
               instance: node-exporter:9100
@@ -644,6 +692,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               job: galaxie-api
               instance: api:8080
             exp_annotations:
@@ -666,6 +715,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               consumer: demo-cache:demo
             exp_annotations:
               summary: 'Fila do change feed parada para demo-cache:demo'
@@ -687,6 +737,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               type: acervo-escudos
             exp_annotations:
               summary: 'Tarefa acervo-escudos esperando worker há 1h 12m 0s'
@@ -706,6 +757,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               instance: api:8080
               job: galaxie-api
               detail: Goal Disallowed - unknown
@@ -731,6 +783,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               instance: api:8080
               job: galaxie-api
             exp_annotations:
@@ -748,6 +801,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               instance: api:8080
               job: galaxie-api
             exp_annotations:
@@ -802,6 +856,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               route: /v1/events/live
             exp_annotations:
               summary: 'p99 de /v1/events/live acima de 1 s'
@@ -844,6 +899,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
             exp_annotations:
               summary: 'p95 da API acima de 150 ms'
               description: 'p95 atual: 487.5ms (NFR: ≤ 150 ms com cache quente).'
@@ -890,6 +946,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               consumer: sse
               reason: timeout
             exp_annotations:
@@ -912,6 +969,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
             exp_annotations:
               summary: 'Teto de conexões SSE da API atingido'
               description: 'Aberturas do /v1/stream recusadas com 503 nos últimos 15 min. Veja galaxie_sse_connections_open e a memória do contêiner antes de subir SSE_MAX_CONNECTIONS.'
@@ -930,12 +988,138 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: api
               job: galaxie-api
               instance: api:8080
             exp_annotations:
               summary: 'API fora do ar para o Prometheus'
               description: 'O alvo api:8080 não responde ao /metrics há 2 minutos.'
+
+  - name: site fora do ar dispara depois de 5 minutos (#2247)
+    interval: 1m
+    input_series:
+      - series: 'up{job="galaxie-services",service="site",instance="site:9464"}'
+        values: '1 0 0 0 0 0 0 0'
+      - series: 'up{job="galaxie-services",service="console",instance="console:9464"}'
+        values: '1x8'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: WebDown
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: WebDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              sinal: api
+              owner: ops
+              job: galaxie-services
+              service: site
+              instance: site:9464
+            exp_annotations:
+              summary: 'site fora do ar para o Prometheus'
+              description: 'O alvo site:9464 (site) não responde ao /metrics há 5 minutos.'
+
+  - name: worker fora do ar alerta; webhooks pausado fica calado (#2247)
+    interval: 1m
+    input_series:
+      - series: 'up{job="galaxie-services",service="worker",instance="worker:8080"}'
+        values: '0x8'
+      - series: 'up{job="galaxie-services",service="webhooks",instance="webhooks:8080"}'
+        values: '0x8'
+      - series: 'galaxie_service_paused{service="webhooks"}'
+        values: '1x8'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              owner: ops
+              job: galaxie-services
+              service: worker
+              instance: worker:8080
+            exp_annotations:
+              summary: 'worker fora do ar para o Prometheus'
+              description: 'O alvo worker:8080 (worker) não responde há 5 minutos e não está na lista de pausados (ALERT_PAUSED_SERVICES).'
+
+  - name: nenhuma cópia do live alerta, a não ser pausado (#2247)
+    interval: 1m
+    input_series:
+      - series: 'up{job="galaxie-services",service="live",instance="10.0.0.5:9464"}'
+        # some aos 2 min; a série vale até 5 min depois (staleness do Prometheus) e o alerta espera mais 5
+        values: '1 1 _x16'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: LiveDown
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: LiveDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              owner: ops
+              service: live
+            exp_annotations:
+              summary: 'nenhuma cópia do live no ar'
+              description: 'Nenhum alvo do live responde há 5 minutos e o live não está na lista de pausados (ALERT_PAUSED_SERVICES).'
+
+  - name: live pausado não alerta (#2247)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_service_paused{service="live"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: LiveDown
+        exp_alerts: []
+
+  - name: ingestor, agents e live pausados calam heartbeat, frescor e jobs deles (#2247)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_service_paused{service="ingestor"}'
+        values: '1x80'
+      - series: 'galaxie_service_paused{service="agents"}'
+        values: '1x80'
+      - series: 'galaxie_service_paused{service="live"}'
+        values: '1x80'
+      - series: 'galaxie_service_paused{service="webhooks"}'
+        values: '1x80'
+      - series: 'galaxie_service_last_report_timestamp_seconds{component="ingestor"}'
+        values: '0x80'
+      - series: 'galaxie_service_last_report_timestamp_seconds{component="agents"}'
+        values: '0x80'
+      - series: 'galaxie_explore_summary_age_seconds'
+        values: '4000x80'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job_name="live-run"}'
+        values: '0x80'
+      - series: 'galaxie_job_expected_interval_seconds{job_name="live-run",component="ingestor"}'
+        values: '300x80'
+      - series: 'galaxie_live_event_max_staleness_seconds{coverage="poller",sport="football"}'
+        values: '999x80'
+      - series: 'galaxie_live_poll_interval_seconds'
+        values: '15x80'
+      - series: 'galaxie_webhook_overdue_seconds'
+        values: '900x80'
+      - series: 'galaxie_webhook_delivery_paused'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: SchedulerHeartbeatStale
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: ExploreSummaryStale
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: JobOverdue
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: LiveEventStale
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: WebhookWorkerDown
+        exp_alerts: []
 
   - name: job sem sucesso há mais de 2 intervalos da agenda (piso de 30 min)
     interval: 1m
@@ -969,6 +1153,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               job_name: live-run
               component: ingestor
             exp_annotations:
@@ -997,12 +1182,14 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               component: ingestor
             exp_annotations:
               summary: 'Scheduler ingestor sem sinal de vida há 20m 0s'
               description: 'Nenhum relato em ops.runtime_env. Veja docker compose ps ingestor e os logs; o healthcheck reinicia o contêiner travado (infra/healthcheck/selfheal.mjs).'
           - exp_labels:
               severity: warning
+              owner: ops
               component: live
             exp_annotations:
               summary: 'Scheduler live sem sinal de vida há 18m 0s'
@@ -1024,6 +1211,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: ia
               status: fail
               provider: gemini
@@ -1045,6 +1233,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
             exp_annotations:
               summary: 'Crédito da IA sem checagem há 3h 45m 0s'
               description: 'O scheduler dos agentes confere o crédito de hora em hora. Veja se o contêiner agents está no ar.'
@@ -1065,6 +1254,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              owner: ops
               sinal: ia
             exp_annotations:
               summary: 'Gasto de IA do dia em 80% do teto'
@@ -1094,6 +1284,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
             exp_annotations:
               summary: 'Worker de webhooks parado: entregas vencidas há 11m 0s'
               description: 'Nenhuma entrega sai para os clientes. Veja docker compose ps webhooks e os logs do worker (docs/runbooks/webhooks.md › Worker parado).'
@@ -1126,6 +1317,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               endpoint: e1
               tenant: portal-x
             exp_annotations:
@@ -1152,6 +1344,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               endpoint: e1
               tenant: portal-x
             exp_annotations:
@@ -1172,6 +1365,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               endpoint: e1
               tenant: portal-x
             exp_annotations:
@@ -1206,6 +1400,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               sport: football
               endpoint: /sidelined
               job_name: sync:daily
@@ -1234,6 +1429,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               sport: rugby
               endpoint: /teams
               job_name: sync:mirror
@@ -1263,6 +1459,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
             exp_annotations:
               summary: 'Entrega do chat ao vivo com p95 acima de 3 s'
               description: 'As mensagens levam mais de 3 s (p95) da gravação até as conexões há 5 minutos. Veja no painel galaxie-chat os lotes por segundo, o modo multidão e a latência do Valkey.'
@@ -1301,6 +1498,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
             exp_annotations:
               summary: 'Envio do chat ao vivo com erro acima de 2%'
               description: 'Mais de 2% dos envios ao chat voltaram com erro do servidor (5xx) nos últimos 5 minutos. Veja os logs da API com route=/v1/chat/rooms/:fixtureId/messages e o Postgres.'

@@ -140,12 +140,30 @@ function hash(s: string): number {
 }
 
 /**
+ * Bibliotecas que servem a um locale, da mais específica para a base (#2219): o próprio locale e depois o idioma
+ * (`es-PY` → `es`, `en-US` → `en`). Nunca outro idioma: copy é localizada pela intenção, não traduzida, então
+ * pt-BR não cai em espanhol nem o espanhol em português.
+ */
+export function copyLocaleChain(locale: string): string[] {
+  const lang = locale.split('-')[0]!.toLowerCase();
+  return lang && lang !== locale ? [locale, lang] : [locale];
+}
+
+/**
  * Escolhe a copy para um pedido respeitando o copy_permission. Função pura: recebe os templates.
  * Ordem de preferência: mesma intenção (ou inform, se rebaixada) → maior tom ≤ permitido →
  * mais específica (momentum/contexto/afinidade iguais aos do pedido) → variante pelo `variantSeed`.
- * Não existe fallback entre locales (copy é localizada pela intenção, não traduzida).
+ * Locale: a biblioteca do próprio locale; sem copy que sirva nela, a do idioma (`copyLocaleChain`, #2219).
  */
 export function selectCopy(request: CopyRequest, templates: readonly CopyTemplate[]): CopySelection | null {
+  for (const locale of copyLocaleChain(request.locale)) {
+    const picked = selectCopyIn({ ...request, locale }, templates);
+    if (picked) return picked;
+  }
+  return null;
+}
+
+function selectCopyIn(request: CopyRequest, templates: readonly CopyTemplate[]): CopySelection | null {
   if (!(COPY_INTENTS as readonly string[]).includes(request.intent)) return null;
   const permission = copyPermission(request.affinityType, request.affinitySource);
   const maxTone = Math.max(1, Math.min(request.tone, permission.maxTone)) as ToneIntensity;
