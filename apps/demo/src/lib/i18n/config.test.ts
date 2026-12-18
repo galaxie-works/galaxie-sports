@@ -36,13 +36,20 @@ describe('idioma da requisição', () => {
     expect(negotiateLocale('en-US,en;q=0.9')).toBe('en');
     expect(negotiateLocale('pt-PT')).toBe('pt-BR');
     expect(negotiateLocale('fr-FR, en;q=0.5, es;q=0.8')).toBe('es');
-    expect(negotiateLocale('de-DE')).toBe('pt-BR');
     expect(negotiateLocale(null)).toBe('pt-BR');
+    expect(negotiateLocale('')).toBe('pt-BR');
+  });
+
+  it('idioma pedido que a plataforma não fala cai no inglês, não no português (#2212)', () => {
+    expect(negotiateLocale('de-DE')).toBe('en');
+    expect(negotiateLocale('fr-FR,fr;q=0.9,it;q=0.8')).toBe('en');
+    expect(negotiateLocale('*')).toBe('pt-BR');
   });
 
   it('o cookie vale mais que o navegador; cookie inválido é ignorado', () => {
     expect(resolveLocale('en', 'es-AR')).toBe('en');
     expect(resolveLocale('fr', 'es-AR')).toBe('es');
+    expect(resolveLocale('fr', 'fr-FR')).toBe('en');
     expect(resolveLocale(undefined, undefined)).toBe('pt-BR');
   });
 

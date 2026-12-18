@@ -18,6 +18,11 @@ export const LOCALES = ['pt-BR', 'en', 'es'] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = 'pt-BR';
+/**
+ * Idioma de quem pediu idiomas que a plataforma não fala (`fr`, `de`, `it`…): inglês, não português (#2212).
+ * O pt-BR fica só para quem não manda idioma nenhum (o padrão do domínio).
+ */
+export const FALLBACK_LOCALE: Locale = 'en';
 
 /** Cookie com o idioma escolhido (vale um ano). */
 export const LOCALE_COOKIE = 'galaxie-idioma';
@@ -62,7 +67,10 @@ function matchTag(tag: string): Locale | null {
   return null;
 }
 
-/** Melhor idioma para um header `Accept-Language` (respeita os pesos `q`); sem correspondência, pt-BR. */
+/**
+ * Melhor idioma para um header `Accept-Language` (respeita os pesos `q`). Idiomas pedidos sem correspondência
+ * caem no inglês (#2212); header vazio fica no padrão do domínio (pt-BR).
+ */
 export function negotiateLocale(acceptLanguage: string | null | undefined): Locale {
   const ranked = (acceptLanguage ?? '')
     .split(',')
@@ -77,7 +85,7 @@ export function negotiateLocale(acceptLanguage: string | null | undefined): Loca
     const locale = matchTag(tag);
     if (locale) return locale;
   }
-  return DEFAULT_LOCALE;
+  return ranked.length ? FALLBACK_LOCALE : DEFAULT_LOCALE;
 }
 
 /** Idioma do cookie (se válido; o antigo `es-AR` vale como `es`) ou o negociado pelo navegador. */
