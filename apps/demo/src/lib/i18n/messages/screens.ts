@@ -97,10 +97,12 @@ export default defineMessages(
         state: '{widget}: fica vazio no estado {states}.',
       },
       preview: 'Prévia',
-      previewHint: 'Com um jogo de exemplo. No portal, a Screen usa o jogo do event-id.',
+      previewHint:
+        'Escolha abaixo um jogo de exemplo ou um real. No portal, a Screen usa o jogo do event-id.',
       previewHints: {
-        competition: 'Com um campeonato de exemplo. No portal, a Screen usa o campeonato do competition-id.',
-        team: 'Com um time de exemplo. No portal, a Screen usa o time do team-id.',
+        competition:
+          'Escolha abaixo um campeonato de exemplo ou um real. No portal, a Screen usa o campeonato do competition-id.',
+        team: 'Escolha abaixo um time de exemplo ou um real. No portal, a Screen usa o time do team-id.',
       },
       openEvents: {
         label: 'Ao tocar num jogo',
@@ -261,11 +263,11 @@ export default defineMessages(
           state: '{widget}: empty in state {states}.',
         },
         preview: 'Preview',
-        previewHint: 'With a sample game. On the site, the Screen uses the game in event-id.',
+        previewHint: 'Pick a sample or a real game below. On the site, the Screen uses the game in event-id.',
         previewHints: {
           competition:
-            'With a sample competition. On the site, the Screen uses the competition in competition-id.',
-          team: 'With a sample team. On the site, the Screen uses the team in team-id.',
+            'Pick a sample or a real competition below. On the site, the Screen uses the competition in competition-id.',
+          team: 'Pick a sample or a real team below. On the site, the Screen uses the team in team-id.',
         },
         openEvents: {
           label: 'When a game is tapped',
@@ -425,10 +427,12 @@ export default defineMessages(
           state: '{widget}: queda vacío en el estado {states}.',
         },
         preview: 'Vista previa',
-        previewHint: 'Con un partido de ejemplo. En el portal, la Screen usa el partido del event-id.',
+        previewHint:
+          'Elige abajo un partido de ejemplo o uno real. En el portal, la Screen usa el partido del event-id.',
         previewHints: {
-          competition: 'Con un torneo de ejemplo. En el portal, la Screen usa el torneo del competition-id.',
-          team: 'Con un equipo de ejemplo. En el portal, la Screen usa el equipo del team-id.',
+          competition:
+            'Elige abajo un torneo de ejemplo o uno real. En el portal, la Screen usa el torneo del competition-id.',
+          team: 'Elige abajo un equipo de ejemplo o uno real. En el portal, la Screen usa el equipo del team-id.',
         },
         openEvents: {
           label: 'Al tocar un partido',

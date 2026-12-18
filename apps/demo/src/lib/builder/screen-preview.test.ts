@@ -84,4 +84,20 @@ describe('cenários da prévia da Screen (#2557)', () => {
     const doc = { ...screenTemplate('competition', 'pt-BR', 'BR'), sport: 'football' };
     expect(checkScenarios(doc, [])).toEqual([]);
   });
+
+  it('o Shopping, que entra por widget salvo, conta no plano e sai da prévia sem o módulo', () => {
+    const doc = {
+      ...screenTemplate('event', 'pt-BR', 'BR'),
+      blocks: [
+        { id: 'r1', type: 'widget_ref' as const, widgetId: 'w-shop' },
+        { id: 'b2', type: 'widget' as const, kind: 'match_card' as const },
+      ],
+    };
+    const refs = { 'w-shop': 'shop_the_game' as const };
+    expect(screenModules(doc, refs)).toEqual(['shopping']);
+    expect(withoutModules(doc, ['shopping'], refs).blocks.map((b) => b.id)).toEqual(['b2']);
+    expect(checkScenarios(doc, ['shop_the_game'], refs)).toContainEqual(
+      expect.objectContaining({ code: 'module', kind: 'shop_the_game', module: 'shopping' }),
+    );
+  });
 });

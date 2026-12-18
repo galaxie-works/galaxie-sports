@@ -35,11 +35,17 @@ export function previewStates(context: ScreenContext): readonly PreviewState[] {
 }
 
 /** Os blocos de widget da Screen, em ordem, com a aba em que estão (null = fora de abas). */
-function leaves(blocks: readonly ScreenBlock[]): { kind: WidgetKind | null; blockId: string }[] {
+/** Tipo de cada widget salvo por id (os blocos `widget_ref`, como o Shopping, só trazem o id). */
+export type RefKinds = Readonly<Record<string, WidgetKind>>;
+
+function leaves(
+  blocks: readonly ScreenBlock[],
+  refKinds: RefKinds = {},
+): { kind: WidgetKind | null; blockId: string }[] {
   const out: { kind: WidgetKind | null; blockId: string }[] = [];
   const visit = (b: ScreenBlock | ScreenInnerBlock) => {
     if (b.type === 'widget') out.push({ kind: b.kind, blockId: b.id });
-    else if (b.type === 'widget_ref') out.push({ kind: null, blockId: b.id });
+    else if (b.type === 'widget_ref') out.push({ kind: refKinds[b.widgetId] ?? null, blockId: b.id });
     else if (b.type === 'columns') b.columns.forEach((col) => col.forEach(visit));
     else b.tabs.forEach((t) => t.blocks.forEach(visit));
   };
@@ -48,9 +54,9 @@ function leaves(blocks: readonly ScreenBlock[]): { kind: WidgetKind | null; bloc
 }
 
 /** Módulos de engajamento que os widgets da Screen usam (o seletor de plano só oferece estes). */
-export function screenModules(doc: ScreenDocument): string[] {
+export function screenModules(doc: ScreenDocument, refKinds: RefKinds = {}): string[] {
   const set = new Set<string>();
-  for (const { kind } of leaves(doc.blocks)) {
+  for (const { kind } of leaves(doc.blocks, refKinds)) {
     const m = kind ? KIND_MODULE[kind] : undefined;
     if (m) set.add(m);
   }
@@ -61,17 +67,23 @@ export function screenModules(doc: ScreenDocument): string[] {
  * A Screen como a vê uma marca sem estes módulos: os widgets deles saem, a coluna e a aba que ficam vazias saem
  * junto, e o grupo de abas sem nenhuma aba some (no portal o widget não teria o que mostrar e a aba some).
  */
-export function withoutModules(doc: ScreenDocument, modules: readonly string[]): ScreenDocument {
+export function withoutModules(
+  doc: ScreenDocument,
+  modules: readonly string[],
+  refKinds: RefKinds = {},
+): ScreenDocument {
   if (!modules.length) return doc;
-  const drop = (kind: WidgetKind) => {
-    const m = KIND_MODULE[kind];
+  const drop = (kind: WidgetKind | undefined) => {
+    const m = kind ? KIND_MODULE[kind] : undefined;
     return !!m && modules.includes(m);
   };
   const inner = (blocks: readonly ScreenInnerBlock[]): ScreenInnerBlock[] =>
     blocks.flatMap((b): ScreenInnerBlock[] => {
       if (b.type === 'widget') return drop(b.kind) ? [] : [b];
-      if (b.type === 'widget_ref') return [b];
-      const columns = b.columns.map((col) => col.filter((x) => x.type !== 'widget' || !drop(x.kind)));
+      if (b.type === 'widget_ref') return drop(refKinds[b.widgetId]) ? [] : [b];
+      const columns = b.columns.map((col) =>
+        col.filter((x) => !drop(x.type === 'widget' ? x.kind : refKinds[x.widgetId])),
+      );
       const kept = columns.filter((col) => col.length > 0);
       if (kept.length === 0) return [];
       // uma coluna só deixa de ser colunas: vira os blocos dela
@@ -104,9 +116,13 @@ const ONLY_IN: Partial<Record<WidgetKind, readonly PreviewState[]>> = {
  * Checagem antes de publicar (#2557): não impede publicar, lista o que fica vazio em algum cenário. Widget de um
  * esporte que não é o da Screen, de um módulo que a marca não contratou, e de jogo que só aparece em alguns estados.
  */
-export function checkScenarios(doc: ScreenDocument, outsidePlan: readonly WidgetKind[]): ScreenCheck[] {
+export function checkScenarios(
+  doc: ScreenDocument,
+  outsidePlan: readonly WidgetKind[],
+  refKinds: RefKinds = {},
+): ScreenCheck[] {
   const out: ScreenCheck[] = [];
-  for (const { kind, blockId } of leaves(doc.blocks)) {
+  for (const { kind, blockId } of leaves(doc.blocks, refKinds)) {
     if (!kind) continue;
     const sports = WIDGET_CATALOG[kind].sports;
     if (doc.sport && sports.length && !sports.includes(doc.sport))

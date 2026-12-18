@@ -89,12 +89,19 @@ export function ScreenPreviewPanel({
   const [entity, setEntity] = useState<EntityValue | null>(null);
   const [state, setState] = useState<PreviewState>('finished');
   const [size, setSize] = useState<PreviewSize>('desktop');
-  const [locale, setLocale] = useState<WidgetLocale>(screen.locale);
+  // idioma escolhido só na prévia; sem escolha, o da Screen (que muda no formulário)
+  const [localeOverride, setLocale] = useState<WidgetLocale | null>(null);
+  const locale = localeOverride ?? screen.locale;
   // módulo desligado na prévia: "como vê uma marca sem ele" ('' = plano completo)
   const [without, setWithout] = useState('');
 
-  const modules = screenModules(screen);
-  const shown = useMemo(() => withoutModules(screen, without ? [without] : []), [screen, without]);
+  const modules = screenModules(screen, refKinds);
+  // o módulo escolhido pode ter saído da Screen (o último bloco dele foi apagado): volta ao plano completo
+  const activeWithout = modules.includes(without) ? without : '';
+  const shown = useMemo(
+    () => withoutModules(screen, activeWithout ? [activeWithout] : [], refKinds),
+    [screen, activeWithout, refKinds],
+  );
   const real = source === 'real' && entity !== null;
   const ids = real
     ? { [context]: entity.id }
@@ -103,7 +110,7 @@ export function ScreenPreviewPanel({
         competition: PREVIEW_IDS.competition,
         team: PREVIEW_IDS.team,
       };
-  const checks = checkScenarios(screen, outsidePlan);
+  const checks = checkScenarios(screen, outsidePlan, refKinds);
   const moduleName = (m: string) => e.modules[m as keyof typeof e.modules] ?? m;
   const width = PREVIEW_SIZES[size];
 
@@ -142,7 +149,7 @@ export function ScreenPreviewPanel({
         {modules.length ? (
           <Pick
             label={b.plan}
-            value={without}
+            value={activeWithout}
             items={[
               { value: '', label: b.planFull },
               ...modules.map((m) => ({ value: m, label: fill(b.planWithout, { module: moduleName(m) }) })),
