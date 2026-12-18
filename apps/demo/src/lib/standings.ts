@@ -1,4 +1,6 @@
 import { standingsZoneLabel, standingsZoneTone, type StandingsZoneTone } from '@galaxie/widgets';
+import { numberFormat } from '@/lib/i18n/format';
+import type { Locale } from '@/lib/i18n/config';
 
 const pctFormats = new Map<string, Intl.NumberFormat>();
 
@@ -7,11 +9,11 @@ const pctFormats = new Map<string, Intl.NumberFormat>();
  * separador do idioma (#2217). Em inglês segue a convenção americana sem o zero (".765", "1.000" invicto);
  * em português e espanhol o zero fica ("0,765", "1,000").
  */
-export function winPct(won: number, drawn: number, played: number, locale: string): string {
+export function winPct(won: number, drawn: number, played: number, locale: Locale): string {
   if (played <= 0) return '—';
   let fmt = pctFormats.get(locale);
   if (!fmt) {
-    fmt = new Intl.NumberFormat(locale, {
+    fmt = numberFormat(locale, {
       minimumFractionDigits: 3,
       maximumFractionDigits: 3,
       useGrouping: false,

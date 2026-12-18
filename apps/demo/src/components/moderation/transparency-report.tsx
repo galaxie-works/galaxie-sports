@@ -5,13 +5,15 @@ import type { Dictionary } from '@/lib/i18n/dictionary';
 import { fill } from '@/lib/i18n/text';
 import type { TransparencyReport } from '@/lib/moderation/transparency';
 import { durationParts, type ReportMonth } from '@/lib/moderation/transparency-utils';
+import { dateTimeFormat } from '@/lib/i18n/format';
+import type { Locale } from '@/lib/i18n/config';
 
 type T = Dictionary['moderation'];
 
 /** O mês por extenso no idioma da tela (`dezembro de 2026`). */
-export function monthLabel(month: ReportMonth, locale: string): string {
+export function monthLabel(month: ReportMonth, locale: Locale): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
-  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+  return dateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
     new Date(Date.UTC(y, m - 1, 15)),
   );
 }
@@ -45,7 +47,7 @@ export function TransparencyReportView({
   months: readonly ReportMonth[];
   /** O mês corrente (parcial). */
   current: ReportMonth;
-  locale: string;
+  locale: Locale;
   t: T;
 }) {
   const T = t.transparency;
