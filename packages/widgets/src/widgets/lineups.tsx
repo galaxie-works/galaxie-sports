@@ -232,11 +232,13 @@ function hasGrid(lineup: GsTeamLineup): boolean {
 const NO_LABELS: Readonly<Record<string, string>> = {};
 
 /**
- * Siglas de posição traduzidas só no futebol: no basquete (cinco titulares) `G` é armador e `F` é ala, não goleiro e
- * atacante. Lá vale a sigla como veio.
+ * Siglas de posição traduzidas só no futebol: no basquete `G` é armador e `F` é ala, não goleiro e atacante. Lá vale a
+ * sigla como veio. O basquete tem cinco titulares, sem formação nem posição no campo.
  */
 export const positionLabels = (lineup: GsTeamLineup, texts: LineupTexts): Readonly<Record<string, string>> =>
-  lineup.start_xi.length > 5 ? texts.positions : NO_LABELS;
+  lineup.start_xi.length > 5 || lineup.formation || lineup.start_xi.some((p) => p.grid)
+    ? texts.positions
+    : NO_LABELS;
 
 /** Fileiras do campo a partir do `grid` "linha:coluna" (goleiro na linha 1). */
 export function pitchRows(players: readonly GsLineupPlayer[]): GsLineupPlayer[][] {

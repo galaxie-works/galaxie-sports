@@ -69,7 +69,7 @@ const DURATIONS = new Set(['possession_time', 'control_time']);
 /** "2218" → "36:58". */
 export const statDuration = (seconds: number): string =>
   `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
-/** Valores que não são contagem: sem número, a linha fica com "–" (contagens sem valor viram 0). */
+/** Valores que não são contagem: sem número, a linha fica com "–" (no futebol, contagens sem valor viram 0). */
 const NOT_COUNTS = new Set([
   'xg',
   'possession_pct',
@@ -123,7 +123,7 @@ function numberOf(s: Stat | undefined): number | null {
  */
 export function matchStatRows(
   data: GsEventStats | null | undefined,
-  options: { stats?: string | undefined; limit?: number | undefined } = {},
+  options: { stats?: string | undefined; limit?: number | undefined; sport?: string | undefined } = {},
 ): MatchStatRow[] {
   if (!data?.available || data.teams.length < 2) return [];
   const home = data.teams.find((t) => t.team.side === 'home') ?? data.teams[0]!;
@@ -144,8 +144,10 @@ export function matchStatRows(
     const h = home.statistics.find((s) => statKey(s) === key);
     const a = away.statistics.find((s) => statKey(s) === key);
     if (!h && !a) continue;
-    // a api-sports manda null para zero nas contagens (ex.: cartões vermelhos)
-    const zero = NOT_COUNTS.has(key) || !(h ?? a)!.code ? null : 0;
+    // No futebol a fonte manda null para zero nas contagens (ex.: cartões vermelhos). Nos outros esportes o código sem
+    // valor não vem: o lado que falta é desconhecido, não zero.
+    const football = (options.sport ?? 'football') === 'football';
+    const zero = !football || NOT_COUNTS.has(key) || !(h ?? a)!.code ? null : 0;
     const hv = numberOf(h) ?? zero;
     const av = numberOf(a) ?? zero;
     if (hv === null && av === null) continue;
@@ -207,7 +209,7 @@ export function MatchStats({
   }
 
   const { home, away } = sidesOf(event.data);
-  const rows = matchStatRows(query.data, { stats, limit });
+  const rows = matchStatRows(query.data, { stats, limit, sport: event.data.sport });
   const number = (row: MatchStatRow, v: number | null) =>
     v === null ? '–' : row.duration ? statDuration(v) : `${nf.format(v)}${row.percent ? '%' : ''}`;
 

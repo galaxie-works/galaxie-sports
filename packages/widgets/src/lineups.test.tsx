@@ -246,5 +246,7 @@ describe('posição fora do futebol (#2713)', () => {
     const texts = { positions: { G: 'GOL' } } as unknown as Parameters<typeof positionLabels>[1];
     expect(positionLabels(lineup(5), texts).G).toBeUndefined();
     expect(positionLabels(lineup(11), texts).G).toBe('GOL');
+    // futebol com a escalação incompleta: a formação diz que é futebol
+    expect(positionLabels({ ...lineup(4), formation: '4-3-3' }, texts).G).toBe('GOL');
   });
 });

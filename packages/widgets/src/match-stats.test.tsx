@@ -181,6 +181,17 @@ describe('opções do widget de estatísticas', () => {
 });
 
 describe('estatísticas fora do futebol', () => {
+  it('o lado sem o código é desconhecido, não zero; no futebol continua zero', () => {
+    const partial = stats([stat('fouls', 8)], []);
+    expect(matchStatRows(partial, { sport: 'basketball' })[0]).toMatchObject({
+      home: 8,
+      away: null,
+      best: null,
+      share: null,
+    });
+    expect(matchStatRows(partial, { sport: 'football' })[0]).toMatchObject({ home: 8, away: 0 });
+  });
+
   it('tempo em segundos vira mm:ss, e menos jardas de penalidade é melhor', () => {
     const rows = matchStatRows(
       stats(

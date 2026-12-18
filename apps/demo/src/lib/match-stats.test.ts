@@ -75,6 +75,19 @@ describe('statRows', () => {
     expect(rows.find((r) => r.code === 'red_cards')).toMatchObject({ home: 0, away: 0, share: null });
   });
 
+  it('fora do futebol, o lado sem o código é desconhecido, não zero', () => {
+    const partial: EventStats = {
+      ...stats,
+      teams: [team('home', [stat('turnovers', 8)]), team('away', [stat('field_goal_pct', 45)])],
+    };
+    expect(statRows(partial, 'basketball').find((r) => r.code === 'turnovers')).toMatchObject({
+      home: 8,
+      away: null,
+      best: null,
+      share: null,
+    });
+  });
+
   it('sem estatística, sem linhas', () => {
     expect(statRows({ ...stats, available: false })).toEqual([]);
     expect(statRows({ ...stats, teams: [] })).toEqual([]);

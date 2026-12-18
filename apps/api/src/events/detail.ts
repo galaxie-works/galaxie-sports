@@ -481,7 +481,9 @@ export async function buildLineups(
   };
 }
 
-const sideRank = (s: string | null) => (s === 'home' ? 0 : s === 'away' ? 1 : 2);
+/** Ordem dos lados na resposta: mandante e visitante; na luta, vermelho e azul, como nos participantes do evento. */
+export const sideRank = (s: string | null) =>
+  s === 'home' || s === 'corner_red' ? 0 : s === 'away' || s === 'corner_blue' ? 1 : 2;
 
 /**
  * Estatísticas por time e por jogador (`detail.statistics` e `detail.players`). As de time ganham código

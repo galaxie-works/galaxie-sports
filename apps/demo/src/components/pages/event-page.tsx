@@ -721,6 +721,7 @@ export async function EventContent({ params, searchParams, source }: PageContent
             {race ? null : (
               <MatchDetails
                 eventId={id}
+                sport={event.sport}
                 timeline={showTimeline ? timeline : null}
                 stats={stats}
                 lineups={lineups}

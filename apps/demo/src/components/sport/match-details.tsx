@@ -44,6 +44,7 @@ function PanelIntro({ text, api }: { text: string; api: ApiRequest }) {
  */
 export function MatchDetails({
   eventId,
+  sport,
   timeline,
   stats,
   lineups,
@@ -55,6 +56,8 @@ export function MatchDetails({
   t,
 }: {
   eventId: string;
+  /** Esporte do jogo (regra do valor que falta em `statRows`). */
+  sport: string;
   /**
    * Minuto a minuto, só quando já faz sentido mostrar (jogo começou ou há lance). Também dá as marcas da
    * escalação (gols, cartões, trocas), que seguem o minuto a minuto ao vivo (`LiveLineup`).
@@ -74,7 +77,7 @@ export function MatchDetails({
 }) {
   const tx = t.event.details;
   const hasLineups = !!lineups?.available && lineups.lineups.length > 0;
-  const hasStats = statRows(stats).length > 0;
+  const hasStats = statRows(stats, sport).length > 0;
   const tabs = new Set<DetailTab>([
     ...(timeline ? (['timeline'] as const) : []),
     ...(hasStats ? (['statistics'] as const) : []),
@@ -161,7 +164,7 @@ export function MatchDetails({
                   {...panelSemantics(tabs, labels.statistics)}
                 >
                   <PanelIntro text={t.event.stats.description} api={statsRequest(eventId, locale, content)} />
-                  <MatchStats stats={stats} colors={colors} locale={locale} t={t} />
+                  <MatchStats stats={stats} sport={sport} colors={colors} locale={locale} t={t} />
                 </TabsContent>
               ) : null}
 

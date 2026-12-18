@@ -113,7 +113,11 @@ export interface StatRow {
   share: number | null;
 }
 
-export function statRows(stats: EventStats | null | undefined): StatRow[] {
+/**
+ * `sport`: no futebol, contagem sem valor é zero (a fonte manda `null`); nos outros esportes o código sem valor não vem
+ * e o lado que falta fica desconhecido.
+ */
+export function statRows(stats: EventStats | null | undefined, sport = 'football'): StatRow[] {
   if (!stats?.available || stats.teams.length < 2) return [];
   const home = stats.teams.find((t) => t.team.side === 'home') ?? stats.teams[0]!;
   const away = stats.teams.find((t) => t.team.side === 'away') ?? stats.teams[1]!;
@@ -122,7 +126,7 @@ export function statRows(stats: EventStats | null | undefined): StatRow[] {
     const h = home.statistics.find((s) => s.code === code);
     const a = away.statistics.find((s) => s.code === code);
     if (!h && !a) continue;
-    const zero = NOT_COUNTS.has(code) ? null : 0;
+    const zero = sport !== 'football' || NOT_COUNTS.has(code) ? null : 0;
     const hv = h?.numeric ?? zero;
     const av = a?.numeric ?? zero;
     if (hv == null && av == null) continue;

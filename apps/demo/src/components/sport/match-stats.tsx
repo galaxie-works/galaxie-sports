@@ -54,18 +54,21 @@ function Value({
  */
 export function MatchStats({
   stats,
+  sport,
   colors,
   locale,
   t,
 }: {
   stats: EventStats;
+  /** Esporte do jogo (regra do valor que falta em `statRows`). */
+  sport: string;
   /** Cor de cada time [mandante, visitante] (`versusColors`). */
   colors: [string, string];
   locale: Locale;
   t: Dictionary;
 }) {
   const tx = t.event.stats;
-  const rows = statRows(stats);
+  const rows = statRows(stats, sport);
   if (!rows.length) return null;
   const home = stats.teams.find((x) => x.team.side === 'home') ?? stats.teams[0]!;
   const away = stats.teams.find((x) => x.team.side === 'away') ?? stats.teams[1]!;
