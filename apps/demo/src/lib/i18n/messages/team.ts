@@ -176,17 +176,17 @@ export default defineMessages(
         number: 'Shirt {number}',
       },
     },
-    'es-AR': {
+    es: {
       founded: 'Fundado en {year}',
       form: {
         title: 'Momento',
-        description: 'Últimos 5 resultados (hacé clic para abrir el partido)',
-        descriptionSeason: 'Últimos 5 resultados de {season} (hacé clic para abrir el partido)',
+        description: 'Últimos 5 resultados (haz clic para abrir el partido)',
+        descriptionSeason: 'Últimos 5 resultados de {season} (haz clic para abrir el partido)',
       },
       competitions: {
-        title: 'En las competencias',
-        description: 'Campaña en la temporada actual (o la más reciente) de cada competencia',
-        descriptionSeason: 'Campaña en cada competencia en {season}',
+        title: 'En las competiciones',
+        description: 'Campaña en la temporada actual (o la más reciente) de cada competición',
+        descriptionSeason: 'Campaña en cada competición en {season}',
       },
       season: {
         label: 'Temporada',

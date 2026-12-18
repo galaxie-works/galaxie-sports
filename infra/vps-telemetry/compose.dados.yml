@@ -13,7 +13,7 @@ x-logging: &logging
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     # Com o banco em ~18 GB (carga completa de 11–12/11), 1,25 GB deixava quase nada de cache de disco: no Docker o
     # page cache conta no limite do contêiner, e cada dump pré-migrate esfriava a home por 20–30 s (smoke do 13/11).
@@ -81,7 +81,7 @@ services:
     logging: *logging
 
   valkey:
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:8.1.12-alpine
     restart: unless-stopped
     mem_limit: 256m
     # maxmemory abaixo do mem_limit (folga para o fork do AOF e a fragmentação): cheio, despeja pela LRU só chave
@@ -107,6 +107,15 @@ services:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?defina S3_ACCESS_KEY}
       RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?defina S3_SECRET_KEY}
       RUSTFS_CONSOLE_ENABLE: 'false'
+    # pronto de verdade (#2255): o /health do RustFS responde 200 quando o S3 aceita pedido; o s3-init espera por ele.
+    # O Traefik só roteia contêiner healthy: o timeout folgado (CPU limitada na VPS) evita derrubar a rota dos assets
+    # por um /health lento; só 6 falhas seguidas (~1 min) tiram a rota
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:9000/health']
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 20s
     volumes:
       - s3data:/data
     labels:
@@ -131,7 +140,8 @@ services:
   s3-init:
     image: amazon/aws-cli:2.42.6
     depends_on:
-      - s3
+      s3:
+        condition: service_healthy
     environment:
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?defina S3_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?defina S3_SECRET_KEY}

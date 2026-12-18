@@ -34,6 +34,12 @@ export const AI_CALL_STEPS = [
   'review.decide',
   'channels.match',
   'live.prioritize',
+  // Cosmos (#2071): pedidos dos clientes; o que é teto de custo segue no painel
+  'cosmos.assistant',
+  'cosmos.task',
+  'cosmos.brandbook',
+  'cosmos.moderation',
+  'cosmos.moderation_image',
 ] as const;
 export type AiCallStep = (typeof AI_CALL_STEPS)[number];
 
@@ -43,6 +49,8 @@ export interface AiCallOptions {
   temperature?: number;
   /** Teto por idioma pedido na chamada; vale o maior entre ele × idiomas e `maxOutputTokens` (o piso). */
   maxOutputTokensPerLocale?: number;
+  /** Tempo máximo da chamada ao provedor (ms), quando a etapa o lê (Cosmos, #2071). */
+  timeoutMs?: number;
 }
 
 export interface AiPolicy {
@@ -110,7 +118,12 @@ export function parseAiPolicy(raw: unknown): AiPolicy {
   };
 }
 
-const CALL_FIELDS = ['max_output_tokens', 'temperature', 'max_output_tokens_per_locale'] as const;
+const CALL_FIELDS = [
+  'max_output_tokens',
+  'temperature',
+  'max_output_tokens_per_locale',
+  'timeout_ms',
+] as const;
 const isTokens = (v: unknown): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 64_000;
 
@@ -147,6 +160,16 @@ function parseCalls(raw: unknown): Record<AiCallStep, AiCallOptions> {
       if (!isTokens(e.max_output_tokens_per_locale))
         throw invalid(`calls.${step}.max_output_tokens_per_locale: inteiro de 1 a 64000`);
       opts.maxOutputTokensPerLocale = e.max_output_tokens_per_locale;
+    }
+    if (e.timeout_ms !== undefined) {
+      if (
+        typeof e.timeout_ms !== 'number' ||
+        !Number.isInteger(e.timeout_ms) ||
+        e.timeout_ms < 1_000 ||
+        e.timeout_ms > 600_000
+      )
+        throw invalid(`calls.${step}.timeout_ms: inteiro de 1000 a 600000`);
+      opts.timeoutMs = e.timeout_ms;
     }
     out[step] = opts;
   }

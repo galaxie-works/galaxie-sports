@@ -15,6 +15,7 @@ import type { ApiRequest } from '@/lib/galaxie/request';
 import { getI18n } from '@/lib/i18n/server';
 import { fill, plural } from '@/lib/i18n/text';
 import { participantHref } from '@/lib/navigation';
+import { numberFormat } from '@/lib/i18n/format';
 
 function Tile({ label, value }: { label: string; value: string }) {
   return (
@@ -65,9 +66,9 @@ export async function DriverStyleCard({
   if (!q.races) return null;
   const { locale, t } = await getI18n();
   const tx = t.race.profile;
-  const pct = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
-  const dec = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  const signed = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
+  const pct = numberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
+  const dec = numberFormat(locale, { maximumFractionDigits: 1 });
+  const signed = numberFormat(locale, { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
   const dash = (v: number | null, f: Intl.NumberFormat) => (v == null ? '–' : f.format(v));
   const favorites = traits.circuits.favorites;
   const mates = traits.teammates.by_teammate.slice(0, 6);

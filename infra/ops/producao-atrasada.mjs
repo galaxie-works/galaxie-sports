@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Produção atrasada (issue #530): a versão que roda na produção está atrás da main há mais de 2 h, com deploy pendente.
- * Roda no workflow .github/workflows/producao-atrasada.yml, a cada 30 min. Entre 30/10 e 02/11/2026 os deploys
+ * Roda no workflow .github/workflows/producao-atrasada.yml, a cada 2 h (#2264). Entre 30/10 e 02/11/2026 os deploys
  * terminaram verdes sem publicar e ninguém soube até olhar a VPS; este é o alerta que teria avisado no primeiro dia.
  *
  * A fonte da verdade dos dois lados está no GitHub e na própria produção, não no Prometheus (que mora na VPS e cairia

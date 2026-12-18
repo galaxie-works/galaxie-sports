@@ -330,6 +330,18 @@ export const EventCompetitionRef = z
   })
   .meta({ id: 'EventCompetitionRef' });
 
+export const EventSeason = z
+  .object({
+    year: z.number().int().meta({
+      description:
+        'Season key used by `/v1/competitions/{id}/seasons/{season}/…` (standings, bracket, leaders).',
+      example: 2026,
+    }),
+    label: z.string().meta({ description: 'Season label as the competition writes it.', example: '2026/27' }),
+    current: z.boolean().meta({ description: "True while this is the competition's current season." }),
+  })
+  .meta({ id: 'EventSeason' });
+
 export const EventStage = z
   .object({
     kind: z.string().meta({ example: 'semi_final' }),
@@ -531,6 +543,13 @@ export const Event = z
     id: z.uuid(),
     sport: z.string().meta({ example: 'football' }),
     competition: EventCompetitionRef.nullable(),
+    season: EventSeason.nullable()
+      .optional()
+      .meta({
+        description:
+          'Season of the competition this event belongs to, so a past match opens the standings of its own ' +
+          'season instead of `current`. Null when the catalog has no season for the event.',
+      }),
     stage: EventStage.nullable(),
     starts_at: z.string().meta({ description: 'ISO 8601 in the requested time zone (`tz`).' }),
     status: z.enum(EVENT_STATUSES),

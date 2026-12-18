@@ -1,20 +1,25 @@
 /**
  * Textos dos e-mails do ciclo de vida do tenant (plataforma comercial F3, decisão 11), nos três idiomas: inglês,
- * espanhol neutro (sem voseo) e português do Brasil. Moram aqui, e não no dicionário da demo, porque o worker não
- * importa a demo. O idioma é o da organização (`billing.organization.locale`); `mailLocale` reduz qualquer tag a um dos
- * três. Variáveis entre chaves (`{brand}`, `{date}`, `{days}`, `{day}`, `{module}`) são preenchidas por `fill`.
+ * espanhol neutro (com tú) e português do Brasil. Fonte única (#2213): o worker (`tenant.lifecycle`) e o console da
+ * demo (boas-vindas no provisionamento) leem daqui. O idioma é o de cada pessoa (`user.locale`, gravado no login e na
+ * troca de idioma), com o da organização (`billing.organization.locale`) como reserva; `mailLocale` reduz qualquer tag
+ * a um dos três. Variáveis entre chaves (`{brand}`, `{date}`, `{days}`, `{day}`, `{module}`) são preenchidas por `fill`.
  */
 export const MAIL_LOCALES = ['pt-BR', 'en', 'es'] as const;
 export type MailLocale = (typeof MAIL_LOCALES)[number];
 
-/** `pt-BR`, `en`, `es-AR`, `es-MX`… → um dos três; desconhecido ou nulo → pt-BR. */
+/**
+ * `pt-BR`, `en`, `es-AR`, `es-MX`… → um dos três. Sem idioma, pt-BR (o padrão da organização); idioma que os
+ * e-mails não falam (`fr`, `de`…), inglês, como a demo e os widgets (#2212).
+ */
 export function mailLocale(locale: string | null | undefined): MailLocale {
   const lower = (locale ?? '').trim().toLowerCase();
   if (!lower) return 'pt-BR';
-  const language = lower.split('-')[0];
+  const language = lower.split(/[-_]/)[0];
+  if (language === 'pt') return 'pt-BR';
   if (language === 'en') return 'en';
   if (language === 'es') return 'es';
-  return 'pt-BR';
+  return 'en';
 }
 
 export function fill(template: string, vars: Record<string, string | number> = {}): string {
@@ -32,6 +37,8 @@ export interface LifecycleMailText {
   body: string;
   /** Passos numerados depois do corpo (o checklist das boas-vindas). */
   steps?: string[];
+  /** Nota miúda depois do botão. */
+  footnote?: string;
   /** Rótulo do botão principal; `store` leva à loja, `console` ao console. */
   action: 'store' | 'console';
 }
@@ -66,7 +73,6 @@ export const MAIL_TEXTS: Record<MailLocale, MailTexts> = {
     greetingNoName: 'Olá!',
     signature: 'Galaxie Works',
     actions: { console: 'Abrir o console', store: 'Ver planos e módulos' },
-    // o mesmo conteúdo das boas-vindas do console (apps/demo/src/lib/i18n/messages/email.ts › welcome)
     welcome: {
       subject: 'Boas-vindas à Galaxie Sports: {brand} está pronta',
       intro:
@@ -81,6 +87,8 @@ export const MAIL_TEXTS: Record<MailLocale, MailTexts> = {
         'Escolha o plano: Planos e módulos mostra o preço previsto e os módulos para testar.',
       ],
       action: 'console',
+      footnote:
+        'As chaves secretas apareceram uma única vez, no fim do cadastro. Guarde-as num cofre; a chave de teste não conta na cota de produção.',
     },
     trial_reminder: {
       subject: 'O teste da marca {brand} termina em {days} dias',
@@ -164,6 +172,8 @@ export const MAIL_TEXTS: Record<MailLocale, MailTexts> = {
         'Choose your plan: Plans and modules shows the expected price and the modules you can try.',
       ],
       action: 'console',
+      footnote:
+        'The secret keys were shown only once, at the end of sign-up. Keep them in a vault; the test key does not count against the production quota.',
     },
     trial_reminder: {
       subject: "{brand}'s trial ends in {days} days",
@@ -246,6 +256,8 @@ export const MAIL_TEXTS: Record<MailLocale, MailTexts> = {
         'Elige el plan: Planes y módulos muestra el precio previsto y los módulos para probar.',
       ],
       action: 'console',
+      footnote:
+        'Las claves secretas aparecieron una sola vez, al final del registro. Guárdalas en una bóveda; la clave de prueba no cuenta en la cuota de producción.',
     },
     trial_reminder: {
       subject: 'La prueba de la marca {brand} termina en {days} días',
@@ -313,15 +325,27 @@ export const MAIL_TEXTS: Record<MailLocale, MailTexts> = {
   },
 };
 
-/** Fuso das datas por idioma (o e-mail não sabe o fuso de cada pessoa): o do mercado do idioma. */
+/**
+ * Fuso de reserva das datas, por idioma, para quando a organização não tem país com fuso de referência
+ * (`@galaxie/geo`). Um mapa só para o worker e o console (#2213); o nome do fuso sai escrito na data.
+ */
 export const MAIL_TIME_ZONE: Record<MailLocale, string> = {
   'pt-BR': 'America/Sao_Paulo',
   es: 'America/Argentina/Buenos_Aires',
-  en: 'America/Argentina/Buenos_Aires',
+  en: 'UTC',
 };
 
-export const longDate = (locale: MailLocale, date: Date): string =>
-  new Intl.DateTimeFormat(locale === 'es' ? 'es-419' : locale, {
-    dateStyle: 'long',
-    timeZone: MAIL_TIME_ZONE[locale],
-  }).format(date);
+/**
+ * Data longa no idioma do e-mail, no fuso dado (o de referência do país da organização) ou no de reserva do idioma,
+ * com o nome do fuso escrito: "30 de dezembro de 2026 (Horário Padrão de Brasília)". O e-mail não sabe o fuso de
+ * cada pessoa; o nome evita que a mesma data pareça outra para quem está em outro fuso.
+ */
+export function longDate(locale: MailLocale, date: Date, timeZone?: string | null): string {
+  const tag = locale === 'es' ? 'es-419' : locale;
+  const zone = timeZone || MAIL_TIME_ZONE[locale];
+  const day = new Intl.DateTimeFormat(tag, { dateStyle: 'long', timeZone: zone }).format(date);
+  const name = new Intl.DateTimeFormat(tag, { timeZone: zone, timeZoneName: 'longGeneric' })
+    .formatToParts(date)
+    .find((p) => p.type === 'timeZoneName')?.value;
+  return name ? `${day} (${name})` : day;
+}

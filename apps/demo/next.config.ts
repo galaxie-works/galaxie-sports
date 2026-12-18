@@ -1,7 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 
-import { securityHeaders } from './src/lib/security-headers';
+import {
+  APP_PAGES_SOURCE,
+  HOSTED_PAGE_SOURCE,
+  hostedPageHeaders,
+  securityHeaders,
+} from './src/lib/security-headers';
 
 // O monorepo guarda as variáveis no .env da raiz (GALAXIE_DEMO_KEY, GALAXIE_API_URL…).
 try {
@@ -53,7 +58,15 @@ const nextConfig: NextConfig = {
   // Cabeçalhos de segurança em todas as respostas (o que já vale e o que está em observação: o módulo).
   async headers() {
     return [
-      { source: '/:path*', headers: securityHeaders({ production: process.env.NODE_ENV === 'production' }) },
+      // a página hospedada dos widgets (#696) abre em iframe e WebView de parceiros: cabeçalhos próprios
+      {
+        source: APP_PAGES_SOURCE,
+        headers: securityHeaders({ production: process.env.NODE_ENV === 'production' }),
+      },
+      {
+        source: HOSTED_PAGE_SOURCE,
+        headers: hostedPageHeaders({ production: process.env.NODE_ENV === 'production' }),
+      },
     ];
   },
   cacheComponents: true,

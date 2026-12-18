@@ -45,6 +45,7 @@ import {
   TeamStats,
   Bracket,
   UpcomingDerbies,
+  CompetitionFixtures,
   ShopTheGame,
   LiveChat,
   PREVIEW_FAN_TOKEN,
@@ -197,7 +198,7 @@ const proxyFetch: typeof fetch = (input, init) => fetch(input, init);
  * ainda não o tem, então o rótulo dele é montado aqui, no próprio idioma.
  */
 function WidgetLanguageOption({ value }: { value: WidgetLocale }) {
-  if (value !== 'fr') return <LanguageOption value={value === 'es' ? 'es-AR' : value} />;
+  if (value !== 'fr') return <LanguageOption value={value} />;
   return (
     <span className="flex items-center gap-2">
       <span className="text-muted-foreground rounded border px-1 text-[10px] leading-4 font-medium">FR</span>
@@ -368,6 +369,8 @@ function PreviewWidget({
         return <FanShelfPreview o={o} sport={sport} play />;
       case 'fan_campaigns':
         return <FanShelfPreview o={o} sport={sport} campaigns />;
+      case 'competition_fixtures':
+        return <CompetitionFixtures {...o} {...WIDGET_CATALOG.competition_fixtures.exampleProps} />;
     }
   }
   switch (kind) {
@@ -405,6 +408,8 @@ function PreviewWidget({
       return <RaceWeekend {...o} eventId={entity.id} />;
     case 'season_calendar':
       return <SeasonCalendar {...o} competitionId={entity.id} />;
+    case 'competition_fixtures':
+      return <CompetitionFixtures {...o} competitionId={entity.id} />;
     case 'champions_gallery':
       return <ChampionsGallery {...o} competitionId={entity.id} />;
     case 'athlete_profile':

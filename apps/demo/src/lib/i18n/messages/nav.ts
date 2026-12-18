@@ -102,7 +102,6 @@ export default defineMessages(
       relevance: 'Relevância {score}',
       relevanceHint: 'Relevância no mercado {country}: importância do jogo mais o bônus do país (0 a 100).',
       noHighlight: 'Sem jogos nos próximos 7 dias',
-      domesticCount: { one: '{count} competição nacional', other: '{count} competições nacionais' },
       countriesCount: { one: '{count} país', other: '{count} países' },
       upcomingCount: { one: '{count} jogo em 7 dias', other: '{count} jogos em 7 dias' },
       index: {
@@ -239,7 +238,6 @@ export default defineMessages(
         relevanceHint:
           'Relevance in the {country} market: match importance plus the country bonus (0 to 100).',
         noHighlight: 'No games in the next 7 days',
-        domesticCount: { one: '{count} domestic competition', other: '{count} domestic competitions' },
         countriesCount: { one: '{count} country', other: '{count} countries' },
         upcomingCount: { one: '{count} game in 7 days', other: '{count} games in 7 days' },
         index: {
@@ -276,31 +274,31 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       sports: {
         football: 'Fútbol',
-        basketball: 'Básquet',
+        basketball: 'Baloncesto',
         nba: 'NBA',
-        volleyball: 'Vóley',
+        volleyball: 'Voleibol',
         'formula-1': 'Fórmula 1',
         mma: 'MMA',
         'american-football': 'Fútbol americano',
         baseball: 'Béisbol',
         hockey: 'Hockey',
-        handball: 'Handball',
+        handball: 'Balonmano',
         rugby: 'Rugby',
         afl: 'Fútbol australiano',
       },
       families: {
         futebol: 'Fútbol',
-        basquete: 'Básquet',
-        volei: 'Vóley',
+        basquete: 'Baloncesto',
+        volei: 'Voleibol',
         automobilismo: 'Automovilismo',
         lutas: 'Deportes de combate',
         'futebol-americano': 'Fútbol americano',
         beisebol: 'Béisbol',
         hoquei: 'Hockey',
-        handebol: 'Handball',
+        handebol: 'Balonmano',
         rugbi: 'Rugby',
         'futebol-australiano': 'Fútbol australiano',
         hipismo: 'Hípica',
@@ -346,7 +344,7 @@ export default defineMessages(
         intro: 'Catálogo, agenda y partidos en curso de toda la cobertura, en una sola llamada a la API.',
         sports: 'Deportes',
         sportsDescription:
-          'Competencias del catálogo, participantes, la agenda de la semana y lo que se juega ahora.',
+          'Competiciones del catálogo, participantes, la agenda de la semana y lo que se juega ahora.',
         countries: 'Países',
         countriesDescription:
           'Liga principal, clubes de más peso y el partido más relevante de cada mercado.',
@@ -358,13 +356,13 @@ export default defineMessages(
           live: 'en vivo ahora',
         },
         units: {
-          competitions: { one: 'competencia', other: 'competencias' },
+          competitions: { one: 'competición', other: 'competiciones' },
           teams: { one: 'equipo', other: 'equipos' },
           participants: { one: 'participante', other: 'participantes' },
           fighters: { one: 'peleador', other: 'peleadores' },
           games: { one: 'partido en 7 días', other: 'partidos en 7 días' },
           events: { one: 'evento en 7 días', other: 'eventos en 7 días' },
-          domestic: { one: 'competencia nacional', other: 'competencias nacionales' },
+          domestic: { one: 'competición nacional', other: 'competiciones nacionales' },
         },
         live: '{count} en vivo',
         featured: 'Destacadas',
@@ -377,7 +375,6 @@ export default defineMessages(
         relevanceHint:
           'Relevancia en el mercado {country}: importancia del partido más el bono del país (0 a 100).',
         noHighlight: 'Sin partidos en los próximos 7 días',
-        domesticCount: { one: '{count} competencia nacional', other: '{count} competencias nacionales' },
         countriesCount: { one: '{count} país', other: '{count} países' },
         upcomingCount: { one: '{count} partido en 7 días', other: '{count} partidos en 7 días' },
         index: {
@@ -388,7 +385,7 @@ export default defineMessages(
             'Los países de la navegación, con las competiciones locales, la liga principal y los partidos de los próximos 7 días.',
           agendaTitle: 'Agenda',
           agendaIntro:
-            'Los partidos de los próximos 7 días, los mismos que cuenta la portada. Filtrá por deporte, país y competición.',
+            'Los partidos de los próximos 7 días, los mismos que cuenta la portada. Filtra por deporte, país y competición.',
           sport: 'Deporte',
           country: 'País',
           competition: 'Competición',

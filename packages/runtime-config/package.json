@@ -26,6 +26,6 @@
   },
   "dependencies": {
     "@galaxie/contracts": "workspace:*",
-    "croner": "^11.0.1"
+    "croner": "^11.1.0"
   }
 }

@@ -211,7 +211,7 @@ O desenho da implantação (o que roda na VPS e no NAS, réplica do Postgres, ba
 |---|---|---|
 | `local` | Docker Compose (`infra/docker-compose.yml`) | Snapshot do raw (dump) — zero chamadas ao fornecedor |
 | `dev` | NAS, stack `galaxie-sports-dev` a partir do git ([ambiente de dev](runbooks/ambiente-de-dev.md)) | Espelho semanal da produção, anonimizado |
-| produção (`APP_ENV=staging`) | VPS com Traefik ([`infra/vps-telemetry`](../infra/vps-telemetry/README.md)), com réplica do Postgres e dumps no NAS ([docs/16](16-implantacao.md)) | Ingestão real |
+| produção (`APP_ENV=production`) | VPS com Traefik ([`infra/vps-telemetry`](../infra/vps-telemetry/README.md)), com réplica do Postgres e dumps no NAS ([docs/16](16-implantacao.md)) | Ingestão real |
 | com cliente | Máquina com CPU dedicada e processamento separado da API ([docs/16 §6](16-implantacao.md#6-quando-houver-cliente)) | Plano pago do fornecedor + CDN |
 
 Variáveis de ambiente principais (nunca versionadas):

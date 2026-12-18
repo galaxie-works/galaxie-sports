@@ -10,6 +10,7 @@ import {
   joinNamedGroups,
   phaseOfRound,
   planPhases,
+  subTablesOfOurs,
   RESERVE_TABLE_NAME,
 } from './phases-auto.js';
 import { isPartialSeason, maxRoundNumber } from './recompute.js';
@@ -247,6 +248,31 @@ describe('planPhases', () => {
     ]);
   });
 
+  it('o mesmo grupo com dois nomes na fase (Peru Segunda 2026, #1930): fica o nosso', () => {
+    const results = [...roundRobin(teams, 'Regular Season'), ...roundRobin(['A', 'B'], 'Promotion Group')];
+    const groups = groupsOf({ 'Segunda División': teams, [FIRST_PHASE_GROUP]: teams });
+    expect(tablesOf(planPhases(results, groups, new Set([FIRST_PHASE_GROUP]))).map((t) => t.group)).toEqual([
+      FIRST_PHASE_GROUP,
+      'Promotion Group',
+    ]);
+  });
+
+  it('o fornecedor renomeou o grupo de uma fase (Bélgica ACFF × National Division 1, #1930): fica o nosso', () => {
+    const vv = ['P', 'Q', 'R'];
+    const results = [...roundRobin(teams, 'ACFF'), ...roundRobin(vv, 'VV')];
+    const groups = groupsOf({ 'National Division 1': teams, ACFF: teams, VV: vv });
+    expect(tablesOf(planPhases(results, groups, new Set(['ACFF', 'VV']))).map((t) => t.group)).toEqual([
+      'ACFF',
+      'VV',
+    ]);
+    // sem tabela nossa, fica o que tem o nome da fase
+    expect(tablesOf(planPhases(results, groups)).map((t) => t.group)).toEqual(['ACFF', 'VV']);
+    // o outro nome vai para a trava do #880, que compara as linhas dele com a nossa tabela
+    expect(planPhases(results, groups, new Set(['ACFF', 'VV']))).toMatchObject({
+      aliases: new Map([['National Division 1', 'ACFF']]),
+    });
+  });
+
   it('time em dois grupos da mesma fase: erro, nada é gravado', () => {
     const results = [...roundRobin(teams, 'Apertura'), ...roundRobin(teams, 'Clausura')];
     const plan = planPhases(
@@ -386,5 +412,31 @@ describe('mesmo grupo com dois nomes (#1930)', () => {
       expect(AUXILIARY_TABLE_NAME.test(g), g).toBe(true);
     for (const g of ['Group A', 'Regular Season', 'Eerste Divisie: Regular season', 'Promedios'])
       expect(AUXILIARY_TABLE_NAME.test(g), g).toBe(false);
+  });
+});
+
+describe('subTablesOfOurs (#1930, Pernambucano 2027)', () => {
+  const first = new Set(['A', 'B', 'C', 'D', 'E', 'F']);
+  const ours = new Map([['Pernambucano: First stage', first]]);
+  const numbered = ['Regular Season - 1', 'Regular Season - 5'];
+
+  it('recorte com o nome do nosso grupo e parte dos times é reserva', () => {
+    const provider = new Map([['Pernambucano: First stage - Top 4', ['A', 'B', 'C', 'D']]]);
+    expect([...subTablesOfOurs(provider, ours, numbered)]).toEqual(['Pernambucano: First stage - Top 4']);
+  });
+
+  it('nome de outro grupo, time de fora ou o grupo inteiro não são recorte', () => {
+    const provider = new Map([
+      ['Pernambucano: Second stage', ['A', 'B']],
+      ['Pernambucano: First stage - Top 4', ['A', 'B', 'C', 'X']],
+      ['Pernambucano: First stage - All', ['A', 'B', 'C', 'D', 'E', 'F']],
+      ['Pernambucano: First stageX', ['A']],
+    ]);
+    expect([...subTablesOfOurs(provider, ours, numbered)]).toEqual([]);
+  });
+
+  it('com jogo em rodada sem número (fase do recorte com jogos próprios), nada vira reserva', () => {
+    const provider = new Map([['Pernambucano: First stage - Championship', ['A', 'B']]]);
+    expect([...subTablesOfOurs(provider, ours, [...numbered, 'Championship'])]).toEqual([]);
   });
 });

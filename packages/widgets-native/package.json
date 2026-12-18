@@ -46,7 +46,7 @@
   "devDependencies": {
     "@galaxie/widgets": "workspace:*",
     "@testing-library/react": "^16.3.0",
-    "@types/react": "^19",
+    "@types/react": "^19.3.4",
     "happy-dom": "^21.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",

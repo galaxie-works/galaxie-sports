@@ -11,7 +11,7 @@ auditoria de 28/10/2026.
 |---|---|---|---|
 | Prometheus + Grafana | Na própria VPS | Banco, jobs, ao vivo, IA, backup, disco, processo da API | Push (ntfy) na hora para o crítico; resumo diário por e-mail para o resto; uma issue no GitHub por alerta |
 | Workflow de deploy | GitHub Actions | Deploy falho, cancelado ou travado (teto de 45 min) | Push (ntfy) pelo mesmo tópico |
-| Produção atrasada | GitHub Actions (`producao-atrasada.yml`, a cada 30 min) | A versão no ar atrás da main há mais de 2 h, sem deploy rodando (deploy verde sem publicar, trava presa) | Issue `alerta` e push (ntfy) |
+| Produção atrasada | GitHub Actions (`producao-atrasada.yml`, a cada 2 h) | A versão no ar atrás da main há mais de 2 h, sem deploy rodando (deploy verde sem publicar, trava presa) | Issue `alerta` e push (ntfy) |
 | Monitor externo | Better Stack (fora da VPS) | Site e API vistos da internet; a VPS inteira fora do ar. Página pública em status.galaxie.works | E-mail (e app da Better Stack) |
 
 O alertador mora na mesma VPS que vigia: se a VPS cair, ele cai junto. Por isso o monitor externo é parte do desenho,
@@ -24,6 +24,7 @@ Só alerta `severity: critical` vira push. Cada um tem o rótulo `sinal`, que ap
 | Sinal | Alerta | Dispara quando |
 |---|---|---|
 | `api` | `ApiDown` | O Prometheus não raspa a API há 2 min |
+| `api` | `WebDown` | O Prometheus não raspa o site ou o console há 5 min (o site caído mostra a página de manutenção, que parece no ar para quem olha só a API; #2247) |
 | `api` (de fora) | Monitores da Better Stack | Site, API ou assets sem resposta para a internet |
 | `api` (SLO) | `SloBurnRateFast` com `slo` `api-disponibilidade` ou `api-latencia` | A API gasta o orçamento de erro rápido demais: 2% dele em 1 h ou 5% em 6 h ([docs/14](../14-slos-e-error-budget.md)) |
 | `api` | `HostMemoryCritical` | Memória real do host acima de 90% por 5 min, sem swap: o próximo passo é o kernel matar processo |
@@ -36,6 +37,19 @@ Só alerta `severity: critical` vira push. Cada um tem o rótulo `sinal`, que ap
 | (alertador cego) | `DatasourceError` do Grafana | O Grafana não consegue consultar o Prometheus |
 
 O push repete a cada 3 h enquanto o alerta durar e avisa quando resolve. Todo crítico também entra no resumo diário.
+
+### Serviços fora do ar e serviços pausados (#2247)
+
+`ServiceDown` (worker e webhooks) e `LiveDown` (nenhuma cópia do `live` no ar) são avisos do resumo diário, não push.
+Os serviços parados por ordem do dono não alertam: o Prometheus lê `ALERT_PAUSED_SERVICES` (padrão
+`live worker webhooks ingestor agents`, no `compose.obs.yml`) e o `entrypoint.sh` grava a série `galaxie_service_paused`
+de cada um. A série cala tudo o que só dispara porque o serviço está parado: `ServiceDown`, `LiveDown`,
+`WebhookWorkerDown`, `LiveEventStale` e `LiveTickGap` (live), `ExploreSummaryStale` (ingestor) e o
+`SchedulerHeartbeatStale` e o `JobOverdue` dos componentes pausados. Os SLOs `ao-vivo` (live, sem amostra enquanto pausado) e `frescor-diario` (ingestor, conta o tempo pausado como ok) não gastam orçamento com o serviço pausado e não disparam `SloBurnRateFast`, `SloBurnRateSlow` nem `ErrorBudgetExhausted` enquanto o serviço está na lista. Falha de job que roda (`JobFailingRepeatedly`)
+continua alertando. Religou um serviço? Tire-o da lista (variável no `.env` da VPS) e recrie o Prometheus: com o
+mesmo SHA no ar o deploy termina em SKIP, então rode o deploy do obs com `FORCE=1` ou, na VPS,
+`docker compose -f compose.obs.yml up -d prometheus`. Parou de novo, volte-o à lista do mesmo jeito. Para ver o que
+está calado: `galaxie_service_paused` no Prometheus.
 O primeiro passo de cada sinal está no [runbook de on-call](on-call.md).
 
 ## Resumo diário (e-mail, 08:00 de Brasília)
@@ -187,8 +201,8 @@ Para listar as abertas: `gh issue list --label alerta --state open`.
    tem). Com este token sozinho, nunca sai um SHA escolhido, `force=1` ou `skip_ci_check=1`, e nunca o Trem de merge,
    nem por um branch antigo (#2228; [deploy-pelo-github.md › Chave de disparo](deploy-pelo-github.md#chave-de-disparo)).
    O que sobra é o Deploy comum, que não é só o que o automático faria: publica o head verde da `main` por cima de uma
-   volta de versão proposital, e `project=obs` publica o obs da `main`, que o automático não publica. Pedir a chave em
-   todo disparo manual é decisão do dono.
+   volta de versão proposital, e `project=obs` publica o obs da `main` na hora (o automático também o publica, logo depois
+   dos apps). Pedir a chave em todo disparo manual é decisão do dono.
 2. No `.env` da VPS (`/docker/galaxie-sports/.env`):
 
    ```dotenv
@@ -233,13 +247,8 @@ O workflow precisa estar na `main` antes do passo 3: o Grafana dispara a versão
   - a parte específica do alerta: plano do ao vivo e jogos parados, SLO por janela, execuções do job, p95 por rota e
     consultas lentas, gasto de IA, cota, disco ou backup.
 
-  Como o repositório é público, só as duas primeiras seções vão para o comentário da issue (e, se o ssh falhar, nem
-  elas: só um aviso). O texto completo (resultado de SQL, linhas de log, nomes dos dumps, dono e SHA da trava de
-  deploy) não sai da VPS: o próprio `diagnostico.sh` grava uma cópia em `diagnosticos/<data>-<alerta>.txt` na pasta
-  da stack (as 30 últimas) e a linha "cópia completa" do resumo diz qual. O log do job mostra só o número de linhas;
-  não há artefato (artefato de repositório público qualquer conta do GitHub baixa). Para ler:
-  `ssh "$VPS" 'ls -t /docker/galaxie-sports/diagnosticos | head'` e `cat` do arquivo. Mandar a cópia para a repo
-  interna privada ou para o ntfy precisa de um token que só o dono cria; a #2227 registra essa opção.
+  O relatório completo fica só na VPS, em `/root/diag/`; a issue recebe só um ponteiro e o resumo vai por push. Ver
+  [Onde fica o diagnóstico](#onde-fica-o-diagnóstico-2227).
 
 **Como a ponte funciona:**
 
@@ -264,12 +273,67 @@ Trocar a chave:
    primeira chave é `authorized_keys.bak-pre-diag-20261102`.
 2. Rode `gh secret set VPS_DIAG_SSH_KEY --env producao < chave` e apague a linha antiga.
 
+### Onde fica o diagnóstico (#2227)
+
+O repositório é público, então o texto do diagnóstico não sai da VPS (decisão do dono em 16/12/2026, #2227). Antes, o
+resumo ia comentado na issue e o log do job mostrava o tamanho; a issue chegou a trazer resultado de SQL, alertas,
+disco, erros dos serviços, linhas do backup e dono e SHA da trava de deploy, um retrato da produção para qualquer um.
+
+| Onde               | O que aparece                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| VPS, `/root/diag/` | O relatório completo, em `<AAAAMMDDTHHMMSSZ>.txt` (UTC). Pasta `700`, arquivo `600`: só o root lê    |
+| Push (ntfy)        | Título `Galaxie Sports: diagnostico #<issue>` (ou `manual`; ASCII, como o do deploy) e o resumo em linhas legíveis           |
+| Issue (pública)    | Só o ponteiro: `Diagnóstico gravado na VPS em /root/diag/<ts>.txt (leitura só por SSH). Resumo enviado por push.` |
+| Log do job         | Só se o arquivo foi gravado e, se o ssh falhou, uma categoria fixa (chave recusada, host key, sem conexão, tempo esgotado); nunca o texto do erro nem o resumo |
+
+- **Retenção:** o próprio `diagnostico.sh` cria a pasta na primeira execução e guarda os **30** diagnósticos mais
+  recentes (só os `<data>.txt`; outro arquivo na pasta fica); o mais velho sai a cada diagnóstico novo. Dois
+  diagnósticos no mesmo segundo não se sobrescrevem: o segundo ganha o PID no nome. A gravação é atômica (temporário
+  e link): disco cheio ou escrita truncada dão `arquivo=nao_gravado`, nunca um arquivo pela metade. A pasta antiga
+  `diagnosticos/` na pasta da stack (o formato anterior) não é mais escrita e pode ser apagada à mão.
+- **O resumo** é o único texto que o script imprime: linhas `chave=valor` estáveis, que o workflow ainda passa pelo
+  filtro `infra/ops/diagnostico-resumo.sh` (chave fora da lista ou valor fora do formato não passa). Valor que o script
+  não conseguiu ler sai como `?`.
+
+  | Chave                     | Valor                                                                                 |
+  | ------------------------- | ------------------------------------------------------------------------------------- |
+  | `disco_pct`               | uso do disco `/`, em %                                                                |
+  | `alertas_ativos`          | alertas disparando no Prometheus                                                      |
+  | `servicos_com_erro`       | serviços reiniciando ou com healthcheck reprovado; `?` se algum dos três projetos não respondeu (parado de propósito não conta) |
+  | `servicos_com_erro_nomes` | os nomes deles, separados por vírgula (vazio se nenhum)                               |
+  | `trava_deploy`            | `livre` ou `ocupada` (sem dono nem SHA)                                               |
+  | `backup`                  | `ok` (pg-backup ou dump do NAS com sucesso em 26 h, a conta do `BackupStale`) ou `falha` |
+  | `arquivo`                 | o caminho em `/root/diag/`                                                            |
+
+  Exemplo (fictício) do corpo do push:
+
+  ```text
+  Alerta: DiskAlmostFull
+  Disco: 91% usado
+  Alertas disparando: 1
+  Serviços com erro: 0
+  Trava do deploy: livre
+  Backup: ok (sucesso nas últimas 26 h)
+  Arquivo: /root/diag/20261216T210000Z.txt
+  ```
+
+- **Sem o secret `ALERT_NTFY_URL`** (ambiente `producao`, o mesmo do aviso de deploy), o push não sai: o log do job
+  avisa e o comentário da issue diz para ler o arquivo. Se o ssh não chegar à VPS ou o pedido for recusado, a issue e
+  o push dizem só que o diagnóstico não rodou.
+
+Para ler (com o alvo da VPS em `$VPS`, como nos outros comandos deste runbook):
+
+```bash
+ssh "$VPS" 'ls -t /root/diag | head'
+ssh "$VPS" 'cat /root/diag/20261216T210000Z.txt'
+```
+
 ## Produção atrasada (`ProducaoAtrasada`)
 
 Entre 30/10 e 02/11/2026 os deploys terminaram verdes sem publicar e ninguém soube até olhar a VPS. Este alerta avisa
 quando a produção fica para trás da main por mais de 2 h com o deploy parado. Não é pelo Prometheus: o alertador da VPS
 cairia junto com ela. Quem vigia é o workflow **Produção atrasada** (`.github/workflows/producao-atrasada.yml`), no
-GitHub, a cada 30 min (`infra/ops/producao-atrasada.mjs`, testes em `producao-atrasada.test.mjs`).
+GitHub, a cada 2 h (`infra/ops/producao-atrasada.mjs`, testes em `producao-atrasada.test.mjs`). Com o limite de 2 h e a checagem a cada 2 h, o aviso chega até cerca de 4 h depois do merge que ficou de fora (#2264).
 
 **Como decide:**
 
@@ -287,7 +351,7 @@ GitHub, a cada 30 min (`infra/ops/producao-atrasada.mjs`, testes em `producao-at
 
 | Situação | Faz |
 |---|---|
-| Atraso de mais de 2 h, sem deploy rodando | Abre (ou reabre, se fechada há menos de 24 h) a issue `Alerta: ProducaoAtrasada` com o rótulo `alerta` (diagnóstico só leitura comentado) e manda o push pelo ntfy. A issue aberta não gera push novo a cada 30 min |
+| Atraso de mais de 2 h, sem deploy rodando | Abre (ou reabre, se fechada há menos de 24 h) a issue `Alerta: ProducaoAtrasada` com o rótulo `alerta` (diagnóstico só leitura comentado) e manda o push pelo ntfy. A issue aberta não gera push novo a cada checagem |
 | API, demo e ingestor lidos e no hash da main | Fecha a issue sozinha |
 | Atraso de menos de 2 h, deploy rodando, ou alguma leitura falhou (`/version` fora do ar, release ilegível) | Nada: a issue aberta segue aberta até as três leituras baterem (API fora do ar é do `ApiDown`) |
 
@@ -306,8 +370,8 @@ Sem o secret, fica a issue e o e-mail do GitHub. Como não passa pelo Grafana, n
 3. **`DEPLOY_AUTO`:** `gh variable list`. Sem `DEPLOY_AUTO=on` o deploy automático não roda (plano B ligado).
 4. **A trava da VPS:** `ssh "$VPS" 'cat /docker/galaxie-sports/.deploy.lock/owner'`. Trava de deploy morto
    com mais de 90 min é tomada pelo próximo deploy; antes disso, o [runbook do deploy](deploy-pelo-github.md#plano-b-contingência)
-   diz como liberar. O diagnóstico automático traz a trava e a imagem de cada serviço na cópia completa que fica na VPS
-   (`diagnosticos/` na pasta da stack), não no comentário da issue, que é público.
+   diz como liberar. O diagnóstico automático traz a trava e a imagem de cada serviço no relatório que fica na VPS
+   (`/root/diag/`, ver [Onde fica o diagnóstico](#onde-fica-o-diagnóstico-2227)); o push diz só se a trava está ocupada.
 5. **O que roda de fato:** `ssh "$VPS" 'cd /docker/galaxie-sports && docker compose ps -a --format "{{.Service}}: {{.Image}} ({{.Status}})"'`.
    Compare com o `image_hash` do `/version`. Contêiner com tag antiga e deploy verde: o swap falhou, ver o log do passo.
 6. Publique de novo com `gh workflow run deploy.yml` (SHA já no ar precisa de `-f force=1` e da

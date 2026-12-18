@@ -36,5 +36,5 @@ export const PROPER_NAMES = {
 
 /** Cidades da agenda cujo nome muda com o idioma (#2173). */
 export const LOCALIZED_CITY_NAMES = {
-  mexicoCity: { 'pt-BR': 'Cidade do México', en: 'Mexico City', 'es-AR': 'Ciudad de México' },
+  mexicoCity: { 'pt-BR': 'Cidade do México', en: 'Mexico City', es: 'Ciudad de México' },
 } as const;

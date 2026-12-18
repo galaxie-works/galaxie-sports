@@ -33,6 +33,7 @@ import {
 } from './channel-import';
 import { widgetTaskAccess, type WidgetTaskError } from './widget-tasks';
 import { xlsxText } from './xlsx-text';
+import { PROMPT_LANGUAGE } from './language';
 
 export type ChannelImportError =
   | WidgetTaskError
@@ -51,11 +52,7 @@ export async function channelImportMinimum(): Promise<number | null> {
   return activeFunctionMinCredits(builderDb(), CHANNEL_IMPORT_FUNCTION);
 }
 
-const LANGUAGE: Record<Locale, string> = {
-  'pt-BR': 'Brazilian Portuguese',
-  'es-AR': 'Spanish',
-  en: 'English',
-};
+const LANGUAGE: Readonly<Record<string, string>> = PROMPT_LANGUAGE;
 
 export async function importChannels(
   ctx: ClientContext,

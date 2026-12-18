@@ -91,6 +91,8 @@ export interface NotificationRecipient {
   email: string;
   name: string | null;
   role: (typeof NOTIFICATION_ROLES)[number];
+  /** Idioma da pessoa (`user.locale`: o da tela no último login ou troca de idioma); null = usar o da organização. */
+  locale: string | null;
 }
 
 export interface TenantNotificationAudience {
@@ -107,7 +109,7 @@ export interface TenantNotificationAudience {
 }
 
 /**
- * Quem recebe os e-mails do tenant e em que idioma: os Donos e o Financeiro da organização da marca, com e-mail, um
+ * Quem recebe os e-mails do tenant e em que idioma (o de cada pessoa, senão o da organização, #2213): os Donos e o Financeiro da organização da marca, com e-mail, um
  * por endereço (minúsculas). Tenant sem organização (legado) devolve a lista vazia: nada a enviar. null = tenant não
  * existe. `now` é o relógio de quem chama (o do job): o convite pendente vale até `expires_at` nesse instante; sem ele,
  * o `now()` do banco.
@@ -145,10 +147,11 @@ export async function tenantNotificationAudience(
     recipients: [],
   };
   if (!t.organizationId) return audience;
-  let rows: { email: string | null; name: string | null; role: string }[];
+  type Row = { email: string | null; name: string | null; role: string; locale: string | null };
+  let rows: Row[];
   try {
-    rows = await db.execute<{ email: string | null; name: string | null; role: string }>(sql`
-      select lower(u.email) as email, u.name, om.role
+    rows = await db.execute<Row>(sql`
+      select lower(u.email) as email, u.name, om.role, u.locale
         from billing.organization_member om
         join ${sql.raw(`"${schema}"."user"`)} u on u.id = om.user_id
        where om.organization_id = ${t.organizationId}
@@ -168,6 +171,7 @@ export async function tenantNotificationAudience(
       email: r.email,
       name: r.name,
       role: r.role === 'billing' ? 'billing' : 'owner',
+      locale: r.locale?.trim() || null,
     });
   }
   return audience;

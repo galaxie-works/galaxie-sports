@@ -6,6 +6,7 @@ import type { Dictionary } from '@/lib/i18n/dictionary';
 import { statRows, type StatRow } from '@/lib/match-stats';
 import { contrastText } from '@/lib/team-colors';
 import { cn } from '@/lib/utils';
+import { numberFormat } from '@/lib/i18n/format';
 
 const PERCENT = new Set([
   'possession_pct',
@@ -68,7 +69,7 @@ export function MatchStats({
   if (!rows.length) return null;
   const home = stats.teams.find((x) => x.team.side === 'home') ?? stats.teams[0]!;
   const away = stats.teams.find((x) => x.team.side === 'away') ?? stats.teams[1]!;
-  const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const nf = numberFormat(locale, { maximumFractionDigits: 2 });
   const [homeColor, awayColor] = colors;
   // Em painel largo, duas colunas ocupam a área toda sem afastar demais o número do rótulo; a segunda
   // coluna repete o cabeçalho dos escudos só quando fica ao lado da primeira. Pela largura do painel

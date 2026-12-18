@@ -49,7 +49,9 @@ describe('padrão mais protetivo para menores (#1107)', () => {
     expect(minorProtectionLocale('es-AR')).toBe('es');
     expect(minorProtectionLocale('fr-FR')).toBe('fr-CA');
     expect(minorProtectionLocale('en-US')).toBe('en');
-    expect(minorProtectionLocale('de-DE')).toBe('pt-BR');
+    expect(minorProtectionLocale('de-DE')).toBe('en');
+    expect(minorProtectionLocale('pt-PT')).toBe('pt-BR');
+    expect(minorProtectionLocale('')).toBe('pt-BR');
     expect(minorProtections('en-US').map((p) => p.id)).toEqual([...MINOR_PROTECTIONS]);
     expect(minorProtections('es')[0]!.title).toMatch(/apodo/);
   });
