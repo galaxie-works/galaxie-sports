@@ -78,9 +78,7 @@ describe('tenant.verify_domain', () => {
     const w = world(pending, { '_galaxie-verify.app.exemplo.com': [['galaxie-verify=errado']] });
     const out = await tenantVerifyDomain(w.deps)(w.ctx);
     expect(out.stats).toEqual({ comprovado: 0, registros: 1, chavesComOrigem: 0 });
-    expect(w.saves).toEqual([
-      { lastCheckedAt: NOW, lastError: 'TXT em _galaxie-verify.app.exemplo.com não tem o valor esperado' },
-    ]);
+    expect(w.saves).toEqual([{ lastCheckedAt: NOW, lastError: 'txt_mismatch' }]);
     // sem comprovar, nenhuma origem entra
     expect(w.origins).toEqual([]);
   });
@@ -88,7 +86,7 @@ describe('tenant.verify_domain', () => {
   it('registro inexistente: o erro de DNS vira last_error, sem falhar a tarefa', async () => {
     const w = world(pending, {});
     await tenantVerifyDomain(w.deps)(w.ctx);
-    expect(w.saves).toEqual([{ lastCheckedAt: NOW, lastError: 'TXT não encontrado' }]);
+    expect(w.saves).toEqual([{ lastCheckedAt: NOW, lastError: 'txt_not_found' }]);
   });
 
   it('já comprovado: só a conferência, sem regravar verified_at; apagado: encerra sem gravar', async () => {
@@ -111,12 +109,14 @@ describe('tenant.verify_domain', () => {
     const w = world(pending, { '_galaxie-verify.app.exemplo.com': [[TOKEN]] });
     let n = 0;
     w.deps.save = async (_db, _id, patch) => {
-      if (++n === 1) throw Object.assign(new Error('dup'), { code: '23505' });
+      // como o drizzle lança: o código do Postgres fica em `cause`
+      if (++n === 1)
+        throw new Error('Failed query', { cause: Object.assign(new Error('dup'), { code: '23505' }) });
       w.saves.push(patch);
     };
     const out = await tenantVerifyDomain(w.deps)(w.ctx);
     expect(out.stats).toEqual({ comprovado: 0 });
-    expect(w.saves).toEqual([{ lastCheckedAt: NOW, lastError: 'host já comprovado por outra marca' }]);
+    expect(w.saves).toEqual([{ lastCheckedAt: NOW, lastError: 'host_taken' }]);
   });
 
   it('txtMatches ignora espaços nas pontas', () => {

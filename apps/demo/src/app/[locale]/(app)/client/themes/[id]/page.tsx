@@ -36,7 +36,7 @@ async function Editor({ params }: { params: Params }) {
           { path: '/client/themes', label: t.client.themes.title, kind: 'cliente' },
         ]}
       />
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <ClientArea section="themes">
           {() => <BrandThemeEditor key={JSON.stringify(theme)} initial={theme} />}
         </ClientArea>
@@ -51,7 +51,7 @@ export default function BrandThemePage({ params }: PageProps<'/[locale]/client/t
       fallback={
         <>
           <PageHeader title={<Skeleton className="h-4 w-32" />} />
-          <LoadingStatus className="mx-auto w-full max-w-7xl p-4 md:p-6">
+          <LoadingStatus className="w-full p-4 md:p-6">
             <EditorSkeleton />
           </LoadingStatus>
         </>

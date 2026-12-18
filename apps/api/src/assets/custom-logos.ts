@@ -46,6 +46,8 @@ export interface DbCustomLogosOptions {
   intervalMs?: number;
   env?: NodeJS.ProcessEnv;
   onError?: (err: unknown) => void;
+  /** Regrava o relatório de env da API quando o toque não acha linha nenhuma (apagado com a API no ar, #2616). */
+  rewriteEnvReport?: () => Promise<void>;
 }
 
 /** Variante da chave do cache para um estado da flag. */
@@ -83,7 +85,7 @@ export class DbCustomLogos implements CustomLogos {
     const state = await readRuntimeSettingState(this.db, CUSTOM_LOGOS_KEY);
     this.on = this.resolve(state.value);
     this.version = logosVariant(this.on, state.changedAt);
-    await touchRuntimeEnv(this.db, 'api');
+    if ((await touchRuntimeEnv(this.db, 'api')) === 0) await this.options.rewriteEnvReport?.();
   }
 
   async start(): Promise<void> {
