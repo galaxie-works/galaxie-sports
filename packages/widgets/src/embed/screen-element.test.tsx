@@ -174,8 +174,12 @@ describe('<galaxie-screen> (#2533)', () => {
       'event-id': PREVIEW_IDS.finishedEvent,
       key: 'pk_test_site',
     });
-    await waitFor(() => expect(el.shadowRoot?.querySelectorAll('[role="tab"]').length).toBe(2));
-    (el.shadowRoot!.querySelectorAll('[role="tab"]')[1] as HTMLElement).click();
+    // procura e clica no mesmo passo: com o runner carregado, um novo desenho pode trocar as abas entre a espera e o clique
+    await waitFor(() => {
+      const tab = el.shadowRoot?.querySelectorAll<HTMLElement>('[role="tab"]')[1];
+      expect(tab).toBeDefined();
+      tab!.click();
+    });
     await waitFor(() =>
       expect(
         events.some((e) => e.type === SCREEN_TAB_EVENT && (e.detail as { tab: string }).tab === 't2'),
