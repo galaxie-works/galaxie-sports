@@ -82,4 +82,88 @@ describe('orçamento com chamadas simultâneas', () => {
       true,
     );
   });
+
+  describe('hold', () => {
+    const T = (tokens: number, usd = 0) => ({ tokens, usd });
+
+    it('as retentativas de três chamadas juntas não passam do teto', async () => {
+      const budget = new TokenBudget(new MemoryTokenBudgetStore(), { dailyLimit: 3_500 });
+      const holds = await Promise.all([1, 2, 3].map(() => budget.hold('context', 1_000)));
+      let spent = 3_000;
+      for (const h of holds) {
+        try {
+          h.next(T(1_000), 1_000, 0);
+          spent += 1_000;
+        } catch (err) {
+          expect(err).toBeInstanceOf(BudgetExceededError);
+          expect((err as BudgetExceededError).midCall).toBe(true);
+        }
+      }
+      expect(spent).toBeLessThanOrEqual(3_500);
+    });
+
+    it('a retentativa aceita vale para a próxima chamada', async () => {
+      const budget = new TokenBudget(new MemoryTokenBudgetStore(), { dailyLimit: 3_500 });
+      const h = await budget.hold('context', 1_000);
+      h.next(T(1_000), 1_000, 0);
+      await expect(budget.hold('recap', 1_600)).rejects.toBeInstanceOf(BudgetExceededError);
+      await expect(budget.hold('recap', 1_500)).resolves.toBeDefined();
+    });
+
+    it('a chamada que terminou conta pelo uso real, não pela estimativa', async () => {
+      const budget = new TokenBudget(new MemoryTokenBudgetStore(), { dailyLimit: 3_500 });
+      const [a, b, c] = await Promise.all([1, 2, 3].map(() => budget.hold('context', 1_000)));
+      a!.release(T(10));
+      b!.release(T(10));
+      expect(() => c!.next(T(1_000), 1_000, 0)).not.toThrow();
+      // e o que ela gastou a mais não some
+      const d = await budget.hold('context', 100);
+      d.release(T(1_450));
+      expect(() => c!.next(T(2_000), 1_000, 0)).toThrow(BudgetExceededError);
+    });
+
+    it('a chamada inteira durante a leitura de outra conta', async () => {
+      const store = new MemoryTokenBudgetStore();
+      const budget = new TokenBudget(store, { dailyLimit: 1_500 });
+      const read = store.usedTokens.bind(store);
+      let go!: () => void;
+      const wait = new Promise<void>((r) => (go = r));
+      vi.spyOn(store, 'usedTokens').mockImplementationOnce(async (...args) => {
+        const used = await read(...args);
+        await wait;
+        return used;
+      });
+      const slow = budget.hold('context', 1_000);
+      (await budget.hold('recap', 1_000)).release(T(1_000));
+      go();
+      await expect(slow).rejects.toBeInstanceOf(BudgetExceededError);
+    });
+
+    it.each([
+      ['global em US$', { dailyLimit: null, dailyUsdLimit: 1.5 }, 'recap', true],
+      ['agente em US$', { dailyLimit: null, agentUsdLimits: { context: 1.5 } }, 'recap', false],
+      ['agente em US$', { dailyLimit: null, agentUsdLimits: { context: 1.5 } }, 'context', true],
+      ['agente em tokens', { dailyLimit: null, agentLimits: { context: 1_500 } }, 'context', true],
+      ['agente em tokens', { dailyLimit: null, agentLimits: { context: 1_500 } }, 'recap', false],
+      ['pool próprio', { dailyLimit: 1_500, tokenPools: { context: 1_500 } }, 'context', true],
+      ['pool próprio', { dailyLimit: 1_500, tokenPools: { context: 1_500 } }, 'recap', false],
+    ] as const)(
+      'teto %s: %o, segunda chamada de %s recusada = %s',
+      async (_name, policy, second, refused) => {
+        const budget = new TokenBudget(new MemoryTokenBudgetStore(), policy);
+        await budget.hold('context', 1_000, 1);
+        const next = budget.hold(second, 1_000, 1);
+        if (refused) await expect(next).rejects.toBeInstanceOf(BudgetExceededError);
+        else await expect(next).resolves.toBeDefined();
+      },
+    );
+
+    it('recusa só por chamadas em voo não gasta o aviso de orçamento esgotado', async () => {
+      const budget = new TokenBudget(new MemoryTokenBudgetStore(), { dailyLimit: null, dailyUsdLimit: 1.5 });
+      await budget.hold('context', 0, 1);
+      vi.mocked(console.warn).mockClear();
+      await expect(budget.hold('context', 0, 1)).rejects.toBeInstanceOf(BudgetExceededError);
+      expect(vi.mocked(console.warn).mock.calls.flat().join()).not.toContain('virada do dia');
+    });
+  });
 });
