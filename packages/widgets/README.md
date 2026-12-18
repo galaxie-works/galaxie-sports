@@ -106,7 +106,7 @@ import { DEFAULT_THEMES, GalaxieWidgetProvider, MatchCard, createPreviewFetch } 
 ## Exibição: TV, celular e site (#697, #699)
 
 Os mesmos nomes valem em três lugares: atributo do `<galaxie-widget>`, prop `display` do `GalaxieWidgetProvider` e
-(em breve) a URL da página hospedada `/w/<id>`. Parâmetro inválido é ignorado e vale o salvo no Builder.
+a URL da página hospedada `/w/<id>`. Parâmetro inválido é ignorado e vale o salvo no Builder.
 
 | Atributo / URL  | Prop `display` | Valores                          | Efeito                                                  |
 | --------------- | -------------- | -------------------------------- | ------------------------------------------------------- |
@@ -115,6 +115,7 @@ Os mesmos nomes valem em três lugares: atributo do `<galaxie-widget>`, prop `di
 | `transparent`   | `transparent`  | presente, `true`, `false`        | Cartão sem fundo nem borda, sobre o fundo/vídeo do app. |
 | `refresh`       | `refresh`      | `auto`, `off` ou segundos (≥ 10) | `off` para a atualização; número é o intervalo mínimo.  |
 | `primary-color` | `primaryColor` | `#rrggbb`                        | Só a cor principal, por cima do tema.                   |
+| `page-size`     | `pageSize`     | 1 a 50                           | Itens por página das listas; sem ele, só a TV pagina.   |
 
 ```html
 <galaxie-widget widget="<id>" key="gs_pk_live_..." display="tv" transparent refresh="60"></galaxie-widget>
