@@ -165,7 +165,8 @@ groups:
           )
           and on(sport) (max by (sport) (live_window_open) == 1)
           and on(sport) (max by (sport) (live_tick_paused) == 0)
-      # live parado por ordem do dono (ALERT_PAUSED_SERVICES, #2247): conta como ok, não gasta orçamento
+      # live parado por ordem do dono (ALERT_PAUSED_SERVICES, #2247): sem amostra, como fora de jogo; não gasta orçamento
+      # nem dilui as janelas (o SLI só existe nos minutos com jogo), e os alertas calam por slo:paused
       - record: slo:ao_vivo:ok
         expr: >-
           (
@@ -179,7 +180,6 @@ groups:
             and on() (sum(galaxie_live_events{coverage="poller"}) > 0)
           )
           unless on() galaxie_service_paused{service="live"}
-          or on() (0 * sum(galaxie_service_paused{service="live"}) + 1)
       - record: slo:sli_error:ratio_rate5m
         labels:
           slo: ao-vivo
