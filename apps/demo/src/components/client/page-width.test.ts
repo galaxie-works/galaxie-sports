@@ -13,11 +13,13 @@ describe('largura das telas do painel do cliente', () => {
     expect(pages.length).toBeGreaterThan(20);
   });
 
-  it.each(pages)('%s não centraliza o conteúdo numa coluna estreita', (file) => {
+  it.each(pages)('%s não prende o conteúdo numa coluna estreita', (file) => {
     const source = readFileSync(join(ROOT, file), 'utf8');
-    const centered = (source.match(/(["'`])[^"'`\n]*\1/g) ?? []).filter(
-      (s) => /\bmx-auto\b/.test(s) && /\bmax-w-/.test(s),
+    const narrow = (source.match(/(["'`])[^"'`\n]*\1/g) ?? []).filter(
+      (s) =>
+        (/\bmx-auto\b/.test(s) && /\bmax-w-/.test(s)) ||
+        (/\bw-full\b/.test(s) && /\bmax-w-[3-7]xl\b/.test(s)),
     );
-    expect(centered).toEqual([]);
+    expect(narrow).toEqual([]);
   });
 });
