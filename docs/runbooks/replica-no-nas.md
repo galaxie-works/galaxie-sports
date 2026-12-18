@@ -212,7 +212,7 @@ journal do SHA tem migration que o banco não tem. Nesta ordem:
    o deploy seguinte o aceita como recibo recente.
 
 Regra operacional que continua valendo: no máximo um deploy com migration por dia, de madrugada, com `st` abaixo de 20
-%. `skip_dump=1` continua pulando os dois modos (só com o OK do dono). Nada muda no deploy sem migration.
+%. `skip_dump=1` continua pulando os dois modos (só com o OK do dono e com `-f motivo="..."`). Nada muda no deploy sem migration.
 
 ## Operação diária
 

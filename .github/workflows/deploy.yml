@@ -202,31 +202,6 @@ jobs:
       # Disparo manual privilegiado só com a chave (#2228). Antes de qualquer outro passo: nada da VPS foi tocado. O
       # automático (workflow_run) e o disparo manual sem sha, force nem skip_ci_check (skip_dump e project são livres)
       # não pedem chave. A chave sai do arquivo do evento, nunca de env: (o cabeçalho do passo a imprimiria)
-      # Pular um portão exige dizer por quê (#2236): o motivo vai ao resumo e às notas de versão. Segunda aprovação não
-      # há: o revisor obrigatório do ambiente travaria o deploy automático (runbook › Chave de disparo)
-      - name: Motivo para pular o dump ou o CI
-        id: motivo
-        env:
-          EVENT: ${{ github.event_name }}
-          SKIP_CI: ${{ inputs.skip_ci_check }}
-          SKIP_DUMP: ${{ inputs.skip_dump }}
-        run: |
-          [ "$EVENT" = workflow_dispatch ] || exit 0
-          set_() { case "$(printf '%s' "$1" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" in '' | 0 | false | no | nao | não) return 1 ;; esac; return 0; }
-          skipped=()
-          set_ "$SKIP_DUMP" && skipped+=("dump")
-          set_ "$SKIP_CI" && skipped+=("CI")
-          [ "${#skipped[@]}" -gt 0 ] || exit 0
-          # uma linha só, sem crase nem marcação: o texto vai ao log, ao resumo e à release
-          motivo=$(jq -r '.inputs.motivo // ""' "$GITHUB_EVENT_PATH" | tr -s '[:space:]' ' ' | tr -d '`<>|*_[]' | sed 's/:://g; s/^ *//; s/ *$//')
-          motivo=${motivo:0:300}
-          if [ "${#motivo}" -lt 10 ]; then
-            echo "::error::pular ${skipped[*]} exige o motivo (-f motivo=\"...\", 10 letras ou mais): nada publicado"
-            exit 1
-          fi
-          echo "texto=sem ${skipped[*]}: $motivo" >> "$GITHUB_OUTPUT"
-          echo "**Portão pulado** (${skipped[*]}): $motivo" >> "$GITHUB_STEP_SUMMARY"
-
       - name: Chave de disparo
         env:
           EVENT: ${{ github.event_name }}
@@ -264,6 +239,32 @@ jobs:
             exit 1
           fi
           echo "chave de disparo conferida (${why[*]})"
+
+      # Pular um portão exige dizer por quê (#2236): o motivo vai ao resumo e às notas de versão. Segunda aprovação não
+      # há: o revisor obrigatório do ambiente travaria o deploy automático (runbook › Chave de disparo).
+      # Depois da chave: um disparo sem ela precisa cair no aviso de token vazado, e não escreve no resumo
+      - name: Motivo para pular o dump ou o CI
+        id: motivo
+        env:
+          EVENT: ${{ github.event_name }}
+          SKIP_CI: ${{ inputs.skip_ci_check }}
+          SKIP_DUMP: ${{ inputs.skip_dump }}
+        run: |
+          [ "$EVENT" = workflow_dispatch ] || exit 0
+          # os mesmos valores que pulam de verdade: o dump no passo do deploy, o CI no gate
+          skipped=""
+          [ "$SKIP_DUMP" != 1 ] || skipped="dump"
+          case "$SKIP_CI" in 1 | true | sim | yes) skipped="${skipped:+$skipped e }CI" ;; esac
+          [ -n "$skipped" ] || exit 0
+          # uma linha só, sem crase, marcação, menção nem #número: o texto vai ao log, ao resumo e à release
+          motivo=$(jq -r '.inputs.motivo // ""' "$GITHUB_EVENT_PATH" | tr -s '[:space:]' ' ' | tr -d '`<>|*_[]@#' | sed 's/:://g; s/^ *//; s/ *$//')
+          motivo=${motivo:0:300}
+          if [ "${#motivo}" -lt 10 ]; then
+            echo "::error::pular $skipped exige o motivo (-f motivo=\"...\", 10 letras ou mais): nada publicado"
+            exit 1
+          fi
+          echo "texto=sem $skipped: $motivo" >> "$GITHUB_OUTPUT"
+          echo "**Portão pulado** ($skipped): $motivo" >> "$GITHUB_STEP_SUMMARY"
 
       # o alvo (root@<ip>) só fica fora do log público como secret do ambiente producao: o runner imprime o `env:` do
       # job e do passo no cabeçalho de cada passo, e variável não é mascarada. Enquanto só existir a var, o cabeçalho
@@ -433,7 +434,8 @@ jobs:
       # celular pelo mesmo tópico do Grafana (secrets ALERT_NTFY_URL e, opcional, ALERT_NTFY_TOKEN do ambiente
       # producao). Sem o secret, fica só o e-mail do GitHub. docs/runbooks/alertas-e-monitoramento.md
       - name: Aviso por push
-        if: failure() || cancelled()
+        # faltou o motivo: nada tocou a VPS, e quem disparou vê o erro no run
+        if: (failure() || cancelled()) && steps.motivo.outcome != 'failure'
         env:
           NTFY_URL: ${{ secrets.ALERT_NTFY_URL }}
           NTFY_TOKEN: ${{ secrets.ALERT_NTFY_TOKEN }}
