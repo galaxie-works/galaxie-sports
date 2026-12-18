@@ -35,6 +35,8 @@ const vps = parse(readFileSync(vpsComposePath, 'utf8'), { merge: true }) as {
 
 /** Os segredos da stack: sem padrão no compose (`${VAR:?}`), a stack não sobe sem eles. */
 const SECRETS = ['POSTGRES_PASSWORD', 'S3_ACCESS_KEY', 'S3_SECRET_KEY', 'BACKUP_AGE_IDENTITY'];
+/** Sem segredo, mas também sem padrão: o valor é da rede do NAS, que não fica no repositório (#2253). */
+const LOCAL = ['ASSETS_PUBLIC_BASE_URL'];
 /** O texto do compose sem as linhas de comentário (que citam `${VAR:?}` como exemplo); `$${VAR}` é do shell do contêiner. */
 const composeSemComentarios = readFileSync(composePath, 'utf8')
   .split('\n')
@@ -171,12 +173,13 @@ describe('stack de dev do NAS (infra/nas-dev/compose.yml)', () => {
       expect(interpolate(compose.services[service]!.image!, env), service).toMatch(/:in-abc1234$/);
   });
 
-  it('variável sem segredo tem padrão; segredo é ${VAR:?} (a stack não sobe sem ele)', () => {
+  it('variável sem segredo tem padrão; segredo e endereço da LAN são ${VAR:?} (a stack não sobe sem eles)', () => {
     const seen = new Set<string>();
     for (const m of composeSemComentarios.matchAll(/(?<!\$)\$\{([A-Z0-9_]+)(?::([-?])[^}]*)?\}/g)) {
       const [, name, op] = m as unknown as [string, string, string | undefined];
       seen.add(name);
-      if (SECRETS.includes(name)) expect(op, `${name} é segredo: use \${${name}:?...}`).toBe('?');
+      if (SECRETS.includes(name) || LOCAL.includes(name))
+        expect(op, `${name} não tem padrão: use \${${name}:?...}`).toBe('?');
       else expect(op, `${name} sem segredo: dê um padrão \${${name}:-...}`).toBe('-');
     }
     for (const secret of SECRETS) expect(seen.has(secret), secret).toBe(true);

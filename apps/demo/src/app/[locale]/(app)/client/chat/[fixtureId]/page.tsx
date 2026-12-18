@@ -176,7 +176,7 @@ async function RoomPage({ params }: { params: Promise<{ fixtureId: string }> }) 
           { path: '/client/chat', label: t.chatPanel.title, kind: 'cliente' },
         ]}
       />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <Room fixtureId={fixtureId} />
       </div>
     </>
@@ -187,7 +187,7 @@ export default function ClientChatRoomPage({ params }: { params: Promise<{ fixtu
   return (
     <Suspense
       fallback={
-        <LoadingStatus className="mx-auto w-full max-w-6xl p-4 md:p-6">
+        <LoadingStatus className="w-full p-4 md:p-6">
           <TablePanelSkeleton rows={6} columns={['flex-1', 'w-16']} />
         </LoadingStatus>
       }
