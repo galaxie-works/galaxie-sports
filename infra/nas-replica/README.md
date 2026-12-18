@@ -81,7 +81,7 @@ VPS (produção)                                   NAS (LAN do dono)
 | `NAS_BACKUP_PATH` | (obrigatório) | Pasta da stack `galaxie-sports-backup-nas`: `daily/weekly/monthly`, `nas-lib.sh`, `ssh/receipt_ed25519`, `ssh/known_hosts` |
 | `REPLICATOR_PASSWORD` | (obrigatório) | Senha do papel `replicador` da produção, gerada pelo `preparar-replica.sh` no `.env` da VPS; vai para o `.pgpass` do contêiner, nunca para a linha de comando |
 | `REPLICA_SLOT` | `nas_replica` | Nome do slot na produção e `application_name` em `pg_stat_replication` |
-| `REPLICA_MEM_LIMIT`, `REPLICA_SHARED_BUFFERS`, `REPLICA_EFFECTIVE_CACHE_SIZE` | `2560m`, `512MB`, `1792MB` | Memória da réplica (os valores da produção) |
+| `REPLICA_MEM_LIMIT`, `REPLICA_SHARED_BUFFERS`, `REPLICA_EFFECTIVE_CACHE_SIZE` | `2560m`, `512MB`, `1792MB` | Memória da réplica (a produção usa `2560m`, `768MB`, `2GB`; aqui pode ser menos) |
 | `REPLICA_MAX_CONNECTIONS` | `130` | Tem de ser ≥ o da produção, senão o standby não sobe |
 | `POSTGRES_DB` | `galaxie_sports` | O banco a dumpar |
 | `DUMP_PGUSER`, `DUMP_PGPASSWORD` | `galaxie_backup`, (obrigatório) | Quem lê tudo na réplica: o papel de backup da produção (`pg_read_all_data`) com a senha de `DB_URL_BACKUP` do `.env` da VPS. Os papéis chegam à réplica com os dados |

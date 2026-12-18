@@ -25,9 +25,10 @@ x-node-env: &node-env
   APP_ENV: production
   LOG_LEVEL: ${LOG_LEVEL:-info}
   # Dono do banco (POSTGRES_USER): só o migrate usa. Cada serviço sobrescreve com o papel dele (DB_URL_<SERVIÇO>,
-  # docs/runbooks/papeis-do-banco.md); sem a variável, o serviço segue com o dono (troca sem downtime, um por vez).
+  # docs/runbooks/papeis-do-banco.md); sem a variável, o compose não sobe (#2230).
   DATABASE_URL: postgres://${POSTGRES_USER:-galaxie}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-galaxie_sports}
-  REDIS_URL: redis://valkey:6379
+  # com VALKEY_PASSWORD no .env (compose.dados.yml), a senha entra na URL: só letras e números (openssl rand -hex 32)
+  REDIS_URL: redis://${VALKEY_PASSWORD:+:${VALKEY_PASSWORD}@}valkey:6379
   S3_ENDPOINT: http://s3:9000
   S3_BUCKET: ${S3_BUCKET:-galaxie-sports-assets}
   S3_ACCESS_KEY: ${S3_ACCESS_KEY:?defina S3_ACCESS_KEY}
@@ -78,10 +79,14 @@ services:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-api:${TAG_API:?defina TAG_API}
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
+    # tetos de CPU da VPS de 2 vCPU (#2243, #2280): um serviço em laço não para os outros; a API e o banco têm o dobro
+    # do peso quando falta. O console herda o do site
+    cpus: 1.0
+    cpu_shares: 2048
     mem_limit: 512m
     environment: &api-env
       <<: *node-env
-      DATABASE_URL: ${DB_URL_API:-postgres://${POSTGRES_USER:-galaxie}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-galaxie_sports}}
+      DATABASE_URL: ${DB_URL_API:?defina DB_URL_API (docs/runbooks/papeis-do-banco.md)}
       API_PORT: '8080'
       # Bearer exigido em /metrics (o Prometheus da stack manda o mesmo): sem ele, qualquer contêiner da rede lia as métricas
       METRICS_TOKEN: ${METRICS_TOKEN:?defina METRICS_TOKEN (openssl rand -hex 32)}
@@ -159,7 +164,7 @@ services:
       - traefik.http.middlewares.gsports-retry.retry.initialinterval=100ms
       - traefik.http.routers.gsports-api.rule=Host(`${API_DOMAIN:?defina API_DOMAIN}`) && !PathPrefix(`/metrics`) && !PathPrefix(`/internal`)
       - traefik.http.routers.gsports-api.entrypoints=websecure
-      - traefik.http.routers.gsports-api.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-api.tls.certresolver=${API_CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.gsports-api.middlewares=${EDGE_MIDDLEWARES:-}
       - traefik.http.services.gsports-api.loadbalancer.server.port=8080
       # domínio antigo da API (#627): 301 para o novo, mesmo caminho e query, por 12 meses (até 11/2027). Sem
@@ -189,11 +194,12 @@ services:
   # ele sai do ar, e o de manutenção da demo (1) o resto. Um contêiner `demo` de antes da divisão (rótulo sem prioridade:
   # a do tamanho da regra, ~30) perde dos dois; o deploy o tira depois que eles sobem (deploy-plan.sh › SAI). Login e /api/auth ficam no site: o cookie de sessão é do host, vale nos dois.
   # Healthcheck: o da imagem (/robots.txt, que os dois papéis atendem), com o intervalo da partida curto para a troca.
-  # Memória: README › Memória dos jobs (site 512m como a demo de antes; console 384m, heap 224).
+  # Memória: README › Memória dos jobs (site 512m como a demo de antes; console 512m, heap 224).
   site: &site
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-demo:${TAG_DEMO:?defina TAG_DEMO}
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
+    cpus: 1.0
     mem_limit: 512m
     environment: &demo-env
       APP_ROLE: site
@@ -213,7 +219,7 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?defina S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?defina S3_SECRET_KEY}
       # Login e usuários da demo (Better Auth): schema demo_auth no mesmo Postgres
-      DEMO_DATABASE_URL: ${DB_URL_DEMO:-postgres://${POSTGRES_USER:-galaxie}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-galaxie_sports}}
+      DEMO_DATABASE_URL: ${DB_URL_DEMO:?defina DB_URL_DEMO (docs/runbooks/papeis-do-banco.md)}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET (openssl rand -hex 32)}
       BETTER_AUTH_URL: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}
       # proxies confiáveis além do Traefik (ex.: faixas da Cloudflare), para o IP do cliente: infra/traefik/README.md
@@ -284,7 +290,7 @@ services:
       - traefik.http.middlewares.gsports-retry.retry.initialinterval=100ms
       - traefik.http.routers.gsports-site.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`)
       - traefik.http.routers.gsports-site.entrypoints=websecure
-      - traefik.http.routers.gsports-site.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-site.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.gsports-site.middlewares=${EDGE_MIDDLEWARES:-}
       - traefik.http.routers.gsports-site.priority=1000
       - traefik.http.routers.gsports-site.service=gsports-site
@@ -293,7 +299,7 @@ services:
       # router fica inerte
       - traefik.http.routers.gsports-smarttv.rule=Host(`${SMARTTV_DOMAIN:-smarttv.invalid}`)
       - traefik.http.routers.gsports-smarttv.entrypoints=websecure
-      - traefik.http.routers.gsports-smarttv.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-smarttv.tls.certresolver=${SMARTTV_CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.gsports-smarttv.middlewares=${EDGE_MIDDLEWARES:-}
       - traefik.http.routers.gsports-smarttv.priority=1000
       - traefik.http.routers.gsports-smarttv.service=gsports-site
@@ -313,7 +319,7 @@ services:
       # manutenção da demo (prioridade 1) cobre o host inteiro
       - traefik.http.routers.gsports-console-maintenance.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`) && PathRegexp(`^/((pt-BR|en|es|es-AR)/)?(ajustes|api/ajustes|api/client|api/cliente|api/settings|client|cliente|settings)(/|$$)`)
       - traefik.http.routers.gsports-console-maintenance.entrypoints=websecure
-      - traefik.http.routers.gsports-console-maintenance.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-console-maintenance.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.gsports-console-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
       - traefik.http.routers.gsports-console-maintenance.priority=1500
       - traefik.http.routers.gsports-console-maintenance.service=gsports-maintenance-site
@@ -321,8 +327,9 @@ services:
 
   console: &console
     <<: *site
-    mem_limit: 320m
-    # heap menor que o do site (320): sem o cache do explorador; 224 + geração nova 3 × 16 + ~50 no limite (pico medido 193, #533)
+    mem_limit: 512m
+    # heap menor que o do site (320): sem o cache do explorador; 224 + geração nova 3 × 16 + ~50 (~322 MB). Com 320m o
+    # kernel matou o processo 3 vezes em 18/12, com poucas páginas do painel ao mesmo tempo (#2766)
     command: ['node', '--max-old-space-size=224', '--max-semi-space-size=16', 'apps/demo/server.js']
     environment: &console-env
       <<: *demo-env
@@ -336,7 +343,7 @@ services:
       - traefik.http.middlewares.gsports-retry.retry.initialinterval=100ms
       - traefik.http.routers.gsports-console.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`) && PathRegexp(`^/((pt-BR|en|es|es-AR)/)?(ajustes|api/ajustes|api/client|api/cliente|api/settings|client|cliente|settings)(/|$$)`)
       - traefik.http.routers.gsports-console.entrypoints=websecure
-      - traefik.http.routers.gsports-console.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-console.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.gsports-console.middlewares=${EDGE_MIDDLEWARES:-}
       - traefik.http.routers.gsports-console.priority=2000
       - traefik.http.routers.gsports-console.service=gsports-console
@@ -359,6 +366,7 @@ services:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-community:${TAG_COMMUNITY:?defina TAG_COMMUNITY}
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
+    cpus: 0.5
     mem_limit: 320m
     command: ['node', '--max-old-space-size=192', '--max-semi-space-size=16', 'apps/community/server.js']
     environment:
@@ -399,11 +407,12 @@ services:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-api:${TAG_API:?defina TAG_API}
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
+    cpus: 0.3
     mem_limit: 192m
     command: ['node', '--max-old-space-size=128', 'dist/webhooks/worker-main.js']
     environment:
       <<: *node-env
-      DATABASE_URL: ${DB_URL_API:-postgres://${POSTGRES_USER:-galaxie}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-galaxie_sports}}
+      DATABASE_URL: ${DB_URL_API:?defina DB_URL_API (docs/runbooks/papeis-do-banco.md)}
       WEBHOOK_SIGNING_SECRET: ${WEBHOOK_SIGNING_SECRET:-}
       # depois de `webhook seal-secrets` (SECURITY.md › Webhooks): segredo legado em texto puro deixa de assinar
       WEBHOOK_REJECT_PLAINTEXT_SECRETS: ${WEBHOOK_REJECT_PLAINTEXT_SECRETS:-}
@@ -412,6 +421,13 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    # só os tempos, como na API: com o teto de CPU, a partida pode passar dos 65 s do padrão da imagem
+    healthcheck:
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 90s
+      start_interval: 2s
     stop_grace_period: 20s
     logging: *logging
 
@@ -423,6 +439,8 @@ services:
   # saem logo depois do smoke. README › Atualizar › Candidato e troca sem manutenção.
   api-candidate:
     <<: *api
+    # peso menor que o da API no ar e o do banco
+    cpu_shares: 512
     profiles: [candidate]
     restart: 'no'
     environment:
@@ -500,21 +518,21 @@ services:
       - traefik.http.middlewares.gsports-retry.retry.initialinterval=100ms
       - traefik.http.routers.gsports-demo-maintenance.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`)
       - traefik.http.routers.gsports-demo-maintenance.entrypoints=websecure
-      - traefik.http.routers.gsports-demo-maintenance.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-demo-maintenance.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.gsports-demo-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
       - traefik.http.routers.gsports-demo-maintenance.priority=${MAINTENANCE_PRIORITY:-1}
       - traefik.http.routers.gsports-demo-maintenance.service=gsports-maintenance-site
       # app de smart TV (#709): o mesmo aviso de manutenção quando o site está fora; inerte sem SMARTTV_DOMAIN
       - traefik.http.routers.gsports-smarttv-maintenance.rule=Host(`${SMARTTV_DOMAIN:-smarttv.invalid}`)
       - traefik.http.routers.gsports-smarttv-maintenance.entrypoints=websecure
-      - traefik.http.routers.gsports-smarttv-maintenance.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-smarttv-maintenance.tls.certresolver=${SMARTTV_CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.gsports-smarttv-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
       - traefik.http.routers.gsports-smarttv-maintenance.priority=${MAINTENANCE_PRIORITY:-1}
       - traefik.http.routers.gsports-smarttv-maintenance.service=gsports-maintenance-site
       - traefik.http.services.gsports-maintenance-site.loadbalancer.server.port=8080
       - traefik.http.routers.gsports-api-maintenance.rule=Host(`${API_DOMAIN:?defina API_DOMAIN}`) && !PathPrefix(`/metrics`) && !PathPrefix(`/internal`)
       - traefik.http.routers.gsports-api-maintenance.entrypoints=websecure
-      - traefik.http.routers.gsports-api-maintenance.tls.certresolver=letsencrypt
+      - traefik.http.routers.gsports-api-maintenance.tls.certresolver=${API_CERT_RESOLVER:-letsencrypt}
       - traefik.http.routers.gsports-api-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
       - traefik.http.routers.gsports-api-maintenance.priority=${MAINTENANCE_PRIORITY:-1}
       - traefik.http.routers.gsports-api-maintenance.service=gsports-maintenance-api
@@ -530,6 +548,7 @@ services:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-ingestor:${TAG_INGESTOR:?defina TAG_INGESTOR}
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
+    cpus: 0.5
     # o Compose (v2) sobe as cópias sem swarm; `--scale live=N` no up vale por cima. Uma cópia (dev): LIVE_REPLICAS=1
     deploy:
       replicas: ${LIVE_REPLICAS:-2}
@@ -538,8 +557,8 @@ services:
     mem_limit: 448m
     environment:
       <<: *node-env
-      # papel galaxie_live (packages/db/src/roles.ts); sem DB_URL_LIVE, o dono, como os outros
-      DATABASE_URL: ${DB_URL_LIVE:-postgres://${POSTGRES_USER:-galaxie}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-galaxie_sports}}
+      # papel galaxie_live (packages/db/src/roles.ts)
+      DATABASE_URL: ${DB_URL_LIVE:?defina DB_URL_LIVE (docs/runbooks/papeis-do-banco.md)}
       # Bearer do /metrics do servidor de operação do scheduler (porta 9464, build_info), igual ao da API
       METRICS_TOKEN: ${METRICS_TOKEN:?defina METRICS_TOKEN (openssl rand -hex 32)}
       APISPORTS_KEY: ${APISPORTS_KEY:?defina APISPORTS_KEY}
@@ -596,7 +615,7 @@ services:
     mem_limit: 512m
     environment:
       <<: *node-env
-      DATABASE_URL: ${DB_URL_INGESTOR:-postgres://${POSTGRES_USER:-galaxie}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-galaxie_sports}}
+      DATABASE_URL: ${DB_URL_INGESTOR:?defina DB_URL_INGESTOR (docs/runbooks/papeis-do-banco.md)}
       # Bearer do /metrics do servidor de operação do scheduler (porta 9464, build_info), igual ao da API
       METRICS_TOKEN: ${METRICS_TOKEN:?defina METRICS_TOKEN (openssl rand -hex 32)}
       APISPORTS_KEY: ${APISPORTS_KEY:?defina APISPORTS_KEY}
@@ -674,7 +693,7 @@ services:
     mem_limit: 384m
     environment:
       <<: *node-env
-      DATABASE_URL: ${DB_URL_INGESTOR:-postgres://${POSTGRES_USER:-galaxie}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-galaxie_sports}}
+      DATABASE_URL: ${DB_URL_INGESTOR:?defina DB_URL_INGESTOR (docs/runbooks/papeis-do-banco.md)}
       # Bearer do /metrics do worker (worker_tasks_running, worker_task_duration_seconds, build_info), igual ao da API
       METRICS_TOKEN: ${METRICS_TOKEN:?defina METRICS_TOKEN (openssl rand -hex 32)}
       APISPORTS_KEY: ${APISPORTS_KEY:?defina APISPORTS_KEY}
@@ -738,7 +757,7 @@ services:
     mem_limit: 448m
     environment:
       <<: *node-env
-      DATABASE_URL: ${DB_URL_AGENTS:-postgres://${POSTGRES_USER:-galaxie}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-galaxie_sports}}
+      DATABASE_URL: ${DB_URL_AGENTS:?defina DB_URL_AGENTS (docs/runbooks/papeis-do-banco.md)}
       # Bearer do /metrics do servidor de operação do scheduler (porta 9464, build_info), igual ao da API
       METRICS_TOKEN: ${METRICS_TOKEN:?defina METRICS_TOKEN (openssl rand -hex 32)}
       SCHEDULER_PROFILE: agents

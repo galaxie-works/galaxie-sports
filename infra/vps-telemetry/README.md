@@ -247,7 +247,7 @@ de `app/`:
 | Serviço | Atende | Responde 404 a | Na partida | `mem_limit` |
 | --- | --- | --- | --- | --- |
 | `site` | público, demo (explorador), `/docs`, `/example`, `/embed.js`, `/e/*`, `/r/*` (registry), `/api/related`, `/api/internal/revalidate` | `/client` (com o Builder), `/settings`, `/api/client`, `/api/settings` | banco do login, seguidor do change feed | 512m (heap 320) |
-| `console` | `/client`, `/client/builder`, `/settings`, `/api/client`, `/api/settings` | o resto | banco do login (sem o change feed: o cache do explorador é do site) | 384m (heap 224) |
+| `console` | `/client`, `/client/builder`, `/settings`, `/api/client`, `/api/settings` | o resto | banco do login (sem o change feed: o cache do explorador é do site) | 512m (heap 224) |
 | os dois | `/login`, `/api/auth`, `/api/version` (com `service: site\|console`), `/api/galaxie` (o proxy da API; a pré-visualização do Builder usa), `/api/activity`, `/robots.txt` (healthcheck da imagem), ícones, `/_next` | | | |
 
 **Traefik, no mesmo host.** `gsports-console` casa `Host(DEMO_DOMAIN) && PathRegexp(^/(ajustes|api/ajustes|api/cliente|cliente)(/|$))`
@@ -308,7 +308,7 @@ não toca no `live`, e recriar o ingestor não corta o placar.
   por job do scheduler: a liderança é a trava. Saiu (erro, SIGTERM, queda do banco), o scheduler sobe de novo em 1 s
   (atraso que dobra a cada saída rápida, até 60 s). `SCHEDULE_LIVE_RUN=off` desliga; outro cron não muda nada.
 - **`live-reconcile` e `events-clock`** seguem no cron, com a trava por job: um por vez em todo o banco.
-- **Banco**: `DATABASE_URL` é o `DB_URL_LIVE` (papel `galaxie_live`; sem ele, o dono, como os outros) e os processos usam o
+- **Banco**: `DATABASE_URL` é o `DB_URL_LIVE` (papel `galaxie_live`) e os processos usam o
   perfil de tempos `live` (30 s de consulta, 10 s de trava). Antes de pôr o `DB_URL_LIVE` no `.env`, os papéis têm de
   estar ligados (`DB_ROLES=on`, [Papéis do banco](#papéis-do-banco)).
 - **Memória**: 448m por cópia ([Memória dos jobs](#memória-dos-jobs)).
@@ -466,30 +466,27 @@ Um serviço por vez. Cada passo é um `up -d` de um serviço só, e o resto cont
 
 1. **Backup e senhas.** Antes de tudo, `cp .env .env.bak-pre-papeis`. Depois gere uma senha por papel:
    `for s in API DEMO INGESTOR AGENTS LIVE BACKUP; do echo "$s $(openssl rand -hex 32)"; done`.
-2. **Papéis sem trocar ninguém.** No `.env`, ponha `DB_ROLES=on` e rode:
-   `docker compose run --rm --no-deps migrate </dev/null`.
-   - O log tem de dizer `Papéis do banco aplicados: galaxie_api, …`.
-   - Nenhum serviço muda: as URLs ainda não existem.
+2. **Papéis e URLs, sem trocar ninguém.** No `.env`, ponha `DB_ROLES=on` e as seis `DB_URL_<SERVIÇO>` de uma vez (formato em
+   `env.example`; faltando uma, o compose não sobe, #2230) e rode: `docker compose run --rm --no-deps migrate </dev/null`.
+   - O log tem de dizer `Papéis do banco aplicados: galaxie_api, …`. O `migrate` também dá o LOGIN a cada papel.
+   - Nenhum serviço muda até ser recriado. Não publique um deploy no meio da troca: ele recriaria os que faltam.
    - Na mesma execução, o `demo_auth` e as tabelas dele passam a ser do `galaxie_demo`. A demo, ainda com o dono,
      continua funcionando (o superusuário pode tudo).
-3. **Agents primeiro, o serviço de menor impacto.** Acrescente
-   `DB_URL_AGENTS=postgres://galaxie_agents:<senha>@postgres:5432/galaxie_sports` ao `.env`, depois rode
-   `docker compose run --rm --no-deps migrate </dev/null` (dá o LOGIN) e `docker compose up -d --no-deps agents`.
-   Acompanhe `docker compose logs -f agents` por um ciclo de jobs (10 min).
+3. **Agents primeiro, o serviço de menor impacto:** `docker compose up -d --no-deps agents`. Acompanhe
+   `docker compose logs -f agents` por um ciclo de jobs (10 min).
    - Erro `permission denied for …` (código 42501): volte (passo 7) e anote a tabela, que falta na matriz.
-4. **Ingestor, depois a API e por último a demo.** Para cada um, repita o passo 3 com `DB_URL_INGESTOR`, `DB_URL_API` e
-   `DB_URL_DEMO` e o `up -d --no-deps` do serviço.
+4. **Ingestor, live, depois a API e por último a demo**, com o `up -d --no-deps` de cada serviço.
    - Ingestor: espere um `live-run` e o `normalize`.
    - API: rode `curl -s https://api.sports.galaxie.works/health/db` e confira o `/metrics` pelo Prometheus.
    - Demo: entre no painel, aprove um item na revisão e confira Ajustes → Sistema. Na subida, a demo roda as migrações
      do Better Auth no `demo_auth`, como dona.
-5. **Backup.** Acrescente `DB_URL_BACKUP=…`, rode o `migrate` e depois `docker compose -f compose.dados.yml up -d --no-deps backup`. Para
+5. **Backup.** `docker compose -f compose.dados.yml up -d --no-deps backup`. Para
    conferir, rode `docker compose -f compose.dados.yml exec backup sh -c '. /usr/local/lib/galaxie-backup/lib.sh; psql -Atc "select current_user"'`
    (tem de dar `galaxie_backup`), depois `docker compose -f compose.dados.yml exec backup backup.sh` e
    `docker compose -f compose.dados.yml exec backup restore-drill.sh`.
 6. **Smoke.** `docker compose exec -T site node - < smoke.mjs` e o mesmo no `console` (ou o próximo deploy).
-7. **Reverso, a qualquer momento.** Tire a `DB_URL_<SERVIÇO>` do `.env` e rode `docker compose up -d --no-deps <serviço>`:
-   ele volta para o dono. `DB_ROLES=off` só para de reaplicar; os papéis continuam no banco, inofensivos sem as URLs.
+7. **Reverso, a qualquer momento.** Ponha na `DB_URL_<SERVIÇO>` a URL anterior (na primeira troca, a do dono) e rode `docker compose up -d --no-deps <serviço>`.
+   As seis são obrigatórias: sem uma delas o compose não sobe (#2230). `DB_ROLES=off` só para de reaplicar; os papéis continuam no banco, inofensivos sem as URLs.
 
 ### Depois de restaurar um dump
 
@@ -621,7 +618,7 @@ heap (geração nova e o próprio Node):
 | `worker` (384m, `cpus: 0.2`) | worker 64 + `WORKER_TASK_SLOTS` 1 × (heap do filho `WORKER_TASK_HEAP_MB` 160 + 64) | 288 MB (96 de folga) |
 | `agents` (448m, `cpus: 0.4`) | scheduler 64 + `AGENTS_MAX_JOBS` 3 × 128, + 4 × 64 | 704 MB se todos enchessem o heap; pico medido 314 |
 | `api` e `site` (512m) | heap 320 + geração nova 3 × 16 + ~50 | ~420 MB |
-| `console` (320m) | heap 224 (`command` do compose) + geração nova 3 × 16 + ~50; sem o cache do explorador e sem o seguidor do change feed | ~322 MB |
+| `console` (512m) | heap 224 (`command` do compose) + geração nova 3 × 16 + ~50; sem o cache do explorador e sem o seguidor do change feed | ~322 MB |
 | `community` (320m) | heap 192 (`command` do compose) + geração nova 3 × 16 + ~50; o App da Comunidade (#1780), só páginas e proxy da API | ~290 MB |
 
 O ao vivo saiu do ingestor para o `live` (#535) e o trabalho longo (espelho de assets, carga histórica, acervo,
@@ -645,13 +642,13 @@ Postgres, Grafana e backup têm limite abaixo de pico × 1,5, e o RustFS, que é
 
 | Serviço | Pico | Limite | Observação |
 | --- | --- | --- | --- |
-| `postgres` | 1423 | 2560m | ~768 presos (`shared_buffers` 512 + conexões); o resto é cache (subiu de 1280m em 13/11, com o banco em ~18 GB) |
+| `postgres` | 1423 | 2560m | ~768 presos medidos com `shared_buffers` 512; agora 768 (#2284), então ~1 GB; o resto é cache (subiu de 1280m em 13/11, com o banco em ~18 GB) |
 | `s3` | 973 | 1344m | 924 presos com limite de 1 g; OOM em 29/10 |
 | `valkey` | 39 | 256m | `maxmemory` 160 + fork do AOF |
 | `backup` | 255 | 160m | a leitura de 255 é cache do dump; em uso, ~80 |
 | `api` | 262 | 512m | heap 320; 503 de RSS em 30/10; ~0,4 MiB por stream SSE (conta) |
 | `site` | 386 | 512m | heap 320 |
-| `console` | 193 | 320m | heap 224 |
+| `console` | ~317 | 512m | heap 224; 193 em 04/11; em 18/12 o kernel o matou 3 vezes no limite antigo de 320m (#2766), então o pico sem corte não é conhecido |
 | `webhooks` | 71 | 192m | heap 128; sem entrega real sob carga |
 | `maintenance` | 35 | 64m | |
 | `live` × 2 | 237 | 448m cada | sem rodada cheia de fim de semana |
@@ -662,8 +659,9 @@ Postgres, Grafana e backup têm limite abaixo de pico × 1,5, e o RustFS, que é
 | `grafana` | 482 | 288m | 215 presos; o resto é cache |
 | `node-exporter` | 16 | 64m | |
 
-Soma dos 17 contêineres: **7424 MiB**. Com a reserva de 512 para o que roda sem limite na mesma máquina (`traefik` 323, `openobserve`
-176, `coturn` e `signaling` 7): **7936 de 7940**. Fora dessa conta, só por minutos: os candidatos do deploy (1344 de limite, 565 medidos)
+Soma dos limites dos 17 contêineres: **8896 MiB**; com o `community` (320), 9216. Com a reserva de 512 para o que roda sem limite na
+mesma máquina (`traefik` 323, `openobserve` 176, `coturn` e `signaling` 7): **9728, acima dos 7940 da máquina**. Os limites são teto de
+cada um, não reserva: o que cabe é o uso real (abaixo). Fora dessa conta, só por minutos: os candidatos do deploy (1536 de limite, 565 medidos)
 e o `lineup-render` (1024, perfil `render`). A 2ª cópia da API somaria 512 de limite e ~260 reais.
 
 O pico real do host, no pior caso medido (jobs em par, SSE e HTTP juntos), foi **4110 MiB (52 %)**. Quem manda é a CPU: em repouso, média de
