@@ -31,8 +31,8 @@ missing_checks() {  # missing_checks <nome=balde, um por linha>
 }
 # CI completo = checks obrigatórios presentes, nada pendente e a mesma lista em duas leituras seguidas (60 s)
 wait_ci() {
-  local prev="" s i
-  for i in $(seq 1 100); do
+  local prev="" s
+  for _ in $(seq 1 100); do
     s=$(gh pr checks "$1" --json name,state,bucket --jq "$CHECKS_JQ" 2>/dev/null | sort)
     if [ -n "$s" ] && ! grep -qE "=(pending|queued)" <<< "$s" && [ "$s" = "$prev" ] && [ -z "$(missing_checks "$s")" ]; then
       echo "$s" | sed 's/.*=//' | sort | uniq -c | tr '\n' ' '
@@ -44,27 +44,57 @@ wait_ci() {
   echo "timeout"
 }
 # threads do Codex com selo P1 ainda sem resolver no PR (o bot comenta inline com "P1 Badge"). Erro da API ou resposta
-# que não é número = falha (o PR fica de fora), nunca "0 P1"
+# que não é número (mais de 100 threads: não dá para ler todas) = falha (o PR fica de fora), nunca "0 P1"
 codex_p1() {
   local n
   n=$(gh api graphql -F owner=galaxie-works -F repo=galaxie-sports -F n="$1" -f query='
     query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){
-      reviewThreads(first:100){nodes{isResolved comments(first:1){nodes{author{login} body}}}}}}}'     --jq '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not)
+      reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved comments(first:1){nodes{author{login} body}}}}}}}'     --jq '.data.repository.pullRequest.reviewThreads
+           | if .pageInfo.hasNextPage then "mais de 100 threads" else [.nodes[] | select(.isResolved|not)
            | .comments.nodes[0] | select((.author.login|test("codex"))
-           and (.body|test("P1 Badge")))] | length' 2>/dev/null) || return 1
+           and (.body|test("P1 Badge")))] | length end' 2>/dev/null) || return 1
   case "$n" in '' | *[!0-9]*) return 1 ;; esac
   echo "$n"
 }
-# PRs que eram filhos de um que entrou nesta viagem: seguem como pilha (merge commit) mesmo já apontados para a main
+# Estado do PR depois do merge, com novas tentativas: uma falha de leitura não pode parecer "não entrou"
+state_after_merge() {
+  local s i
+  for i in 1 2 3 4 5; do
+    s=$(gh pr view "$1" --json state --jq .state 2>/dev/null) && [ -n "$s" ] && { echo "$s"; return; }
+    [ "$i" = 5 ] || sleep 10
+  done
+  return 1
+}
+# Aponta para a main os PRs abertos sobre o branch do PR que entrou: retarget_kids <pr> <branch> <filhos>
+retarget_kids() {
+  local c
+  for c in $3; do
+    stacked+="$c "
+    if gh pr edit "$c" --base main >/dev/null; then echo "$c reapontado para a main (estava sobre o #$1)"
+    else echo "$c não foi reapontado (base: $2): passe o #$1 de novo no trem, junto dele, antes de apagar o branch"; fi
+  done
+}
+# PRs que eram filhos de um que entrou: seguem como pilha (merge commit) mesmo já apontados para a main. Vale por viagem
 stacked=" "
 merged=()
 train_pr() {
-  local p=$1 st r n base head kids c out
+  local p=$1 st r n base head kids out
   st=$(gh pr view "$p" --json state --jq .state) || { echo "$p FICOU DE FORA (não li o PR)"; return; }
-  case "$st" in MERGED | CLOSED) echo "$p já $st"; return ;; esac
+  case "$st" in
+    CLOSED) echo "$p já $st"; return ;;
+    MERGED)  # viagem repetida: reaponta os filhos que a anterior deixou para trás
+      echo "$p já $st"
+      head=$(gh pr view "$p" --json headRefName --jq .headRefName) && [ -n "$head" ] &&
+        kids=$(gh pr list --base "$head" --state open --json number --jq '.[].number') ||
+        { echo "$p: não listei os PRs empilhados nele"; return; }
+      retarget_kids "$p" "$head" "$kids"
+      return ;;
+  esac
   base=$(gh pr view "$p" --json baseRefName --jq .baseRefName)
   [ "$base" = main ] || { echo "$p FICOU DE FORA (a base é '$base', não a main: o PR de baixo entra antes)"; return; }
-  gh pr update-branch "$p" >/dev/null 2>&1 && sleep 45
+  # sem trazer a main, o CI verde é de um código que não é o que vai entrar (já em dia também sai com 0)
+  gh pr update-branch "$p" >/dev/null 2>&1 || { echo "$p FICOU DE FORA (não atualizei com a main: conflito ou erro da API)"; return; }
+  sleep 45
   r=$(wait_ci "$p"); echo "$p: $r"
   echo "$r" | grep -qE "fail|timeout" && { echo "$p FICOU DE FORA (CI)"; return; }
   if [ "${CODEX_GATE:-on}" != off ]; then
@@ -81,13 +111,11 @@ train_pr() {
   else
     out=$(gh pr merge "$p" --squash --delete-branch 2>&1 | tail -1)
   fi
-  [ "$(gh pr view "$p" --json state --jq .state)" = MERGED ] || { echo "$p FICOU DE FORA: $out"; return; }
+  st=$(state_after_merge "$p") ||
+    { echo "$p SEM CONFIRMAÇÃO do merge (não li o estado): confira e passe de novo no trem, com os filhos: ${kids//$'\n'/ }"; return; }
+  [ "$st" = MERGED ] || { echo "$p FICOU DE FORA: $out"; return; }
   merged+=("$p")
-  for c in $kids; do
-    stacked+="$c "
-    if gh pr edit "$c" --base main >/dev/null; then echo "$c reapontado para a main (estava sobre o #$p)"
-    else echo "$c não foi reapontado (base: $head); reaponte à mão antes de apagar o branch"; fi
-  done
+  retarget_kids "$p" "$head" "$kids"
 }
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0  # carregado pelo teste: só as funções
 cd "${GALAXIE_ROOT:-$(git -C "$(dirname "$0")" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')}" || exit 1
