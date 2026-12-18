@@ -1,6 +1,3 @@
--- #2104, passo 1 de 3: chave própria para core.roster. Coluna sem default (não reescreve a tabela), depois o default
--- (só vale para as linhas novas) e o preenchimento das que já existem. O UPDATE trava só as linhas do roster, e o
--- ingestor, que escreve nele, espera o fim da migration.
-ALTER TABLE "core"."roster" ADD COLUMN IF NOT EXISTS "id" uuid;--> statement-breakpoint
-ALTER TABLE "core"."roster" ALTER COLUMN "id" SET DEFAULT public.uuid_generate_v7();--> statement-breakpoint
+-- #2104, passo 2 de 4: preenche o id das linhas que já existiam. Sem DDL nesta transação: a leitura do roster segue;
+-- só a escrita nas linhas que o UPDATE pega espera o fim da migration.
 UPDATE "core"."roster" SET "id" = public.uuid_generate_v7() WHERE "id" IS NULL;
