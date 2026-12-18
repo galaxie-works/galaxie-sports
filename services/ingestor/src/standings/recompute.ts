@@ -44,20 +44,10 @@ import {
   UNNAMED_GROUP_PREFIX,
   type TableSet,
 } from './phases-auto.js';
+import { lockSeason } from './lock.js';
 import { providerStandingOrder, settleLotsByCurrent } from './lots.js';
 import { rankNbaStandings } from './nba.js';
 import { regularSeasonCutoff, teamGroupTables, winPctTables, type RecordScoring } from './win-pct.js';
-
-/**
- * Dois recálculos da mesma temporada ao mesmo tempo (o normalize e o pós-jogo, por ex.) apagam e gravam as mesmas
- * linhas em ordens diferentes e podem se travar: o segundo espera o primeiro terminar (trava da transação, solta
- * no commit).
- */
-async function lockSeason(tx: Database, seasonId: string | number): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtext('standings.recompute'), hashtext(${String(seasonId)}))`,
-  );
-}
 
 /** Fases que entram na tabela (pontos corridos, fase de liga, grupos). */
 export const TABLE_STAGE_KINDS = ['regular', 'league_phase', 'group'] as const;

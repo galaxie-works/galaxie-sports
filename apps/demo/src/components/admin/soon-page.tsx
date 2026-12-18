@@ -23,7 +23,7 @@ export async function SoonPage({ id }: { id: SoonItemId }) {
       <PageHeader title={t.ops.nav[id]} kind="ajustes" />
       <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <SettingsArea active={id} bare>
-          <Frame className="max-w-3xl">
+          <Frame>
             <FramePanel className="flex flex-col gap-4 p-6">
               <FrameHeader className="flex flex-col gap-2 p-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -34,7 +34,7 @@ export async function SoonPage({ id }: { id: SoonItemId }) {
               </FrameHeader>
               <dl className="grid gap-4 text-sm sm:grid-cols-[10rem_1fr]">
                 <dt className="text-muted-foreground">{T.what}</dt>
-                <dd>{text.what}</dd>
+                <dd className="max-w-3xl">{text.what}</dd>
                 <dt className="text-muted-foreground">{T.when}</dt>
                 <dd>
                   <Badge variant="info-light">{text.phase}</Badge>
