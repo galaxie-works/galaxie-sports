@@ -105,14 +105,27 @@ run_role sh -c 'mv /backups/.last_check_ok /backups/.last_check_ok.bak'
 if run_role backup-healthcheck.sh >/dev/null 2>&1; then echo "healthcheck sem marcador deveria falhar" >&2; exit 1; fi
 run_role sh -c 'mv /backups/.last_check_ok.bak /backups/.last_check_ok'
 
+# cada conferência diz o que esperava: um [ … ] solto derrubava o job sem mensagem (#2442). O desempate por id cobre dois
+# ensaios com o mesmo started_at
+confere_ensaio() {
+  local got
+  got="$(psql_e2e "select status from ops.job_run where job = 'pg-restore-drill' order by started_at desc, id desc limit 1")"
+  [ "$got" = "$1" ] || { echo "pg-restore-drill: esperava status '$1', veio '$got'" >&2; return 1; }
+}
+sem_banco_temporario() {
+  local left
+  left="$(psql_admin "select datname from pg_database where datname like '${E2E_DB}_drill_%'")"
+  [ -z "$left" ] || { echo "o ensaio deixou banco temporário: $left" >&2; return 1; }
+}
+
 echo "8) ensaio de restauração no schema real (banco de CI sem partidas: só ops.job_run e sem a checagem de partida)"
 run_role env RESTORE_DRILL_TABLES=ops.job_run RESTORE_DRILL_EVENT_MAX_AGE_H=0 restore-drill.sh
-[ "$(psql_e2e "select status from ops.job_run where job = 'pg-restore-drill' order by started_at desc limit 1")" = ok ]
-[ -z "$(psql_admin "select datname from pg_database where datname like '${E2E_DB}_drill_%'")" ]
+confere_ensaio ok
+sem_banco_temporario
 # com a checagem padrão o banco de CI (sem core.event) falha, registra o erro e também não deixa o temporário
 if run_role restore-drill.sh >/dev/null 2>&1; then echo "ensaio sem partidas deveria falhar" >&2; exit 1; fi
-[ "$(psql_e2e "select status from ops.job_run where job = 'pg-restore-drill' order by started_at desc limit 1")" = error ]
-[ -z "$(psql_admin "select datname from pg_database where datname like '${E2E_DB}_drill_%'")" ]
+confere_ensaio error
+sem_banco_temporario
 
 echo "9) retenção por contagem (BACKUP_KEEP_DAILY=2)"
 run sh -c "for d in 01 02 03; do : > /backups/${E2E_DB}_202001\${d}T033000Z.dump; done"
