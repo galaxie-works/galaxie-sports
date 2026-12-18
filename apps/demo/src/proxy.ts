@@ -24,6 +24,7 @@ import { REVALIDATE_HEADER, REVALIDATE_ROUTE } from '@/lib/cache/signature';
 import { auth, isAccessExpired } from '@/lib/auth/server';
 import { COOKIE_MAX_AGE, LOCALE_COOKIE, type Locale, isLocale, resolveLocale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/dictionary';
+import { LANG_PARAM, localeFromLangParam } from '@/lib/i18n/lang-param';
 import {
   legacyLocaleTarget,
   legacyQueryTarget,
@@ -61,14 +62,12 @@ const localeOf = (request: NextRequest) =>
   resolveLocale(request.cookies.get(LOCALE_COOKIE)?.value, request.headers.get('accept-language'));
 
 /**
- * Idioma do pedido na página do responsável (#1983): o link do e-mail leva `?lang=` com o idioma do adolescente, que
- * vale mais que o navegador de quem abre. `fr` não tem tela própria aqui: a página troca para fr-CA sozinha.
+ * Idioma pedido na URL (`?lang=pt|en|es`, lib/i18n/lang-param.ts), que vale mais que o cookie e o navegador: o endereço
+ * próprio de cada idioma das páginas públicas (#2153) e o link do e-mail do responsável, com o idioma do adolescente
+ * (#1983). `fr` não tem tela própria aqui: a página do responsável troca para fr-CA sozinha.
  */
-const GUARDIAN_LANGS: Record<string, Locale> = { pt: 'pt-BR', en: 'en', es: 'es' };
-const guardianLocaleOf = (request: NextRequest): Locale | null =>
-  request.nextUrl.pathname === GUARDIAN_PAGE
-    ? (GUARDIAN_LANGS[request.nextUrl.searchParams.get('lang') ?? ''] ?? null)
-    : null;
+const askedLocaleOf = (request: NextRequest): Locale | null =>
+  localeFromLangParam(request.nextUrl.searchParams.get(LANG_PARAM));
 
 /**
  * Segue para a página no idioma da pessoa (e grava o cookie no primeiro acesso). `page` troca a página
@@ -78,16 +77,19 @@ function render(request: NextRequest, pathname = request.nextUrl.pathname) {
   const { search } = request.nextUrl;
   if (!isPage(pathname)) return NextResponse.next();
   const cookie = request.cookies.get(LOCALE_COOKIE)?.value;
-  // o idioma do pedido vale só para esta página: não vira a preferência gravada no cookie
-  const asked = guardianLocaleOf(request);
+  // o idioma da URL vale para esta página e não troca a preferência já gravada. Sem preferência, vira a do cookie (quem
+  // chega do buscador em `?lang=en` segue em inglês nos links), menos na página do responsável, cujo idioma é o do
+  // adolescente, não o de quem abre
+  const asked = askedLocaleOf(request);
   const locale = asked ?? localeOf(request);
+  const remember = !isLocale(cookie) && !(asked && request.nextUrl.pathname === GUARDIAN_PAGE);
   const url = new URL(`/${locale}${pathname === '/' ? '' : pathname}${search}`, request.url);
   const response = NextResponse.rewrite(url);
   // a mesma URL sai em três idiomas, escolhidos pelo cookie ou pelo Accept-Language: um cache no caminho guarda uma
   // cópia por combinação, nunca a página em espanhol para quem pediu português (#2153). O Next soma o Vary dele
   // (RSC e cabeçalhos do roteador) a este.
   response.headers.set('vary', 'Cookie, Accept-Language');
-  if (!asked && !isLocale(cookie)) {
+  if (remember) {
     response.cookies.set(LOCALE_COOKIE, locale, { path: '/', maxAge: COOKIE_MAX_AGE, sameSite: 'lax' });
   }
   return response;

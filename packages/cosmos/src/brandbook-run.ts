@@ -8,6 +8,7 @@
  *   real vai para o extrato (o provedor cobrou e o teto do dia conta).
  * - Tema montado: acerta pelo custo real, nunca acima da reserva (o "cerca de N créditos" que o cliente viu).
  */
+import { cosmosCall, reservationTtlSeconds } from './policy.js';
 import { and, count, eq, gt, gte, sql } from 'drizzle-orm';
 import type { Database } from '@galaxie/db/client';
 import { ledger, reservation, staffUsage } from '@galaxie/db/schema';
@@ -15,7 +16,6 @@ import { estimateCostUsd } from '@galaxie/ai-ledger/pricing';
 import { createCompletionClient, type CompletionClient } from '@galaxie/llm';
 import {
   BRANDBOOK_FUNCTION,
-  BRANDBOOK_MAX_OUTPUT_TOKENS,
   BRANDBOOK_PROVIDERS,
   brandbookPrompt,
   brandbookTokens,
@@ -269,7 +269,10 @@ export async function runBrandbook(
             estimatedCredits: quote.credits,
             scope: 'builder.theme',
             userId: input.userId,
-            ttlSeconds: BRANDBOOK_RESERVATION_TTL_SECONDS,
+            ttlSeconds: reservationTtlSeconds(
+              BRANDBOOK_RESERVATION_TTL_SECONDS,
+              cosmosCall('cosmos.brandbook').timeoutMs,
+            ),
           },
           { settings: input.settings },
         ),
@@ -366,7 +369,7 @@ function readSource(input: BrandbookCallInput, apiKey: string | null) {
     createCompletionClient(quote.provider, {
       apiKey: apiKey!,
       maxRetries: 0,
-      timeoutMs: BRANDBOOK_TIMEOUT_MS,
+      timeoutMs: cosmosCall('cosmos.brandbook').timeoutMs,
     });
   if (input.site) {
     const prompt = brandSitePrompt(input.locale, input.site.digest);
@@ -374,8 +377,8 @@ function readSource(input: BrandbookCallInput, apiKey: string | null) {
       model: quote.model,
       system: prompt.system,
       messages: [{ role: 'user', content: prompt.message }],
-      maxOutputTokens: BRANDBOOK_MAX_OUTPUT_TOKENS,
-      timeoutMs: BRANDBOOK_TIMEOUT_MS,
+      maxOutputTokens: cosmosCall('cosmos.brandbook').maxOutputTokens,
+      timeoutMs: cosmosCall('cosmos.brandbook').timeoutMs,
       purpose: `cosmos:brandsite:${input.tenantId}`,
       ...(input.signal ? { signal: input.signal } : {}),
     });
@@ -395,8 +398,8 @@ function readSource(input: BrandbookCallInput, apiKey: string | null) {
     ],
     // sem `temperature`: os modelos atuais da Anthropic e os de raciocínio da OpenAI recusam valor fora do padrão,
     // e a resposta é validada campo a campo de qualquer jeito
-    maxOutputTokens: BRANDBOOK_MAX_OUTPUT_TOKENS,
-    timeoutMs: BRANDBOOK_TIMEOUT_MS,
+    maxOutputTokens: cosmosCall('cosmos.brandbook').maxOutputTokens,
+    timeoutMs: cosmosCall('cosmos.brandbook').timeoutMs,
     purpose: `cosmos:brandbook:${input.tenantId}`,
     ...(input.signal ? { signal: input.signal } : {}),
   });

@@ -7,6 +7,7 @@
  * (COSMOS_<PROVEDOR>_API_KEY). Busca por palavras na documentação, sem embeddings. O cliente nunca vê o modelo nem o
  * custo técnico: só créditos.
  */
+import { cosmosCall } from './policy.js';
 import { maskPersonalData } from './screen-mask.js';
 import { estimateCostUsd } from '@galaxie/ai-ledger/pricing';
 import {
@@ -195,7 +196,7 @@ export const approxTokens = (text: string) => Math.ceil(text.length / 4);
  * crescendo com o tamanho dela até o teto de saída.
  */
 export function expectedOutputTokens(question: string): number {
-  return Math.min(ASSISTANT_MAX_OUTPUT_TOKENS, Math.max(120, approxTokens(question) * 6));
+  return Math.min(cosmosCall('cosmos.assistant').maxOutputTokens, Math.max(120, approxTokens(question) * 6));
 }
 
 /**
@@ -302,7 +303,7 @@ export async function* streamAssistant(
     },
     body: JSON.stringify({
       model: options.model ?? ASSISTANT_MODEL,
-      max_tokens: ASSISTANT_MAX_OUTPUT_TOKENS,
+      max_tokens: cosmosCall('cosmos.assistant').maxOutputTokens,
       // instruções e documentação no cache; a tela, que muda a cada pergunta, depois do ponto de cache
       system: [
         { type: 'text', text: prompt.fixed, cache_control: { type: 'ephemeral' } },
@@ -426,7 +427,7 @@ export async function* streamWithClient(
       model,
       system: prompt.screen ? `${prompt.fixed}\n\n${prompt.screen}` : prompt.fixed,
       messages: prompt.messages,
-      maxOutputTokens: ASSISTANT_MAX_OUTPUT_TOKENS,
+      maxOutputTokens: cosmosCall('cosmos.assistant').maxOutputTokens,
       ...(prompt.files?.length ? { attachments: prompt.files } : {}),
       ...(signal ? { signal } : {}),
       purpose: 'cosmos.assistant',

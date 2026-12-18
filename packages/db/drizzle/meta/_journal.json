@@ -1503,21 +1503,28 @@
     {
       "idx": 214,
       "version": "7",
-      "when": 1797556194199,
-      "tag": "0304_contrair_auditoria_banco",
+      "when": 1797546965093,
+      "tag": "0303_embed_script_version",
       "breakpoints": true
     },
     {
       "idx": 215,
       "version": "7",
-      "when": 1797556218335,
-      "tag": "0305_lista_canais_enum_ingles",
+      "when": 1797561690459,
+      "tag": "0304_contrair_auditoria_banco",
       "breakpoints": true
     },
     {
       "idx": 216,
       "version": "7",
-      "when": 1797556542680,
+      "when": 1797561691459,
+      "tag": "0305_lista_canais_enum_ingles",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1797561692459,
       "tag": "0306_esporte_es_glossario",
       "breakpoints": true
     },
