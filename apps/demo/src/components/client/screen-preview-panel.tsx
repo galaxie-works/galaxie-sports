@@ -37,7 +37,13 @@ import { EntityPicker, type EntityValue } from './entity-picker';
 import { useKindTexts } from './widgets-panel';
 
 const sampleFetch = createPreviewFetch();
-const proxyFetch: typeof fetch = (input, init) => fetch(input, init);
+/** Rotas por widget salvo (`/v1/widgets/<id>/...`, como o Shopping) não passam pelo proxy da demo: na prévia com dado
+ * real elas seguem com o exemplo, e o resto vai à API de verdade. */
+const WIDGET_ROUTE = /\/v1\/widgets\//;
+const proxyFetch: typeof fetch = (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  return WIDGET_ROUTE.test(url) ? sampleFetch(input, init) : fetch(input, init);
+};
 
 const SIZES = Object.keys(PREVIEW_SIZES) as PreviewSize[];
 
