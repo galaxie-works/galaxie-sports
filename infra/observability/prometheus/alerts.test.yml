@@ -988,6 +988,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               slot: nas_replica
             exp_annotations:
               summary: 'Slot nas_replica segura mais da metade do teto de WAL'
@@ -1008,6 +1009,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              owner: ops
               slot: velho
               wal_status: lost
             exp_annotations:

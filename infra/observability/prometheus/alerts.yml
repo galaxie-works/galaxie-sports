@@ -101,6 +101,7 @@ groups:
         for: 15m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Slot {{ $labels.slot }} segura mais da metade do teto de WAL'
           description: 'O slot retém {{ $value | humanizePercentage }} do max_slot_wal_keep_size: a réplica do NAS está atrasada ou desconectada (docs/runbooks/replica-no-nas.md).'
@@ -110,6 +111,7 @@ groups:
         for: 15m
         labels:
           severity: warning
+          owner: ops
         annotations:
           summary: 'Slot {{ $labels.slot }} com wal_status {{ $labels.wal_status }}'
           description: 'unreserved: o slot passou do max_slot_wal_keep_size e o WAL vai ser removido; lost: já foi. A réplica do NAS precisa de novo basebackup (docs/runbooks/replica-no-nas.md).'
