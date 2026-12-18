@@ -7,7 +7,7 @@ vi.mock('@/lib/auth/server', () => ({
   isAccessExpired: () => false,
 }));
 
-const { proxy, smartTvRedirect } = await import('./proxy');
+const { config, proxy, smartTvRedirect } = await import('./proxy');
 
 const get = (path: string) => proxy(new NextRequest(new URL(path, 'http://demo.test')));
 const admin = { user: { id: 'u1', role: 'admin', email: 'a@galaxie.test' }, session: { id: 's1' } };
@@ -346,5 +346,11 @@ describe('app de smart TV (#710)', () => {
 
   it('a tela da TV e o proxy dela são públicos', async () => {
     expect((await get('/tv')).headers.get('location') ?? '').not.toContain('/login');
+  });
+
+  it('as maquetes de fundo não passam pelo proxy (na TV ele mandaria a imagem para /tv)', () => {
+    const matcher = new RegExp(`^${config.matcher[0]}$`);
+    expect(matcher.test('/smarttv/arena.jpg')).toBe(false);
+    expect(matcher.test('/tv')).toBe(true);
   });
 });

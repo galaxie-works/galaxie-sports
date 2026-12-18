@@ -90,6 +90,18 @@ export {
   type GsAchievementEarners,
   buildShelf,
   gameText,
+  // leitura dos jogos para quem monta a própria tela (o app de smart TV da demo)
+  LIVE_STATUSES,
+  STARTED_STATUSES,
+  addIsoDays,
+  clockText,
+  headToHeadView,
+  isoDate,
+  matchStakesView,
+  scoreText,
+  sidesOf,
+  type GsParticipant,
+  type GsStandingRow,
 } from './core/model.js';
 
 // exibição fora do site: TV, celular e site (#697, #699)
@@ -142,6 +154,7 @@ export {
   AgeCheck,
   FanGate,
   useFanSession,
+  useGalaxieQuery,
   useGalaxieWidget,
   useWidgetAction,
   TvPaged,

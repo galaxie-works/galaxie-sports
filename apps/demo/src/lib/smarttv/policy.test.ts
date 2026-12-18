@@ -16,7 +16,7 @@ describe('proxy do app de smart TV (#710)', () => {
     expect(p('v1/events')).toBe(true);
     expect(p('v1/events/live')).toBe(true);
     expect(p('v1/events/abc-123')).toBe(true);
-    for (const part of ['timeline', 'stats', 'lineups', 'where-to-watch', 'h2h'])
+    for (const part of ['timeline', 'stats', 'lineups', 'where-to-watch', 'h2h', 'context'])
       expect(p(`v1/events/abc/${part}`)).toBe(true);
     expect(p('v1/competitions/liga/context')).toBe(true);
     expect(p('v1/competitions/liga/seasons/current/standings')).toBe(true);

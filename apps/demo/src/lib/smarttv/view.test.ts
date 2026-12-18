@@ -1,0 +1,123 @@
+import type { GsEvent, GsHeadToHead, GsStandings } from '@galaxie/widgets';
+import { describe, expect, it } from 'vitest';
+
+import {
+  backdropOf,
+  competitionsOf,
+  duelOf,
+  hasStakes,
+  headToHeadFact,
+  railOrder,
+  standingsAround,
+  titleSize,
+} from './view';
+
+const event = (id: string, status: string, competition = 'c1') =>
+  ({
+    id,
+    status,
+    sport: 'football',
+    competition: { id: competition, name: competition },
+    participants: [
+      { side: 'home', id: 'a', name: 'A' },
+      { side: 'away', id: 'b', name: 'B' },
+    ],
+  }) as unknown as GsEvent;
+
+const h2h = (winsA: number, winsB: number, played: number, since: number | null = 2010) =>
+  ({
+    participants: [
+      { id: 'a', name: 'Time A' },
+      { id: 'b', name: 'Time B' },
+    ],
+    summary: {
+      since,
+      played,
+      draws: played - winsA - winsB,
+      teams: [
+        { id: 'a', wins: winsA, goals: 0 },
+        { id: 'b', wins: winsB, goals: 0 },
+      ],
+    },
+  }) as unknown as GsHeadToHead;
+
+const table = (...groups: string[][]) =>
+  ({
+    groups: groups.map((ids) => ({
+      rows: ids.map((id, i) => ({ rank: i + 1, participant: { id, name: id } })),
+    })),
+  }) as unknown as GsStandings;
+
+const ids = (rows: { participant: { id: string } }[]) => rows.map((r) => r.participant.id);
+
+describe('telas do app de smart TV', () => {
+  it('faixa: ao vivo primeiro, depois por jogar e encerrados, sem mexer na ordem de relevância', () => {
+    const list = [
+      event('1', 'scheduled'),
+      event('2', 'finished'),
+      event('3', 'live'),
+      event('4', 'postponed'),
+      event('5', 'scheduled'),
+      event('6', 'break'),
+    ];
+    expect(railOrder(list).map((e) => e.id)).toEqual(['3', '6', '1', '5', '2', '4']);
+  });
+
+  it('fundo: maquete do esporte, e a mesa com todas quando não há', () => {
+    expect(backdropOf('formula-1')).toBe('/smarttv/racing.jpg');
+    expect(backdropOf('volleyball')).toBe('/smarttv/arena.jpg');
+    expect(backdropOf(null)).toBe('/smarttv/arena.jpg');
+  });
+
+  it('corrida não vira confronto entre os dois primeiros do grid', () => {
+    const race = event('r', 'scheduled');
+    race.participants = ['x', 'y', 'z'].map((id) => ({ side: 'grid', id, name: id })) as never;
+    expect(duelOf(race)).toBeNull();
+    expect(duelOf(event('1', 'live'))?.home.id).toBe('a');
+  });
+
+  it('campeonatos dos jogos, sem repetir', () => {
+    const list = [event('1', 'live', 'x'), event('2', 'live', 'y'), event('3', 'live', 'x')];
+    expect(competitionsOf(list).map((c) => c.id)).toEqual(['x', 'y']);
+  });
+
+  it('tabela: primeiros colocados e os dois times, no grupo deles', () => {
+    expect(ids(standingsAround(table(['1', '2', '3', '4', '5', 'a', '7', 'b']), ['a', 'b'], 5))).toEqual([
+      '1',
+      '2',
+      '3',
+      'a',
+      'b',
+    ]);
+    expect(ids(standingsAround(table(['1', '2'], ['a', 'b']), ['a', 'b']))).toEqual(['a', 'b']);
+    expect(standingsAround(table(['1', '2']), ['a', 'b'])).toEqual([]);
+  });
+
+  it('fato do confronto: quem venceu mais, empate em vitórias e histórico curto', () => {
+    expect(headToHeadFact(h2h(7, 22, 37))).toEqual({
+      kind: 'wins',
+      team: 'Time B',
+      wins: 22,
+      played: 37,
+      since: 2010,
+    });
+    expect(headToHeadFact(h2h(4, 4, 10))).toMatchObject({ kind: 'even', wins: 4 });
+    expect(headToHeadFact(h2h(2, 1, 3))).toBeNull();
+    expect(headToHeadFact(h2h(7, 2, 10, null))).toBeNull();
+    expect(headToHeadFact(null)).toBeNull();
+  });
+
+  it('título comprido diminui', () => {
+    expect(titleSize('Liverpool x Tottenham')).toBe('lg');
+    expect(titleSize('Borussia Mönchengladbach x Eintracht Frankfurt')).toBe('sm');
+  });
+
+  it('contexto: só com clássico, algo em jogo ou torcida', () => {
+    const plain = event('1', 'scheduled');
+    expect(hasStakes(plain)).toBe(false);
+    expect(hasStakes({ ...plain, stakes: [] })).toBe(false);
+    expect(hasStakes({ ...plain, derby: { name: 'Clássico', intensity: 4 } } as unknown as GsEvent)).toBe(
+      true,
+    );
+  });
+});

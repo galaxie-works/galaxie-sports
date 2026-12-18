@@ -10,7 +10,7 @@ import { isIP } from 'node:net';
 import { clientAddress } from '@/lib/cache/request-guard';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
-const EVENT_PARTS = new Set(['timeline', 'stats', 'lineups', 'where-to-watch', 'h2h']);
+const EVENT_PARTS = new Set(['timeline', 'stats', 'lineups', 'where-to-watch', 'h2h', 'context']);
 
 /**
  * Rotas liberadas, pelo formato exato (os widgets das telas: LiveList, MatchCard, MatchStakes, HeadToHead, AiContext,
