@@ -6,6 +6,13 @@ export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 /** Os 8 mercados com biblioteca de copy própria (docs/06 §4.3). */
 export const COPY_LOCALES = ['pt-BR', 'es-AR', 'es-MX', 'es-CO', 'es-CL', 'es-PE', 'es-UY', 'es-EC'] as const;
 export type CopyLocale = (typeof COPY_LOCALES)[number];
+/**
+ * Bibliotecas de copy de base (#2219): `en` para todo pedido em inglês e `es` neutro (com tú) para o espanhol sem
+ * biblioteca do país. Não são mercados (glossário e dicas seguem por mercado); servem de reserva no `selectCopy`.
+ */
+export const COPY_BASE_LOCALES = ['en', 'es'] as const;
+/** Toda biblioteca de copy que a base precisa ter: os 8 mercados e as duas de base. */
+export const COPY_LIBRARY_LOCALES = [...COPY_LOCALES, ...COPY_BASE_LOCALES] as const;
 
 /**
  * Locales dos textos livres (identity, mascote, torcida, origin, trivia): o idioma-base de cada arquivo
