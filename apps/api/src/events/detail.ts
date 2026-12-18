@@ -14,6 +14,7 @@ import {
   boxScoreTeamTotals,
   coachPersonId,
   readBoxScore,
+  startersKnown,
   type BoxScore,
   type BoxScorePlayer,
 } from '@galaxie/providers';
@@ -575,7 +576,8 @@ async function boxScoreStats(
           person: refs.person(toRef(p.player)) ?? { id: null, name: '' },
           statistics: {
             ...p.stats,
-            starter: p.starter,
+            // time sem titular identificado: o campo não vem (não se sabe quem foi banco)
+            ...(startersKnown(t) ? { starter: p.starter } : {}),
             ...(p.position ? { position: p.position } : {}),
             ...(p.comment ? { comment: p.comment } : {}),
           } as Record<string, unknown>,
@@ -585,7 +587,11 @@ async function boxScoreStats(
   };
 }
 
-/** Titulares e banco do box score; sem titular marcado, a escalação não está disponível. */
+/** Escalação só com os titulares dos dois times: com um só, os do outro sairiam como banco. */
+export const boxScoreLineupsAvailable = (box: Pick<BoxScore, 'teams'>): boolean =>
+  box.teams.length > 0 && box.teams.every(startersKnown);
+
+/** Titulares e banco do box score; sem os titulares de todos os times, a escalação não está disponível. */
 async function boxScoreLineups(
   db: Database,
   ev: { id: string; sport: string },
@@ -594,8 +600,7 @@ async function boxScoreLineups(
   customLogos: boolean,
   nameOptions: TeamNameOptions | undefined,
 ): Promise<EventLineups> {
-  if (!box.teams.some((t) => t.players.some((p) => p.starter)))
-    return { event_id: ev.id, available: false, lineups: [] };
+  if (!boxScoreLineupsAvailable(box)) return { event_id: ev.id, available: false, lineups: [] };
   const teams = await eventTeams(db, ev.id, assetsBaseUrl, customLogos, nameOptions);
   const refs = await boxScoreRefs(db, ev, box, assetsBaseUrl);
   const player = (p: BoxScorePlayer) => ({

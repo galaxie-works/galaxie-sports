@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxScoreTeamTotals, nbaBoxScorePlayer, readBoxScore } from './box-score.js';
+import { boxScoreTeamTotals, nbaBoxScorePlayer, readBoxScore, startersKnown } from './box-score.js';
 import { normalizeSportEnvelope } from './normalize.js';
 import { loadSportFixture } from '../../../test/load-fixture.js';
 
@@ -116,6 +116,18 @@ describe('box score da NBA (players/statistics?game=)', () => {
     });
     const box = readBoxScore(out!.batch.eventSupplements![0]!.detail)!;
     expect(box.teams.map((t) => t.players.filter((p) => p.starter).length)).toEqual([0, 5]);
+    expect(box.teams.map(startersKnown)).toEqual([false, true]);
+  });
+
+  it('linha repetida não toma vaga de titular nem soma duas vezes', () => {
+    const { response } = loadSportFixture('nba', 'players-statistics-game-15463.json');
+    const items = [(response as unknown[])[0], ...(response as unknown[])];
+    const out = normalizeSportEnvelope('nba', '/players/statistics', { response: items }, at, {
+      game: '15463',
+    });
+    const box = readBoxScore(out!.batch.eventSupplements![0]!.detail)!;
+    expect(box.teams.map((t) => boxScoreTeamTotals(t.players).points)).toEqual([103, 91]);
+    expect(new Set(box.teams[0]!.players.filter((p) => p.starter).map((p) => p.player.id)).size).toBe(5);
   });
 
   it('temporada de um time (sem game) não gera box score', () => {
