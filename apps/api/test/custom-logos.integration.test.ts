@@ -13,6 +13,7 @@ import {
   event,
   eventParticipant,
   participant,
+  reportRuntimeEnv,
   runMigrations,
   sport,
   writeRuntimeSetting,
@@ -189,6 +190,23 @@ afterAll(async () => {
     await admin.unsafe(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
     await admin.end();
   }
+});
+
+describe('relatório de env da API', () => {
+  it('regrava quando o toque não acha linha (relatório apagado com a API no ar, #2616)', async () => {
+    let rewrites = 0;
+    const rewriteEnvReport = async () => {
+      rewrites += 1;
+      await reportRuntimeEnv(db, 'api', [{ key: 'API_PORT', value: '8080', configured: true }]);
+    };
+    const reader = new DbCustomLogos(db, { env: {}, rewriteEnvReport });
+    await reportRuntimeEnv(db, 'api', []);
+    await reader.refresh();
+    expect(rewrites).toBe(1);
+    await reader.refresh();
+    expect(rewrites).toBe(1);
+    await reportRuntimeEnv(db, 'api', []);
+  });
 });
 
 describe('ASSETS_CUSTOM_LOGOS', () => {

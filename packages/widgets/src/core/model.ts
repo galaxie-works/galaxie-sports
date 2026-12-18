@@ -10884,6 +10884,7 @@ export function qrPath(matrix: QrMatrix, quiet = 4): string {
  * | `transparent`   | `true` / `false`                | Cartão sem fundo nem borda, sobre o fundo ou vídeo do app. |
  * | `refresh`       | `auto`, `off` ou segundos (≥ 10) | Atualização automática: a do widget, desligada ou um piso. |
  * | `primary-color` | `#rrggbb`                       | Só a cor principal, por cima do tema salvo no Builder.     |
+ * | `page-size`     | 1 a 50                          | Itens por página em jogos do dia, agenda e classificação.  |
  *
  * O modo de tela se chama `display` (e não `screen`, que é o id da Screen em `<galaxie-screen screen>`, docs/17).
  * Parâmetro inválido é ignorado: vale o salvo no Builder (ou o padrão). Puro, sem React: serve ao embed, à página
@@ -10903,6 +10904,9 @@ export const MIN_REFRESH_SECONDS = 10;
 /** Teto: um intervalo maior que um dia é, na prática, "desligado". */
 export const MAX_REFRESH_SECONDS = 86_400;
 
+/** Teto dos itens por página pedidos por parâmetro. */
+export const MAX_PAGE_SIZE = 50;
+
 /** `auto` = o intervalo de cada widget; `off` = sem atualização; número = segundos entre as atualizações. */
 export type WidgetRefresh = 'auto' | 'off' | number;
 
@@ -10914,10 +10918,19 @@ export interface WidgetDisplay {
   refresh?: WidgetRefresh | undefined;
   /** Cor principal por cima do tema (`#rrggbb`). */
   primaryColor?: string | undefined;
+  /** Itens por página em jogos do dia, agenda do time e classificação, em qualquer tela. Sem ele, só a TV tem páginas (`TV_PAGE_SIZE`). */
+  pageSize?: number | undefined;
 }
 
 /** Nomes dos parâmetros, iguais na URL e nos atributos do elemento. */
-export const DISPLAY_PARAMS = ['display', 'scale', 'transparent', 'refresh', 'primary-color'] as const;
+export const DISPLAY_PARAMS = [
+  'display',
+  'scale',
+  'transparent',
+  'refresh',
+  'primary-color',
+  'page-size',
+] as const;
 export type DisplayParam = (typeof DISPLAY_PARAMS)[number];
 
 const isScreen = (v: string): v is WidgetScreen => (WIDGET_SCREENS as readonly string[]).includes(v);
@@ -10939,6 +10952,12 @@ function parseRefresh(raw: string): WidgetRefresh | undefined {
   if (!/^\d+$/.test(raw)) return undefined;
   const n = Number(raw);
   return n >= MIN_REFRESH_SECONDS && n <= MAX_REFRESH_SECONDS ? n : undefined;
+}
+
+function parsePageSize(raw: string): number | undefined {
+  if (!/^\d+$/.test(raw)) return undefined;
+  const n = Number(raw);
+  return n >= 1 && n <= MAX_PAGE_SIZE ? n : undefined;
 }
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -10972,6 +10991,11 @@ export function parseWidgetDisplay(get: (name: DisplayParam) => string | null | 
   }
   const primary = read('primary-color');
   if (primary && HEX_COLOR.test(primary)) display.primaryColor = primary;
+  const pageSize = read('page-size');
+  if (pageSize) {
+    const n = parsePageSize(pageSize);
+    if (n !== undefined) display.pageSize = n;
+  }
   return display;
 }
 
@@ -10998,6 +11022,8 @@ export function normalizeWidgetDisplay(display: WidgetDisplay | undefined): Widg
           : String(typeof display.refresh === 'number' ? Math.round(display.refresh) : display.refresh);
       case 'primary-color':
         return display.primaryColor;
+      case 'page-size':
+        return display.pageSize === undefined ? null : String(display.pageSize);
     }
   });
 }
@@ -11070,6 +11096,7 @@ export const WIDGET_ACTIONS = [
   'loaded',
   'error',
   'back',
+  'resized',
 ] as const;
 export type WidgetActionType = (typeof WIDGET_ACTIONS)[number];
 
@@ -11139,6 +11166,11 @@ export interface WidgetActionDataMap {
   error: ErrorActionData;
   /** Tecla voltar do controle (#698): o app retoma o controle (fecha a tela, volta ao player). */
   back: Record<string, never>;
+  /**
+   * Altura do conteúdo em pixels CSS, só na página hospedada (`/w/<id>`, fora de `display=tv`): o app ajusta a WebView
+   * ou o iframe dentro de uma tela com rolagem (#716, #717).
+   */
+  resized: { height: number };
 }
 
 export interface WidgetAction<T extends WidgetActionType = WidgetActionType> {
