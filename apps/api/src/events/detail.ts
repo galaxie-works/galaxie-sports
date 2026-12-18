@@ -14,8 +14,10 @@ import {
   boxScoreTeamTotals,
   coachPersonId,
   readBoxScore,
+  readGameTeamStats,
   type BoxScore,
   type BoxScorePlayer,
+  type GameTeamStats,
 } from '@galaxie/providers';
 import {
   asset,
@@ -389,7 +391,7 @@ export async function buildLineups(
   customLogos = false,
   nameOptions?: TeamNameOptions,
 ): Promise<EventLineups> {
-  const box = await eventBoxScore(db, ev);
+  const { box } = await eventGameStats(db, ev);
   if (box) return boxScoreLineups(db, ev, box, assetsBaseUrl, customLogos, nameOptions);
   const detail = sportHas(ev.sport, 'fixture_detail') ? await fixtureDetail(db, ev.id) : null;
   const lineups = Array.isArray(detail?.lineups) ? detail.lineups : [];
@@ -439,8 +441,9 @@ export async function buildStats(
   customLogos = false,
   nameOptions?: TeamNameOptions,
 ): Promise<EventStats> {
-  const box = await eventBoxScore(db, ev);
-  if (box) return boxScoreStats(db, ev, box, assetsBaseUrl, locale, customLogos, nameOptions);
+  const game = await eventGameStats(db, ev);
+  if (game.box || game.teamStats)
+    return gameStats(db, ev, game, assetsBaseUrl, locale, customLogos, nameOptions);
   const detail = sportHas(ev.sport, 'fixture_detail') ? await fixtureDetail(db, ev.id) : null;
   const statistics = Array.isArray(detail?.statistics) ? detail.statistics : [];
   const players = Array.isArray(detail?.players) ? detail.players : [];
@@ -477,34 +480,49 @@ export async function buildStats(
   };
 }
 
-// ─── box score (basquete; NBA primeiro, #2705) ───────────────────────────────────────────────────
+// ─── estatística por jogo fora do futebol (#2704) ────────────────────────────────────────────────────
 
-/** Esportes cujo box score mora em `core.sport_event_detail.detail.box_score`. */
-export const BOX_SCORE_SPORTS: ReadonlySet<string> = new Set(['nba']);
+/** Esportes com jogadores (`box_score`) ou times (`team_stats`) em `core.sport_event_detail.detail`. */
+export const GAME_STATS_SPORTS: ReadonlySet<string> = new Set([
+  'nba',
+  'basketball',
+  'american-football',
+  'afl',
+  'mma',
+]);
+/** Onde a soma dos jogadores dá o total do time. Nos outros, o total é só o do fornecedor. */
+const PLAYER_SUM_SPORTS: ReadonlySet<string> = new Set(['nba', 'basketball']);
 
-async function eventBoxScore(db: Database, ev: { id: string; sport: string }): Promise<BoxScore | null> {
-  if (!BOX_SCORE_SPORTS.has(ev.sport)) return null;
+interface GameStats {
+  box: BoxScore | null;
+  teamStats: GameTeamStats | null;
+}
+
+async function eventGameStats(db: Database, ev: { id: string; sport: string }): Promise<GameStats> {
+  if (!GAME_STATS_SPORTS.has(ev.sport)) return { box: null, teamStats: null };
   const [row] = await db
     .select({ detail: sportEventDetail.detail })
     .from(sportEventDetail)
     .where(eq(sportEventDetail.eventId, ev.id))
     .limit(1);
-  return readBoxScore(row?.detail);
+  return { box: readBoxScore(row?.detail), teamStats: readGameTeamStats(row?.detail) };
 }
 
 const toRef = (r: { id: number | null; name: string | null }): ApiRef => ({ id: r.id, name: r.name });
 
-async function boxScoreRefs(
+async function gameStatsRefs(
   db: Database,
   ev: { id: string; sport: string },
-  box: BoxScore,
+  { box, teamStats }: GameStats,
   assetsBaseUrl: string | undefined,
 ) {
   return resolveProviderRefs(
     db,
     ev.sport,
-    box.teams.map((t) => t.team.id).filter((x): x is number => typeof x === 'number'),
-    box.teams
+    [...(box?.teams ?? []), ...(teamStats?.teams ?? [])]
+      .map((t) => t.team.id)
+      .filter((x): x is number => typeof x === 'number'),
+    (box?.teams ?? [])
       .flatMap((t) => t.players.map((p) => p.player.id))
       .filter((x): x is number => typeof x === 'number'),
     assetsBaseUrl,
@@ -539,43 +557,81 @@ export function boxScoreTeamStatistics(players: readonly BoxScorePlayer[], local
   ];
   return derived
     .filter((d): d is [TeamStatisticCode, number] => d[1] != null)
-    .map(([code, value]) => ({
-      type: code,
-      value,
-      code,
-      label: pickText(TEAM_STATISTIC_LABELS[code], locale, code)!,
-      numeric: value,
-      source: 'derived' as const,
-    }));
+    .map(([code, value]) => statistic(code, value, 'derived', locale));
 }
 
-async function boxScoreStats(
+const statistic = (
+  code: TeamStatisticCode,
+  value: number,
+  source: TeamStatistic['source'],
+  locale: string,
+): TeamStatistic => ({
+  type: code,
+  value,
+  code,
+  label: pickText(TEAM_STATISTIC_LABELS[code], locale, code)!,
+  numeric: value,
+  source,
+});
+
+/** Linha do time do fornecedor; o que ela não traz entra pela soma dos jogadores (basquete: os pontos). */
+export function gameTeamStatistics(
+  stats: GameTeamStats['teams'][number]['stats'] | undefined,
+  players: readonly BoxScorePlayer[],
+  locale: string,
+): TeamStatistic[] {
+  const provider = Object.entries(stats ?? {})
+    .filter(
+      (e): e is [TeamStatisticCode, number] => e[0] in TEAM_STATISTIC_LABELS && typeof e[1] === 'number',
+    )
+    .map(([code, value]) => statistic(code, value, 'provider', locale));
+  const have = new Set(provider.map((s) => s.code));
+  return [...boxScoreTeamStatistics(players, locale).filter((s) => !have.has(s.code)), ...provider];
+}
+
+async function gameStats(
   db: Database,
   ev: { id: string; sport: string },
-  box: BoxScore,
+  game: GameStats,
   assetsBaseUrl: string | undefined,
   locale: string,
   customLogos: boolean,
   nameOptions: TeamNameOptions | undefined,
 ): Promise<EventStats> {
   const teams = await eventTeams(db, ev.id, assetsBaseUrl, customLogos, nameOptions);
-  const refs = await boxScoreRefs(db, ev, box, assetsBaseUrl);
-  const teamOf = (t: BoxScore['teams'][number]) =>
+  const refs = await gameStatsRefs(db, ev, game, assetsBaseUrl);
+  const teamOf = (t: { team: BoxScore['teams'][number]['team'] }) =>
     teamRefFrom(refs.team(toRef(t.team)), toRef(t.team), teams);
+  const box = game.box?.teams ?? [];
+  const provided = game.teamStats?.teams ?? [];
+  const summed = PLAYER_SUM_SPORTS.has(ev.sport) ? box : [];
+  const same = (a: BoxScore['teams'][number]['team'], b: typeof a) =>
+    a.id != null || b.id != null ? a.id === b.id : a.name === b.name;
+  // um time por linha: os do fornecedor e os que só têm jogadores
+  const rows = [...provided, ...summed.filter((b) => !provided.some((p) => same(p.team, b.team)))];
   return {
     event_id: ev.id,
     available: true,
-    teams: box.teams
-      .map((t) => ({ team: teamOf(t), statistics: boxScoreTeamStatistics(t.players, locale) }))
+    teams: rows
+      .map((t) => ({
+        team: teamOf(t),
+        statistics: gameTeamStatistics(
+          provided.find((p) => same(p.team, t.team))?.stats,
+          summed.find((b) => same(b.team, t.team))?.players ?? [],
+          locale,
+        ),
+      }))
       .sort((a, b) => sideRank(a.team.side) - sideRank(b.team.side)),
-    players: box.teams
+    players: box
       .map((t) => ({
         team: teamOf(t),
         players: t.players.map((p) => ({
           person: refs.person(toRef(p.player)) ?? { id: null, name: '' },
           statistics: {
             ...p.stats,
-            starter: p.starter,
+            // o futebol americano e a AFL não dizem quem foi titular
+            ...(PLAYER_SUM_SPORTS.has(ev.sport) ? { starter: p.starter } : {}),
+            ...(p.number != null ? { number: p.number } : {}),
             ...(p.position ? { position: p.position } : {}),
             ...(p.comment ? { comment: p.comment } : {}),
           } as Record<string, unknown>,
@@ -597,10 +653,10 @@ async function boxScoreLineups(
   if (!box.teams.some((t) => t.players.some((p) => p.starter)))
     return { event_id: ev.id, available: false, lineups: [] };
   const teams = await eventTeams(db, ev.id, assetsBaseUrl, customLogos, nameOptions);
-  const refs = await boxScoreRefs(db, ev, box, assetsBaseUrl);
+  const refs = await gameStatsRefs(db, ev, { box, teamStats: null }, assetsBaseUrl);
   const player = (p: BoxScorePlayer) => ({
     person: refs.person(toRef(p.player)) ?? { id: null, name: '' },
-    number: null,
+    number: p.number ?? null,
     position: p.position,
     grid: null,
   });

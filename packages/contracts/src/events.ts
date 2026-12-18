@@ -1241,6 +1241,52 @@ export const TEAM_STATISTIC_CODES = [
   'steals',
   'blocks',
   'turnovers',
+  // linha de time da NBA, futebol americano, AFL e MMA (#2704); tempos em segundos
+  'fast_break_points',
+  'points_in_paint',
+  'second_chance_points',
+  'points_off_turnovers',
+  'biggest_lead',
+  'longest_run',
+  'first_downs',
+  'third_downs_made',
+  'third_downs_attempted',
+  'fourth_downs_made',
+  'fourth_downs_attempted',
+  'plays_total',
+  'yards_total',
+  'passing_yards',
+  'pass_completions',
+  'pass_attempts',
+  'rushing_yards',
+  'rushing_attempts',
+  'red_zone_made',
+  'red_zone_attempted',
+  'penalties',
+  'penalty_yards',
+  'interceptions',
+  'fumbles_recovered',
+  'sacks',
+  'possession_time',
+  'goals',
+  'behinds',
+  'disposals',
+  'kicks',
+  'handballs',
+  'marks',
+  'tackles',
+  'hitouts',
+  'clearances',
+  'strikes_total',
+  'strikes_head',
+  'strikes_body',
+  'strikes_legs',
+  'strikes_power',
+  'takedowns_landed',
+  'takedowns_attempted',
+  'submission_attempts',
+  'knockdowns',
+  'control_time',
 ] as const;
 export type TeamStatisticCode = (typeof TEAM_STATISTIC_CODES)[number];
 
@@ -1263,10 +1309,15 @@ export const TeamStatistic = z
       description: 'Label in the response locale; without a code, the `type` itself.',
       example: 'Posse de bola',
     }),
-    numeric: z.number().nullable().meta({
-      description: 'Numeric value ("54%" → 54, "0.64" → 0.64); null when there is no number.',
-      example: 54,
-    }),
+    numeric: z
+      .number()
+      .nullable()
+      .meta({
+        description:
+          'Numeric value ("54%" → 54, "0.64" → 0.64); null when there is no number. Times ' +
+          '(`possession_time`, `control_time`) are in seconds.',
+        example: 54,
+      }),
     source: z.enum(['provider', 'derived']).meta({
       description:
         '`provider`: from the source; `derived`: computed by Galaxie (e.g. `pass_accuracy_pct` = ' +

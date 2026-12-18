@@ -7,7 +7,7 @@ import { DEFAULT_THEMES, type GsEventStats, type WidgetLocale } from './core/mod
 import { GalaxieWidgetProvider } from './core/react.js';
 import { PREVIEW_IDS, createPreviewFetch } from './fixtures.js';
 import { optionProps, parseWidgetOptions } from './options.js';
-import { MatchStats, matchStatRows } from './widgets/match-stats.js';
+import { MatchStats, matchStatRows, statDuration } from './widgets/match-stats.js';
 
 afterEach(cleanup);
 
@@ -177,5 +177,21 @@ describe('opções do widget de estatísticas', () => {
     expect(WIDGET_CATALOG.match_stats.sports).toContain('football');
     expect(WIDGET_CATALOG.match_stats.sports).toContain('basketball');
     expect(WIDGET_CATALOG.match_stats.requiredProps).toEqual(['eventId']);
+  });
+});
+
+describe('estatísticas fora do futebol', () => {
+  it('tempo em segundos vira mm:ss, e menos jardas de penalidade é melhor', () => {
+    const rows = matchStatRows(
+      stats(
+        [stat('possession_time', 2218), stat('penalty_yards', 59)],
+        [stat('possession_time', 1382), stat('penalty_yards', 12)],
+      ),
+      { limit: 0 },
+    );
+    expect(rows.find((r) => r.key === 'possession_time')).toMatchObject({ duration: true, best: 'home' });
+    expect(rows.find((r) => r.key === 'penalty_yards')).toMatchObject({ best: 'away' });
+    expect(statDuration(2218)).toBe('36:58');
+    expect(statDuration(65)).toBe('1:05');
   });
 });

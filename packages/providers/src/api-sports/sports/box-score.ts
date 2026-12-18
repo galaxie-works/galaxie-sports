@@ -13,14 +13,14 @@
  */
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
-const obj = (v: unknown): Obj => (isObj(v) ? v : {});
-const str = (v: unknown): string | null => {
+export const obj = (v: unknown): Obj => (isObj(v) ? v : {});
+export const str = (v: unknown): string | null => {
   if (typeof v === 'string') return v.trim() ? v.trim() : null;
   if (typeof v === 'number' && Number.isFinite(v)) return String(v);
   return null;
 };
 /** Número de "34", 34, "+5", "-3" ou "34:12" (minutos:segundos → minutos com fração); o resto → null. */
-const num = (v: unknown): number | null => {
+export const num = (v: unknown): number | null => {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   const s = str(v);
   if (!s) return null;
@@ -84,9 +84,12 @@ export interface BoxScorePlayer {
   player: { id: number | null; name: string | null };
   starter: boolean;
   position: string | null;
+  /** Camisa no jogo, quando o fornecedor manda (AFL). */
+  number?: number | null;
   /** Observação do fornecedor ("DNP - Coach's Decision"…). */
   comment: string | null;
-  stats: Partial<Record<BasketballPlayerStatCode, number>>;
+  /** Códigos estáveis do esporte (basquete: `BASKETBALL_PLAYER_STAT_CODES`; os outros em game-stats.ts). */
+  stats: Partial<Record<string, number>>;
 }
 
 export interface BoxScoreTeam {
@@ -99,7 +102,7 @@ export interface BoxScore {
   teams: BoxScoreTeam[];
 }
 
-const providerId = (v: unknown): number | null => {
+export const providerId = (v: unknown): number | null => {
   const n = num(v);
   return n != null && Number.isInteger(n) && n > 0 ? n : null;
 };

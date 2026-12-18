@@ -1,0 +1,3634 @@
+{
+  "get": "games/statistics/players",
+  "parameters": {
+    "id": "13466"
+  },
+  "errors": [],
+  "results": 2,
+  "response": [
+    {
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "groups": [
+        {
+          "name": "Passing",
+          "players": [
+            {
+              "player": {
+                "id": 830,
+                "name": "Jalen Hurts",
+                "image": "https://media.api-sports.io/american-football/players/830.png"
+              },
+              "statistics": [
+                {
+                  "name": "comp att",
+                  "value": "17/22"
+                },
+                {
+                  "name": "yards",
+                  "value": "221"
+                },
+                {
+                  "name": "average",
+                  "value": "10.0"
+                },
+                {
+                  "name": "passing touch downs",
+                  "value": "2"
+                },
+                {
+                  "name": "interceptions",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "2-11"
+                },
+                {
+                  "name": "rating",
+                  "value": "75.4"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1562,
+                "name": "Kenny Pickett",
+                "image": "https://media.api-sports.io/american-football/players/1562.png"
+              },
+              "statistics": [
+                {
+                  "name": "comp att",
+                  "value": "0/1"
+                },
+                {
+                  "name": "yards",
+                  "value": "0"
+                },
+                {
+                  "name": "average",
+                  "value": "0.0"
+                },
+                {
+                  "name": "passing touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions",
+                  "value": "0"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0-0"
+                },
+                {
+                  "name": "rating",
+                  "value": "0.5"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Rushing",
+          "players": [
+            {
+              "player": {
+                "id": 830,
+                "name": "Jalen Hurts",
+                "image": "https://media.api-sports.io/american-football/players/830.png"
+              },
+              "statistics": [
+                {
+                  "name": "total rushes",
+                  "value": "11"
+                },
+                {
+                  "name": "yards",
+                  "value": "72"
+                },
+                {
+                  "name": "average",
+                  "value": "6.5"
+                },
+                {
+                  "name": "rushing touch downs",
+                  "value": "1"
+                },
+                {
+                  "name": "longest rush",
+                  "value": "17"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": null
+                },
+                {
+                  "name": "exp return td",
+                  "value": null
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 219,
+                "name": "Saquon Barkley",
+                "image": "https://media.api-sports.io/american-football/players/219.png"
+              },
+              "statistics": [
+                {
+                  "name": "total rushes",
+                  "value": "25"
+                },
+                {
+                  "name": "yards",
+                  "value": "57"
+                },
+                {
+                  "name": "average",
+                  "value": "2.3"
+                },
+                {
+                  "name": "rushing touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest rush",
+                  "value": "10"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": null
+                },
+                {
+                  "name": "exp return td",
+                  "value": null
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 833,
+                "name": "Kenneth Gainwell",
+                "image": "https://media.api-sports.io/american-football/players/833.png"
+              },
+              "statistics": [
+                {
+                  "name": "total rushes",
+                  "value": "6"
+                },
+                {
+                  "name": "yards",
+                  "value": "10"
+                },
+                {
+                  "name": "average",
+                  "value": "1.7"
+                },
+                {
+                  "name": "rushing touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest rush",
+                  "value": "4"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": null
+                },
+                {
+                  "name": "exp return td",
+                  "value": null
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1562,
+                "name": "Kenny Pickett",
+                "image": "https://media.api-sports.io/american-football/players/1562.png"
+              },
+              "statistics": [
+                {
+                  "name": "total rushes",
+                  "value": "3"
+                },
+                {
+                  "name": "yards",
+                  "value": "-4"
+                },
+                {
+                  "name": "average",
+                  "value": "-1.3"
+                },
+                {
+                  "name": "rushing touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest rush",
+                  "value": "-1"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": null
+                },
+                {
+                  "name": "exp return td",
+                  "value": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Receiving",
+          "players": [
+            {
+              "player": {
+                "id": 842,
+                "name": "DeVonta Smith",
+                "image": "https://media.api-sports.io/american-football/players/842.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "5"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "4"
+                },
+                {
+                  "name": "yards",
+                  "value": "69"
+                },
+                {
+                  "name": "average",
+                  "value": "17.3"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "1"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "46"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 838,
+                "name": "A.J. Brown",
+                "image": "https://media.api-sports.io/american-football/players/838.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "5"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "3"
+                },
+                {
+                  "name": "yards",
+                  "value": "43"
+                },
+                {
+                  "name": "average",
+                  "value": "14.3"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "1"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "22"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1268,
+                "name": "Jahan Dotson",
+                "image": "https://media.api-sports.io/american-football/players/1268.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "3"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "2"
+                },
+                {
+                  "name": "yards",
+                  "value": "42"
+                },
+                {
+                  "name": "average",
+                  "value": "21.0"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "27"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 219,
+                "name": "Saquon Barkley",
+                "image": "https://media.api-sports.io/american-football/players/219.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "7"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "6"
+                },
+                {
+                  "name": "yards",
+                  "value": "40"
+                },
+                {
+                  "name": "average",
+                  "value": "6.7"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "22"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 846,
+                "name": "Dallas Goedert",
+                "image": "https://media.api-sports.io/american-football/players/846.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "2"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "2"
+                },
+                {
+                  "name": "yards",
+                  "value": "27"
+                },
+                {
+                  "name": "average",
+                  "value": "13.5"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "20"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 7533,
+                "name": "Johnny Wilson",
+                "image": "https://media.api-sports.io/american-football/players/7533.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "1"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "0"
+                },
+                {
+                  "name": "yards",
+                  "value": "0"
+                },
+                {
+                  "name": "average",
+                  "value": "0.0"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "0"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Fumbles",
+          "players": [
+            {
+              "player": {
+                "id": 875,
+                "name": "Milton Williams",
+                "image": "https://media.api-sports.io/american-football/players/875.png"
+              },
+              "statistics": [
+                {
+                  "name": "total",
+                  "value": "0"
+                },
+                {
+                  "name": "lost",
+                  "value": "0"
+                },
+                {
+                  "name": "rec",
+                  "value": "1"
+                },
+                {
+                  "name": "rec td",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Interceptions",
+          "players": [
+            {
+              "player": {
+                "id": 17856,
+                "name": "Cooper DeJean",
+                "image": "https://media.api-sports.io/american-football/players/17856.png"
+              },
+              "statistics": [
+                {
+                  "name": "total interceptions",
+                  "value": "1"
+                },
+                {
+                  "name": "yards",
+                  "value": "38"
+                },
+                {
+                  "name": "intercepted touch downs",
+                  "value": "1"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1974,
+                "name": "Zack Baun",
+                "image": "https://media.api-sports.io/american-football/players/1974.png"
+              },
+              "statistics": [
+                {
+                  "name": "total interceptions",
+                  "value": "1"
+                },
+                {
+                  "name": "yards",
+                  "value": "0"
+                },
+                {
+                  "name": "intercepted touch downs",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Defensive",
+          "players": [
+            {
+              "player": {
+                "id": 1974,
+                "name": "Zack Baun",
+                "image": "https://media.api-sports.io/american-football/players/1974.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "7"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "1"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "1"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 870,
+                "name": "Josh Sweat",
+                "image": "https://media.api-sports.io/american-football/players/870.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "6"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "sacks",
+                  "value": "2.5"
+                },
+                {
+                  "name": "tfl",
+                  "value": "2"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "3"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1027,
+                "name": "Oren Burks",
+                "image": "https://media.api-sports.io/american-football/players/1027.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "5"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "1"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 875,
+                "name": "Milton Williams",
+                "image": "https://media.api-sports.io/american-football/players/875.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "4"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "sacks",
+                  "value": "2"
+                },
+                {
+                  "name": "tfl",
+                  "value": "2"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "1"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "1"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 17856,
+                "name": "Cooper DeJean",
+                "image": "https://media.api-sports.io/american-football/players/17856.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "1"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "1"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 10638,
+                "name": "Quinyon Mitchell",
+                "image": "https://media.api-sports.io/american-football/players/10638.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 897,
+                "name": "C.J. Gardner-Johnson",
+                "image": "https://media.api-sports.io/american-football/players/897.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 894,
+                "name": "Reed Blankenship",
+                "image": "https://media.api-sports.io/american-football/players/894.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 872,
+                "name": "Jordan Davis",
+                "image": "https://media.api-sports.io/american-football/players/872.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "sacks",
+                  "value": "1"
+                },
+                {
+                  "name": "tfl",
+                  "value": "1"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "1"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 893,
+                "name": "Darius Slay",
+                "image": "https://media.api-sports.io/american-football/players/893.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 24436,
+                "name": "Moro Ojomo",
+                "image": "https://media.api-sports.io/american-football/players/24436.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "1"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 833,
+                "name": "Kenneth Gainwell",
+                "image": "https://media.api-sports.io/american-football/players/833.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 33981,
+                "name": "Jalyx Hunt",
+                "image": "https://media.api-sports.io/american-football/players/33981.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0.5"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "1"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 866,
+                "name": "Brandon Graham",
+                "image": "https://media.api-sports.io/american-football/players/866.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 26075,
+                "name": "Jeremiah Trotter Jr.",
+                "image": "https://media.api-sports.io/american-football/players/26075.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 901,
+                "name": "Rick Lovato",
+                "image": "https://media.api-sports.io/american-football/players/901.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 25986,
+                "name": "Will Shipley",
+                "image": "https://media.api-sports.io/american-football/players/25986.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 889,
+                "name": "Avonte Maddox",
+                "image": "https://media.api-sports.io/american-football/players/889.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "1"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1549,
+                "name": "Isaiah Rodgers",
+                "image": "https://media.api-sports.io/american-football/players/1549.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "1"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 14556,
+                "name": "Nolan Smith",
+                "image": "https://media.api-sports.io/american-football/players/14556.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "2"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 14531,
+                "name": "Jalen Carter",
+                "image": "https://media.api-sports.io/american-football/players/14531.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "2"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Kick_returns",
+          "players": [
+            {
+              "player": {
+                "id": 25986,
+                "name": "Will Shipley",
+                "image": "https://media.api-sports.io/american-football/players/25986.png"
+              },
+              "statistics": [
+                {
+                  "name": "total",
+                  "value": "1"
+                },
+                {
+                  "name": "yards",
+                  "value": "25"
+                },
+                {
+                  "name": "average",
+                  "value": "25.0"
+                },
+                {
+                  "name": "lg",
+                  "value": "25"
+                },
+                {
+                  "name": "td",
+                  "value": null
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Punt_returns",
+          "players": [
+            {
+              "player": {
+                "id": 17856,
+                "name": "Cooper DeJean",
+                "image": "https://media.api-sports.io/american-football/players/17856.png"
+              },
+              "statistics": [
+                {
+                  "name": "total",
+                  "value": "3"
+                },
+                {
+                  "name": "yards",
+                  "value": "27"
+                },
+                {
+                  "name": "average",
+                  "value": "9.0"
+                },
+                {
+                  "name": "lg",
+                  "value": "13"
+                },
+                {
+                  "name": "td",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Kicking",
+          "players": [
+            {
+              "player": {
+                "id": 899,
+                "name": "Jake Elliott",
+                "image": "https://media.api-sports.io/american-football/players/899.png"
+              },
+              "statistics": [
+                {
+                  "name": "field goals",
+                  "value": "4/4"
+                },
+                {
+                  "name": "pct",
+                  "value": "100.0"
+                },
+                {
+                  "name": "long",
+                  "value": "50"
+                },
+                {
+                  "name": "extra point",
+                  "value": "4/4"
+                },
+                {
+                  "name": "points",
+                  "value": "16"
+                },
+                {
+                  "name": "field goals from 1 19 yards",
+                  "value": "0"
+                },
+                {
+                  "name": "field goals from 20 29 yards",
+                  "value": "1"
+                },
+                {
+                  "name": "field goals from 30 39 yards",
+                  "value": "0"
+                },
+                {
+                  "name": "field goals from 40 49 yards",
+                  "value": "2"
+                },
+                {
+                  "name": "field goals from 50 yards",
+                  "value": "1"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Punting",
+          "players": [
+            {
+              "player": {
+                "id": 974,
+                "name": "Braden Mann",
+                "image": "https://media.api-sports.io/american-football/players/974.png"
+              },
+              "statistics": [
+                {
+                  "name": "total",
+                  "value": "2"
+                },
+                {
+                  "name": "yards",
+                  "value": "96"
+                },
+                {
+                  "name": "average",
+                  "value": "48.0"
+                },
+                {
+                  "name": "touchbacks",
+                  "value": "0"
+                },
+                {
+                  "name": "in20",
+                  "value": "2"
+                },
+                {
+                  "name": "lg",
+                  "value": "53"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "team": {
+        "id": 17,
+        "name": "Kansas City Chiefs",
+        "logo": "https://media.api-sports.io/american-football/teams/17.png"
+      },
+      "groups": [
+        {
+          "name": "Passing",
+          "players": [
+            {
+              "player": {
+                "id": 1197,
+                "name": "Patrick Mahomes",
+                "image": "https://media.api-sports.io/american-football/players/1197.png"
+              },
+              "statistics": [
+                {
+                  "name": "comp att",
+                  "value": "21/32"
+                },
+                {
+                  "name": "yards",
+                  "value": "257"
+                },
+                {
+                  "name": "average",
+                  "value": "8.0"
+                },
+                {
+                  "name": "passing touch downs",
+                  "value": "3"
+                },
+                {
+                  "name": "interceptions",
+                  "value": "2"
+                },
+                {
+                  "name": "sacks",
+                  "value": "6-31"
+                },
+                {
+                  "name": "rating",
+                  "value": "11.4"
+                },
+                {
+                  "name": "two pt",
+                  "value": "2"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Rushing",
+          "players": [
+            {
+              "player": {
+                "id": 1197,
+                "name": "Patrick Mahomes",
+                "image": "https://media.api-sports.io/american-football/players/1197.png"
+              },
+              "statistics": [
+                {
+                  "name": "total rushes",
+                  "value": "4"
+                },
+                {
+                  "name": "yards",
+                  "value": "25"
+                },
+                {
+                  "name": "average",
+                  "value": "6.3"
+                },
+                {
+                  "name": "rushing touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest rush",
+                  "value": "8"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": null
+                },
+                {
+                  "name": "exp return td",
+                  "value": null
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 613,
+                "name": "Kareem Hunt",
+                "image": "https://media.api-sports.io/american-football/players/613.png"
+              },
+              "statistics": [
+                {
+                  "name": "total rushes",
+                  "value": "3"
+                },
+                {
+                  "name": "yards",
+                  "value": "9"
+                },
+                {
+                  "name": "average",
+                  "value": "3.0"
+                },
+                {
+                  "name": "rushing touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest rush",
+                  "value": "6"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": null
+                },
+                {
+                  "name": "exp return td",
+                  "value": null
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 687,
+                "name": "Samaje Perine",
+                "image": "https://media.api-sports.io/american-football/players/687.png"
+              },
+              "statistics": [
+                {
+                  "name": "total rushes",
+                  "value": "1"
+                },
+                {
+                  "name": "yards",
+                  "value": "8"
+                },
+                {
+                  "name": "average",
+                  "value": "8.0"
+                },
+                {
+                  "name": "rushing touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest rush",
+                  "value": "8"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": null
+                },
+                {
+                  "name": "exp return td",
+                  "value": null
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1202,
+                "name": "Isiah Pacheco",
+                "image": "https://media.api-sports.io/american-football/players/1202.png"
+              },
+              "statistics": [
+                {
+                  "name": "total rushes",
+                  "value": "3"
+                },
+                {
+                  "name": "yards",
+                  "value": "7"
+                },
+                {
+                  "name": "average",
+                  "value": "2.3"
+                },
+                {
+                  "name": "rushing touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest rush",
+                  "value": "6"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": null
+                },
+                {
+                  "name": "exp return td",
+                  "value": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Receiving",
+          "players": [
+            {
+              "player": {
+                "id": 24401,
+                "name": "Xavier Worthy",
+                "image": "https://media.api-sports.io/american-football/players/24401.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "8"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "8"
+                },
+                {
+                  "name": "yards",
+                  "value": "157"
+                },
+                {
+                  "name": "average",
+                  "value": "19.6"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "2"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "50"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1215,
+                "name": "Travis Kelce",
+                "image": "https://media.api-sports.io/american-football/players/1215.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "6"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "4"
+                },
+                {
+                  "name": "yards",
+                  "value": "39"
+                },
+                {
+                  "name": "average",
+                  "value": "9.8"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "13"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 766,
+                "name": "DeAndre Hopkins",
+                "image": "https://media.api-sports.io/american-football/players/766.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "5"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "2"
+                },
+                {
+                  "name": "yards",
+                  "value": "18"
+                },
+                {
+                  "name": "average",
+                  "value": "9.0"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "1"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "11"
+                },
+                {
+                  "name": "two pt",
+                  "value": "1"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1209,
+                "name": "JuJu Smith-Schuster",
+                "image": "https://media.api-sports.io/american-football/players/1209.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "2"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "2"
+                },
+                {
+                  "name": "yards",
+                  "value": "16"
+                },
+                {
+                  "name": "average",
+                  "value": "8.0"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "11"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 763,
+                "name": "Marquise Brown",
+                "image": "https://media.api-sports.io/american-football/players/763.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "6"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "2"
+                },
+                {
+                  "name": "yards",
+                  "value": "15"
+                },
+                {
+                  "name": "average",
+                  "value": "7.5"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "9"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 613,
+                "name": "Kareem Hunt",
+                "image": "https://media.api-sports.io/american-football/players/613.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "1"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "1"
+                },
+                {
+                  "name": "yards",
+                  "value": "5"
+                },
+                {
+                  "name": "average",
+                  "value": "5.0"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "5"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1202,
+                "name": "Isiah Pacheco",
+                "image": "https://media.api-sports.io/american-football/players/1202.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "2"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "1"
+                },
+                {
+                  "name": "yards",
+                  "value": "5"
+                },
+                {
+                  "name": "average",
+                  "value": "5.0"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "5"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1214,
+                "name": "Noah Gray",
+                "image": "https://media.api-sports.io/american-football/players/1214.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "1"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "1"
+                },
+                {
+                  "name": "yards",
+                  "value": "2"
+                },
+                {
+                  "name": "average",
+                  "value": "2.0"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "2"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 687,
+                "name": "Samaje Perine",
+                "image": "https://media.api-sports.io/american-football/players/687.png"
+              },
+              "statistics": [
+                {
+                  "name": "targets",
+                  "value": "1"
+                },
+                {
+                  "name": "total receptions",
+                  "value": "0"
+                },
+                {
+                  "name": "yards",
+                  "value": "0"
+                },
+                {
+                  "name": "average",
+                  "value": "0.0"
+                },
+                {
+                  "name": "receiving touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "longest reception",
+                  "value": "0"
+                },
+                {
+                  "name": "two pt",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Fumbles",
+          "players": [
+            {
+              "player": {
+                "id": 1197,
+                "name": "Patrick Mahomes",
+                "image": "https://media.api-sports.io/american-football/players/1197.png"
+              },
+              "statistics": [
+                {
+                  "name": "total",
+                  "value": "1"
+                },
+                {
+                  "name": "lost",
+                  "value": "1"
+                },
+                {
+                  "name": "rec",
+                  "value": "1"
+                },
+                {
+                  "name": "rec td",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1216,
+                "name": "Creed Humphrey",
+                "image": "https://media.api-sports.io/american-football/players/1216.png"
+              },
+              "statistics": [
+                {
+                  "name": "total",
+                  "value": "1"
+                },
+                {
+                  "name": "lost",
+                  "value": "0"
+                },
+                {
+                  "name": "rec",
+                  "value": "0"
+                },
+                {
+                  "name": "rec td",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Interceptions",
+          "players": [
+            {
+              "player": {
+                "id": 1252,
+                "name": "Bryan Cook",
+                "image": "https://media.api-sports.io/american-football/players/1252.png"
+              },
+              "statistics": [
+                {
+                  "name": "total interceptions",
+                  "value": "1"
+                },
+                {
+                  "name": "yards",
+                  "value": "0"
+                },
+                {
+                  "name": "intercepted touch downs",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Defensive",
+          "players": [
+            {
+              "player": {
+                "id": 2207,
+                "name": "Drue Tranquill",
+                "image": "https://media.api-sports.io/american-football/players/2207.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "11"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "7"
+                },
+                {
+                  "name": "sacks",
+                  "value": "1"
+                },
+                {
+                  "name": "tfl",
+                  "value": "2"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "1"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1236,
+                "name": "Nick Bolton",
+                "image": "https://media.api-sports.io/american-football/players/1236.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "9"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "4"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "2"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1253,
+                "name": "Justin Reid",
+                "image": "https://media.api-sports.io/american-football/players/1253.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "7"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "5"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 13157,
+                "name": "Chamarri Conner",
+                "image": "https://media.api-sports.io/american-football/players/13157.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "6"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "2"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1247,
+                "name": "Trent McDuffie",
+                "image": "https://media.api-sports.io/american-football/players/1247.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "5"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "4"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1235,
+                "name": "Tershawn Wharton",
+                "image": "https://media.api-sports.io/american-football/players/1235.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "5"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1165,
+                "name": "Mike Pennel Jr.",
+                "image": "https://media.api-sports.io/american-football/players/1165.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "5"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1231,
+                "name": "George Karlaftis",
+                "image": "https://media.api-sports.io/american-football/players/1231.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "4"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "sacks",
+                  "value": "1"
+                },
+                {
+                  "name": "tfl",
+                  "value": "1"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "1"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1252,
+                "name": "Bryan Cook",
+                "image": "https://media.api-sports.io/american-football/players/1252.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "4"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "1"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1237,
+                "name": "Leo Chenal",
+                "image": "https://media.api-sports.io/american-football/players/1237.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "4"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "1"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 25167,
+                "name": "Jaden Hicks",
+                "image": "https://media.api-sports.io/american-football/players/25167.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "4"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1017,
+                "name": "Charles Omenihu",
+                "image": "https://media.api-sports.io/american-football/players/1017.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "3"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "1"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1233,
+                "name": "Derrick Nnadi",
+                "image": "https://media.api-sports.io/american-football/players/1233.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 22484,
+                "name": "Swayze Bozeman",
+                "image": "https://media.api-sports.io/american-football/players/22484.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 21959,
+                "name": "Felix AnudikeUzomah",
+                "image": "https://media.api-sports.io/american-football/players/21959.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "2"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "1"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1249,
+                "name": "Jaylen Watson",
+                "image": "https://media.api-sports.io/american-football/players/1249.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1250,
+                "name": "Joshua Williams",
+                "image": "https://media.api-sports.io/american-football/players/1250.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1227,
+                "name": "Mike Danna",
+                "image": "https://media.api-sports.io/american-football/players/1227.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "1"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "0"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "player": {
+                "id": 1232,
+                "name": "Chris Jones",
+                "image": "https://media.api-sports.io/american-football/players/1232.png"
+              },
+              "statistics": [
+                {
+                  "name": "tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "unassisted tackles",
+                  "value": "0"
+                },
+                {
+                  "name": "sacks",
+                  "value": "0"
+                },
+                {
+                  "name": "tfl",
+                  "value": "0"
+                },
+                {
+                  "name": "passes defended",
+                  "value": "0"
+                },
+                {
+                  "name": "qb hts",
+                  "value": "1"
+                },
+                {
+                  "name": "interceptions for touch downs",
+                  "value": "0"
+                },
+                {
+                  "name": "blocked kicks",
+                  "value": "0"
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                },
+                {
+                  "name": "ff",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Kick_returns",
+          "players": [
+            {
+              "player": {
+                "id": 12084,
+                "name": "Nikko Remigio",
+                "image": "https://media.api-sports.io/american-football/players/12084.png"
+              },
+              "statistics": [
+                {
+                  "name": "total",
+                  "value": "3"
+                },
+                {
+                  "name": "yards",
+                  "value": "84"
+                },
+                {
+                  "name": "average",
+                  "value": "28.0"
+                },
+                {
+                  "name": "lg",
+                  "value": "35"
+                },
+                {
+                  "name": "td",
+                  "value": null
+                },
+                {
+                  "name": "kick return td",
+                  "value": "0"
+                },
+                {
+                  "name": "exp return td",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Punt_returns",
+          "players": [
+            {
+              "player": {
+                "id": 12084,
+                "name": "Nikko Remigio",
+                "image": "https://media.api-sports.io/american-football/players/12084.png"
+              },
+              "statistics": [
+                {
+                  "name": "total",
+                  "value": "1"
+                },
+                {
+                  "name": "yards",
+                  "value": "5"
+                },
+                {
+                  "name": "average",
+                  "value": "5.0"
+                },
+                {
+                  "name": "lg",
+                  "value": "5"
+                },
+                {
+                  "name": "td",
+                  "value": "0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Punting",
+          "players": [
+            {
+              "player": {
+                "id": 2851,
+                "name": "Matt Araiza",
+                "image": "https://media.api-sports.io/american-football/players/2851.png"
+              },
+              "statistics": [
+                {
+                  "name": "total",
+                  "value": "6"
+                },
+                {
+                  "name": "yards",
+                  "value": "311"
+                },
+                {
+                  "name": "average",
+                  "value": "51.8"
+                },
+                {
+                  "name": "touchbacks",
+                  "value": "2"
+                },
+                {
+                  "name": "in20",
+                  "value": "0"
+                },
+                {
+                  "name": "lg",
+                  "value": "60"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -34,6 +34,7 @@ import {
 } from '../../model.js';
 import { mergeKnown } from '../football/normalize.js';
 import { normalizeNbaGameBoxScore } from './box-score.js';
+import { GAME_STATS_NORMALIZERS } from './game-stats.js';
 import { parseRound } from '../football/round.js';
 import {
   mapSportStatus,
@@ -1890,15 +1891,15 @@ const GAME_SPORTS = ['/games', '/games/h2h', '/standings', '/teams'] as const;
 
 /** Endpoints de cada API que viram core (o resto fica só no raw, para o espelho). */
 export const NORMALIZABLE_SPORT_ENDPOINTS: Readonly<Record<ApiSportsOtherSport, readonly string[]>> = {
-  afl: [...GAME_SPORTS, '/games/quarters'],
+  afl: [...GAME_SPORTS, '/games/quarters', '/games/statistics/teams', '/games/statistics/players'],
   baseball: GAME_SPORTS,
-  basketball: GAME_SPORTS,
+  basketball: [...GAME_SPORTS, '/games/statistics/teams', '/games/statistics/players'],
   handball: GAME_SPORTS,
   hockey: GAME_SPORTS,
   rugby: GAME_SPORTS,
   volleyball: GAME_SPORTS,
-  'american-football': GAME_SPORTS,
-  nba: ['/games', '/standings', '/teams', '/players', '/players/statistics'],
+  'american-football': [...GAME_SPORTS, '/games/statistics/teams', '/games/statistics/players'],
+  nba: ['/games', '/standings', '/teams', '/players', '/players/statistics', '/games/statistics'],
   'formula-1': [
     '/races',
     '/rankings/races',
@@ -1906,7 +1907,7 @@ export const NORMALIZABLE_SPORT_ENDPOINTS: Readonly<Record<ApiSportsOtherSport, 
     '/rankings/drivers',
     '/rankings/teams',
   ],
-  mma: ['/fights', '/fights/results'],
+  mma: ['/fights', '/fights/results', '/fights/statistics/fighters'],
 };
 
 /**
@@ -1920,6 +1921,11 @@ export const SPORT_SUPPLEMENT_ENDPOINTS: ReadonlySet<string> = new Set([
   '/games/quarters',
   // NBA: box score do jogo (`players/statistics?game=`, #2705)
   '/players/statistics',
+  // estatística por jogo, de time e de jogador (game-stats.ts)
+  '/games/statistics',
+  '/games/statistics/teams',
+  '/games/statistics/players',
+  '/fights/statistics/fighters',
 ]);
 
 /**
@@ -1937,6 +1943,12 @@ export function normalizeSportEnvelope(
   if (!NORMALIZABLE_SPORT_ENDPOINTS[sport].includes(endpoint)) return null;
   const response = Array.isArray(envelope.response) ? (envelope.response as unknown[]) : [];
   const items = response.length;
+  const gameStats = GAME_STATS_NORMALIZERS[sport]?.[endpoint];
+  if (gameStats) {
+    const c = new SportCollector(sport, observedAt);
+    gameStats(response, (g) => c.supplement(g), params);
+    return { batch: c.done(), items };
+  }
   switch (endpoint) {
     case '/games':
     case '/games/h2h':

@@ -33,7 +33,52 @@ export const STAT_ORDER: readonly TeamStatisticCode[] = [
   'steals',
   'blocks',
   'turnovers',
+  'points_in_paint',
+  'fast_break_points',
+  'second_chance_points',
+  'points_off_turnovers',
+  'biggest_lead',
+  // futebol americano
+  'first_downs',
+  'yards_total',
+  'passing_yards',
+  'rushing_yards',
+  'third_downs_made',
+  'interceptions',
+  'sacks',
+  'penalties',
+  'penalty_yards',
+  'possession_time',
+  // AFL
+  'goals',
+  'behinds',
+  'disposals',
+  'kicks',
+  'handballs',
+  'marks',
+  'tackles',
+  'hitouts',
+  'clearances',
+  // MMA
+  'strikes_total',
+  'strikes_power',
+  'strikes_head',
+  'strikes_body',
+  'strikes_legs',
+  'takedowns_landed',
+  'submission_attempts',
+  'knockdowns',
+  'control_time',
 ];
+
+/** Tempos: a API manda segundos, a tela mostra "36:58". */
+const DURATIONS: ReadonlySet<TeamStatisticCode> = new Set(['possession_time', 'control_time']);
+
+/** Valor da linha no texto da tela. */
+export function statText(code: TeamStatisticCode, value: number, number: (v: number) => string): string {
+  if (!DURATIONS.has(code)) return number(value);
+  return `${Math.floor(value / 60)}:${String(Math.round(value % 60)).padStart(2, '0')}`;
+}
 
 /** Onde menor é melhor: o destaque vai para o menor valor. */
 export const LOWER_IS_BETTER: ReadonlySet<TeamStatisticCode> = new Set([
@@ -42,6 +87,8 @@ export const LOWER_IS_BETTER: ReadonlySet<TeamStatisticCode> = new Set([
   'yellow_cards',
   'red_cards',
   'turnovers',
+  'penalties',
+  'penalty_yards',
 ]);
 
 /** Contagens: a api-sports manda `null` para zero (ex.: "Red Cards"). xG e percentuais não. */

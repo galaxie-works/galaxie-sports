@@ -55,7 +55,20 @@ export const MATCH_STATS_DEFAULT_ORDER: readonly string[] = [
 ];
 
 /** Onde menor é melhor: o destaque vai para o menor valor. */
-const LOWER_IS_BETTER = new Set(['fouls', 'offsides', 'yellow_cards', 'red_cards', 'turnovers']);
+const LOWER_IS_BETTER = new Set([
+  'fouls',
+  'offsides',
+  'yellow_cards',
+  'red_cards',
+  'turnovers',
+  'penalties',
+  'penalty_yards',
+]);
+/** Tempos: a API manda segundos, a tela mostra "36:58". */
+const DURATIONS = new Set(['possession_time', 'control_time']);
+/** "2218" → "36:58". */
+export const statDuration = (seconds: number): string =>
+  `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 /** Valores que não são contagem: sem número, a linha fica com "–" (contagens sem valor viram 0). */
 const NOT_COUNTS = new Set([
   'xg',
@@ -87,6 +100,8 @@ export interface MatchStatRow {
   /** Fração do mandante (0–1) para a barra; null sem barra. */
   share: number | null;
   percent: boolean;
+  /** Valor em segundos, mostrado como "36:58". */
+  duration?: boolean;
 }
 
 const statKey = (s: Stat) => s.code ?? s.type ?? null;
@@ -146,6 +161,7 @@ export function matchStatRows(
       away: av,
       best,
       share: hv !== null && av !== null && total > 0 ? hv / total : null,
+      ...(DURATIONS.has(key) ? { duration: true } : {}),
       percent: PERCENT.has(key) || (typeof source.value === 'string' && source.value.endsWith('%')),
     });
   }
@@ -193,7 +209,7 @@ export function MatchStats({
   const { home, away } = sidesOf(event.data);
   const rows = matchStatRows(query.data, { stats, limit });
   const number = (row: MatchStatRow, v: number | null) =>
-    v === null ? '–' : `${nf.format(v)}${row.percent ? '%' : ''}`;
+    v === null ? '–' : row.duration ? statDuration(v) : `${nf.format(v)}${row.percent ? '%' : ''}`;
 
   return (
     <WidgetFrame kind="match_stats" busy={query.loading && !query.data}>

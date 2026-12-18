@@ -1,0 +1,1043 @@
+{
+  "get": "games/statistics/players",
+  "parameters": {
+    "id": "3058"
+  },
+  "errors": [],
+  "results": 1,
+  "response": [
+    {
+      "game": {
+        "id": 3058
+      },
+      "teams": [
+        {
+          "team": {
+            "id": 2
+          },
+          "players": [
+            {
+              "player": {
+                "id": 144,
+                "number": 35
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 15,
+              "kicks": 13,
+              "handballs": 2,
+              "marks": 11,
+              "tackles": 4,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 1
+              }
+            },
+            {
+              "player": {
+                "id": 682,
+                "number": 9
+              },
+              "goals": {
+                "total": 0,
+                "assists": 1
+              },
+              "behinds": 0,
+              "disposals": 35,
+              "kicks": 15,
+              "handballs": 20,
+              "marks": 8,
+              "tackles": 3,
+              "hitouts": 0,
+              "clearances": 9,
+              "free_kicks": {
+                "for": 1,
+                "against": 1
+              }
+            },
+            {
+              "player": {
+                "id": 707,
+                "number": 15
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 26,
+              "kicks": 23,
+              "handballs": 3,
+              "marks": 10,
+              "tackles": 6,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 1,
+                "against": 1
+              }
+            },
+            {
+              "player": {
+                "id": 867,
+                "number": 3
+              },
+              "goals": {
+                "total": 2,
+                "assists": 2
+              },
+              "behinds": 4,
+              "disposals": 16,
+              "kicks": 15,
+              "handballs": 1,
+              "marks": 8,
+              "tackles": 1,
+              "hitouts": 1,
+              "clearances": 4,
+              "free_kicks": {
+                "for": 0,
+                "against": 3
+              }
+            },
+            {
+              "player": {
+                "id": 868,
+                "number": 23
+              },
+              "goals": {
+                "total": 1,
+                "assists": 1
+              },
+              "behinds": 2,
+              "disposals": 14,
+              "kicks": 13,
+              "handballs": 1,
+              "marks": 6,
+              "tackles": 2,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 3,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 870,
+                "number": 31
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 16,
+              "kicks": 12,
+              "handballs": 4,
+              "marks": 10,
+              "tackles": 0,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 1,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 871,
+                "number": 26
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 3,
+              "kicks": 3,
+              "handballs": 0,
+              "marks": 2,
+              "tackles": 0,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 872,
+                "number": 30
+              },
+              "goals": {
+                "total": 1,
+                "assists": 1
+              },
+              "behinds": 0,
+              "disposals": 9,
+              "kicks": 5,
+              "handballs": 4,
+              "marks": 3,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 1
+              }
+            },
+            {
+              "player": {
+                "id": 873,
+                "number": 4
+              },
+              "goals": {
+                "total": 4,
+                "assists": 2
+              },
+              "behinds": 1,
+              "disposals": 14,
+              "kicks": 10,
+              "handballs": 4,
+              "marks": 6,
+              "tackles": 2,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 1,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 874,
+                "number": 5
+              },
+              "goals": {
+                "total": 0,
+                "assists": 1
+              },
+              "behinds": 0,
+              "disposals": 21,
+              "kicks": 12,
+              "handballs": 9,
+              "marks": 8,
+              "tackles": 11,
+              "hitouts": 0,
+              "clearances": 4,
+              "free_kicks": {
+                "for": 2,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 875,
+                "number": 6
+              },
+              "goals": {
+                "total": 1,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 21,
+              "kicks": 12,
+              "handballs": 9,
+              "marks": 5,
+              "tackles": 6,
+              "hitouts": 0,
+              "clearances": 3,
+              "free_kicks": {
+                "for": 0,
+                "against": 2
+              }
+            },
+            {
+              "player": {
+                "id": 876,
+                "number": 7
+              },
+              "goals": {
+                "total": 1,
+                "assists": 1
+              },
+              "behinds": 0,
+              "disposals": 20,
+              "kicks": 16,
+              "handballs": 4,
+              "marks": 10,
+              "tackles": 3,
+              "hitouts": 0,
+              "clearances": 1,
+              "free_kicks": {
+                "for": 2,
+                "against": 2
+              }
+            },
+            {
+              "player": {
+                "id": 878,
+                "number": 40
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 11,
+              "kicks": 10,
+              "handballs": 1,
+              "marks": 8,
+              "tackles": 2,
+              "hitouts": 0,
+              "clearances": 1,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 879,
+                "number": 16
+              },
+              "goals": {
+                "total": 1,
+                "assists": 1
+              },
+              "behinds": 0,
+              "disposals": 16,
+              "kicks": 9,
+              "handballs": 7,
+              "marks": 9,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 880,
+                "number": 37
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 16,
+              "kicks": 14,
+              "handballs": 2,
+              "marks": 8,
+              "tackles": 4,
+              "hitouts": 0,
+              "clearances": 1,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 881,
+                "number": 33
+              },
+              "goals": {
+                "total": 0,
+                "assists": 2
+              },
+              "behinds": 0,
+              "disposals": 17,
+              "kicks": 12,
+              "handballs": 5,
+              "marks": 7,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 882,
+                "number": 32
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 1,
+              "disposals": 12,
+              "kicks": 9,
+              "handballs": 3,
+              "marks": 2,
+              "tackles": 3,
+              "hitouts": 19,
+              "clearances": 4,
+              "free_kicks": {
+                "for": 2,
+                "against": 2
+              }
+            },
+            {
+              "player": {
+                "id": 886,
+                "number": 1
+              },
+              "goals": {
+                "total": 4,
+                "assists": 1
+              },
+              "behinds": 0,
+              "disposals": 15,
+              "kicks": 8,
+              "handballs": 7,
+              "marks": 5,
+              "tackles": 4,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 887,
+                "number": 44
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 15,
+              "kicks": 12,
+              "handballs": 3,
+              "marks": 8,
+              "tackles": 2,
+              "hitouts": 0,
+              "clearances": 1,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 888,
+                "number": 28
+              },
+              "goals": {
+                "total": 0,
+                "assists": 1
+              },
+              "behinds": 0,
+              "disposals": 18,
+              "kicks": 13,
+              "handballs": 5,
+              "marks": 7,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1546,
+                "number": 43
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 15,
+              "kicks": 12,
+              "handballs": 3,
+              "marks": 6,
+              "tackles": 3,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1769,
+                "number": 13
+              },
+              "goals": {
+                "total": 2,
+                "assists": 1
+              },
+              "behinds": 1,
+              "disposals": 10,
+              "kicks": 8,
+              "handballs": 2,
+              "marks": 6,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 1,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1830,
+                "number": 8
+              },
+              "goals": {
+                "total": 1,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 30,
+              "kicks": 14,
+              "handballs": 16,
+              "marks": 5,
+              "tackles": 3,
+              "hitouts": 0,
+              "clearances": 5,
+              "free_kicks": {
+                "for": 2,
+                "against": 0
+              }
+            }
+          ]
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "players": [
+            {
+              "player": {
+                "id": 505,
+                "number": 26
+              },
+              "goals": {
+                "total": 3,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 14,
+              "kicks": 10,
+              "handballs": 4,
+              "marks": 2,
+              "tackles": 6,
+              "hitouts": 0,
+              "clearances": 2,
+              "free_kicks": {
+                "for": 0,
+                "against": 1
+              }
+            },
+            {
+              "player": {
+                "id": 658,
+                "number": 7
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 8,
+              "kicks": 4,
+              "handballs": 4,
+              "marks": 5,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 2
+              }
+            },
+            {
+              "player": {
+                "id": 1051,
+                "number": 44
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 19,
+              "kicks": 12,
+              "handballs": 7,
+              "marks": 7,
+              "tackles": 2,
+              "hitouts": 0,
+              "clearances": 1,
+              "free_kicks": {
+                "for": 1,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1052,
+                "number": 24
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 13,
+              "kicks": 9,
+              "handballs": 4,
+              "marks": 5,
+              "tackles": 2,
+              "hitouts": 0,
+              "clearances": 1,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1053,
+                "number": 5
+              },
+              "goals": {
+                "total": 1,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 14,
+              "kicks": 8,
+              "handballs": 6,
+              "marks": 4,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 3,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1054,
+                "number": 43
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 6,
+              "kicks": 4,
+              "handballs": 2,
+              "marks": 2,
+              "tackles": 0,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 1,
+                "against": 1
+              }
+            },
+            {
+              "player": {
+                "id": 1056,
+                "number": 11
+              },
+              "goals": {
+                "total": 1,
+                "assists": 0
+              },
+              "behinds": 1,
+              "disposals": 10,
+              "kicks": 7,
+              "handballs": 3,
+              "marks": 2,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 1,
+              "free_kicks": {
+                "for": 0,
+                "against": 1
+              }
+            },
+            {
+              "player": {
+                "id": 1059,
+                "number": 13
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 24,
+              "kicks": 14,
+              "handballs": 10,
+              "marks": 5,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 1,
+              "free_kicks": {
+                "for": 0,
+                "against": 1
+              }
+            },
+            {
+              "player": {
+                "id": 1060,
+                "number": 42
+              },
+              "goals": {
+                "total": 1,
+                "assists": 2
+              },
+              "behinds": 0,
+              "disposals": 21,
+              "kicks": 13,
+              "handballs": 8,
+              "marks": 6,
+              "tackles": 3,
+              "hitouts": 0,
+              "clearances": 2,
+              "free_kicks": {
+                "for": 0,
+                "against": 1
+              }
+            },
+            {
+              "player": {
+                "id": 1061,
+                "number": 9
+              },
+              "goals": {
+                "total": 1,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 6,
+              "kicks": 3,
+              "handballs": 3,
+              "marks": 1,
+              "tackles": 2,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 2
+              }
+            },
+            {
+              "player": {
+                "id": 1062,
+                "number": 30
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 7,
+              "kicks": 3,
+              "handballs": 4,
+              "marks": 1,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1063,
+                "number": 36
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 7,
+              "kicks": 3,
+              "handballs": 4,
+              "marks": 3,
+              "tackles": 0,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 1,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1064,
+                "number": 22
+              },
+              "goals": {
+                "total": 0,
+                "assists": 1
+              },
+              "behinds": 1,
+              "disposals": 17,
+              "kicks": 14,
+              "handballs": 3,
+              "marks": 8,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 1,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1065,
+                "number": 8
+              },
+              "goals": {
+                "total": 1,
+                "assists": 0
+              },
+              "behinds": 1,
+              "disposals": 18,
+              "kicks": 13,
+              "handballs": 5,
+              "marks": 3,
+              "tackles": 4,
+              "hitouts": 0,
+              "clearances": 10,
+              "free_kicks": {
+                "for": 4,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1067,
+                "number": 2
+              },
+              "goals": {
+                "total": 0,
+                "assists": 1
+              },
+              "behinds": 1,
+              "disposals": 7,
+              "kicks": 4,
+              "handballs": 3,
+              "marks": 4,
+              "tackles": 2,
+              "hitouts": 6,
+              "clearances": 2,
+              "free_kicks": {
+                "for": 1,
+                "against": 1
+              }
+            },
+            {
+              "player": {
+                "id": 1069,
+                "number": 1
+              },
+              "goals": {
+                "total": 1,
+                "assists": 0
+              },
+              "behinds": 1,
+              "disposals": 21,
+              "kicks": 18,
+              "handballs": 3,
+              "marks": 5,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 2,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1070,
+                "number": 16
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 4,
+              "kicks": 3,
+              "handballs": 1,
+              "marks": 2,
+              "tackles": 3,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1071,
+                "number": 21
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 24,
+              "kicks": 18,
+              "handballs": 6,
+              "marks": 5,
+              "tackles": 4,
+              "hitouts": 0,
+              "clearances": 2,
+              "free_kicks": {
+                "for": 1,
+                "against": 2
+              }
+            },
+            {
+              "player": {
+                "id": 1072,
+                "number": 6
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 1,
+              "kicks": 1,
+              "handballs": 0,
+              "marks": 1,
+              "tackles": 0,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1073,
+                "number": 34
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 19,
+              "kicks": 11,
+              "handballs": 8,
+              "marks": 5,
+              "tackles": 3,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 1
+              }
+            },
+            {
+              "player": {
+                "id": 1250,
+                "number": 4
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 22,
+              "kicks": 8,
+              "handballs": 14,
+              "marks": 3,
+              "tackles": 2,
+              "hitouts": 36,
+              "clearances": 7,
+              "free_kicks": {
+                "for": 2,
+                "against": 2
+              }
+            },
+            {
+              "player": {
+                "id": 1541,
+                "number": 27
+              },
+              "goals": {
+                "total": 0,
+                "assists": 3
+              },
+              "behinds": 0,
+              "disposals": 10,
+              "kicks": 5,
+              "handballs": 5,
+              "marks": 4,
+              "tackles": 1,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 0,
+                "against": 0
+              }
+            },
+            {
+              "player": {
+                "id": 1622,
+                "number": 17
+              },
+              "goals": {
+                "total": 0,
+                "assists": 0
+              },
+              "behinds": 0,
+              "disposals": 13,
+              "kicks": 10,
+              "handballs": 3,
+              "marks": 5,
+              "tackles": 4,
+              "hitouts": 0,
+              "clearances": 0,
+              "free_kicks": {
+                "for": 1,
+                "against": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

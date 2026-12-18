@@ -26,6 +26,7 @@ import {
   venue,
   type Database,
 } from '@galaxie/db';
+import { readBoxScore, readGameTeamStats } from '@galaxie/providers';
 import { upsertCatalog } from '../src/catalog/persist.js';
 import { SPORT_PROFILES } from '../src/catalog/sport-catalog.js';
 import { runNormalizeSportsJob, standingsContext } from '../src/normalize/raw-runner.js';
@@ -179,6 +180,19 @@ beforeAll(async () => {
   await insertRaw('mma', '/fights/results', 'fights-results-1097.json', '2026-10-21T10:00:00Z');
   await insertRaw('mma', '/fights', 'fights-2024.json', '2026-10-21T10:05:00Z');
   await insertRaw('afl', '/games/quarters', 'games-quarters-3058.json', '2026-10-21T10:00:00Z');
+  // buscadas antes dos quartos: cada parte do detalhe tem a sua data, nenhuma derruba a outra
+  await insertRaw(
+    'afl',
+    '/games/statistics/teams',
+    'games-statistics-teams-3058.json',
+    '2026-10-21T09:58:00Z',
+  );
+  await insertRaw(
+    'afl',
+    '/games/statistics/players',
+    'games-statistics-players-3058.json',
+    '2026-10-21T09:59:00Z',
+  );
   await insertRaw('basketball', '/games', 'games-12-2024-2025.json', '2026-10-21T11:00:00Z');
   await insertRaw('basketball', '/standings', 'standings-12-2024-2025.json', '2026-10-21T11:01:00Z');
   await insertRaw('nba', '/games', 'games-date-2026-05-17.json', '2026-10-21T11:02:00Z');
@@ -224,8 +238,14 @@ describe('normalize:sports (raw → core dos 11 esportes)', () => {
     const mma = results.find((r) => r.sport === 'mma')!.result;
     expect(mma.stats.supplements).toEqual({ applied: 1, missingEvent: 0 });
     const afl = results.find((r) => r.sport === 'afl')!.result;
-    expect(afl.rows.map((r) => r.endpoint)).toEqual(['/games', '/standings', '/games/quarters']);
-    expect(afl.stats.supplements).toEqual({ applied: 1, missingEvent: 0 });
+    expect(afl.rows.slice(0, 2).map((r) => r.endpoint)).toEqual(['/games', '/standings']);
+    expect(
+      afl.rows
+        .slice(2)
+        .map((r) => r.endpoint)
+        .sort(),
+    ).toEqual(['/games/quarters', '/games/statistics/players', '/games/statistics/teams']);
+    expect(afl.stats.supplements).toEqual({ applied: 3, missingEvent: 0 });
     first = await snapshot();
   });
 
@@ -256,6 +276,8 @@ describe('normalize:sports (raw → core dos 11 esportes)', () => {
     const gf = await entityId('afl', 'event', '3058');
     const [d] = await db.select().from(sportEventDetail).where(eq(sportEventDetail.eventId, gf));
     expect((d!.detail as { quarters: unknown[] }).quarters).toHaveLength(4);
+    expect(readGameTeamStats(d!.detail)!.teams).toHaveLength(2);
+    expect(readBoxScore(d!.detail)!.teams.map((t) => t.players.length)).toEqual([23, 23]);
     const [e] = await db.execute<{ score: unknown; kind: string; label: string }>(sql`
       select e.score, s.kind, s.provider_label as label from core.event e join core.stage s on s.id = e.stage_id
       where e.id = ${gf}`);
@@ -322,7 +344,7 @@ describe('normalize:sports (raw → core dos 11 esportes)', () => {
     const russell = parts.find((p) => p.name === 'George Russell')!;
     expect(russell.ep).toMatchObject({ position: null, result: { grid: 1 } });
     const [d] = await db.select().from(sportEventDetail).where(eq(sportEventDetail.eventId, race.id));
-    expect(Object.keys(d!.detail as object).sort()).toEqual(['results', 'startinggrid']);
+    expect(Object.keys(d!.detail as object).sort()).toEqual(['_fetched_at', 'results', 'startinggrid']);
   });
 
   it('F1: classificação de pilotos e construtores na temporada do campeonato', async () => {
