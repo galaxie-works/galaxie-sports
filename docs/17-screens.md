@@ -140,7 +140,7 @@ Os contextos são `event`, `competition` e `team` (#2545). Um contexto `none` (p
 - Abas seguem o padrão de acessibilidade: setas, Home e End, foco visível e rótulos.
 - Erro num bloco fica no bloco; o resto da Screen continua.
 - **Módulos:** a Screen não dá acesso novo. Cada rota confere o plano como hoje. O Builder avisa ao colocar um bloco de módulo que o plano não tem.
-- **Chave:** vale a chave publicável da marca, presa às origens. Chave presa a uma Screen, que alcança só os módulos dos blocos dela, vem numa etapa posterior. Chave presa a um **widget** não abre uma Screen.
+- **Chave:** vale a chave publicável da marca, presa às origens. Chave presa a uma Screen (#2539, coluna `screen_id` de `ops.publishable_key`) alcança só a união dos módulos dos widgets da versão publicada, os blocos e os widgets salvos que ela usa; a Screen de jogo ligada (`eventScreenId`), que abre com a mesma chave, também conta. Publicar uma versão nova muda os módulos na hora, sem trocar a chave. Arquivar a Screen revoga as chaves presas a ela, e a chave não fica presa a um widget e a uma Screen ao mesmo tempo. Cria-se em Chaves, escolhendo a Screen no campo Widget. Chave presa a um **widget** não abre uma Screen.
 - **Arquivar:** arquivar um widget usado por `widget_ref` avisa quais Screens o usam.
 
 ## 8. No Builder
@@ -175,7 +175,7 @@ Premissa, se não houver decisão contrária: Screens fazem parte do Builder em 
 2. **No ar:** componente da Screen, `<galaxie-screen>` e `/s/<id>.json`, contagem de uso.
 3. **Builder:** lista, editor de arrastar e soltar, prévia com jogo real, publicação e versões, modelos prontos.
 4. **Entrega:** guia do snippet, exemplo do carrossel com painel lateral na demo, E2E.
-5. **Depois:** chave presa à Screen, instalação por registry, apps nativos e TV, outros contextos.
+5. **Depois:** instalação por registry, apps nativos e TV, outros contextos.
 
 ## 11. Riscos
 

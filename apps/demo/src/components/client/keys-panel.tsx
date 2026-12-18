@@ -56,6 +56,8 @@ export interface KeyRow {
   prefix: string;
   allowedOrigins: string[];
   widgetId: string | null;
+  /** Screen a que a chave está presa (#2539). */
+  screenId?: string | null;
   /** Idioma padrão das respostas desta chave (#1445); null = o do tenant. */
   defaultLocale: string | null;
   createdAt: string;
@@ -209,7 +211,12 @@ export function TenantPrivacyPanel({ value }: { value: string | null }) {
   );
 }
 
-function CreateKeyDialog({ widgets }: { widgets: { id: string; name: string }[] }) {
+type Target = { id: string; name: string };
+
+/** Valor do seletor para uma Screen (o do widget é o próprio id). */
+const SCREEN_PREFIX = 'screen:';
+
+function CreateKeyDialog({ widgets, screens }: { widgets: Target[]; screens: Target[] }) {
   const router = useRouter();
   const { t } = useI18n();
   const k = t.client.keys;
@@ -222,7 +229,14 @@ function CreateKeyDialog({ widgets }: { widgets: { id: string; name: string }[] 
   const [error, setError] = useState<string | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const items = [{ value: ANY, label: k.widgetAny }, ...widgets.map((w) => ({ value: w.id, label: w.name }))];
+  const items = [
+    { value: ANY, label: k.widgetAny },
+    ...widgets.map((w) => ({ value: w.id, label: w.name })),
+    ...screens.map((s) => ({
+      value: `${SCREEN_PREFIX}${s.id}`,
+      label: fill(k.screenOption, { name: s.name }),
+    })),
+  ];
   const envItems = [
     { value: 'live', label: k.envLive },
     { value: 'test', label: k.envTest },
@@ -246,7 +260,8 @@ function CreateKeyDialog({ widgets }: { widgets: { id: string; name: string }[] 
         name,
         origins,
         env,
-        widgetId: widgetId === ANY ? null : widgetId,
+        widgetId: widgetId === ANY || widgetId.startsWith(SCREEN_PREFIX) ? null : widgetId,
+        screenId: widgetId.startsWith(SCREEN_PREFIX) ? widgetId.slice(SCREEN_PREFIX.length) : null,
         defaultLocale: language,
       });
       if (!res.ok || !res.key) return void setError(res.error ?? t.client.errors.generic);
@@ -460,18 +475,27 @@ function RevokeButton({ row }: { row: KeyRow }) {
 export function KeysPanel({
   keys,
   widgets,
+  screens = [],
   timeZone,
 }: {
   keys: KeyRow[];
-  widgets: { id: string; name: string }[];
+  widgets: Target[];
+  /** Screens do tenant (#2539): a chave pode ficar presa a uma delas. */
+  screens?: Target[];
   timeZone: string;
 }) {
   const { t } = useI18n();
   const f = useFormatters(timeZone);
   const k = t.client.keys;
   const localeLabel = useLocaleLabels();
-  const widgetName = (id: string | null) =>
-    id ? (widgets.find((w) => w.id === id)?.name ?? id.slice(0, 8)) : k.anyWidget;
+  const widgetName = (row: KeyRow) =>
+    row.screenId
+      ? fill(k.screenOption, {
+          name: screens.find((s) => s.id === row.screenId)?.name ?? row.screenId.slice(0, 8),
+        })
+      : row.widgetId
+        ? (widgets.find((w) => w.id === row.widgetId)?.name ?? row.widgetId.slice(0, 8))
+        : k.anyWidget;
   return (
     <Frame>
       <FramePanel className="p-0">
@@ -480,7 +504,7 @@ export function KeysPanel({
             <FrameTitle>{k.title}</FrameTitle>
             <FrameDescription>{k.description}</FrameDescription>
           </div>
-          <CreateKeyDialog widgets={widgets} />
+          <CreateKeyDialog widgets={widgets} screens={screens} />
         </FrameHeader>
         {keys.length ? (
           <Table>
@@ -512,7 +536,7 @@ export function KeysPanel({
                       ))}
                     </div>
                   </TableCell>
-                  <TableCell className="text-sm">{widgetName(row.widgetId)}</TableCell>
+                  <TableCell className="text-sm">{widgetName(row)}</TableCell>
                   <TableCell className="text-sm">
                     {row.revokedAt ? (
                       row.defaultLocale ? (

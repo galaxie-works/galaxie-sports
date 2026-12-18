@@ -95,6 +95,18 @@ describe('PublishableAuthenticator', () => {
     expect(ctx.widgetId).toBe('w-1');
   });
 
+  it('chave presa a uma Screen (#2539) fica com a união dos módulos dos widgets publicados', async () => {
+    const { key } = generatePublishableKey();
+    const { s } = store({
+      [key]: record({ screenId: 's-1', screenKinds: ['standings', 'where_to_watch'] }),
+    });
+    const ctx = await new PublishableAuthenticator(s).authenticate(key, 'https://app.exemplo.test');
+    expect([...ctx.modules].sort()).toEqual(['core_data', 'where_to_watch']);
+    expect(ctx.screenId).toBe('s-1');
+    expect(ctx.screenWidgetIds).toEqual([]);
+    expect(ctx.widgetId).toBeNull();
+  });
+
   it('erros: formato e chave desconhecida → 401; origem → 403', async () => {
     const { key } = generatePublishableKey();
     const { s } = store({ [key]: record() });

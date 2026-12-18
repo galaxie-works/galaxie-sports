@@ -150,10 +150,10 @@ export function registerFanAuth(app: FastifyInstance, deps: FanAuthDeps): void {
       const origin = requestOrigin(request);
       const site = await deps.publishable.authenticate(pk, origin, { ip: request.ip });
       if (origin) request.publishableOrigin = origin;
-      // chave presa a um widget de dados não leva sessão de torcedor (escrita, chat): só a chave do site
-      if (site.widgetId)
+      // chave presa a um widget de dados ou a uma Screen (#2539) não leva sessão de torcedor (escrita, chat): só a do site
+      if (site.widgetId || site.screenId)
         throw problems.publishableKeyNotAllowed(
-          'A key bound to a widget cannot carry a fan token. Use a site publishable key without a widget.',
+          'A key bound to a widget or a Screen cannot carry a fan token. Use a site publishable key without a widget.',
         );
       siteTenant = site.tenantId;
     }
