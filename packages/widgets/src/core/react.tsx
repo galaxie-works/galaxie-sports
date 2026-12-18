@@ -415,6 +415,22 @@ function useRemoteControl(
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       const mine = inside(e);
+      // tecla que o app manda ao `document.activeElement`: no embed é o elemento de fora do Shadow DOM, e nada aqui
+      // dentro a ouviria. Repete no item com foco, para o detalhe aberto tratar o voltar antes do app (#698)
+      const tree = root.getRootNode();
+      if (!mine && tree instanceof ShadowRoot && e.composedPath()[0] === tree.host) {
+        const focused = deepActiveElement(doc);
+        if (!focused || !root.contains(focused)) return;
+        const init = { key: e.key, code: e.code, keyCode: e.keyCode };
+        const again = new KeyboardEvent('keydown', {
+          ...init,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        if (!focused.dispatchEvent(again)) e.preventDefault();
+        return;
+      }
       if (!mine && !(nothingFocused() && idleOwner() === root)) return;
       if (isBackKey(e)) {
         e.preventDefault();

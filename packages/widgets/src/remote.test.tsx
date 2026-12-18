@@ -192,6 +192,45 @@ describe('controle remoto: setas, foco perdido e tecla já tratada', () => {
     expect(actions.some((a) => a.type === 'back')).toBe(false);
   });
 
+  it('tecla do app no elemento de fora do Shadow DOM (embed) chega ao item com foco', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const container = document.createElement('div');
+    host.attachShadow({ mode: 'open' }).append(container);
+    const actions: WidgetAction[] = [];
+    let detail = true;
+    render(
+      <GalaxieWidgetProvider
+        baseUrl="https://api.x"
+        theme={DEFAULT_THEMES.dark}
+        locale="pt-BR"
+        fetch={vi.fn()}
+        display={{ screen: 'tv' }}
+        onAction={(a) => actions.push(a)}
+      >
+        <button
+          type="button"
+          onKeyDown={(e) => {
+            if (!detail || !isBackKey(e)) return;
+            e.preventDefault();
+            detail = false;
+          }}
+        >
+          carta
+        </button>
+      </GalaxieWidgetProvider>,
+      { container },
+    );
+    container.querySelector('button')!.focus();
+    expect(document.activeElement).toBe(host);
+    const backs = () => actions.filter((a) => a.type === 'back').length;
+    expect(press(host, 'GoBack').defaultPrevented).toBe(true);
+    expect(backs()).toBe(0); // o detalhe fechou
+    press(host, 'GoBack');
+    expect(backs()).toBe(1);
+    cleanup();
+    host.remove();
+  });
+
   it('remoteControl={false} deixa as teclas e o foco com o app', () => {
     const actions: WidgetAction[] = [];
     tv(<button type="button">a</button>, { remoteControl: false, onAction: (a) => actions.push(a) });
