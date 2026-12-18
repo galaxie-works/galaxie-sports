@@ -108,12 +108,12 @@ export function Notice({ children, action }: { children: ReactNode; action?: Rea
   );
 }
 
-export function LoadError({ onRetry }: { onRetry: () => void }) {
+export function LoadError({ main = false, onRetry }: { main?: boolean; onRetry: () => void }) {
   const { t } = useTv();
   return (
     <Notice
       action={
-        <button type="button" className="tv-btn" onClick={onRetry}>
+        <button type="button" className="tv-btn" data-main={main || undefined} onClick={onRetry}>
           {t.retry}
         </button>
       }

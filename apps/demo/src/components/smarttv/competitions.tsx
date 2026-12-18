@@ -68,6 +68,7 @@ export function Competitions({
   filter,
   audience,
   onFilter,
+  onRetry,
   onCountries,
   onCompetition,
 }: {
@@ -76,6 +77,8 @@ export function Competitions({
   filter: CatalogFilter;
   audience: Audience;
   onFilter: (filter: CatalogFilter) => void;
+  /** Chamado ao repetir as consultas que falharam: o app recoloca o foco. */
+  onRetry: () => void;
   onCountries: () => void;
   onCompetition: (c: CompetitionRef) => void;
 }) {
@@ -136,7 +139,10 @@ export function Competitions({
   const failed = (country ? [ofCountry] : [...covered.queries, ofSport, events]).filter(
     (q) => q.error && !q.data,
   );
-  const retry = () => failed.forEach((q) => q.retry());
+  const retry = () => {
+    failed.forEach((q) => q.retry());
+    onRetry();
+  };
   const loading = country
     ? ofCountry.loading && !ofCountry.data
     : covered.loading || (ofSport.loading && !ofSport.data) || (events.loading && !events.data);
@@ -201,7 +207,7 @@ export function Competitions({
           {failed.some((q) => q.error?.status !== 404) ? <LoadError onRetry={retry} /> : null}
         </div>
       ) : loading ? null : failed.length ? (
-        <LoadError onRetry={retry} />
+        <LoadError main onRetry={retry} />
       ) : (
         <Notice
           action={

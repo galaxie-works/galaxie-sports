@@ -114,7 +114,8 @@ export function SmartTvApp({
   // depois, então tenta por até 2 s, e desiste na primeira tecla (a pessoa já está navegando). `data-main` marca o item
   // principal da tela quando ele não é o primeiro; `aria-busy`, a tela que ainda espera os dados
   const mainRef = useRef<HTMLElement>(null);
-  const returnTo = useRef<{ index: number; key: string }[]>([]);
+  // `now`: item que não sai do lugar quando os dados chegam, então recebe o foco sem esperar por eles
+  const returnTo = useRef<{ index: number; key: string; now?: boolean }[]>([]);
   useEffect(() => {
     const saved = returnTo.current[stack.length - 1];
     const wanted = saved?.index ?? 0;
@@ -128,8 +129,7 @@ export function SmartTvApp({
       const main = items.find((x) => (saved ? focusKey(x) === saved.key : x.matches('[data-main]')));
       const target = main ?? items[Math.min(wanted, items.length - 1)];
       const busy = mainRef.current?.querySelector('[aria-busy=true]') != null;
-      // o item guardado já está na tela: não precisa esperar o resto carregar
-      const ready = saved && main ? true : !busy && (main || (!saved && items.length > wanted));
+      const ready = main ? saved?.now || !busy : !busy && !saved && items.length > wanted;
       if (target && (ready || tries >= 20)) {
         document.removeEventListener('keydown', cancel, true);
         target.focus();
@@ -291,8 +291,16 @@ export function SmartTvApp({
                   replaceTop({ ...screen });
                   // "Limpar filtros" some com a lista de volta: o foco vai para a aba que passou a valer
                   if (next === NO_FILTER)
-                    returnTo.current[stack.length - 1] = { index: 0, key: 'esporte-todos' };
+                    returnTo.current[stack.length - 1] = { index: 0, key: 'esporte-todos', now: true };
                 }}
+                onRetry={() =>
+                  // o botão some enquanto a consulta roda; depois dela, o foco entra como numa tela nova
+                  window.setTimeout(() => {
+                    if (stackRef.current[stackRef.current.length - 1] !== screen) return;
+                    returnTo.current = returnTo.current.slice(0, stackRef.current.length - 1);
+                    setStack((s) => [...s.slice(0, -1), { ...screen }]);
+                  })
+                }
                 onCountries={() => push({ kind: 'countries' })}
                 onCompetition={openCompetition}
               />
