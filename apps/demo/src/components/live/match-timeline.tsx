@@ -121,10 +121,10 @@ function OccurredAt({
   return (
     <time
       dateTime={at}
-      title={`${at} (UTC) · ${origin}`}
+      title={fill(how.title, { at, origin })}
       className="text-muted-foreground text-[0.7rem] tabular-nums"
     >
-      {f.time(at)} · {createFormatters(f.locale, 'UTC').time(at)} UTC
+      {fill(how.localAndUtc, { local: f.time(at), utc: createFormatters(f.locale, 'UTC').time(at) })}
     </time>
   );
 }

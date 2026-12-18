@@ -926,7 +926,12 @@ export async function teamRoutes(app: FastifyInstance, ctx: AppContext): Promise
       check: anySportCheck(request),
       load: async () => {
         const bctx = buildCtx(ctx, locale, tz);
-        const { body, teamIds, eventIds } = await loadPersonOverview(bctx, params.id, query.season);
+        const { body, teamIds, eventIds } = await loadPersonOverview(
+          bctx,
+          params.id,
+          query.season,
+          request.log,
+        );
         // os jogos embutidos seguem o change feed (placar, status, correções) e o TTL curto do ao vivo
         return {
           body,

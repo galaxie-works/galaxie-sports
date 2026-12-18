@@ -1136,6 +1136,25 @@ function samplePreviewFetch(options: { now?: Date; sport?: string }): typeof fet
         decisive_events: f.events.filter((e) => e.status === 'scheduled').slice(0, 2),
       });
     }
+    // campeonato e time de exemplo (Screens de campeonato e de time, #2545; cabeçalho dos Jogos do campeonato)
+    if (/\/v1\/competitions\/[^/]+$/.test(path))
+      return json({
+        id: COMPETITION_ID,
+        slug: PREVIEW_IDS.competition,
+        sport: options.sport ?? 'football',
+        name: 'Liga Exemplo',
+        logo: null,
+        seasons: [
+          {
+            year: now.getUTCFullYear(),
+            label: String(now.getUTCFullYear()),
+            start_date: null,
+            end_date: null,
+            current: true,
+          },
+        ],
+      });
+    if (/\/v1\/teams\/[^/]+$/.test(path)) return json(previewTeam(options.sport ?? 'football'));
     if (/\/v1\/teams\/[^/]+\/overview$/.test(path)) {
       const row = f.standings.groups[0]?.rows.find((r) => r.participant.id === PREVIEW_IDS.team);
       const live = f.teamEvents.find((e) => e.status === 'live' || e.status === 'break') ?? null;

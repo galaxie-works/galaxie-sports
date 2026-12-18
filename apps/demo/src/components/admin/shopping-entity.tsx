@@ -137,7 +137,7 @@ function ProfileCard({ entityRef, profile }: { entityRef: Ref; profile: ShopEnti
           <FrameTitle>{T.profile}</FrameTitle>
           <FrameDescription>{T.profileDescription}</FrameDescription>
         </FrameHeader>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid max-w-3xl gap-4 sm:grid-cols-3">
           <Field>
             <FieldLabel htmlFor="shop-kit-brand">{T.kitBrand}</FieldLabel>
             <Input id="shop-kit-brand" value={form.kitBrand} maxLength={40} onChange={set('kitBrand')} />

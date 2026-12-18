@@ -116,7 +116,7 @@ Depois do `limpar`, o caminho é à mão: parar `compose.dados.yml` e `compose.o
 
 ## Voltar versão depois da transição
 
-`gh workflow run deploy.yml -f sha=<sha> -f force=1` continua valendo para um SHA anterior aos três projetos. O compose dele
+`gh workflow run deploy.yml -f sha=<sha> -f force=1 -f chave="$(cat <arquivo da chave>)"` continua valendo para um SHA anterior aos três projetos. O compose dele
 tem o Postgres: subi-lo daria dois no mesmo volume. Por isso o deploy publica as **imagens** do SHA (tag `<sha>`) com o
 `compose.yml` de apps da `main`, e o log diz que os webhooks ficam como estão quando o SHA é anterior ao `/health` do worker.
 

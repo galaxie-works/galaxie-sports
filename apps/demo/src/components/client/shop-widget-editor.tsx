@@ -21,6 +21,7 @@ import { SHOP_CLIENT_CODE } from '@/lib/builder/config';
 import type { ShopStoreChoice, WidgetShopConfig, WidgetShopStore } from '@/lib/builder/types';
 import { useI18n } from '@/lib/i18n/client';
 import { fill } from '@/lib/i18n/text';
+import { dateTimeFormat, hourOptions } from '@/lib/i18n/format';
 
 type Answers = Partial<ShopDestinationAnswers>;
 
@@ -107,7 +108,13 @@ export function ShopWidgetEditor({
       ? C.stale
       : !sameAnswers(answers, confirmed.answers)
         ? C.changed
-        : fill(C.confirmed, { when: new Date(confirmed.confirmedAt).toLocaleString(locale) });
+        : fill(C.confirmed, {
+            when: dateTimeFormat(locale, {
+              dateStyle: 'short',
+              timeStyle: 'short',
+              hourCycle: hourOptions(locale).hourCycle,
+            }).format(new Date(confirmed.confirmedAt)),
+          });
   const ok =
     !!confirmed &&
     confirmed.rulesVersion === SHOP_DESTINATION_RULES_VERSION &&

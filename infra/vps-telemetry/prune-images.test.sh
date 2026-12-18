@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Teste da poda das imagens antigas (prune-images.sh) contra o Docker de verdade, no CI (docker.yml › valida stack):
 # imagens mínimas (docker import de um arquivo só) com o nome e a tag da stack, um .env e .env.bak-* como os do
-# deploy. Ficam a versão no ar, as KEEP anteriores de cada imagem, a tag em uso por contêiner parado, o lineup-render e o
-# que não é do IMAGE_PREFIX; sai o resto.
+# deploy. Ficam a versão no ar, as KEEP anteriores de cada imagem, a tag em uso por contêiner parado, o lineup-render da versão
+# do compose.yml (todos, sem o compose) e o que não é do IMAGE_PREFIX; sai o resto.
 #
 #   bash infra/vps-telemetry/prune-images.test.sh
 set -euo pipefail
@@ -135,6 +135,16 @@ out="$(bash -s -- 1 < "$HERE/prune-images.sh")"
 want "$P-community:$C_NEW"
 gone "$P-community:$C_OLD"
 want "$P-api:$A"
+
+# lineup-render (#2258): fica a versão do compose.yml, sai a anterior; sem a linha no compose, ficam todas
+img "$P-lineup-render:1.63.0"
+out="$(bash -s -- 1 < "$HERE/prune-images.sh")"
+want "$P-lineup-render:1.63.0"
+printf 'services:\n  lineup-render:\n    image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-lineup-render:1.64.0\n' > compose.yml
+out="$(bash -s -- 1 < "$HERE/prune-images.sh")"
+want "$P-lineup-render:1.64.0"
+gone "$P-lineup-render:1.63.0"
+rm -f compose.yml
 
 # .env sem tag: não remove nada
 printf 'IMAGE_PREFIX=%s\n' "$P" > .env

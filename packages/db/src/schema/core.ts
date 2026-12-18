@@ -527,6 +527,12 @@ export const person = core.table(
 export const roster = core.table(
   'roster',
   {
+    /**
+     * Chave própria (#2104): a natural tem `season_id` nulo (elenco atual), então não serve de PK. Sem PK a tabela
+     * não entra em replicação lógica nem aceita UPDATE/DELETE numa publicação. Entrou em 4 passos (0315–0318) para
+     * não reescrever a tabela com a escrita parada.
+     */
+    id: pkUuidV7(),
     participantId: uuid('participant_id')
       .notNull()
       .references(() => participant.id),
@@ -977,12 +983,8 @@ export const eventIncident = core.table(
     index('event_incident_assist_person_idx')
       .on(t.assistPersonId)
       .where(sql`${t.assistPersonId} is not null`),
-    // lances de VAR (alguns milhares): a métrica de veredito desconhecido não desce no índice de cada jogo (0156)
-    index('event_incident_var_idx')
-      .on(t.eventId)
-      .where(sql`${t.type} = 'var'`),
-    // o mesmo recorte com o `detail` junto: a métrica lê só o índice (index-only scan), sem ir ao heap frio de ~10 mi
-    // de linhas (#1250). O 0156 fica até um PR `contrair` tirá-lo.
+    // lances de VAR com o `detail` junto: a métrica de veredito desconhecido lê só o índice (index-only scan), sem ir
+    // ao heap frio de ~10 mi de linhas (#1250). Substituiu o event_incident_var_idx da 0156 (sai na 0312, #2100).
     index('event_incident_var_detail_idx')
       .on(t.eventId, t.detail)
       .where(sql`${t.type} = 'var'`),

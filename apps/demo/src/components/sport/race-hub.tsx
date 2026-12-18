@@ -34,15 +34,16 @@ import { LegendsCarousel } from './legends-carousel';
 import { ChampionshipTable } from './race';
 import { Section } from './section';
 import { StatusBadge } from './status-badge';
+import { dateTimeFormat, hourOptions } from '@/lib/i18n/format';
 
 type StandingsGroup = Standings['groups'][number];
 
 /**
  * "6–8 de mar." / "Mar 6 – 8" — o fim de semana do GP, no fuso de quem vê. Montado à mão: o `formatRange`
- * do ICU do Node sai "06 – 08 de 03" em es-AR.
+ * do ICU do Node sai "06 – 08 de 03" em espanhol.
  */
 function weekendDates(w: RaceWeekend, f: Formatters) {
-  const dayMonth = new Intl.DateTimeFormat(f.locale, {
+  const dayMonth = dateTimeFormat(f.locale, {
     day: 'numeric',
     month: 'short',
     timeZone: f.timeZone,
@@ -62,11 +63,12 @@ function weekendDates(w: RaceWeekend, f: Formatters) {
 
 /** "sex., 6, 08:30" — dia da semana e hora da sessão (o mês já está no cabeçalho do GP). */
 const sessionTime = (iso: string, f: Formatters) =>
-  new Intl.DateTimeFormat(f.locale, {
+  dateTimeFormat(f.locale, {
     weekday: 'short',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: hourOptions(f.locale).hourCycle,
     timeZone: f.timeZone,
   }).format(new Date(iso));
 

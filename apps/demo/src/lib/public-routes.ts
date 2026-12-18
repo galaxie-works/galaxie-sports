@@ -39,6 +39,13 @@ export const DOCS_LOGOUT_ROUTE = '/docs-logout';
 const PUBLIC_PREFIXES = ['/login', '/signup', '/api/auth', GUARDIAN_PAGE, GUARDIAN_API];
 
 /**
+ * App de smart TV (#710): a página `/tv` (fora do sitemap: é `noindex`) e o proxy de leitura dela, sem sessão e com
+ * teto por IP. A página só no endereço exato; o proxy com tudo abaixo dele.
+ */
+export const SMARTTV_PAGE = '/tv';
+export const SMARTTV_API = '/api/tv';
+
+/**
  * Exemplo público (cópia gravada das páginas do app, sem a API): só as quatro páginas e as imagens
  * dele. Outro endereço em /example cai na regra geral (login).
  */
@@ -56,7 +63,14 @@ const REGISTRY_ITEM = /^\/r\/[^/]+\.json$/;
  * lidos pela página do portal, sem sessão (ver `app/embed.js/route.ts` e `app/e/[id]/route.ts`).
  */
 const EMBED_SCRIPT = '/embed.js';
+/** Versão fixa do script e a lista com o hash SRI de cada versão (#2185, `app/embed/`). */
+const EMBED_PINNED = /^\/embed\/v\/[0-9a-f]{12}\/embed\.js$/;
+const EMBED_VERSIONS = '/embed/versions.json';
 const EMBED_CONFIG = /^\/e\/[^/]+\.json$/;
+/** Página hospedada de um widget (`/w/<id>`, #696): abre em WebView e iframe de parceiros, sem sessão. */
+const HOSTED_WIDGET = /^\/w\/[^/]+$/;
+/** Versão publicada de uma Screen (`/s/<id>.json`), lida pelo `<galaxie-screen>` do portal (ver `app/s/[id]/route.ts`). */
+const SCREEN_CONFIG = /^\/s\/[^/]+\.json$/;
 
 /**
  * Imagem anexada a uma sugestão do app (`app/api/feedback/attachment/[...key]/route.ts`): o GitHub a busca sem sessão para
@@ -72,13 +86,19 @@ export function isPublicPath(pathname: string): boolean {
     pathname === VERSION_ROUTE ||
     pathname === DOCS_LOGOUT_ROUTE ||
     PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
+    pathname === SMARTTV_PAGE ||
+    pathname.startsWith(`${SMARTTV_API}/`) ||
     includes(PUBLIC_PAGES, pathname) ||
     includes(PUBLIC_FILES, pathname) ||
     includes(EXAMPLE_PATHS, pathname) ||
     pathname.startsWith(EXAMPLE_IMAGES) ||
     REGISTRY_ITEM.test(pathname) ||
     pathname === EMBED_SCRIPT ||
+    pathname === EMBED_VERSIONS ||
+    EMBED_PINNED.test(pathname) ||
     EMBED_CONFIG.test(pathname) ||
+    HOSTED_WIDGET.test(pathname) ||
+    SCREEN_CONFIG.test(pathname) ||
     FEEDBACK_ATTACHMENT.test(pathname)
   );
 }

@@ -34,7 +34,7 @@ export default async function PlansPage() {
   return (
     <>
       <PageHeader title={t.ops.nav.plans} kind="ajustes" />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <SettingsArea active="plans">
           <Suspense
             fallback={

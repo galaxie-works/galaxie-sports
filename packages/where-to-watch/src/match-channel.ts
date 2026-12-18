@@ -330,18 +330,24 @@ export interface ChannelValidationReport {
 }
 
 /**
- * O texto cita a data do jogo (dd/mm ou d/m, no dia em que é jogado nas Américas — UTC−3 a UTC−6)?
- * "24/10 - Inter x Botafogo" numa tabela publicada no início da temporada.
+ * O texto cita a data do jogo (dd/mm ou d/m)? "24/10 - Inter x Botafogo" numa tabela publicada no início da temporada.
+ * `localDay` dá o dia civil (AAAA-MM-DD) no fuso do mercado (`CountryDirectory.localDay`, #2045); sem ele, vale o dia
+ * em qualquer fuso de UTC−3 a UTC−6, como antes.
  */
-export function mentionsDate(text: string, startsAt: Date): boolean {
+export function mentionsDate(text: string, startsAt: Date, localDay?: (at: Date) => string): boolean {
   const forms = new Set<string>();
-  for (const offset of [3, 4, 5, 6]) {
-    const d = new Date(startsAt.getTime() - offset * 3_600_000);
-    const day = d.getUTCDate();
-    const month = d.getUTCMonth() + 1;
+  const add = (day: number, month: number) => {
     for (const dd of [String(day), String(day).padStart(2, '0')])
       for (const mm of [String(month), String(month).padStart(2, '0')]) forms.add(`${dd}/${mm}`);
-  }
+  };
+  if (localDay) {
+    const [, month, day] = localDay(startsAt).split('-').map(Number);
+    add(day!, month!);
+  } else
+    for (const offset of [3, 4, 5, 6]) {
+      const d = new Date(startsAt.getTime() - offset * 3_600_000);
+      add(d.getUTCDate(), d.getUTCMonth() + 1);
+    }
   return [...forms].some((f) => new RegExp(`(^|[^0-9])${f}([^0-9]|$)`).test(text));
 }
 
@@ -431,7 +437,11 @@ export function validateMatchChannels(
         const published =
           ev.publishedAt && Number.isFinite(Date.parse(ev.publishedAt)) ? ev.publishedAt : null;
         // página antiga (tabela da temporada, escala de outra rodada) só vale citando a data do jogo
-        if (published && Date.parse(published) < minPublished && !mentionsDate(excerpt, ctx.eventStartsAt)) {
+        if (
+          published &&
+          Date.parse(published) < minPublished &&
+          !mentionsDate(excerpt, ctx.eventStartsAt, (at) => dir.localDay(at))
+        ) {
           reasons.push('stale_source');
           continue;
         }

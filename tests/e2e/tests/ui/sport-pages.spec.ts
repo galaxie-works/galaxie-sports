@@ -13,7 +13,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { CLIENT_STATE, DEMO_URL, seeded } from '../../src/env.ts';
 import { SEED_AWAY_TEAM, SEED_COMPETITION, SEED_HOME_TEAM, type SportsSeed } from '../../src/sports.ts';
 
-const LOCALES = ['pt-BR', 'en', 'es-AR'] as const;
+const LOCALES = ['pt-BR', 'en', 'es'] as const;
 type Locale = (typeof LOCALES)[number];
 
 /** Textos das páginas nos três idiomas (apps/demo/src/lib/i18n/messages). */
@@ -29,6 +29,7 @@ const TEXT: Record<
     possession: string;
     nextMatch: string;
     standings: string;
+    watch: string;
   }
 > = {
   'pt-BR': {
@@ -41,6 +42,7 @@ const TEXT: Record<
     possession: 'Posse de bola',
     nextMatch: 'Próximo jogo',
     standings: 'Classificação',
+    watch: 'Onde assistir',
   },
   en: {
     versus: 'vs',
@@ -52,17 +54,19 @@ const TEXT: Record<
     possession: 'Possession',
     nextMatch: 'Next match',
     standings: 'Standings',
+    watch: 'Where to watch',
   },
-  'es-AR': {
+  es: {
     versus: 'vs.',
     finished: 'Finalizado',
     scheduled: 'Programado',
-    halftime: 'Entretiempo 1–0',
+    halftime: 'Medio tiempo 1–0',
     goal: 'Gol',
     stats: 'Estadísticas',
     possession: 'Posesión',
     nextMatch: 'Próximo partido',
     standings: 'Tabla',
+    watch: 'Dónde ver',
   },
 };
 
@@ -87,7 +91,7 @@ const sports = () => JSON.parse(seeded('E2E_SPORTS')) as SportsSeed;
  * Hora do jogo de amanhã como a página mostra: o seed marca às 22:00 UTC, 19:00 em America/Sao_Paulo (sem horário de
  * verão desde 2019); o inglês usa 12 horas.
  */
-const KICKOFF_TIME: Record<Locale, string> = { 'pt-BR': '19:00', en: '7:00 PM', 'es-AR': '19:00' };
+const KICKOFF_TIME: Record<Locale, string> = { 'pt-BR': '19:00', en: '7:00 PM', es: '19:00' };
 
 /**
  * Dia da semana do jogo agendado do seed (amanhã, 22:00 UTC) no fuso do contexto (UTC−3 nos três idiomas): calculado
@@ -199,6 +203,20 @@ for (const locale of LOCALES) {
       await expect(when).toContainText(KICKOFF_TIME[locale]);
       expect(new Date(seed.eventStartsAt).getUTCHours()).toBe(22);
       await expectNoInternalTerms(page);
+      expect(errors).toEqual([]);
+    });
+
+    test('onde assistir sem pesquisa de direitos para o jogo não oferece aba de país (#2148)', async ({
+      page,
+    }) => {
+      const errors = watchErrors(page);
+      const seed = sports();
+      // o jogo do seed não tem direitos em mercado nenhum: antes saíam as abas de todos os países
+      await page.goto(`/events/${seed.eventId}`);
+      await expect(page.locator('main').getByText(t.scheduled).first()).toBeVisible();
+      // o card aparece (a contagem zero abaixo não pode vir de um card que sumiu)
+      await expect(page.locator('main').getByText(t.watch, { exact: true }).first()).toBeVisible();
+      await expect(page.locator(`main a[href^="/events/${seed.eventId}?"][href*="country="]`)).toHaveCount(0);
       expect(errors).toEqual([]);
     });
 

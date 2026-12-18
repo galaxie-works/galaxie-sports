@@ -15,6 +15,8 @@ import {
   STANDINGS_REFRESH_MS,
   gamesBehind,
   raceStandingsGroups,
+  sliceGroups,
+  TV_TABLE_PAGE_SIZE,
   standingPercentage,
   standingsForm,
   standingsGroupTitle,
@@ -27,6 +29,7 @@ import {
 import {
   CompetitionSituation,
   Crest,
+  TvPaged,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -175,103 +178,111 @@ export function StandingsTable({
       {groups.length === 0 ? (
         <EmptyState>{texts.emptyStandings}</EmptyState>
       ) : (
-        groups.map((group, i) => (
-          <div key={group.name ?? i} className="gs-group">
-            {standingsGroupTitle(group, groups.length) ? (
-              <div className="gs-group-title">{standingsGroupTitle(group, groups.length)}</div>
-            ) : null}
-            <div className="gs-scroll">
-              <table className="gs-table">
-                <thead>
-                  <tr>
-                    <th className="gs-left" scope="col" aria-label={ct.rank}>
-                      {abbr('#', ct.rank)}
-                    </th>
-                    <th className="gs-left" scope="col">
-                      {c.team}
-                    </th>
-                    {cols.points ? (
-                      <th scope="col" aria-label={ct.points}>
-                        {abbr(c.points, ct.points)}
-                      </th>
-                    ) : null}
-                    <th scope="col" aria-label={ct.played}>
-                      {abbr(c.played, ct.played)}
-                    </th>
-                    <th scope="col" aria-label={ct.won}>
-                      {abbr(c.won, ct.won)}
-                    </th>
-                    {cols.drawn ? (
-                      <th scope="col" aria-label={ct.drawn}>
-                        {abbr(c.drawn, ct.drawn)}
-                      </th>
-                    ) : null}
-                    <th scope="col" aria-label={ct.lost}>
-                      {abbr(c.lost, ct.lost)}
-                    </th>
-                    {cols.otLosses ? (
-                      <th scope="col" aria-label={ct.otLosses}>
-                        {abbr(texts.sport.otLosses, ct.otLosses)}
-                      </th>
-                    ) : null}
-                    {cols.goalsFor ? (
-                      <th scope="col" aria-label={ut.for}>
-                        {abbr(u.for, ut.for)}
-                      </th>
-                    ) : null}
-                    {cols.goalsAgainst ? (
-                      <th scope="col" aria-label={ut.against}>
-                        {abbr(u.against, ut.against)}
-                      </th>
-                    ) : null}
-                    {cols.goalDiff ? (
-                      <th scope="col" aria-label={ut.diff}>
-                        {abbr(u.diff, ut.diff)}
-                      </th>
-                    ) : null}
-                    {cols.bonus ? (
-                      <th scope="col" aria-label={ct.bonusPoints}>
-                        {abbr(texts.sport.bonusPoints, ct.bonusPoints)}
-                      </th>
-                    ) : null}
-                    {cols.percentage ? (
-                      <th scope="col" aria-label={pctTitle}>
-                        {abbr(pctLabel, pctTitle)}
-                      </th>
-                    ) : null}
-                    {cols.gamesBehind ? (
-                      <th scope="col" aria-label={ct.gamesBehind}>
-                        {abbr(texts.sport.gamesBehind, ct.gamesBehind)}
-                      </th>
-                    ) : null}
-                    {cols.form ? <th scope="col">{x.form}</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {(() => {
-                    const view = cut(group.rows);
-                    return view.rows.map((row, idx) => (
-                      <Fragment key={row.participant.id}>
-                        {idx === view.gapBefore ? (
-                          <GapRow label={texts.standingsGap} columns={columnCount} />
+        <TvPaged
+          total={groups.reduce((n, g) => n + cut(g.rows).rows.length, 0)}
+          size={TV_TABLE_PAGE_SIZE}
+          resetKey={`${competitionId ?? ''}|${season ?? ''}|${table ?? ''}`}
+        >
+          {(start, end) =>
+            sliceGroups(groups, (g) => cut(g.rows).rows, start, end).map(({ group, items, offset }, i) => (
+              <div key={group.name ?? i} className="gs-group">
+                {standingsGroupTitle(group, groups.length) ? (
+                  <div className="gs-group-title">{standingsGroupTitle(group, groups.length)}</div>
+                ) : null}
+                <div className="gs-scroll">
+                  <table className="gs-table">
+                    <thead>
+                      <tr>
+                        <th className="gs-left" scope="col" aria-label={ct.rank}>
+                          {abbr('#', ct.rank)}
+                        </th>
+                        <th className="gs-left" scope="col">
+                          {c.team}
+                        </th>
+                        {cols.points ? (
+                          <th scope="col" aria-label={ct.points}>
+                            {abbr(c.points, ct.points)}
+                          </th>
                         ) : null}
-                        <Row
-                          row={row}
-                          texts={texts}
-                          zoneColors={zoneColors}
-                          cols={cols}
-                          profile={profile}
-                          leader={group.rows[0]}
-                          highlight={!!highlightTeamId && row.participant.id === highlightTeamId}
-                        />
-                      </Fragment>
-                    ));
-                  })()}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ))
+                        <th scope="col" aria-label={ct.played}>
+                          {abbr(c.played, ct.played)}
+                        </th>
+                        <th scope="col" aria-label={ct.won}>
+                          {abbr(c.won, ct.won)}
+                        </th>
+                        {cols.drawn ? (
+                          <th scope="col" aria-label={ct.drawn}>
+                            {abbr(c.drawn, ct.drawn)}
+                          </th>
+                        ) : null}
+                        <th scope="col" aria-label={ct.lost}>
+                          {abbr(c.lost, ct.lost)}
+                        </th>
+                        {cols.otLosses ? (
+                          <th scope="col" aria-label={ct.otLosses}>
+                            {abbr(texts.sport.otLosses, ct.otLosses)}
+                          </th>
+                        ) : null}
+                        {cols.goalsFor ? (
+                          <th scope="col" aria-label={ut.for}>
+                            {abbr(u.for, ut.for)}
+                          </th>
+                        ) : null}
+                        {cols.goalsAgainst ? (
+                          <th scope="col" aria-label={ut.against}>
+                            {abbr(u.against, ut.against)}
+                          </th>
+                        ) : null}
+                        {cols.goalDiff ? (
+                          <th scope="col" aria-label={ut.diff}>
+                            {abbr(u.diff, ut.diff)}
+                          </th>
+                        ) : null}
+                        {cols.bonus ? (
+                          <th scope="col" aria-label={ct.bonusPoints}>
+                            {abbr(texts.sport.bonusPoints, ct.bonusPoints)}
+                          </th>
+                        ) : null}
+                        {cols.percentage ? (
+                          <th scope="col" aria-label={pctTitle}>
+                            {abbr(pctLabel, pctTitle)}
+                          </th>
+                        ) : null}
+                        {cols.gamesBehind ? (
+                          <th scope="col" aria-label={ct.gamesBehind}>
+                            {abbr(texts.sport.gamesBehind, ct.gamesBehind)}
+                          </th>
+                        ) : null}
+                        {cols.form ? <th scope="col">{x.form}</th> : null}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(() => {
+                        const view = cut(group.rows);
+                        return items.map((row, idx) => (
+                          <Fragment key={row.participant.id}>
+                            {idx + offset === view.gapBefore ? (
+                              <GapRow label={texts.standingsGap} columns={columnCount} />
+                            ) : null}
+                            <Row
+                              row={row}
+                              texts={texts}
+                              zoneColors={zoneColors}
+                              cols={cols}
+                              profile={profile}
+                              leader={group.rows[0]}
+                              highlight={!!highlightTeamId && row.participant.id === highlightTeamId}
+                            />
+                          </Fragment>
+                        ));
+                      })()}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))
+          }
+        </TvPaged>
       )}
       {legend.length > 0 ? (
         <ul className="gs-legend">

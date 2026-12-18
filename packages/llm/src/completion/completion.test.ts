@@ -43,6 +43,32 @@ describe('OpenAiCompletionClient', () => {
     // preços da tabela para o modelo: 0,10 entrada, 0,01 cache, 0,50 saída
     expect(r.usage.costUsd).toBeCloseTo((60 * 0.1 + 40 * 0.01 + 10 * 0.5) / 1_000_000, 6);
   });
+
+  it('retentativa confere o orçamento antes de sair e para quando não cabe (#2070)', async () => {
+    const ok = {
+      choices: [{ message: { content: 'oi' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 1, completion_tokens: 1 },
+    };
+    const f = fakeFetch([jsonResponse(503, { error: { message: 'x' } }), jsonResponse(200, ok)]);
+    const c = new OpenAiCompletionClient({ apiKey: 'k', fetch: f, retry: noSleep });
+    const checks: unknown[] = [];
+    await c.complete({ model: 'gpt-6-luna', messages: MSG, budgetCheck: (s) => void checks.push(s) });
+    expect(checks).toEqual([{ tokens: 0, usd: 0 }]);
+    expect(f.calls).toHaveLength(2);
+
+    const g = fakeFetch([jsonResponse(503, { error: { message: 'x' } }), jsonResponse(200, ok)]);
+    const d = new OpenAiCompletionClient({ apiKey: 'k', fetch: g, retry: noSleep });
+    await expect(
+      d.complete({
+        model: 'gpt-6-luna',
+        messages: MSG,
+        budgetCheck: () => {
+          throw new Error('teto do dia');
+        },
+      }),
+    ).rejects.toThrow('teto do dia');
+    expect(g.calls).toHaveLength(1);
+  });
 });
 
 describe('AnthropicCompletionClient (Messages API)', () => {

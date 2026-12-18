@@ -66,9 +66,9 @@ describe('pico e relatório de fim de jogo no painel (#987)', () => {
     render(
       <RoomStatsSummary
         stats={{ ...base, report: { messages: 0, held: 0, writers: 0, reactions: null, moments: [] } }}
-        locale="es-AR"
+        locale="es"
         timeZone="UTC"
-        t={getDictionary('es-AR')}
+        t={getDictionary('es')}
       />,
     );
     expect(screen.getByText(/No se contaron reacciones/)).toBeTruthy();

@@ -16,7 +16,7 @@ export interface CountryRelevanceRow {
   score: number;
   bonus: number;
   reasons: { code: string; points: number; text: string }[];
-  /** País do idioma de quem vê (pt-BR → BR, es-AR → AR). */
+  /** País do idioma de quem vê (pt-BR → BR, es → AR). */
   highlighted: boolean;
   /** Rótulo acessível da barra ("Relevância em Brasil"). */
   label: string;

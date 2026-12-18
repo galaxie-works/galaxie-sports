@@ -91,7 +91,7 @@ export default defineMessages(
         },
       },
     },
-    'es-AR': {
+    es: {
       button: {
         label: 'Ver código',
         title: 'Ver la solicitud a la API que genera esta página',

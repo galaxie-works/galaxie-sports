@@ -69,7 +69,7 @@ export type DataAnswer =
 
 /** Prazo de cada consulta à API dentro do laço (a tarefa roda dentro da reserva). */
 const API_TIMEOUT_MS = 8_000;
-/** Prazo do laço inteiro, abaixo da validade da reserva (180 s): passou, a próxima rodada só responde. */
+/** Prazo do laço inteiro, abaixo da validade da reserva (`taskReservationTtlSeconds(DATA_ROUNDS)`, 195 s com 3 rodadas): passou, a próxima rodada só responde. */
 export const DATA_LOOP_DEADLINE_MS = 120_000;
 
 let catalog: DataRoute[] | null = null;

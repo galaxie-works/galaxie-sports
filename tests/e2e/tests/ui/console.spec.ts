@@ -209,7 +209,7 @@ test.describe('usuários e cargos', () => {
 
     // o convite chega no SMTP falso, com o link de acesso
     const mail = await waitForMail(page.request, inviteEmail, seen);
-    expect(mail.subject).toBe('Você foi convidado(a) para a demo da Galaxie Sports');
+    expect(mail.subject).toBe('Você recebeu um convite para a demo da Galaxie Sports');
     const link = linkFrom(mail, DEMO_URL);
 
     // a pessoa convidada entra pelo link e cai no console

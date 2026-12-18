@@ -128,7 +128,16 @@ export default function App() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, flexDirection: 'row', backgroundColor: '#0b0d12' },
-  menu: { width: Platform.isTV ? 360 : 160, borderRightWidth: 1, borderRightColor: '#232838' },
+  // fração da tela, não largura fixa: no Android TV a escala do aparelho varia (a 360 fixos o menu tomava 2/3 da tela
+  // do emulador de 1080p e espremia o widget)
+  menu: {
+    flexBasis: '28%',
+    flexGrow: 0,
+    flexShrink: 0,
+    minWidth: Platform.isTV ? 240 : 140,
+    borderRightWidth: 1,
+    borderRightColor: '#232838',
+  },
   menuContent: { padding: 16, gap: 8 },
   title: { color: '#9aa3b5', fontSize: Platform.isTV ? 22 : 14, marginBottom: 8 },
   item: { color: '#e6e9f0', fontSize: Platform.isTV ? 26 : 16, padding: 8 },

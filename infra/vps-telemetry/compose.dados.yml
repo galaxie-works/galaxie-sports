@@ -13,7 +13,7 @@ x-logging: &logging
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     # Com o banco em ~18 GB (carga completa de 11–12/11), 1,25 GB deixava quase nada de cache de disco: no Docker o
     # page cache conta no limite do contêiner, e cada dump pré-migrate esfriava a home por 20–30 s (smoke do 13/11).
@@ -81,7 +81,7 @@ services:
     logging: *logging
 
   valkey:
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:8.1.12-alpine
     restart: unless-stopped
     mem_limit: 256m
     # maxmemory abaixo do mem_limit (folga para o fork do AOF e a fragmentação): cheio, despeja pela LRU só chave
@@ -107,6 +107,15 @@ services:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?defina S3_ACCESS_KEY}
       RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?defina S3_SECRET_KEY}
       RUSTFS_CONSOLE_ENABLE: 'false'
+    # pronto de verdade (#2255): o /health do RustFS responde 200 quando o S3 aceita pedido; o s3-init espera por ele.
+    # O Traefik só roteia contêiner healthy: o timeout folgado (CPU limitada na VPS) evita derrubar a rota dos assets
+    # por um /health lento; só 6 falhas seguidas (~1 min) tiram a rota
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:9000/health']
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 20s
     volumes:
       - s3data:/data
     labels:
@@ -131,7 +140,8 @@ services:
   s3-init:
     image: amazon/aws-cli:2.42.6
     depends_on:
-      - s3
+      s3:
+        condition: service_healthy
     environment:
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?defina S3_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?defina S3_SECRET_KEY}
@@ -158,7 +168,7 @@ services:
     restart: 'no'
     logging: *logging
 
-  # pg_dump diário (BACKUP_TIME, UTC), 3 dumps no volume `backups` (o NAS guarda a retenção longa), verificador a cada
+  # pg_dump diário (BACKUP_TIME, UTC), 1 dump no volume `backups` (o NAS guarda a retenção longa), verificador a cada
   # 6 h, ensaio de restauração no dia 1 de cada mês, cópia opcional para S3 externo e, com BACKUP_S3_SYNC_PREFIXES, a
   # dos assets do RustFS (e, com BACKUP_S3_SYNC_TASKS_BUCKET=true, a do bucket das tarefas; docs/runbooks/exercicio-dr.md).
   backup:
@@ -180,7 +190,10 @@ services:
       BACKUP_DAYS: ${BACKUP_DAYS:-}
       BACKUP_DUMP_SOURCE: ${BACKUP_DUMP_SOURCE:-vps}
       BACKUP_LOCAL_MAX_AGE_H: ${BACKUP_LOCAL_MAX_AGE_H:-192}
-      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-3}
+      # 1 dump local: o diário nasce no NAS, pela réplica, com a rotação 7/4/6; o da VPS é só plano B e cada dump
+      # a mais ocupa o disco do banco. Com BACKUP_DUMP_SOURCE=vps o NAS continua guardando 7/4/6 pelo nas-pull, então
+      # 1 também basta (#2277, docs/runbooks/disco-da-vps.md)
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-1}
       BACKUP_CHECK_INTERVAL_H: ${BACKUP_CHECK_INTERVAL_H:-6}
       BACKUP_HEALTH_GRACE_H: ${BACKUP_HEALTH_GRACE_H:-3}
       BACKUP_NAS_RECEIPT: ${BACKUP_NAS_RECEIPT:-true}

@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/components/ui/spinner';
 import type { ChangeOptions } from '@/lib/client/subscription';
 import { useI18n } from '@/lib/i18n/client';
+import { dateTimeFormat, numberFormat } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
 /**
@@ -22,7 +23,7 @@ import { fill } from '@/lib/i18n/text';
  * Stripe) e confirma. A ação confere tudo de novo no servidor; os direitos mudam pelo webhook.
  */
 export function SubscriptionChange({ options }: { options: ChangeOptions }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const s = t.client.planStore.subscription;
   const C = s.change;
   const [plan, setPlan] = useState(options.current.plan);
@@ -38,12 +39,13 @@ export function SubscriptionChange({ options }: { options: ChangeOptions }) {
   const planName = (key: string) =>
     t.client.overview.plans[key as keyof typeof t.client.overview.plans] ?? key;
   const views = (n: number | null) =>
-    n === null ? '∞' : new Intl.NumberFormat(locale, { notation: 'compact' }).format(n);
-  const day = (iso: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(iso));
+    n === null ? '∞' : numberFormat({ locale, region }, { notation: 'compact' }).format(n);
+  const day = (iso: string) =>
+    dateTimeFormat({ locale, region }, { dateStyle: 'long' }).format(new Date(iso));
   const cycleName = (i: string) => (i === 'year' ? s.yearly : s.monthly);
   const sched = options.scheduled;
   const money = (minor: number, currency: string) =>
-    new Intl.NumberFormat(locale, { style: 'currency', currency: currency.toUpperCase() }).format(
+    numberFormat({ locale, region }, { style: 'currency', currency: currency.toUpperCase() }).format(
       minor / 100,
     );
   const plans = options.plans.map((k) => ({ value: k, label: planName(k) }));
