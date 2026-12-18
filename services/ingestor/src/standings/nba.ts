@@ -12,6 +12,7 @@ import { and, eq, notInArray, sql } from 'drizzle-orm';
 import { competition, publishChange, season, stage, standing, type Database } from '@galaxie/db';
 import type { MatchResult, StandingRow, StandingsTable } from '@galaxie/rules';
 import { loadSeasonResults, writeComputedStandings } from '@galaxie/rules/db';
+import { lockSeason } from './lock.js';
 
 interface TeamLine {
   teamId: string;
@@ -215,30 +216,36 @@ export async function recomputeNbaStandings(
     );
     if (!matches.length) continue;
     const tables = rankNbaStandings(matches, groupOf);
-    const rows = await writeComputedStandings(db, s.id, tables, { mode: 'replace' });
-    // a tabela inteira é a calculada: linha antiga (outro nome de grupo) não fica para trás
-    const keep = tables.flatMap((t) => t.rows.map((r) => `${t.group}|${r.teamId}`));
-    await db
-      .delete(standing)
-      .where(
-        and(
-          eq(standing.seasonId, s.id),
-          notInArray(sql<string>`${standing.group} || '|' || ${standing.participantId}::text`, keep),
-        ),
-      );
-    if (options.publish !== false && rows > 0) {
-      await publishChange(db, {
-        topic: 'standings',
-        entityType: 'season',
-        entityId: s.id,
-        payload: {
-          source: 'computed',
-          rows,
-          groups: tables.map((t) => t.group),
-          tags: [`competition:${s.competitionId}`, 'standing'],
-        },
-      });
-    }
+    // gravação, limpeza e aviso numa transação só, com a trava da temporada, como nos outros esportes (#2615)
+    const rows = await db.transaction(async (raw) => {
+      const tx = raw as unknown as Database;
+      await lockSeason(tx, s.id);
+      const written = await writeComputedStandings(tx, s.id, tables, { mode: 'replace' });
+      // a tabela inteira é a calculada: linha antiga (outro nome de grupo) não fica para trás
+      const keep = tables.flatMap((t) => t.rows.map((r) => `${t.group}|${r.teamId}`));
+      await tx
+        .delete(standing)
+        .where(
+          and(
+            eq(standing.seasonId, s.id),
+            notInArray(sql<string>`${standing.group} || '|' || ${standing.participantId}::text`, keep),
+          ),
+        );
+      if (options.publish !== false && written > 0) {
+        await publishChange(tx, {
+          topic: 'standings',
+          entityType: 'season',
+          entityId: s.id,
+          payload: {
+            source: 'computed',
+            rows: written,
+            groups: tables.map((t) => t.group),
+            tags: [`competition:${s.competitionId}`, 'standing'],
+          },
+        });
+      }
+      return written;
+    });
     out.push({ seasonId: s.id, year: s.year, results: matches.length, rows });
   }
   return out;
