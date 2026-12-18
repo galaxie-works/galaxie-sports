@@ -17,7 +17,7 @@ services:
     restart: unless-stopped
     # Com o banco em ~18 GB (carga completa de 11–12/11), 1,25 GB deixava quase nada de cache de disco: no Docker o
     # page cache conta no limite do contêiner, e cada dump pré-migrate esfriava a home por 20–30 s (smoke do 13/11).
-    # 2,5 GB: ~768 MB presos (shared_buffers 512 e conexões) e o resto para o cache do SO. A VPS tem 8 GB e usa ~4,2.
+    # 2,5 GB: ~1 GB preso (shared_buffers 768 e conexões) e o resto para o cache do SO. A VPS tem 8 GB e usa ~4,2.
     mem_limit: 2560m
     # sem swap: com ele, o banco ficaria lento em vez de acusar falta de memória (#2279)
     memswap_limit: 2560m
@@ -116,8 +116,9 @@ services:
     memswap_limit: 256m
     # maxmemory abaixo do mem_limit (folga para o fork do AOF e a fragmentação): cheio, despeja pela LRU só chave
     # com TTL — todas têm (cache, rate limit, uso, leases do SSE), menos o contador gs:purge-seq, que não pode sumir.
-    # Senha (#2274): vazia = sem senha, como antes. Vale para todos os clientes ao mesmo tempo (REDIS_URL dos apps sai da
-    # mesma variável): gravar VALKEY_PASSWORD no .env e recriar o Valkey e os apps juntos, com a aplicação parada.
+    # Senha obrigatória (#2274): com ela vazia, o valkey-cli manda um AUTH que o servidor recusa, e a limpeza do cache do
+    # deploy falharia com o healthcheck verde. Vale para todos os clientes ao mesmo tempo (REDIS_URL dos apps sai da mesma
+    # variável): gravar VALKEY_PASSWORD no .env e recriar o Valkey e os apps juntos, com a aplicação parada.
     command:
       - valkey-server
       - --appendonly
@@ -127,10 +128,10 @@ services:
       - --maxmemory-policy
       - volatile-lru
       - --requirepass
-      - ${VALKEY_PASSWORD:-}
+      - ${VALKEY_PASSWORD:?defina VALKEY_PASSWORD (openssl rand -hex 32)}
     # o valkey-cli do healthcheck e dos scripts (dados exec valkey …) lê a senha daqui
     environment:
-      REDISCLI_AUTH: ${VALKEY_PASSWORD:-}
+      REDISCLI_AUTH: ${VALKEY_PASSWORD:?defina VALKEY_PASSWORD (openssl rand -hex 32)}
     volumes:
       - valkeydata:/data
     healthcheck:

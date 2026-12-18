@@ -420,6 +420,13 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    # só os tempos, como na API: com o teto de CPU, a partida pode passar dos 65 s do padrão da imagem
+    healthcheck:
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 90s
+      start_interval: 2s
     stop_grace_period: 20s
     logging: *logging
 
@@ -431,6 +438,8 @@ services:
   # saem logo depois do smoke. README › Atualizar › Candidato e troca sem manutenção.
   api-candidate:
     <<: *api
+    # peso menor que o da API no ar e o do banco
+    cpu_shares: 512
     profiles: [candidate]
     restart: 'no'
     environment:
@@ -547,7 +556,7 @@ services:
     mem_limit: 448m
     environment:
       <<: *node-env
-      # papel galaxie_live (packages/db/src/roles.ts); sem DB_URL_LIVE, o dono, como os outros
+      # papel galaxie_live (packages/db/src/roles.ts)
       DATABASE_URL: ${DB_URL_LIVE:?defina DB_URL_LIVE (docs/runbooks/papeis-do-banco.md)}
       # Bearer do /metrics do servidor de operação do scheduler (porta 9464, build_info), igual ao da API
       METRICS_TOKEN: ${METRICS_TOKEN:?defina METRICS_TOKEN (openssl rand -hex 32)}

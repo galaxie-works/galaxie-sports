@@ -90,11 +90,13 @@ A senha vale para todos os clientes ao mesmo tempo, então a troca é com a apli
 1. Grave `VALKEY_PASSWORD` no `.env` (`openssl rand -hex 32`), sem deploy em andamento.
 2. `docker compose -f compose.dados.yml up -d --no-deps --wait valkey`
 3. Recrie os apps que estavam no ar, com `docker compose up -d --no-deps <serviços>`. O `REDIS_URL` deles sai da mesma
-   variável. Não suba os de fundo que estavam parados.
+   variável. Não suba os de fundo que estavam parados. Quando eles voltarem, use `up -d`, e não `start`: o contêiner
+   parado guarda a URL sem a senha.
 4. Confira: `docker compose -f compose.dados.yml exec -T valkey valkey-cli ping` responde `PONG`, e
    `docker compose -f compose.dados.yml exec -T valkey env -u REDISCLI_AUTH valkey-cli ping` responde `NOAUTH`.
 
-Voltar: esvazie `VALKEY_PASSWORD` e repita os passos 2 e 3.
+Voltar: tire `VALKEY_PASSWORD` do `.env`, volte o `compose.dados.yml` anterior (o atual exige a senha) e repita os passos 2
+e 3.
 
 ### Bucket privado das tarefas (#587)
 

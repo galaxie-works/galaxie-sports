@@ -64,7 +64,8 @@ volume). Fora de horário de jogo ao vivo.
 ```bash
 cd /docker/traefik
 cp docker-compose.yml docker-compose.yml.bak-$(date +%Y%m%d)
-# copiar infra/traefik/compose.yml do repositório para docker-compose.yml (o .env fica como está)
+# copiar do repositório infra/traefik/compose.yml para docker-compose.yml e infra/traefik/dynamic.yml para dynamic.yml
+# (o .env fica como está; sem o dynamic.yml, o Docker cria uma pasta no lugar dele)
 docker compose config -q && docker compose up -d
 ```
 
@@ -94,7 +95,7 @@ stack do Galaxie Sports ter `COMMUNITY_CERT_RESOLVER=letsencrypt-dns` no `.env`;
 
 1. Cloudflare › My Profile › API Tokens › Create Token › "Edit zone DNS": permissões **Zone › Zone › Read** e **Zone › DNS › Edit** (o lego precisa das duas), recurso só a
    zona `galaxiesports.com`. Guardar o token só no `/docker/traefik/.env` da VPS (`CF_DNS_API_TOKEN=`, chmod 600).
-2. Aplicar como o access log acima (`cp` de backup, copiar este `compose.yml`, `docker compose config -q && docker
+2. Aplicar como o access log acima (`cp` de backup, copiar este `compose.yml` e o `dynamic.yml`, `docker compose config -q && docker
    compose up -d`), fora de horário de jogo.
 3. Conferir: `docker compose exec traefik env | grep -c CF_DNS_API_TOKEN` (1) e, depois do passo da stack
    ([docs/runbooks/app-da-comunidade.md](../../docs/runbooks/app-da-comunidade.md)), `docker compose logs --since 10m
@@ -105,7 +106,8 @@ stack do Galaxie Sports ter `COMMUNITY_CERT_RESOLVER=letsencrypt-dns` no `.env`;
 
 O Traefik não monta mais o socket do Docker: lê os contêineres pelo `docker-proxy`, que só responde `GET` em contêineres,
 redes, eventos e versão, e só no `127.0.0.1:2375` da VPS. Roda com a raiz só de leitura, sem ganhar privilégio e com 512 MB
-de limite. O `dynamic.yml` liga o `sniStrict`: pedido sem domínio, ou com um domínio sem certificado, é recusado no TLS.
+de limite. Outro processo do host, ou contêiner na rede do host, ainda alcança essa porta e lê o ambiente dos contêineres,
+com as senhas: é menos que o socket, que dava o host inteiro, mas não é segredo protegido. O `dynamic.yml` liga o `sniStrict`: pedido sem domínio, ou com um domínio sem certificado, é recusado no TLS.
 
 Antes de aplicar, todo domínio da VPS precisa ter o certificado dele, inclusive os das outras stacks: com `sniStrict`, o que
 hoje abre com o certificado padrão para de abrir.
