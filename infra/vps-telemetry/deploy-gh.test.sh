@@ -114,7 +114,7 @@ for f in .dockerignore .nvmrc package.json pnpm-lock.yaml tsconfig.base.json tur
 mkdir -p "$REPO_T/config/broadcasters" "$REPO_T/config/broadcast-rights" "$REPO_T/config/catalog" "$REPO_T/config/geo" "$REPO_T/data/knowledge" "$REPO_T/infra/healthcheck" \
   "$REPO_T/infra/backup" "$REPO_T/infra/observability/prometheus" "$REPO_T/infra/observability/grafana" \
   "$REPO_T/infra/ops" "$REPO_T/infra/vps-telemetry" "$REPO_T/packages/db/drizzle/meta"
-echo x | tee "$REPO_T/config/broadcasters/a" "$REPO_T/config/broadcast-rights/a" "$REPO_T/config/catalog/a" "$REPO_T/config/geo/a" \
+echo x | tee "$REPO_T/config/broadcasters/a" "$REPO_T/config/broadcast-rights/a" "$REPO_T/config/catalog/a" "$REPO_T/config/geo/a" "$REPO_T/config/ai-policy.yaml" \
   "$REPO_T/data/knowledge/a" \
   "$REPO_T/infra/healthcheck/selfheal.mjs" "$REPO_T/infra/healthcheck/selfheal.sh" "$REPO_T/infra/backup/a" "$REPO_T/infra/observability/prometheus/a" \
   "$REPO_T/infra/observability/grafana/a" >/dev/null
