@@ -11,7 +11,7 @@ WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
 COPY . .
-# --trust-lockfile: a conferência da política de segurança do lockfile pede rede e já roda no CI, no install de cada job
+# --trust-lockfile: a conferência da política de segurança do lockfile pede rede; ela já rodou no fetch acima e no CI
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --offline --trust-lockfile
 RUN pnpm --filter "@galaxie/ingestor..." --filter "@galaxie/ai-agents..." run build
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \

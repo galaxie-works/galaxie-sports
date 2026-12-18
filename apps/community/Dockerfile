@@ -13,7 +13,7 @@ WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
 COPY . .
-# --trust-lockfile: a conferência da política de segurança do lockfile pede rede e já roda no CI, no install de cada job
+# --trust-lockfile: a conferência da política de segurança do lockfile pede rede; ela já rodou no fetch acima e no CI
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --offline --trust-lockfile
 # nenhuma página chama a API no build: todas dependem do host do pedido
 RUN pnpm --filter "@galaxie/community..." run build

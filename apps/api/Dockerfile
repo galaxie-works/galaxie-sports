@@ -13,7 +13,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
 # 2) código-fonte e build da API com tudo de que ela depende (topológico)
 COPY . .
-# --trust-lockfile: a conferência da política de segurança do lockfile pede rede e já roda no CI, no install de cada job
+# --trust-lockfile: a conferência da política de segurança do lockfile pede rede; ela já rodou no fetch acima e no CI
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --offline --trust-lockfile
 RUN pnpm --filter "@galaxie/api..." run build
 # 3) pacote autocontido: só dependências de produção (workspace incluído) em /out

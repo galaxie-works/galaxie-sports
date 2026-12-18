@@ -16,7 +16,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
 # 2) código-fonte e build; a demo não chama a API no build (nenhuma página depende dela no prerender)
 COPY . .
-# --trust-lockfile: a conferência da política de segurança do lockfile pede rede e já roda no CI, no install de cada job
+# --trust-lockfile: a conferência da política de segurança do lockfile pede rede; ela já rodou no fetch acima e no CI
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --offline --trust-lockfile
 RUN pnpm --filter "@galaxie/demo..." run build
 # 3) servidor standalone + estáticos (o server.js não copia public/ nem .next/static sozinho)
