@@ -20,6 +20,7 @@ export interface EventFilters {
   /** Competições da cobertura do tenant (#1763, `competitionScope`); null/ausente = todas. */
   competitions?: string[] | null;
   team?: string | undefined;
+  venue?: string | undefined;
   country?: string | undefined;
   status?: EventStatus[] | undefined;
   importanceMin?: number | undefined;
@@ -72,6 +73,7 @@ export function filterConds(f: EventFilters): SQL[] {
     conds.push(
       sql`exists (select 1 from core.event_participant ep where ep.event_id = ${event.id} and ep.participant_id = ${f.team}::uuid)`,
     );
+  if (f.venue) conds.push(eq(event.venueId, f.venue));
   if (f.country)
     conds.push(
       sql`(exists (select 1 from core.competition c where c.id = ${event.competitionId} and c.country_code = ${f.country})

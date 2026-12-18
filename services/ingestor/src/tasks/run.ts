@@ -12,7 +12,6 @@ import {
   paramsMeta,
   readProgress,
   TASK_TYPES,
-  canonicalTaskType,
   type TaskRegistry,
 } from '@galaxie/db/queue-types';
 import type { Database } from '@galaxie/db';
@@ -142,8 +141,7 @@ export async function runTask(
   } = {},
 ): Promise<'done' | 'retry' | 'error' | 'deferred' | 'released' | null> {
   const handlers = options.handlers ?? TASK_HANDLERS;
-  // a tarefa que entrou na fila com o nome antigo (#633) roda pelo executor do nome novo
-  const handler = handlers[task.type] ?? handlers[canonicalTaskType(task.type)];
+  const handler = handlers[task.type];
   const registry = options.registry ?? TASK_TYPES;
   const refused =
     checkRunnable(task, registry) ??

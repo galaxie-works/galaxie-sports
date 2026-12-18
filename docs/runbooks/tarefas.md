@@ -67,10 +67,9 @@ novo, com o mesmo resultado.
 
 **Nomes em inglês (#633).** Os tipos tinham nome em português até o #633: `acervo.importar` virou `assets.import`,
 `assets.espelhar` virou `assets.mirror`, `carga.historica` virou `load.historical`, `backfill.normalizar` virou
-`backfill.normalize`, `backfill.tabelas` virou `backfill.standings` e `exemplo.eco` virou `example.echo`. Por um
-ciclo de deploy, o nome antigo ainda vale: a CLI aceita e enfileira com o novo, o worker toma e roda a tarefa que já
-estava na fila com o antigo (a prévia antiga se aprova com o mesmo nome), e a variável `WORKER_CONCURRENCY_<TIPO>`
-antiga vale quando a nova não está no `.env`. O painel mostra o nome do tipo pelo dicionário, no idioma de quem vê.
+`backfill.normalize`, `backfill.tabelas` virou `backfill.standings` e `exemplo.eco` virou `example.echo`. O nome
+antigo saiu no #1735: a CLI recusa, e as linhas antigas encerradas continuam no histórico com o nome de antes.
+O painel mostra o nome do tipo pelo dicionário, no idioma de quem vê.
 Os `params` continuam com os nomes de antes.
 
 | Tipo | O que faz | Lote e checkpoint | Prévia | Destrutiva |
@@ -182,8 +181,7 @@ executa a fila:
   tarefa, espera de 1 a 10 s (a fila não tem NOTIFY). O filho que morre sem dizer o destino (heap estourado, código
   134) encerra a tomada em erro, e a tarefa tenta de novo com backoff.
 - **Vagas:** `WORKER_CONCURRENCY_<TIPO>` por tipo (`assets.mirror` → `WORKER_CONCURRENCY_ASSETS_MIRROR`; padrão 1,
-  o espelho 2; 0 tira o tipo deste worker; a variável com o nome antigo do tipo, como
-  `WORKER_CONCURRENCY_ASSETS_ESPELHAR`, ainda vale quando a nova não está no `.env`) e o teto `WORKER_TASK_SLOTS` no `.env` (padrão 1; vira `WORKER_MAX_TASKS` no processo) somando os tipos. Teto de CPU
+  o espelho 2; 0 tira o tipo deste worker) e o teto `WORKER_TASK_SLOTS` no `.env` (padrão 1; vira `WORKER_MAX_TASKS` no processo) somando os tipos. Teto de CPU
   `cpus: 0.2`; o `mem_limit` (384m) é a conta do README da stack › Memória dos jobs: mudou o teto ou o heap, refaça.
 - **Cota:** as chamadas à api-sports da carga passam pelo Quota Governor, com a reserva do ao vivo. Cota do dia
   esgotada: a tarefa volta à fila para o próximo dia de cota, sem falhar e sem gastar tentativa.

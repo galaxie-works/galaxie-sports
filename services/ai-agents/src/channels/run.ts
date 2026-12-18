@@ -92,7 +92,6 @@ export function channelMatcher(
     const n = lot ?? calls;
     calls++;
     const result = await llm.generateJson<ChannelMatchOutput>({
-      tier: 'standard',
       system: CHANNEL_MATCH_SYSTEM,
       messages: [{ role: 'user', content: channelMatchInput(batch) }],
       schema: channelMatchSchema(batch),

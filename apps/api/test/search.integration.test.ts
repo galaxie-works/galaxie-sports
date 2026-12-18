@@ -409,3 +409,29 @@ describe('GET /v1/search', () => {
     expect((await search('q=palmeiras&types=clube')).res.statusCode).toBe(400);
   });
 });
+
+describe('local (#119)', () => {
+  const get = (url: string, k: string) => app.inject({ method: 'GET', url, headers: { 'x-galaxie-key': k } });
+
+  it('`venue` filtra a agenda, e `home_teams` só traz times dos esportes do plano', async () => {
+    const [arena] = await db.insert(venue).values({ name: 'Arena dos Dois Esportes' }).returning();
+    await db.insert(participant).values([
+      { sport: 'football', kind: 'club', name: 'Arena FC', homeVenueId: arena!.id },
+      { sport: 'basketball', kind: 'club', name: 'Arena Basquete', homeVenueId: arena!.id },
+    ]);
+    await db
+      .update(event)
+      .set({ venueId: arena!.id })
+      .where(sql`${event.id} = ${ids.next}`);
+
+    const agenda = await get(`/v1/events?venue=${arena!.id}&from=2026-10-22&to=2026-10-31`, key);
+    expect(agenda.statusCode).toBe(200);
+    expect(agenda.json().data.map((e: { id: string }) => e.id)).toEqual([ids.next]);
+    expect((await get('/v1/events?venue=arena', key)).statusCode).toBe(400);
+
+    const teams = async (k: string) =>
+      (await get(`/v1/venues/${arena!.id}`, k)).json().home_teams.map((p: { name: string }) => p.name);
+    expect(await teams(key)).toEqual(['Arena Basquete', 'Arena FC']);
+    expect(await teams(basketKey)).toEqual(['Arena Basquete']);
+  });
+});

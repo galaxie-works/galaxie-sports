@@ -4,7 +4,7 @@
 # pasta do NAS (NAS_BACKUP_PATH/ssh), geradas lá mesmo.
 services:
   backup-nas:
-    image: alpine:3.22
+    image: alpine:3.24.4
     restart: unless-stopped
     mem_limit: 128m
     environment:

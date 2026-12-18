@@ -214,7 +214,6 @@ export async function runRecapAgent(db: Database, opts: RecapRunOptions): Promis
         // só P0 e P1 chamam o LLM; o resto sai com o texto determinístico
         llm: usesLlm(priority) ? opts.llm : null,
         purpose: `context:recap:${id}`,
-        tier: 'standard',
         competition: competitionRef,
       });
       // a recusa do orçamento nunca troca o texto do LLM com os mesmos fatos pelo determinístico

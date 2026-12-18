@@ -203,6 +203,7 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
             competitions,
             competition: query.competition,
             team: query.team,
+            venue: query.venue,
             country: query.country,
             status: query.status,
             importanceMin: query.importance_min,

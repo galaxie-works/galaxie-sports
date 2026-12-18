@@ -295,7 +295,6 @@ export async function runScenarioAgent(db: Database, opts: ScenarioRunOptions): 
         // só P0 e P1 chamam o LLM; o resto sai com o texto determinístico
         llm: usesLlm(priority) ? opts.llm : null,
         purpose: `context:scenario:${id}`,
-        tier: 'standard',
         competition: competitionRef,
       });
       const sources: ContextSource[] = [
