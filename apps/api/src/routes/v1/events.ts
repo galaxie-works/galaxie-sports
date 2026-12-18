@@ -17,7 +17,7 @@ import { asset, event, eventParticipant, participant, stage, venue, venueDisplay
 import { assertMarket, assertModule, assertSport } from '../../auth/authenticator.js';
 import { getBroadcastSummaries } from '@galaxie/where-to-watch';
 import { wtwTag } from './where-to-watch.js';
-import { EDGE_LIVE_MICRO_SEC } from '../../cache/edge.js';
+import { EDGE_EVENT_MICRO_SEC, EDGE_LIVE_MICRO_SEC } from '../../cache/edge.js';
 import { sendCached } from '../../cache/http.js';
 import { CACHE_TTL, STALE_SEC } from '../../cache/policy.js';
 import { requireDb, type AppContext } from '../../context.js';
@@ -181,6 +181,7 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.schedule,
       staleSec: STALE_SEC.schedule,
+      edgeMicroSec: EDGE_EVENT_MICRO_SEC,
       vary: [
         locale,
         tz,
@@ -294,6 +295,7 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
     return sendCached(request, reply, ctx.cache, {
       ttl: ics ? CACHE_TTL.schedule : CACHE_TTL.standings,
       staleSec: STALE_SEC.live,
+      ...(ics ? {} : { edgeMicroSec: EDGE_EVENT_MICRO_SEC }),
       vary: [
         locale,
         ics ? 'ics' : tz,
@@ -380,6 +382,7 @@ export async function eventRoutes(app: FastifyInstance, ctx: AppContext): Promis
       const extra = extraVary ? await extraVary() : [];
       return sendCached(request, reply, ctx.cache, {
         ttl: CACHE_TTL.standings,
+        edgeMicroSec: EDGE_EVENT_MICRO_SEC,
         vary: [locale, ...extra],
         check: sportCheck(request),
         load: async () => {

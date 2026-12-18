@@ -20,8 +20,8 @@ export const EDGE_MIN_RESOURCE_TTL_SEC = 3600;
 export const EDGE_MAX_TTL_SEC = 15 * 60;
 
 /**
- * Caminhos que nunca vão à borda, mesmo com TTL longo: ao vivo e SSE, agenda do dia, onde assistir e a grade de
- * canais que o alimenta, e o que é da conta, do torcedor ou de escrita.
+ * Caminhos que nunca vão à borda, mesmo com TTL longo: ao vivo e SSE, o dia de hoje, onde assistir e a grade de
+ * canais que o alimenta, e o que é da conta, do torcedor ou de escrita (a agenda e o jogo vão só pelo micro-cache).
  */
 const EDGE_EXCLUDED_PATHS: readonly RegExp[] = [
   /(^|\/)stream(\/|$)/,
@@ -51,6 +51,23 @@ const EDGE_ALLOWED_LIVE_PATHS: readonly RegExp[] = [
  * por segundo de cada cópia da borda. Um gol pode aparecer até 1 s depois para quem lê pela borda.
  */
 export const EDGE_LIVE_MICRO_SEC = 1;
+
+/**
+ * Micro-cache na borda da agenda e do jogo (#2176): `/v1/events`, `/v1/events/:id` e o lance a lance, as
+ * escalações e as estatísticas. O recurso tem TTL curto (10 s ao vivo, 5 min na agenda) e por isso não vai à
+ * borda pela regra de 1 h; num jogo grande são essas rotas que todo widget consulta. A cópia dura no máximo 5 s e
+ * nunca mais que o que resta do TTL da origem, então nada fica mais velho do que a origem já serviria; a cada 5 s
+ * a origem recebe no máximo uma requisição de cada cópia da borda. O purge por tag da borda tem fila (5 chamadas
+ * por minuto no plano Free), por isso a cópia é curta: um gol aparece em até 5 s a mais para quem lê pela borda.
+ */
+export const EDGE_EVENT_MICRO_SEC = 5;
+
+/** Caminhos que podem pedir o micro-cache além dos liberados acima (as rotas da agenda e do jogo, #2176). */
+const EDGE_MICRO_PATHS: readonly RegExp[] = [
+  /^\/v1\/events$/,
+  /^\/v1\/events\/[^/]+$/,
+  /^\/v1\/events\/[^/]+\/(?:timeline|lineups|stats)$/,
+];
 
 export interface EdgeResponse {
   method: string;
@@ -104,9 +121,10 @@ export function edgeTtl(
     // micro-cache (rota quente que pediu): só em caminho liberado; o menor entre o pedido e o que resta do TTL,
     // nunca abaixo de 1 s
     const path = res.url.split('?')[0] ?? '';
-    if (!EDGE_ALLOWED_LIVE_PATHS.some((re) => re.test(path)) || !isEdgeEligible(res)) return undefined;
-    const micro = Math.floor(Math.min(res.microSec, res.remainingTtl, maxEdgeTtl(res.url)));
-    return micro >= 1 ? micro : undefined;
+    const micro = [...EDGE_ALLOWED_LIVE_PATHS, ...EDGE_MICRO_PATHS].some((re) => re.test(path));
+    if (!micro || !isEdgeEligible(res)) return undefined;
+    const sec = Math.floor(Math.min(res.microSec, res.remainingTtl, maxEdgeTtl(res.url)));
+    return sec >= 1 ? sec : undefined;
   }
   if (res.resourceTtl == null || res.resourceTtl < EDGE_MIN_RESOURCE_TTL_SEC) return undefined;
   if (!isEdgeEligible(res)) return undefined;
