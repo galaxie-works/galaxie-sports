@@ -1,29 +1,37 @@
 'use client';
 
 /**
- * Jogo: placar ou horário, confronto direto e a tabela em volta dos dois times, sobre a maquete do esporte. Os botões
- * abrem os detalhes, com os widgets da Galaxie: onde assistir, o que está em jogo e estatísticas.
+ * Jogo, sobre a maquete do esporte. Antes: horário, forma recente, confronto e tabela. Depois do apito: placar,
+ * estatísticas e os momentos com a foto de quem fez. Os botões abrem os detalhes, com os widgets da Galaxie.
  */
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef } from 'react';
 
 import {
   AiContext,
-  FOCUSABLE_SELECTOR,
+  HeadToHead,
+  Lineups,
+  MatchPrediction,
   MatchStakes,
   MatchStats,
+  MatchTimeline,
+  Sidelined,
   WhereToWatch,
   headToHeadView,
+  matchStatRows,
   scoreText,
+  standingsForm,
   useGalaxieQuery,
   useGalaxieWidget,
   type GsEvent,
+  type GsEventStats,
   type GsHeadToHead,
   type GsStandings,
 } from '@galaxie/widgets';
 
 import { fill } from '@/lib/i18n/text';
-import { duelOf, hasStakes, shortName, standingsAround } from '@/lib/smarttv/view';
+import { duelOf, hasStakes, shortName, standingsAround, type Moment } from '@/lib/smarttv/view';
 
+import { standingsPath, useMomentName, useMoments } from './cards';
 import {
   Badge,
   LoadError,
@@ -31,13 +39,15 @@ import {
   hasScore,
   hasStarted,
   isLive,
+  useScrollKeys,
   useStatus,
   useTime,
   useTitle,
   useTv,
 } from './parts';
 
-export type DetailsTab = 'watch' | 'context' | 'stats';
+export type DetailsTab =
+  'watch' | 'timeline' | 'lineups' | 'stats' | 'h2h' | 'prediction' | 'sidelined' | 'context';
 
 const LIVE_MS = 20_000;
 const IDLE_MS = 5 * 60_000;
@@ -49,14 +59,39 @@ function useEvent(eventId: string) {
   );
 }
 
-/** O texto da IA sobre o jogo, quando já existe: sem ele e sem nada em jogo, a aba de contexto não aparece. */
-function useContextTab(event: GsEvent | null | undefined) {
-  const query = useGalaxieQuery<{ data: unknown[] }>(
-    event ? `/v1/events/${encodeURIComponent(event.id)}/context` : null,
+/** Abas que têm o que mostrar neste jogo, na ordem em que interessam antes e depois do apito inicial. */
+function useDetailTabs(event: GsEvent | null | undefined) {
+  const { t } = useTv();
+  const base = event && duelOf(event) ? `/v1/events/${encodeURIComponent(event.id)}` : null;
+  const started = event ? hasStarted(event) : false;
+  const over = event ? event.status === 'finished' || event.status === 'abandoned' : false;
+  const lineups = useGalaxieQuery<{ available: boolean }>(base && `${base}/lineups`);
+  const stats = useGalaxieQuery<GsEventStats>(base && started ? `${base}/stats` : null);
+  const timeline = useGalaxieQuery<{ incidents: unknown[] }>(base && started ? `${base}/timeline` : null);
+  const h2h = useGalaxieQuery<GsHeadToHead>(base && `${base}/h2h`, { limit: 5 });
+  const prediction = useGalaxieQuery<{ prediction: unknown }>(
+    base && !started ? `${base}/predictions` : null,
   );
-  const ai = Boolean(query.data?.data.length);
+  const sidelined = useGalaxieQuery<{ available: boolean; teams: { players: unknown[] }[] }>(
+    base && !over ? `${base}/sidelined` : null,
+  );
+  const context = useGalaxieQuery<{ data: unknown[] }>(base && `${base}/context`);
+  const ai = Boolean(context.data?.data.length);
   const stakes = event ? hasStakes(event) : false;
-  return { ai, stakes, shown: ai || stakes, loading: query.loading };
+  const loading = [lineups, stats, timeline, h2h, prediction, sidelined, context].some(
+    (q) => q.loading && !q.data,
+  );
+  const tabs: { id: DetailsTab; label: string; on: boolean }[] = [
+    { id: 'watch', label: t.whereToWatch, on: !over },
+    { id: 'timeline', label: t.timeline, on: Boolean(timeline.data?.incidents.length) },
+    { id: 'lineups', label: t.lineups, on: Boolean(lineups.data?.available) },
+    { id: 'stats', label: t.stats, on: Boolean(stats.data?.available) },
+    { id: 'h2h', label: t.headToHead, on: Boolean(h2h.data?.summary.played) },
+    { id: 'prediction', label: t.prediction, on: Boolean(prediction.data?.prediction) },
+    { id: 'sidelined', label: t.sidelined, on: Boolean(sidelined.data?.teams.some((x) => x.players.length)) },
+    { id: 'context', label: t.context, on: ai || (stakes && !over) },
+  ];
+  return { tabs: tabs.filter((x) => x.on), ai, stakes, loading };
 }
 
 export function Game({
@@ -73,7 +108,8 @@ export function Game({
   const { t } = useTv();
   const query = useEvent(eventId);
   const event = query.data;
-  const context = useContextTab(event);
+  const { tabs, loading } = useDetailTabs(event);
+  const moments = useMoments(event);
   const sport = event?.sport;
   useEffect(() => {
     if (sport) onBackdrop(sport);
@@ -81,27 +117,27 @@ export function Game({
   if (!event) return query.error ? <LoadError onRetry={query.retry} /> : null;
   const competition = event.competition;
   const duel = duelOf(event) !== null;
+  const started = hasStarted(event);
   return (
-    <section className="tv-game" aria-busy={context.loading}>
+    <section className="tv-game" aria-busy={loading}>
       <div className="tv-game-left">
         <Score event={event} />
-        {duel ? <Meetings eventId={eventId} /> : null}
+        {duel ? started ? <KeyStats eventId={eventId} /> : <Form event={event} /> : null}
+        {duel && !started ? <Meetings eventId={eventId} /> : null}
       </div>
-      <div>{duel && competition ? <Around event={event} competitionId={competition.id} /> : null}</div>
+      <div className="tv-game-right">
+        {moments.length ? (
+          <Moments event={event} moments={moments} />
+        ) : duel && competition ? (
+          <Around event={event} />
+        ) : null}
+      </div>
       <div className="tv-row tv-actions tv-game-actions">
-        <button type="button" className="tv-btn" onClick={() => onDetails('watch')}>
-          {t.whereToWatch}
-        </button>
-        {context.shown ? (
-          <button type="button" className="tv-btn" onClick={() => onDetails('context')}>
-            {t.context}
+        {tabs.map((x) => (
+          <button key={x.id} type="button" className="tv-btn" onClick={() => onDetails(x.id)}>
+            {x.label}
           </button>
-        ) : null}
-        {duel && hasStarted(event) ? (
-          <button type="button" className="tv-btn" onClick={() => onDetails('stats')}>
-            {t.stats}
-          </button>
-        ) : null}
+        ))}
         {competition ? (
           <button type="button" className="tv-btn" onClick={() => onCompetition(competition)}>
             {t.seeCompetition}
@@ -112,13 +148,125 @@ export function Game({
   );
 }
 
+const KEY_STATS = 'possession_pct,xg,shots_total,shots_on_goal,corners';
+
+/** As estatísticas que contam o jogo, com a fatia de cada lado. */
+function KeyStats({ eventId }: { eventId: string }) {
+  const { t, locale } = useTv();
+  const query = useGalaxieQuery<GsEventStats>(
+    `/v1/events/${encodeURIComponent(eventId)}/stats`,
+    {},
+    () => LIVE_MS * 3,
+  );
+  const rows = matchStatRows(query.data, { stats: KEY_STATS });
+  if (!rows.length) return query.loading ? null : <Meetings eventId={eventId} />;
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const value = (n: number | null, percent: boolean) =>
+    n === null ? '–' : `${number.format(n)}${percent ? '%' : ''}`;
+  return (
+    <section>
+      <h2 className="tv-label">{t.stats}</h2>
+      <ul className="tv-stats">
+        {rows.map((r) => (
+          <li key={r.key}>
+            <b>{value(r.home, r.percent)}</b>
+            <span>{r.label}</span>
+            <b>{value(r.away, r.percent)}</b>
+            <i aria-hidden>
+              <i style={{ width: `${(r.share ?? 0.5) * 100}%` }} />
+            </i>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Gols e expulsões com a foto de quem fez. */
+function Moments({ event, moments }: { event: GsEvent; moments: Moment[] }) {
+  const { t } = useTv();
+  const name = useMomentName();
+  const duel = duelOf(event);
+  return (
+    <section>
+      <h2 className="tv-label">{t.moments}</h2>
+      <ol className="tv-story">
+        {moments.slice(-8).map((m) => (
+          <li key={m.id} data-kind={m.kind}>
+            <b className="tv-story-min">{m.minute}</b>
+            <Badge src={m.photo} name={m.name ?? ''} size="t" photo />
+            <span className="tv-story-who">
+              <strong className="tv-cut">{name(m)}</strong>
+              {m.score ? (
+                m.assist ? (
+                  <small className="tv-cut">{fill(t.assistBy, { name: m.assist })}</small>
+                ) : null
+              ) : (
+                <small>{t.sentOff}</small>
+              )}
+            </span>
+            {duel ? <Badge src={duel[m.side].logo} name={duel[m.side].name} size="xs" /> : null}
+            <b className="tv-story-score">{m.score}</b>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Últimos cinco resultados de cada time no campeonato. */
+function Form({ event }: { event: GsEvent }) {
+  const { t } = useTv();
+  const query = useGalaxieQuery<GsStandings>(standingsPath(event));
+  const duel = duelOf(event);
+  if (!duel) return null;
+  const rows = (query.data?.groups ?? []).flatMap((g) => g.rows);
+  const formOf = (id: string) => {
+    const row = rows.find((r) => r.participant.id === id);
+    return row ? standingsForm(row) : [];
+  };
+  const home = formOf(duel.home.id);
+  const away = formOf(duel.away.id);
+  if (!home.length && !away.length) return null;
+  const chips = (form: ('W' | 'D' | 'L')[]) => (
+    <span className="tv-form">
+      {form.map((r, i) => (
+        <b key={i} data-r={r}>
+          {t.formLetters['WDL'.indexOf(r)]}
+        </b>
+      ))}
+    </span>
+  );
+  return (
+    <div className="tv-form-row">
+      {chips(home)}
+      <span className="tv-mut">{t.lastFive}</span>
+      {chips(away)}
+    </div>
+  );
+}
+
 function Score({ event }: { event: GsEvent }) {
+  const { t } = useTv();
   const status = useStatus();
   const title = useTitle();
   const { day } = useTime();
   const duel = duelOf(event);
   const scored = hasScore(event);
   const main = scored ? scoreText(event.score) : status(event);
+  const { halftime, penalty } = event.score;
+  const full = (x: typeof penalty | undefined) =>
+    x && x.home !== null && x.away !== null ? scoreText(x) : null;
+  const shootout = full(penalty);
+  const half = event.status === 'finished' ? full(halftime) : null;
+  const extra = [
+    shootout ? fill(t.shootout, { score: shootout }) : null,
+    half ? fill(t.halftime, { score: half }) : null,
+    event.venue?.name,
+    event.referee ? fill(t.referee, { name: event.referee.name }) : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
     <header className="tv-score">
       {duel ? (
@@ -152,6 +300,7 @@ function Score({ event }: { event: GsEvent }) {
           .filter(Boolean)
           .join(', ')}
       </p>
+      {extra ? <p className="tv-mut">{extra}</p> : null}
     </header>
   );
 }
@@ -162,7 +311,7 @@ function Meetings({ eventId }: { eventId: string }) {
   const { date } = useTime();
   const query = useGalaxieQuery<GsHeadToHead>(`/v1/events/${encodeURIComponent(eventId)}/h2h`, { limit: 5 });
   if (!query.data) return null;
-  const { a, b, draws, winsA, winsB, showDraws, events, empty } = headToHeadView(query.data, 4, texts);
+  const { a, b, draws, winsA, winsB, showDraws, events, empty } = headToHeadView(query.data, 3, texts);
   if (empty || !a || !b) return null;
   const since = query.data.all_time ? null : query.data.summary.since;
   return (
@@ -205,11 +354,9 @@ function Meetings({ eventId }: { eventId: string }) {
   );
 }
 
-function Around({ event, competitionId }: { event: GsEvent; competitionId: string }) {
+function Around({ event }: { event: GsEvent }) {
   const { t } = useTv();
-  const query = useGalaxieQuery<GsStandings>(
-    `/v1/competitions/${encodeURIComponent(competitionId)}/seasons/${event.season?.year ?? 'current'}/standings`,
-  );
+  const query = useGalaxieQuery<GsStandings>(standingsPath(event));
   const teams = event.participants.map((p) => p.id);
   const rows = query.data ? standingsAround(query.data, teams) : [];
   if (!rows.length) return null;
@@ -245,34 +392,19 @@ export function Details({
   onTab: (tab: DetailsTab) => void;
   onBackdrop: (sport: string | null) => void;
 }) {
-  const { t } = useTv();
   const { data: event } = useEvent(eventId);
   const sport = event?.sport;
   useEffect(() => {
     if (sport) onBackdrop(sport);
   }, [onBackdrop, sport]);
-  const context = useContextTab(event);
-  const duel = !event || duelOf(event) !== null;
+  const { tabs, ai, stakes } = useDetailTabs(event);
   const scroller = useRef<HTMLDivElement>(null);
-  const tabs: { id: DetailsTab; label: string }[] = [{ id: 'watch', label: t.whereToWatch }];
-  if (tab === 'context' || context.shown) tabs.push({ id: 'context', label: t.context });
-  if (tab === 'stats' || (event && duel && hasStarted(event))) tabs.push({ id: 'stats', label: t.stats });
-  // texto mais alto que a tela: com o foco nas abas, as setas rolam até o próximo item aparecer
-  const onTabsKey = (e: KeyboardEvent) => {
-    const box = scroller.current;
-    if (!box || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
-    const down = e.key === 'ArrowDown';
-    const room = down ? box.scrollHeight - box.clientHeight - box.scrollTop > 1 : box.scrollTop > 0;
-    const next = down ? box.querySelector(FOCUSABLE_SELECTOR) : null;
-    if (!room || (next && next.getBoundingClientRect().top < box.getBoundingClientRect().bottom)) return;
-    e.preventDefault();
-    box.scrollBy({ top: (down ? 0.6 : -0.6) * box.clientHeight, behavior: 'smooth' });
-  };
+  const onTabsKey = useScrollKeys(scroller);
   return (
     <section className="tv-details">
       <div className="tv-game-left">{event ? <Score event={event} /> : null}</div>
       <div className="tv-panel">
-        <div className="tv-tabs" role="tablist" onKeyDown={onTabsKey}>
+        <div className="tv-tabs tv-tabs-rail" role="tablist" onKeyDown={onTabsKey}>
           {tabs.map((x) => (
             <button
               key={x.id}
@@ -293,11 +425,16 @@ export function Details({
             ) : null}
             {tab === 'context' ? (
               <>
-                {context.stakes ? <MatchStakes eventId={eventId} /> : null}
-                {context.ai ? <AiContext eventId={eventId} /> : null}
+                {stakes ? <MatchStakes eventId={eventId} /> : null}
+                {ai ? <AiContext eventId={eventId} /> : null}
               </>
             ) : null}
-            {tab === 'stats' ? <MatchStats eventId={eventId} /> : null}
+            {tab === 'stats' ? <MatchStats eventId={eventId} limit={0} /> : null}
+            {tab === 'timeline' ? <MatchTimeline eventId={eventId} order="oldest" showMatch={false} /> : null}
+            {tab === 'lineups' ? <Lineups eventId={eventId} /> : null}
+            {tab === 'h2h' ? <HeadToHead eventId={eventId} /> : null}
+            {tab === 'prediction' ? <MatchPrediction eventId={eventId} /> : null}
+            {tab === 'sidelined' ? <Sidelined eventId={eventId} /> : null}
           </Widgets>
         </div>
       </div>

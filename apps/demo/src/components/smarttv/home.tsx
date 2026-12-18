@@ -1,7 +1,14 @@
 'use client';
 
 /** Início: o jogo em destaque sobre a maquete do esporte e a faixa dos jogos do dia. Andar na faixa troca o destaque. */
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type Dispatch,
+  type KeyboardEvent,
+  type SetStateAction,
+} from 'react';
 
 import {
   addIsoDays,
@@ -14,22 +21,13 @@ import {
 } from '@galaxie/widgets';
 
 import { fill } from '@/lib/i18n/text';
-import { duelOf, headToHeadFact, railOrder, titleSize } from '@/lib/smarttv/view';
+import { duelOf, headToHeadFact, railOrder, scorersOf, shortName, titleSize } from '@/lib/smarttv/view';
 
-import {
-  Badge,
-  GameTile,
-  LoadError,
-  Notice,
-  hasScore,
-  isLive,
-  useStatus,
-  useTime,
-  useTitle,
-  useTv,
-} from './parts';
+import { GameTile, useMoments } from './cards';
+import { Badge, LoadError, Notice, hasScore, isLive, useStatus, useTime, useTitle, useTv } from './parts';
 
-export type HomeDay = 'today' | 'tomorrow';
+const DAYS = { yesterday: -1, today: 0, tomorrow: 1 } as const;
+export type HomeDay = keyof typeof DAYS;
 export interface HomeState {
   day: HomeDay;
   /** Jogo no destaque; null = o primeiro da faixa. */
@@ -50,7 +48,7 @@ export function Home({
   onBackdrop,
 }: {
   state: HomeState;
-  onState: (next: HomeState) => void;
+  onState: Dispatch<SetStateAction<HomeState>>;
   onGame: (event: GsEvent) => void;
   onWatch: (event: GsEvent) => void;
   onBackdrop: (sport: string | null) => void;
@@ -61,7 +59,7 @@ export function Home({
   const query = useGalaxieQuery<{ data: GsEvent[] }>(
     '/v1/events',
     {
-      date: state.day === 'tomorrow' ? addIsoDays(today, 1) : today,
+      date: addIsoDays(today, DAYS[state.day]),
       order: 'relevance',
       limit: RAIL_SIZE,
       market,
@@ -73,6 +71,11 @@ export function Home({
   const hero = events.find((e) => e.id === state.heroId) ?? events[0] ?? null;
   const sport = hero?.sport ?? null;
   useEffect(() => onBackdrop(sport), [onBackdrop, sport]);
+
+  const focusGame = useCallback(
+    (e: GsEvent) => onState((s) => (s.heroId === e.id ? s : { ...s, heroId: e.id })),
+    [onState],
+  );
 
   // a faixa passa da largura da tela: pela distância, Cima pularia do 3º cartão para o menu. Aqui os andares são fixos:
   // botões do destaque, dias e faixa (no jogo do destaque)
@@ -111,7 +114,7 @@ export function Home({
         </div>
       )}
       <div className="tv-tabs" role="tablist">
-        {(['today', 'tomorrow'] as const).map((day) => (
+        {(Object.keys(DAYS) as HomeDay[]).map((day) => (
           <button
             key={day}
             type="button"
@@ -126,14 +129,7 @@ export function Home({
       </div>
       <div className="tv-rail">
         {events.map((e) => (
-          <GameTile
-            key={e.id}
-            event={e}
-            onSelect={() => onGame(e)}
-            onFocus={() => {
-              if (e.id !== state.heroId) onState({ ...state, heroId: e.id });
-            }}
-          />
+          <GameTile key={e.id} event={e} onSelect={onGame} onFocus={focusGame} />
         ))}
         {query.loading && !events.length
           ? Array.from({ length: 5 }, (_, i) => <span key={i} className="tv-tile tv-ghost" />)
@@ -166,13 +162,25 @@ function Hero({
     return () => window.clearTimeout(id);
   }, [event.id]);
   const ready = settled === event.id && duel !== null;
-  const h2h = useGalaxieQuery<GsHeadToHead>(ready ? `/v1/events/${encodeURIComponent(event.id)}/h2h` : null, {
-    limit: 5,
-  });
+  const started = hasScore(event);
+  const moments = useMoments(event, ready);
+  const scorers = duel
+    ? (['home', 'away'] as const)
+        .map((side) => ({ name: shortName(duel[side]), text: scorersOf(moments, side) }))
+        .filter((x) => x.text)
+    : [];
+  const h2h = useGalaxieQuery<GsHeadToHead>(
+    ready && !started ? `/v1/events/${encodeURIComponent(event.id)}/h2h` : null,
+    {
+      limit: 5,
+    },
+  );
   const fact = ready && h2h.data?.event_id === event.id ? headToHeadFact(h2h.data) : null;
   const upcoming = event.status === 'scheduled' || event.status === 'starting';
   const when = upcoming
-    ? fill(day === 'today' ? t.todayAt : t.tomorrowAt, { time: time(event.starts_at) })
+    ? fill({ yesterday: t.yesterdayAt, today: t.todayAt, tomorrow: t.tomorrowAt }[day], {
+        time: time(event.starts_at),
+      })
     : status(event);
   return (
     <div className="tv-hero">
@@ -197,6 +205,11 @@ function Hero({
         {[event.competition?.name, duel ? event.stage?.name : null, event.venue?.name]
           .filter(Boolean)
           .join(', ')}
+        {scorers.map((x) => (
+          <span key={x.name} className="tv-scorers">
+            <b>{x.name}:</b> {x.text}
+          </span>
+        ))}
         {fact ? (
           <>
             <br />
@@ -208,9 +221,11 @@ function Hero({
         <button type="button" className="tv-btn" data-main onClick={onGame}>
           {duel ? t.matchCenter : t.details}
         </button>
-        <button type="button" className="tv-btn" onClick={onWatch}>
-          {t.whereToWatch}
-        </button>
+        {event.status === 'finished' ? null : (
+          <button type="button" className="tv-btn" onClick={onWatch}>
+            {t.whereToWatch}
+          </button>
+        )}
       </div>
     </div>
   );

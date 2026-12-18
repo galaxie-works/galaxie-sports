@@ -1,4 +1,4 @@
-import type { GsEvent, GsHeadToHead, GsStandings } from '@galaxie/widgets';
+import type { GsTimeline, GsEvent, GsHeadToHead, GsStandings } from '@galaxie/widgets';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -7,9 +7,11 @@ import {
   duelOf,
   hasStakes,
   headToHeadFact,
+  keyMoments,
   ordinal,
   railOrder,
   rankOf,
+  scorersOf,
   standingsAround,
   teamColor,
   titleSize,
@@ -148,5 +150,37 @@ describe('telas do app de smart TV', () => {
       null,
       null,
     ]);
+  });
+
+  it('momentos: gols e expulsões do lado certo, sem gol anulado nem amarelo', () => {
+    const at = (sequence: number, kind: string, team: string, name: string, more = {}) => ({
+      sequence,
+      kind,
+      minute: sequence,
+      extra: null,
+      team: { id: team, name: team },
+      player: { name },
+      ...more,
+    });
+    const timeline = {
+      event_id: '1',
+      incidents: [
+        at(5, 'goal', 'a', 'Silva', { score_after: { home: 1, away: 0 } }),
+        at(9, 'yellow_card', 'a', 'Souza'),
+        at(20, 'own_goal', 'a', 'Lima', { scoring_team: { id: 'b', name: 'b' } }),
+        at(30, 'goal', 'b', 'Reis', { disallowed: true }),
+        at(45, 'penalty_goal', 'a', 'Silva', { extra: 2 }),
+        at(80, 'red_card', 'b', 'Reis'),
+      ],
+    } as unknown as GsTimeline;
+    const moments = keyMoments(timeline, event('1', 'finished'));
+    expect(moments.map((m) => [m.kind, m.side, m.minute])).toEqual([
+      ['goal', 'home', "5'"],
+      ['own_goal', 'away', "20'"],
+      ['penalty_goal', 'home', "45+2'"],
+      ['red_card', 'away', "80'"],
+    ]);
+    expect(moments[0]!.score).toBe('1 – 0');
+    expect([scorersOf(moments, 'home'), scorersOf(moments, 'away')]).toEqual(["Silva 5', 45+2'", "Lima 20'"]);
   });
 });

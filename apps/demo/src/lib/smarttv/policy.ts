@@ -10,11 +10,21 @@ import { isIP } from 'node:net';
 import { clientAddress } from '@/lib/cache/request-guard';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
-const EVENT_PARTS = new Set(['timeline', 'stats', 'lineups', 'where-to-watch', 'h2h', 'context']);
+const EVENT_PARTS = new Set([
+  'timeline',
+  'stats',
+  'lineups',
+  'where-to-watch',
+  'h2h',
+  'context',
+  'predictions',
+  'sidelined',
+]);
+
+const SEASON_PARTS = new Set(['standings', 'leaders', 'bracket']);
 
 /**
- * Rotas liberadas, pelo formato exato (os widgets das telas: LiveList, MatchCard, MatchStakes, HeadToHead, AiContext,
- * WhereToWatch e StandingsTable). Rota nova de widget na TV entra aqui.
+ * Rotas liberadas, pelo formato exato: as que as telas da TV e os widgets delas leem. Rota nova entra aqui.
  */
 export function isTvProxyPathAllowed(path: readonly string[]): boolean {
   if (path[0] !== 'v1') return false;
@@ -25,8 +35,8 @@ export function isTvProxyPathAllowed(path: readonly string[]): boolean {
     return path.length === 4 && ID.test(id!) && EVENT_PARTS.has(part!);
   }
   if (resource === 'competitions' && id && ID.test(id)) {
-    if (path.length === 4) return part === 'context';
-    return path.length === 6 && part === 'seasons' && ID.test(season!) && last === 'standings';
+    if (path.length === 4) return part === 'context' || part === 'champions';
+    return path.length === 6 && part === 'seasons' && ID.test(season!) && SEASON_PARTS.has(last!);
   }
   return false;
 }

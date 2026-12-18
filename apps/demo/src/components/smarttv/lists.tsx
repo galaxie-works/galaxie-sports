@@ -1,31 +1,21 @@
 'use client';
 
-/** Telas de lista: jogos ao vivo, campeonatos com jogo hoje ou amanhã, um campeonato e os ajustes. */
-import { useEffect, useMemo } from 'react';
+/** Telas de lista: jogos ao vivo, campeonatos com jogo hoje ou amanhã e os ajustes. */
+import { useMemo } from 'react';
 
-import {
-  StandingsTable,
-  addIsoDays,
-  isoDate,
-  useGalaxieQuery,
-  useGalaxieWidget,
-  type GsEvent,
-} from '@galaxie/widgets';
+import { addIsoDays, isoDate, useGalaxieQuery, useGalaxieWidget, type GsEvent } from '@galaxie/widgets';
 
 import { LANGUAGES, type Locale } from '@/lib/i18n/config';
-import { competitionsOf, railOrder } from '@/lib/smarttv/view';
+import { competitionsOf } from '@/lib/smarttv/view';
 
-import { Badge, GameTile, LoadError, Notice, Widgets, useTv } from './parts';
+import { CompetitionCard, GameTile } from './cards';
+import type { CompetitionRef } from './competition';
+import { LoadError, Notice, useTv } from './parts';
 
 type EventList = { data: GsEvent[] };
-export interface CompetitionRef {
-  id: string;
-  name: string;
-}
 
 const LIVE_MS = 30_000;
 const LIST_MS = 5 * 60_000;
-const COMPETITION_DAYS = 7;
 
 const relevanceOf = (e: GsEvent) => e.relevance?.score ?? e.importance ?? 0;
 
@@ -43,9 +33,9 @@ export function Live({ onGame, onHome }: { onGame: (event: GsEvent) => void; onH
     <section className="tv-list">
       <h1 className="tv-heading">{t.live}</h1>
       {events.length ? (
-        <div className="tv-grid">
+        <div className="tv-grid" data-cols="3">
           {events.map((e) => (
-            <GameTile key={e.id} event={e} onSelect={() => onGame(e)} />
+            <GameTile key={e.id} event={e} onSelect={onGame} />
           ))}
         </div>
       ) : query.loading ? null : query.error ? (
@@ -85,10 +75,18 @@ export function Competitions({
     featured ? `/v1/competitions/${encodeURIComponent(featured)}/context` : null,
   );
   const pinned = context.data?.competition;
-  const list = competitionsOf(query.data?.data ?? []).filter((c) => c.id !== pinned?.id);
+  const games = query.data?.data ?? [];
+  const gamesOf = (id: string) => games.filter((e) => e.competition?.id === id).length;
+  const list = competitionsOf(games).filter((c) => c.id !== pinned?.id);
   const items = [
-    ...(pinned ? [{ id: pinned.id, name: pinned.name, logo: pinned.logo, country: null }] : []),
-    ...list.map((c) => ({ id: c.id, name: c.name, logo: c.logo, country: c.country?.name ?? null })),
+    ...(pinned ? [{ ...pinned, country: null, games: gamesOf(pinned.id) }] : []),
+    ...list.map((c) => ({
+      id: c.id,
+      name: c.name,
+      logo: c.logo,
+      country: c.country?.name ?? null,
+      games: gamesOf(c.id),
+    })),
   ];
   return (
     <section className="tv-list" aria-busy={query.loading || context.loading}>
@@ -96,13 +94,7 @@ export function Competitions({
       {items.length ? (
         <div className="tv-grid">
           {items.map((c) => (
-            <button key={c.id} type="button" className="tv-comp" onClick={() => onCompetition(c)}>
-              <Badge src={c.logo} name={c.name} size="l" />
-              <span>
-                <strong>{c.name}</strong>
-                {c.country ? <small className="tv-mut">{c.country}</small> : null}
-              </span>
-            </button>
+            <CompetitionCard key={c.id} competition={c} onSelect={onCompetition} />
           ))}
         </div>
       ) : query.loading || context.loading ? null : query.error ? (
@@ -110,59 +102,6 @@ export function Competitions({
       ) : (
         <Notice>{t.noCompetitions}</Notice>
       )}
-    </section>
-  );
-}
-
-export function Competition({
-  competition,
-  zoom,
-  onGame,
-  onBackdrop,
-}: {
-  competition: CompetitionRef;
-  zoom: number;
-  onGame: (event: GsEvent) => void;
-  onBackdrop: (sport: string | null) => void;
-}) {
-  const { t } = useTv();
-  const { market } = useGalaxieWidget();
-  const today = isoDate(new Date());
-  const query = useGalaxieQuery<EventList>(
-    '/v1/events',
-    {
-      competition: competition.id,
-      from: today,
-      to: addIsoDays(today, COMPETITION_DAYS),
-      limit: 12,
-      market,
-      include: 'broadcasts',
-    },
-    () => LIST_MS,
-  );
-  const events = railOrder(query.data?.data ?? []);
-  const sport = events[0]?.sport;
-  useEffect(() => {
-    if (sport) onBackdrop(sport);
-  }, [onBackdrop, sport]);
-  return (
-    <section className="tv-list" aria-busy={query.loading && !events.length}>
-      <h1 className="tv-heading">{competition.name}</h1>
-      <div className="tv-split">
-        <Widgets zoom={zoom}>
-          <StandingsTable competitionId={competition.id} />
-        </Widgets>
-        {events.length ? (
-          <div>
-            <h2 className="tv-label">{t.nextGames}</h2>
-            <div className="tv-grid" data-cols="2">
-              {events.map((e, i) => (
-                <GameTile key={e.id} event={e} withDay main={i === 0} onSelect={() => onGame(e)} />
-              ))}
-            </div>
-          </div>
-        ) : null}
-      </div>
     </section>
   );
 }

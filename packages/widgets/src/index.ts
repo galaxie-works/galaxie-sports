@@ -98,8 +98,13 @@ export {
   headToHeadView,
   isoDate,
   matchStakesView,
+  periodLabel,
   scoreText,
+  standingsForm,
   sidesOf,
+  type GsTimeline,
+  type GsTimelineIncident,
+  type GsEventStats,
   type GsParticipant,
   type GsStandingRow,
 } from './core/model.js';

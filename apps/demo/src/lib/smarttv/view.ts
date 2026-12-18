@@ -7,6 +7,7 @@ import {
   LIVE_STATUSES,
   sidesOf,
   type GsEvent,
+  type GsTimeline,
   type GsHeadToHead,
   type GsParticipant,
   type GsStandingRow,
@@ -126,4 +127,51 @@ export function ordinal(n: number, locale: string): string {
   if (locale.startsWith('es')) return `${n}.º`;
   const suffix: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'st', two: 'nd', few: 'rd' };
   return `${n}${suffix[new Intl.PluralRules('en', { type: 'ordinal' }).select(n)] ?? 'th'}`;
+}
+
+const GOALS = new Set(['goal', 'penalty_goal', 'own_goal']);
+const SENT_OFF = new Set(['red_card', 'second_yellow']);
+
+/** Gol ou expulsão, com o lado que ele ocupa no cartão. */
+export interface Moment {
+  id: number;
+  kind: string;
+  side: 'home' | 'away';
+  minute: string;
+  name: string | null;
+  photo: string | null;
+  assist: string | null;
+  score: string | null;
+}
+
+/** Momentos do jogo na ordem em que aconteceram. Gol contra fica do lado de quem somou; gol anulado não entra. */
+export function keyMoments(timeline: GsTimeline, event: GsEvent): Moment[] {
+  const moments: Moment[] = [];
+  for (const i of timeline.incidents) {
+    const goal = GOALS.has(i.kind);
+    if (i.disallowed || (!goal && !SENT_OFF.has(i.kind))) continue;
+    const team = (goal ? i.scoring_team : null) ?? i.team;
+    const side = team?.side ?? event.participants.find((p) => p.id === team?.id)?.side;
+    if (side !== 'home' && side !== 'away') continue;
+    moments.push({
+      id: i.sequence,
+      kind: i.kind,
+      side,
+      minute: i.clock?.display ?? (i.minute === null ? '' : `${i.minute}${i.extra ? `+${i.extra}` : ''}'`),
+      name: i.player?.name ?? null,
+      photo: (i.player as { photo?: string | null } | null)?.photo ?? null,
+      assist: i.kind === 'goal' ? (i.assist?.name ?? null) : null,
+      score: goal && i.score_after ? `${i.score_after.home} – ${i.score_after.away}` : null,
+    });
+  }
+  return moments;
+}
+
+/** Quem marcou por um time, numa linha: "Bruno Fernandes 16', 48'". */
+export function scorersOf(moments: readonly Moment[], side: 'home' | 'away'): string {
+  const by = new Map<string, string[]>();
+  for (const m of moments)
+    if (m.side === side && GOALS.has(m.kind) && m.name)
+      by.set(m.name, [...(by.get(m.name) ?? []), m.minute].filter(Boolean));
+  return [...by].map(([name, minutes]) => [name, minutes.join(', ')].filter(Boolean).join(' ')).join(', ');
 }

@@ -27,7 +27,8 @@ import { backdropOf } from '@/lib/smarttv/view';
 
 import { Details, Game, type DetailsTab } from './game';
 import { Home, type HomeState } from './home';
-import { Competition, Competitions, Live, Settings, type CompetitionRef } from './lists';
+import { Competition, type CompetitionRef, type CompetitionTab } from './competition';
+import { Competitions, Live, Settings } from './lists';
 import { TvContext, useTime, type SmartTvTexts } from './parts';
 import { TV_CSS, TV_THEME } from './styles';
 
@@ -38,7 +39,7 @@ type Screen =
   | { kind: 'settings' }
   | { kind: 'game'; eventId: string }
   | { kind: 'details'; eventId: string; tab: DetailsTab }
-  | { kind: 'competition'; competition: CompetitionRef };
+  | { kind: 'competition'; competition: CompetitionRef; tab: CompetitionTab };
 
 const ROOTS = ['home', 'live', 'competitions', 'settings'] as const;
 type Root = (typeof ROOTS)[number];
@@ -150,14 +151,14 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
     returnTo.current = [];
     setStack(kind === 'home' ? [{ kind }] : [{ kind: 'home' }, { kind }]);
   };
-  // trocar de aba nos detalhes não empilha: Voltar sai dos detalhes, não passa por cada aba
-  const chooseTab = (eventId: string, tab: DetailsTab) => {
+  // trocar de aba não empilha: Voltar sai da tela, não passa por cada aba
+  const replaceTop = (next: Screen) => {
     keepFocus();
-    setStack((s) => [...s.slice(0, -1), { kind: 'details', eventId, tab }]);
+    setStack((s) => [...s.slice(0, -1), next]);
   };
-  const openGame = (event: GsEvent) => push({ kind: 'game', eventId: event.id });
+  const openGame = useCallback((event: GsEvent) => push({ kind: 'game', eventId: event.id }), [push]);
   const openCompetition = ({ id, name }: CompetitionRef) =>
-    push({ kind: 'competition', competition: { id, name } });
+    push({ kind: 'competition', competition: { id, name }, tab: 'overview' });
 
   const onAction = useCallback(
     (action: WidgetAction) => {
@@ -244,6 +245,8 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
             {screen.kind === 'competition' ? (
               <Competition
                 competition={screen.competition}
+                tab={screen.tab}
+                onTab={(tab) => replaceTop({ ...screen, tab })}
                 zoom={zoom}
                 onGame={openGame}
                 onBackdrop={setSport}
@@ -263,7 +266,7 @@ export function SmartTvApp({ locale, texts: t, markets, featuredCompetition, pre
                 tab={screen.tab}
                 market={market}
                 zoom={zoom}
-                onTab={(tab) => chooseTab(screen.eventId, tab)}
+                onTab={(tab) => replaceTop({ ...screen, tab })}
                 onBackdrop={setSport}
               />
             ) : null}
@@ -338,7 +341,7 @@ function useWidgetZoom(): number {
 }
 
 /** O que identifica um item entre uma visita e outra da tela: o jogo, ou o texto do botão. */
-const focusKey = (el: HTMLElement) => el.dataset.gsEvent ?? el.textContent ?? '';
+const focusKey = (el: HTMLElement) => el.dataset.gsEvent ?? el.dataset.key ?? el.textContent ?? '';
 
 /** Itens que o controle alcança dentro da tela: o mesmo critério do provider (visíveis e sem item dentro). */
 function focusables(root: HTMLElement | null): HTMLElement[] {

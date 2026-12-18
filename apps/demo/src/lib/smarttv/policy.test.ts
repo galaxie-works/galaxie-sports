@@ -16,16 +16,26 @@ describe('proxy do app de smart TV (#710)', () => {
     expect(p('v1/events')).toBe(true);
     expect(p('v1/events/live')).toBe(true);
     expect(p('v1/events/abc-123')).toBe(true);
-    for (const part of ['timeline', 'stats', 'lineups', 'where-to-watch', 'h2h', 'context'])
+    for (const part of [
+      'timeline',
+      'stats',
+      'lineups',
+      'where-to-watch',
+      'h2h',
+      'context',
+      'predictions',
+      'sidelined',
+    ])
       expect(p(`v1/events/abc/${part}`)).toBe(true);
     expect(p('v1/competitions/liga/context')).toBe(true);
-    expect(p('v1/competitions/liga/seasons/current/standings')).toBe(true);
+    expect(p('v1/competitions/liga/champions')).toBe(true);
+    for (const part of ['standings', 'leaders', 'bracket'])
+      expect(p(`v1/competitions/liga/seasons/current/${part}`)).toBe(true);
   });
 
   it('recusa o resto da API', () => {
     for (const path of [
       'v1/events/abc/odds',
-      'v1/events/abc/predictions',
       'v1/events/abc/related',
       'v1/teams/abc/squad',
       'v1/competitions/liga/transfers',
