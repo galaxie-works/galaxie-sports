@@ -191,11 +191,15 @@ export function reservationScope(item: Pick<ModerationItem, 'room' | 'community'
 /** Gravidade do caso na fila (0 a 100, a mesma escala das denúncias). */
 const caseSeverity = (v: Verdict) => v.severity * 25;
 
-/** Chave do lote: o mesmo cliente, o mesmo escopo e o mesmo módulo. */
-const batchKey = (item: ModerationItem) => {
+/** Chave do lote: o mesmo cliente, o mesmo escopo, o mesmo módulo e o mesmo idioma dos motivos. */
+export const batchKey = (item: ModerationItem) => {
   const scope = scopeOf(item);
-  // com contexto do lugar (gírias por locale, #981), o locale inteiro separa o lote: es-AR e es-MX têm gírias próprias
-  const locale = item.context ? (item.locale ?? 'pt-BR') : '';
+  // com contexto do lugar (gírias por locale, #981), o locale inteiro separa o lote: es-AR e es-MX têm gírias próprias.
+  // Sem contexto, o prompt só usa o idioma (os motivos saem nele): o idioma separa, senão o lote inteiro sairia no
+  // idioma do primeiro item (#2073)
+  const full = item.locale ?? 'pt-BR';
+  // o marcador separa locale com contexto de idioma sem contexto, mesmo se o locale vier só com o idioma (`es`)
+  const locale = item.context ? `ctx:${full}` : full.slice(0, 2);
   return `${item.tenantId}|${scope.kind}|${scope.id}|${item.module}|${locale}`;
 };
 
