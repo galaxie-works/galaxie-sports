@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boxScoreTeamTotals, nbaBoxScorePlayer, readBoxScore } from './box-score.js';
 import { normalizeSportEnvelope } from './normalize.js';
+import { loadSportFixture } from '../../../test/load-fixture.js';
 
 const at = new Date('2026-12-16T12:00:00Z');
 
@@ -49,7 +50,7 @@ const RESPONSE = [
 ];
 
 describe('box score da NBA (players/statistics?game=)', () => {
-  it('linha do fornecedor → códigos estáveis, titular pela posição, +/- e minutos como número', () => {
+  it('linha do fornecedor → códigos estáveis, +/- e minutos como número', () => {
     const p = nbaBoxScorePlayer(RESPONSE[1]);
     expect(p).toMatchObject({ player: { id: 200, name: 'Bench Guy' }, starter: false, position: null });
     expect(p!.stats).toMatchObject({
@@ -67,7 +68,7 @@ describe('box score da NBA (players/statistics?game=)', () => {
     });
   });
 
-  it('vira complemento do jogo com os dois times, titulares primeiro', () => {
+  it('vira complemento do jogo com os dois times; com menos de cinco por time, ninguém é titular', () => {
     const out = normalizeSportEnvelope('nba', '/players/statistics', { response: RESPONSE }, at, {
       game: '15465',
     });
@@ -76,7 +77,45 @@ describe('box score da NBA (players/statistics?game=)', () => {
     expect(sup!.eventId).toBe('15465');
     const box = readBoxScore(sup!.detail);
     expect(box!.teams.map((t) => t.team.id)).toEqual([11, 17]);
-    expect(box!.teams[0]!.players.map((p) => p.starter)).toEqual([true, false]);
+    expect(box!.teams[0]!.players.map((p) => p.starter)).toEqual([false, false]);
+  });
+
+  it('resposta real (final de 2025, jogo 7): os cinco primeiros de cada time são os titulares, sem `pos`', () => {
+    const { response } = loadSportFixture('nba', 'players-statistics-game-15463.json');
+    const out = normalizeSportEnvelope('nba', '/players/statistics', { response }, at, { game: '15463' });
+    const box = readBoxScore(out!.batch.eventSupplements![0]!.detail)!;
+    const starters = (id: number) =>
+      box.teams.find((t) => t.team.id === id)!.players.flatMap((p) => (p.starter ? [p.player.name] : []));
+    expect(starters(25)).toEqual([
+      'Chet Holmgren',
+      'Jalen Williams',
+      'Isaiah Hartenstein',
+      'Shai Gilgeous-Alexander',
+      'Luguentz Dort',
+    ]);
+    expect(starters(15)).toEqual([
+      'Pascal Siakam',
+      'Aaron Nesmith',
+      'Myles Turner',
+      'Andrew Nembhard',
+      'Tyrese Haliburton',
+    ]);
+    // a soma dos jogadores bate com o placar do jogo
+    expect(box.teams.map((t) => boxScoreTeamTotals(t.players).points)).toEqual([103, 91]);
+  });
+
+  it('posição preenchida não faz titular, e um dos cinco primeiros sem minutos anula a escalação do time', () => {
+    const { response } = loadSportFixture('nba', 'players-statistics-game-15463.json');
+    const items = (response as Record<string, unknown>[]).map((r, i) => ({
+      ...r,
+      pos: 'G',
+      ...(i === 1 ? { min: '0' } : {}),
+    }));
+    const out = normalizeSportEnvelope('nba', '/players/statistics', { response: items }, at, {
+      game: '15463',
+    });
+    const box = readBoxScore(out!.batch.eventSupplements![0]!.detail)!;
+    expect(box.teams.map((t) => t.players.filter((p) => p.starter).length)).toEqual([0, 5]);
   });
 
   it('temporada de um time (sem game) não gera box score', () => {

@@ -7,8 +7,9 @@
  * (`players/statistics?team&season`) traz as mesmas linhas, mas de um time só: não serve para o box score do jogo e
  * fica para a estatística de temporada (#2712).
  *
- * Campos conferidos na documentação do fornecedor; antes de ligar em produção, conferir uma resposta real do raw
- * (titular = posição preenchida na linha do jogo).
+ * Titulares: a NBA v2 não os marca. `pos` vem nulo em quase todo jogo (106 de 109 de um time em 2024/25) e, quando
+ * vem, é para quase o elenco inteiro. O que identifica os titulares é a ordem: os cinco primeiros de cada time. Conferido
+ * em 18/12/2026 contra o `type: starters` da API de basquete, que cobre os mesmos jogos: 23 de 23 iguais.
  */
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -116,7 +117,19 @@ export function nbaBoxScorePlayer(raw: unknown): BoxScorePlayer | null {
     if (v != null) stats[code] = v;
   }
   const position = str(r.pos);
-  return { player: { id: pid, name }, starter: position != null, position, comment: str(r.comment), stats };
+  return { player: { id: pid, name }, starter: false, position, comment: str(r.comment), stats };
+}
+
+const STARTERS = 5;
+
+/**
+ * Marca os cinco primeiros da lista como titulares. Titular sempre joga: se algum dos cinco não tem minutos, a ordem
+ * não é a esperada e ninguém é marcado (melhor sem escalação do que com a errada).
+ */
+function markStarters(players: BoxScorePlayer[]): BoxScorePlayer[] {
+  const first = players.slice(0, STARTERS);
+  if (first.length < STARTERS || first.some((p) => !((p.stats.minutes ?? 0) > 0))) return players;
+  return players.map((p, i) => ({ ...p, starter: i < STARTERS }));
 }
 
 /**
@@ -147,11 +160,7 @@ export function normalizeNbaGameBoxScore(
     team.players.push(player);
   }
   if (!byTeam.size) return;
-  // titulares primeiro, na ordem do fornecedor
-  const teams = [...byTeam.values()].map((t) => ({
-    ...t,
-    players: [...t.players.filter((p) => p.starter), ...t.players.filter((p) => !p.starter)],
-  }));
+  const teams = [...byTeam.values()].map((t) => ({ ...t, players: markStarters(t.players) }));
   const boxScore: BoxScore = { source: 'players', teams };
   supplement(game).detail = { box_score: boxScore };
 }
