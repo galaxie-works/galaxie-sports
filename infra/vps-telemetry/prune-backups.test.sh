@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Teste do prune-backups.sh numa pasta descartável: bash infra/vps-telemetry/prune-backups.test.sh
+# as variáveis são lidas dentro do eval do confere()
+# shellcheck disable=SC2034
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d)"
@@ -36,9 +38,9 @@ confere "as tags das apagadas ficam" '[ "$(ls -d .tags.bak-* | xargs)" = ".tags.
 confere "sem segredo nenhum" '! grep -q segredo .tags.bak-*'
 confere "com a tag e a data de antes" '[ "$(sed -n "s/^TAG_API=//p" .tags.bak-bbbbbbb)" = t2 ] && [ "$(stat -c %Y .tags.bak-bbbbbbb)" = 1700000120 ]'
 
-before="$(ls -A | xargs)"
+before="$(ls -A | paste -sd " ")"
 bash -s < "$HERE/prune-backups.sh" >/dev/null
-confere "rodar de novo não muda nada" '[ "$(ls -A | xargs)" = "$before" ]'
+confere "rodar de novo não muda nada" '[ "$(ls -A | paste -sd " ")" = "$before" ]'
 
 for i in $(seq 10 70); do copia ".env.bak-00000$i" "$i" "n$i"; done
 bash -s < "$HERE/prune-backups.sh" >/dev/null

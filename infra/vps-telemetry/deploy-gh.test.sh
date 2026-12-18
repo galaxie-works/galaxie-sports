@@ -570,7 +570,7 @@ expect_rc 0
 expect_eq "o que foi gravado no .env durante o deploy fica" "$(env_of NO_DEPLOY)" "mantida"
 expect_eq "backups do .env: o do deploy anterior de cada projeto e o feito à mão" "$(cd "$VPS_D" && ls -d .env.bak-* | sort | xargs)" \
   "$(printf '%s\n' .env.bak-a-mao ".env.bak-${C1:0:7}" .env.bak-obs-bbbbbbb | sort | xargs)"
-expect_eq "backup do compose: só o do deploy anterior" "$(cd "$VPS_D" && ls -d compose.yml.bak-* | xargs)" "compose.yml.bak-${C1:0:7}"
+expect_eq "backup do compose: só o do deploy anterior" "$(cd "$VPS_D" && ls -d compose.yml.bak-* | paste -sd ' ')" "compose.yml.bak-${C1:0:7}"
 expect_eq "as tags da cópia apagada ficam" "$(ls "$VPS_D/.tags.bak-aaaaaaa")" "$VPS_D/.tags.bak-aaaaaaa"
 expect_log '^INFO  lineup-render: perfil render desligado'
 rm -f "$VPS_D"/.tags.bak-* "$VPS_D/.env.bak-a-mao" "$VPS_D/.env.bak-obs-bbbbbbb"
