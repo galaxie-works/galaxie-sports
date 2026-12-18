@@ -63,6 +63,9 @@ const REGISTRY_ITEM = /^\/r\/[^/]+\.json$/;
  * lidos pela página do portal, sem sessão (ver `app/embed.js/route.ts` e `app/e/[id]/route.ts`).
  */
 const EMBED_SCRIPT = '/embed.js';
+/** Versão fixa do script e a lista com o hash SRI de cada versão (#2185, `app/embed/`). */
+const EMBED_PINNED = /^\/embed\/v\/[0-9a-f]{12}\/embed\.js$/;
+const EMBED_VERSIONS = '/embed/versions.json';
 const EMBED_CONFIG = /^\/e\/[^/]+\.json$/;
 /** Versão publicada de uma Screen (`/s/<id>.json`), lida pelo `<galaxie-screen>` do portal (ver `app/s/[id]/route.ts`). */
 const SCREEN_CONFIG = /^\/s\/[^/]+\.json$/;
@@ -89,6 +92,8 @@ export function isPublicPath(pathname: string): boolean {
     pathname.startsWith(EXAMPLE_IMAGES) ||
     REGISTRY_ITEM.test(pathname) ||
     pathname === EMBED_SCRIPT ||
+    pathname === EMBED_VERSIONS ||
+    EMBED_PINNED.test(pathname) ||
     EMBED_CONFIG.test(pathname) ||
     SCREEN_CONFIG.test(pathname) ||
     FEEDBACK_ATTACHMENT.test(pathname)

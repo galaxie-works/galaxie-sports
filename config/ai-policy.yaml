@@ -49,7 +49,9 @@ competitions:
 # código (AI_CALL_STEPS em packages/ai-ledger/src/policy.ts) precisa estar aqui: faltou, a política é inválida.
 # - max_output_tokens: teto da resposta (inteiro de 1 a 64000); resposta cortada → suba aqui, por PR;
 # - temperature: de 0 a 2; ausente = a do provedor;
-# - max_output_tokens_per_locale (só o contexto): teto por idioma pedido; vale o maior entre ele × idiomas e o piso.
+# - max_output_tokens_per_locale (só o contexto): teto por idioma pedido; vale o maior entre ele × idiomas e o piso;
+# - timeout_ms (só a Cosmos): tempo máximo da chamada ao provedor, de 1000 a 600000. O prazo da reserva acompanha
+#   (nunca menor que o tempo máximo + 60 s). Teto de custo (crédito, limites por pessoa) fica no painel, não aqui.
 calls:
   context.write: { max_output_tokens: 1500, max_output_tokens_per_locale: 300, temperature: 0.3 } # cenário e resumo
   curator.team: { max_output_tokens: 1500 } # dados do clube com fontes
@@ -64,3 +66,9 @@ calls:
   review.decide: { max_output_tokens: 8000, temperature: 0.1 } # revisão das sugestões da base semântica
   channels.match: { max_output_tokens: 4000, temperature: 0 } # sobras do casamento da lista de canais
   live.prioritize: { max_output_tokens: 2000, temperature: 0 } # prioridades do ao vivo
+  # Cosmos (#2071). Sem o arquivo (ou inválido), a Cosmos usa os mesmos valores, escritos no código.
+  cosmos.assistant: { max_output_tokens: 1024 } # assistente (resposta em texto, em streaming)
+  cosmos.task: { max_output_tokens: 16000, timeout_ms: 45000 } # tarefas: só corta acima do teto de cada função
+  cosmos.brandbook: { max_output_tokens: 6000, timeout_ms: 150000 } # leitura do manual de marca
+  cosmos.moderation: { max_output_tokens: 200, timeout_ms: 20000 } # lote de moderação: piso (+120 por item)
+  cosmos.moderation_image: { max_output_tokens: 200, timeout_ms: 20000 } # moderação de imagem
