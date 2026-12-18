@@ -1050,6 +1050,52 @@ tests:
         alertname: LiveDown
         exp_alerts: []
 
+  - name: ingestor, agents e live pausados calam heartbeat, frescor e jobs deles (#2247)
+    interval: 1m
+    input_series:
+      - series: 'galaxie_service_paused{service="ingestor"}'
+        values: '1x80'
+      - series: 'galaxie_service_paused{service="agents"}'
+        values: '1x80'
+      - series: 'galaxie_service_paused{service="live"}'
+        values: '1x80'
+      - series: 'galaxie_service_paused{service="webhooks"}'
+        values: '1x80'
+      - series: 'galaxie_service_last_report_timestamp_seconds{component="ingestor"}'
+        values: '0x80'
+      - series: 'galaxie_service_last_report_timestamp_seconds{component="agents"}'
+        values: '0x80'
+      - series: 'galaxie_explore_summary_age_seconds'
+        values: '4000x80'
+      - series: 'galaxie_job_last_success_timestamp_seconds{job_name="live-run"}'
+        values: '0x80'
+      - series: 'galaxie_job_expected_interval_seconds{job_name="live-run",component="ingestor"}'
+        values: '300x80'
+      - series: 'galaxie_live_event_max_staleness_seconds{coverage="poller",sport="football"}'
+        values: '999x80'
+      - series: 'galaxie_live_poll_interval_seconds'
+        values: '15x80'
+      - series: 'galaxie_webhook_overdue_seconds'
+        values: '900x80'
+      - series: 'galaxie_webhook_delivery_paused'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: SchedulerHeartbeatStale
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: ExploreSummaryStale
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: JobOverdue
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: LiveEventStale
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: WebhookWorkerDown
+        exp_alerts: []
+
   - name: job sem sucesso há mais de 2 intervalos da agenda (piso de 30 min)
     interval: 1m
     input_series:
