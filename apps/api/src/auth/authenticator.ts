@@ -22,6 +22,10 @@ export interface TenantContext {
   env: 'live' | 'test';
   /** Chave publicável presa a um widget (null/ausente = qualquer). */
   widgetId?: string | null;
+  /** Chave publicável presa a uma Screen (#2539); ausente = nenhuma. */
+  screenId?: string | null;
+  /** Widgets salvos (`widget_ref`) da versão publicada da Screen presa; ausente = a chave não está presa a uma Screen. */
+  screenWidgetIds?: readonly string[];
   /** Módulos efetivos: os do tenant, restritos pelos escopos da chave. */
   modules: ApiModule[];
   /**

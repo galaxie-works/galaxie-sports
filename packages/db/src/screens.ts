@@ -5,7 +5,8 @@
  */
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
-import { screen, screenVersion, type ScreenDocumentJson } from './schema/index.js';
+import { recordKeyEvent } from './key-events.js';
+import { publishableKey, screen, screenVersion, type ScreenDocumentJson } from './schema/index.js';
 
 export type { ScreenDocumentJson } from './schema/index.js';
 
@@ -281,10 +282,36 @@ export async function getPublishedScreen(
 /** Arquiva (some do painel e sai do ar). false se não havia o que arquivar. */
 export async function archiveScreen(db: Database, tenantId: string, id: string): Promise<boolean> {
   if (!UUID_RE.test(id)) return false;
-  const rows = await db
-    .update(screen)
-    .set({ archivedAt: new Date() })
-    .where(and(eq(screen.id, id), eq(screen.tenantId, tenantId), isNull(screen.archivedAt)))
-    .returning({ id: screen.id });
-  return rows.length > 0;
+  return db.transaction(async (tx) => {
+    const at = new Date();
+    const rows = await tx
+      .update(screen)
+      .set({ archivedAt: at })
+      .where(and(eq(screen.id, id), eq(screen.tenantId, tenantId), isNull(screen.archivedAt)))
+      .returning({ id: screen.id });
+    if (!rows.length) return false;
+    // as chaves presas à Screen (#2539) saem do ar junto
+    const revoked = await tx
+      .update(publishableKey)
+      .set({ revokedAt: at })
+      .where(
+        and(
+          eq(publishableKey.screenId, id),
+          eq(publishableKey.tenantId, tenantId),
+          isNull(publishableKey.revokedAt),
+        ),
+      )
+      .returning({ id: publishableKey.id, prefix: publishableKey.prefix });
+    for (const k of revoked)
+      await recordKeyEvent(tx, {
+        tenantId,
+        keyKind: 'publishable',
+        keyId: k.id,
+        prefix: k.prefix,
+        action: 'revoked',
+        actor: 'screen',
+        detail: { screenId: id, reason: 'Screen arquivada' },
+      });
+    return true;
+  });
 }
