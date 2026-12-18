@@ -84,11 +84,24 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Cache local do turbo (#2234): só o PR restaura. O build e o typecheck/unitários de pacote que não mudou saem do
+      # cache (mesmas entradas = mesmo resultado; o hash do turbo inclui o código, o lockfile e o globalDependencies).
+      # Integração e E2E não entram: test:integration é cache: false. A fila de merge e o push para a main rodam sem
+      # cache (a rede de segurança: testes que varrem o repositório inteiro, fora do grafo do turbo, rodam ali), e o
+      # push salva o resultado completo dele, que é o cache do próximo PR (tamanho de um build só, sem acumular).
+      - name: Cache do turbo
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-checks-pg${{ matrix.postgres }}-${{ github.sha }}
+          restore-keys: turbo-checks-pg${{ matrix.postgres }}-
+
       # No PR, build, typecheck e testes (unitários e de integração) rodam só nos pacotes que a mudança alcança: os que
       # mudaram e quem depende deles (`turbo --affected`, base = o 1º pai do commit de merge, a main em que o PR entra).
       # Formatação, lint e a regra de dependência olham o repositório todo (são rápidos e cobrem arquivos fora dos pacotes).
       # Na fila de merge e no push para a main roda tudo: o deploy só publica um SHA com o CI completo. O que está fora
-      # dos pacotes mas muda o resultado (config/, data/, docs/rules/, package.json, este arquivo) está em
+      # dos pacotes mas muda o resultado (config/, data/, docs/rules/, docs/gamificacao/, infra/, package.json, este arquivo) está em
       # globalDependencies do turbo.json e afeta todos. O docker.yml não tem filtro (ver o cabeçalho dele).
       - name: Escopo (pacotes afetados no PR; tudo na fila de merge e no push)
         env:
@@ -284,6 +297,13 @@ jobs:
       - name: Testes de integração (Postgres)
         run: pnpm test:integration $AFFECTED
 
+      - name: Salvar o cache do turbo
+        if: success() && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-checks-pg${{ matrix.postgres }}-${{ github.sha }}
+
   # E2E no navegador (docs/qa/README.md, onda 0 #1317): a API e a demo em build de produção (`next start`, APP_ROLE
   # vazio) contra um banco descartável, login de verdade por código lido de um SMTP falso (Mailpit) e o Playwright com
   # Chromium. No PR só roda quando a mudança alcança a API, a demo ou o próprio tests/e2e (o recorte do `turbo
@@ -348,6 +368,19 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      # Cache local do turbo (#2234): só o PR restaura. O build e o typecheck/unitários de pacote que não mudou saem do
+      # cache (mesmas entradas = mesmo resultado; o hash do turbo inclui o código, o lockfile e o globalDependencies).
+      # Integração e E2E não entram: test:integration é cache: false. A fila de merge e o push para a main rodam sem
+      # cache (a rede de segurança: testes que varrem o repositório inteiro, fora do grafo do turbo, rodam ali), e o
+      # push salva o resultado completo dele, que é o cache do próximo PR (tamanho de um build só, sem acumular).
+      - name: Cache do turbo
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-e2e-${{ github.sha }}
+          restore-keys: turbo-e2e-
 
       # Roda quando o recorte do turbo (pacotes que mudaram e quem depende deles) tem a API, a demo ou o E2E. Sem base ou
       # sem recorte, roda (melhor gastar o job do que deixar passar).
@@ -441,6 +474,13 @@ jobs:
             tests/e2e/test-results/
           retention-days: 14
           if-no-files-found: ignore
+
+      - name: Salvar o cache do turbo
+        if: success() && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-e2e-${{ github.sha }}
 
   # Teste visual (#1325): as capturas das telas principais contra as referências de tests/e2e/visual/__screenshots__.
   # Roda dentro da imagem oficial do Playwright, na mesma versão e no mesmo digest do lineup-render (fontes e Chromium
