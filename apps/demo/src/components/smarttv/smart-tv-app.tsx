@@ -128,7 +128,9 @@ export function SmartTvApp({
       const main = items.find((x) => (saved ? focusKey(x) === saved.key : x.matches('[data-main]')));
       const target = main ?? items[Math.min(wanted, items.length - 1)];
       const busy = mainRef.current?.querySelector('[aria-busy=true]') != null;
-      if (target && ((!busy && (main || (!saved && items.length > wanted))) || tries >= 20)) {
+      // o item guardado já está na tela: não precisa esperar o resto carregar
+      const ready = saved && main ? true : !busy && (main || (!saved && items.length > wanted));
+      if (target && (ready || tries >= 20)) {
         document.removeEventListener('keydown', cancel, true);
         target.focus();
       } else if (tries++ < 20) timer = window.setTimeout(place, 100);
@@ -287,6 +289,9 @@ export function SmartTvApp({
                 onFilter={(next) => {
                   setFilter(next);
                   replaceTop({ ...screen });
+                  // "Limpar filtros" some com a lista de volta: o foco vai para a aba que passou a valer
+                  if (next === NO_FILTER)
+                    returnTo.current[stack.length - 1] = { index: 0, key: 'esporte-todos' };
                 }}
                 onCountries={() => push({ kind: 'countries' })}
                 onCompetition={openCompetition}

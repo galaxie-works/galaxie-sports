@@ -86,7 +86,15 @@ export function VideoScreen({
   const actions = useRef<HTMLDivElement>(null);
   const noControls = failed === videoId || simple === videoId;
   useEffect(() => {
-    const focusFirst = () => actions.current?.querySelector('button')?.focus();
+    const focusFirst = () => {
+      const button = actions.current?.querySelector('button');
+      if (button) button.focus();
+      else if (document.activeElement?.tagName === 'IFRAME') {
+        // vídeo único, sem botão: basta o foco sair do player
+        (document.activeElement as HTMLElement).blur();
+        window.focus();
+      }
+    };
     // o botão de pausar saiu: o foco passa para o que sobrou
     if (noControls) focusFirst();
     // clique no player (controle com ponteiro): o Voltar e as setas precisam continuar chegando ao app

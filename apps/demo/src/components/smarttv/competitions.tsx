@@ -56,7 +56,11 @@ function useCovered(enabled = true) {
     () => [...(first.data?.data ?? []), ...(second.data?.data ?? [])],
     [first.data, second.data],
   );
-  return { list, loading: (first.loading && !first.data) || (second.loading && !second.data) };
+  return {
+    list,
+    queries: [first, second],
+    loading: (first.loading && !first.data) || (second.loading && !second.data),
+  };
 }
 
 export function Competitions({
@@ -128,7 +132,11 @@ export function Competitions({
   const sports = country
     ? menu.filter((s) => s.slug === sport || ofCountry.data?.sports.some((x) => x.sport.slug === s.slug))
     : rankSports(menu, audience);
-  const query = country ? ofCountry : events;
+  // a lista junta várias consultas: se uma falha, a tela não pode afirmar que não há campeonato
+  const failed = (country ? [ofCountry] : [...covered.queries, ofSport, events]).filter(
+    (q) => q.error && !q.data,
+  );
+  const retry = () => failed.forEach((q) => q.retry());
   const loading = country
     ? ofCountry.loading && !ofCountry.data
     : covered.loading || (ofSport.loading && !ofSport.data) || (events.loading && !events.data);
@@ -189,9 +197,11 @@ export function Competitions({
               onSelect={onCompetition}
             />
           ))}
+          {/* 404 é rota que este ambiente não tem (a prévia), não uma falha que valha repetir */}
+          {failed.some((q) => q.error?.status !== 404) ? <LoadError onRetry={retry} /> : null}
         </div>
-      ) : loading ? null : query.error ? (
-        <LoadError onRetry={query.retry} />
+      ) : loading ? null : failed.length ? (
+        <LoadError onRetry={retry} />
       ) : (
         <Notice
           action={
