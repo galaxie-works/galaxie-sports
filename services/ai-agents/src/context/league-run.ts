@@ -410,7 +410,6 @@ export async function runLeagueAgent(db: Database, opts: LeagueRunOptions): Prom
         maxSentences: 3,
         llm: usesLlm(priority) ? opts.llm : null,
         purpose: `context:${opts.kind}:${id}`,
-        tier: 'standard',
         competition: competitionRef,
       });
       const texts = written.budgetSkipped

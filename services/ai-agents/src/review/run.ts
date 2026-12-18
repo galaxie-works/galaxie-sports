@@ -106,7 +106,6 @@ export class SuggestionReviewer {
   /** Avalia uma sugestão e grava o veredito (e a edição, se aceita). */
   async review(item: SuggestionItem, reevaluate = false): Promise<SuggestionOutcome> {
     const result = await this.opts.llm.generateJson<ReviewModelOutput>({
-      tier: 'standard',
       system: REVIEW_SYSTEM_PROMPT,
       messages: [{ role: 'user', content: reviewUserPrompt(item) }],
       schema: REVIEW_SUGGESTION_SCHEMA,

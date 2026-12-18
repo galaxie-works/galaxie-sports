@@ -102,10 +102,18 @@ describe('tamanho da resposta e temperature por etapa (#1441)', () => {
 
   it('o yaml cobre toda etapa do código com os valores de antes', () => {
     for (const step of AI_CALL_STEPS) expect(policy.calls[step], step).toBeDefined();
-    expect(callOptionsOf(policy, 'review.decide')).toEqual({ maxOutputTokens: 8000, temperature: 0.1 });
-    expect(callOptionsOf(policy, 'lineups.extract')).toEqual({ maxOutputTokens: 16000 });
+    expect(callOptionsOf(policy, 'review.decide')).toEqual({
+      tier: 'standard',
+      maxOutputTokens: 8000,
+      temperature: 0.1,
+    });
+    expect(callOptionsOf(policy, 'lineups.extract')).toEqual({ tier: 'light', maxOutputTokens: 16000 });
     // contexto: piso de 1.500 e 300 por idioma
-    expect(callOptionsOf(policy, 'context.write', 3)).toEqual({ maxOutputTokens: 1500, temperature: 0.3 });
+    expect(callOptionsOf(policy, 'context.write', 3)).toEqual({
+      tier: 'standard',
+      maxOutputTokens: 1500,
+      temperature: 0.3,
+    });
     expect(callOptionsOf(policy, 'context.write', 8).maxOutputTokens).toBe(2400);
   });
 
@@ -121,16 +129,44 @@ describe('tamanho da resposta e temperature por etapa (#1441)', () => {
     expect(() =>
       parseAiPolicy({
         ...raw,
-        calls: { ...calls, 'live.prioritize': { max_output_tokens: 10, temperature: 3 } },
+        calls: { ...calls, 'live.prioritize': { tier: 'light', max_output_tokens: 10, temperature: 3 } },
       }),
     ).toThrow(/0 a 2/);
     expect(() =>
       parseAiPolicy({
         ...raw,
-        calls: { ...calls, 'live.prioritize': { max_output_tokens: 10, temperature: Number.NaN } },
+        calls: {
+          ...calls,
+          'live.prioritize': { tier: 'light', max_output_tokens: 10, temperature: Number.NaN },
+        },
       }),
     ).toThrow(/0 a 2/);
     expect(() => callOptionsOf(EMPTY_AI_POLICY, 'live.prioritize')).toThrow(LlmError);
+  });
+
+  it('tier por etapa, com os modelos de antes do #2658; a Cosmos não aceita tier', () => {
+    const tiers = Object.fromEntries(AI_CALL_STEPS.map((s) => [s, policy.calls[s]?.tier]));
+    expect(tiers).toMatchObject({
+      'context.write': 'standard',
+      'curator.team': 'research',
+      'curator.stadium': 'research',
+      'wtw.allocation': 'research',
+      'wtw.rights': 'research',
+      'wtw.channel': 'research',
+      'lineups.discovery': 'research',
+      'lineups.plan_pages': 'research',
+      'lineups.extract': 'light',
+      'lineups.search': 'research',
+      'review.decide': 'standard',
+      'channels.match': 'standard',
+      'live.prioritize': 'light',
+      'cosmos.task': undefined,
+    });
+    const withStep = (step: string, value: object) => () =>
+      parseAiPolicy({ ...raw, calls: { ...calls, [step]: value } });
+    expect(withStep('live.prioritize', { max_output_tokens: 10 })).toThrow(/tier: use light/);
+    expect(withStep('live.prioritize', { tier: 'x', max_output_tokens: 10 })).toThrow(/tier: use light/);
+    expect(withStep('cosmos.task', { tier: 'light', max_output_tokens: 10 })).toThrow(/Cosmos/);
   });
 
   it('nenhum maxOutputTokens ou temperature escrito no código dos agentes', () => {

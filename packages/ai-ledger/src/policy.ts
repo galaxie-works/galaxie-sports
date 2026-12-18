@@ -5,7 +5,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { AI_CALL_BANDS, type AiCallBand } from '@galaxie/runtime-config';
+import { AI_CALL_BANDS, AI_TIERS, type AiCallBand, type AiTier } from '@galaxie/runtime-config';
 import { parse } from 'yaml';
 import { LlmError } from './errors.js';
 import { agentKey } from './state.js';
@@ -45,6 +45,8 @@ export type AiCallStep = (typeof AI_CALL_STEPS)[number];
 
 /** Opções de uma etapa: teto da resposta, temperature (ausente = a do provedor) e, no contexto, o teto por idioma. */
 export interface AiCallOptions {
+  /** Modelo da etapa (#2658); ausente só nas etapas da Cosmos, que escolhem o modelo por função. */
+  tier?: AiTier;
   maxOutputTokens: number;
   temperature?: number;
   /** Teto por idioma pedido na chamada; vale o maior entre ele × idiomas e `maxOutputTokens` (o piso). */
@@ -119,6 +121,7 @@ export function parseAiPolicy(raw: unknown): AiPolicy {
 }
 
 const CALL_FIELDS = [
+  'tier',
   'max_output_tokens',
   'temperature',
   'max_output_tokens_per_locale',
@@ -127,7 +130,7 @@ const CALL_FIELDS = [
 const isTokens = (v: unknown): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 64_000;
 
-/** `calls:`: toda etapa de AI_CALL_STEPS, nenhuma a mais; tokens inteiros de 1 a 64.000, temperature de 0 a 2. */
+/** `calls:`: toda etapa de AI_CALL_STEPS, nenhuma a mais; tier fora da Cosmos, tokens inteiros de 1 a 64.000, temperature de 0 a 2. */
 function parseCalls(raw: unknown): Record<AiCallStep, AiCallOptions> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
     throw invalid('calls precisa ser um mapa agente.etapa: { max_output_tokens, temperature }');
@@ -146,6 +149,12 @@ function parseCalls(raw: unknown): Record<AiCallStep, AiCallOptions> {
     if (!isTokens(e.max_output_tokens))
       throw invalid(`calls.${step}.max_output_tokens: inteiro de 1 a 64000`);
     const opts: AiCallOptions = { maxOutputTokens: e.max_output_tokens };
+    const tiers: readonly unknown[] = AI_TIERS;
+    if (step.startsWith('cosmos.')) {
+      if (e.tier !== undefined)
+        throw invalid(`calls.${step}.tier: a Cosmos escolhe o modelo por função, não por tier`);
+    } else if (!tiers.includes(e.tier)) throw invalid(`calls.${step}.tier: use ${AI_TIERS.join(', ')}`);
+    else opts.tier = e.tier as AiTier;
     if (e.temperature !== undefined) {
       if (
         typeof e.temperature !== 'number' ||
@@ -176,22 +185,30 @@ function parseCalls(raw: unknown): Record<AiCallStep, AiCallOptions> {
   return out;
 }
 
+/** Etapas dos agentes: as que têm `tier` na política. */
+export type AgentCallStep = Exclude<AiCallStep, `cosmos.${string}`>;
+
 /**
  * Opções da etapa na política. Sem a etapa (política vazia, porque o arquivo faltou ou é inválido) lança LlmError
  * `config`: a chamada não sai e o job segue com o determinístico, como em qualquer falha de configuração da IA.
  */
 export function callOptionsOf(
   policy: Pick<AiPolicy, 'calls'>,
-  step: AiCallStep,
+  step: AgentCallStep,
   locales?: number,
-): { maxOutputTokens: number; temperature?: number } {
+): { tier: AiTier; maxOutputTokens: number; temperature?: number } {
   const o = policy.calls[step];
-  if (!o) throw new LlmError(`config/ai-policy.yaml sem calls.${step}: a chamada não sai.`, 'config', false);
+  if (!o?.tier)
+    throw new LlmError(`config/ai-policy.yaml sem calls.${step}: a chamada não sai.`, 'config', false);
   const max =
     o.maxOutputTokensPerLocale && locales
       ? Math.max(o.maxOutputTokens, o.maxOutputTokensPerLocale * locales)
       : o.maxOutputTokens;
-  return { maxOutputTokens: max, ...(o.temperature !== undefined ? { temperature: o.temperature } : {}) };
+  return {
+    tier: o.tier,
+    maxOutputTokens: max,
+    ...(o.temperature !== undefined ? { temperature: o.temperature } : {}),
+  };
 }
 
 /**
