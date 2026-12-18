@@ -174,17 +174,28 @@ describe('<galaxie-screen> (#2533)', () => {
       'event-id': PREVIEW_IDS.finishedEvent,
       key: 'pk_test_site',
     });
-    // procura e clica no mesmo passo: com o runner carregado, um novo desenho pode trocar as abas entre a espera e o clique
-    await waitFor(() => {
-      const tab = el.shadowRoot?.querySelectorAll<HTMLElement>('[role="tab"]')[1];
-      expect(tab).toBeDefined();
-      tab!.click();
-    });
+    await waitFor(() => expect(el.shadowRoot?.querySelectorAll('[role="tab"]').length).toBe(2));
+    (el.shadowRoot!.querySelectorAll('[role="tab"]')[1] as HTMLElement).click();
     await waitFor(() =>
       expect(
         events.some((e) => e.type === SCREEN_TAB_EVENT && (e.detail as { tab: string }).tab === 't2'),
       ).toBe(true),
     );
+  });
+
+  it('a aba das estatísticas não some enquanto a consulta dela começa', async () => {
+    const { el } = mount({ screen: SCREEN, 'event-id': PREVIEW_IDS.finishedEvent, key: 'pk_test_site' });
+    const seen: number[] = [];
+    const observer = new MutationObserver(() => {
+      seen.push(el.shadowRoot!.querySelectorAll('[role="tab"]').length);
+    });
+    await waitFor(() => expect(el.shadowRoot).not.toBeNull());
+    observer.observe(el.shadowRoot!, { childList: true, subtree: true });
+    await waitFor(() => expect(el.shadowRoot!.querySelector('.gs-mstats')).not.toBeNull());
+    observer.disconnect();
+    const first = seen.indexOf(2);
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(seen.slice(first).every((n) => n === 2)).toBe(true);
   });
 
   it('Screen inexistente mostra o aviso curto e avisa a página', async () => {
