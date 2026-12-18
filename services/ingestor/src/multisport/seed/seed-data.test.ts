@@ -60,7 +60,7 @@ describe('edições', () => {
     expect(gamesStatus(lima, '2027-07-30')).toBe('in_progress');
     expect(gamesStatus(bySlug.get('og-winter-2026')!, '2026-10-21')).toBe('completed');
     expect(gamesName(lima)['pt-BR']).toBe('Jogos Pan-Americanos Lima 2027');
-    expect(gamesName(bySlug.get('og-summer-2016')!).es).toBe('Juegos Olímpicos Rio de Janeiro 2016');
+    expect(gamesName(bySlug.get('og-summer-2016')!).es).toBe('Juegos Olímpicos Río de Janeiro 2016');
   });
 });
 

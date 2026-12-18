@@ -5,7 +5,7 @@ export default defineMessages(
   {
     title: 'Olimpíadas e Pan',
     intro:
-      'Jogos Olímpicos, Pan-Americanos e Paralímpicos, com o quadro de medalhas e a agenda de cada edição, das primeiras às próximas.',
+      'Jogos Olímpicos e Pan-Americanos, com o quadro de medalhas e a agenda de cada edição, das primeiras às próximas.',
     types: {
       OG: 'Jogos Olímpicos',
       YOG: 'Jogos Olímpicos da Juventude',
@@ -64,6 +64,7 @@ export default defineMessages(
       unavailable: 'Não foi possível ler a agenda com esses filtros agora.',
       noTime: 'Sem horário',
       empty: 'Nenhuma prova com esses filtros nesta edição.',
+      noSchedule: 'A agenda de provas desta edição ainda não foi carregada.',
       more: 'Próximas provas',
       first: 'Voltar ao início',
       unitStatus: {
@@ -85,7 +86,7 @@ export default defineMessages(
     en: {
       title: 'Olympics and Pan Am',
       intro:
-        'Olympic, Pan American and Paralympic Games, with the medal table and the schedule of each edition, from the first ones to the next.',
+        'Olympic and Pan American Games, with the medal table and the schedule of each edition, from the first ones to the next.',
       types: {
         OG: 'Olympic Games',
         YOG: 'Youth Olympic Games',
@@ -144,6 +145,7 @@ export default defineMessages(
         unavailable: 'Could not read the schedule with these filters right now.',
         noTime: 'No time',
         empty: 'No event with these filters in this edition.',
+        noSchedule: 'The event schedule for this edition has not been loaded yet.',
         more: 'Next events',
         first: 'Back to the start',
         unitStatus: {
@@ -164,7 +166,7 @@ export default defineMessages(
     es: {
       title: 'Juegos Olímpicos y Panamericanos',
       intro:
-        'Juegos Olímpicos, Panamericanos y Paralímpicos, con el medallero y la agenda de cada edición, desde las primeras hasta las próximas.',
+        'Juegos Olímpicos y Panamericanos, con el medallero y la agenda de cada edición, desde las primeras hasta las próximas.',
       types: {
         OG: 'Juegos Olímpicos',
         YOG: 'Juegos Olímpicos de la Juventud',
@@ -225,6 +227,7 @@ export default defineMessages(
         unavailable: 'No se pudo leer la agenda con estos filtros ahora.',
         noTime: 'Sin horario',
         empty: 'Ninguna prueba con esos filtros en esta edición.',
+        noSchedule: 'La agenda de pruebas de esta edición todavía no se cargó.',
         more: 'Próximas pruebas',
         first: 'Volver al inicio',
         unitStatus: {
