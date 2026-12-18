@@ -27,7 +27,7 @@ async function Detail({ params }: { params: PageProps<'/[locale]/settings/users/
         kind="ajustes"
         parents={[{ path: '/settings/users', label: t.admin.page.title, kind: 'ajustes' }]}
       />
-      <div className="mx-auto w-full max-w-5xl p-4 md:p-6">
+      <div className="w-full p-4 md:p-6">
         <UserDetail {...data} timeZone={timeZone} />
       </div>
     </>
@@ -40,7 +40,7 @@ export default function UserPage({ params }: PageProps<'/[locale]/settings/users
       fallback={
         <>
           <PageHeader title={<Skeleton className="h-4 w-32" />} />
-          <LoadingStatus className="mx-auto w-full max-w-5xl p-4 md:p-6">
+          <LoadingStatus className="w-full p-4 md:p-6">
             <FramePanelSkeleton>
               <FormSkeleton fields={6} columns={2} />
             </FramePanelSkeleton>
