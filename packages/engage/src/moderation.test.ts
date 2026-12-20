@@ -13,10 +13,10 @@ import {
 
 const lists = compileLists(DEFAULT_MODERATION_LISTS);
 const chat = (text: string, locale = 'pt-BR') => screen(text, { kind: 'chat_message', locale }, lists);
-/** Melhor de três, em ms: disputa de CPU no runner estoura uma medida; código lento estoura as três. */
+/** Melhor de quinze, em ms: disputa de CPU no runner estoura algumas medidas; código lento estoura todas. */
 const bestMs = (run: () => void) =>
   Math.min(
-    ...[1, 2, 3].map(() => {
+    ...Array.from({ length: 15 }, () => {
       const t0 = performance.now();
       run();
       return performance.now() - t0;
@@ -328,17 +328,22 @@ describe('screen: drible da revisão (#1101)', () => {
     expect(chat(text).action).toBe('block');
   });
 
-  it('texto enorme sai rápido como longo demais', () => {
-    const run = () => screen('a.'.repeat(25_000), { kind: 'chat_message' }, lists);
-    expect(run().reasons).toEqual(['too_long']);
-    expect(bestMs(run)).toBeLessThan(50);
+  // Os dois comparam tempos da mesma máquina, sem teto em ms: a velocidade do runner não decide o resultado (#2833).
+  it('texto enorme sai como longo demais sem passar pelos detectores', () => {
+    const huge = () => screen('a.'.repeat(25_000), { kind: 'chat_message' }, lists);
+    expect(huge().reasons).toEqual(['too_long']);
+    // o mesmo texto em 100 mensagens do tamanho máximo passa por tudo: umas 100 vezes mais caro
+    const inParts = () => {
+      for (let i = 0; i < 100; i++) screen('a.'.repeat(250), { kind: 'chat_message' }, lists);
+    };
+    expect(bestMs(huge)).toBeLessThan(bestMs(inParts) / 5);
   });
 
-  it('5.000 caracteres adversariais no mural em menos de 200 ms', () => {
-    const ms = bestMs(() => {
-      for (const s of ['a.', 'a@', '1 ']) screen(s.repeat(2_500), { kind: 'wall_post' }, lists);
-    });
-    expect(ms).toBeLessThan(200);
+  it.each(['a.', 'a@', '1 '])('dobrar o texto adversarial do mural não quadruplica o tempo: %j', (unit) => {
+    const ms = (chars: number) =>
+      bestMs(() => void screen(unit.repeat(chars / unit.length), { kind: 'wall_post' }, lists));
+    // linear fica perto de 2; regex quadrática, perto de 4
+    expect(ms(5_000) / ms(2_500)).toBeLessThan(3);
   });
 });
 
