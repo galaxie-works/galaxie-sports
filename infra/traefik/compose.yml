@@ -57,6 +57,12 @@ services:
       - --providers.docker.exposedbydefault=false
       - --entrypoints.web.address=:80
       - --entrypoints.websecure.address=:443
+      # Tempos limite explícitos (#2295), com os padrões da v3.8: uma versão nova não os muda sem ninguém ver. `read` é o
+      # pedido inteiro, com o corpo; `idle`, a conexão parada entre pedidos. `write` 0 = sem limite: o SSE e o assistente
+      # da Cosmos passam minutos respondendo (README › Tempos limite)
+      - --entrypoints.websecure.transport.respondingtimeouts.readtimeout=60s
+      - --entrypoints.websecure.transport.respondingtimeouts.writetimeout=0s
+      - --entrypoints.websecure.transport.respondingtimeouts.idletimeout=180s
       - --certificatesresolvers.letsencrypt.acme.httpchallenge=true
       - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
       - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?defina ACME_EMAIL}
