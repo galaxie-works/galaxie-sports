@@ -72,4 +72,28 @@ describe('vermelho do ao vivo com contraste AA (#2857)', () => {
       expect(contrast(live, tinted(live, surface))).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  it('cartão translúcido em tema escuro: segue o tom claro, do ao vivo e do aviso', () => {
+    for (const surface of ['#ffffff14', '#ffffff1a', '#fff1']) {
+      expect(liveColorFor('#0b0d12', surface, 'dark')).toBe('#ff6b6b');
+      expect(warnColorFor('#0b0d12', surface, 'dark')).toBe('#f59e0b');
+    }
+  });
+
+  it('fundo e cartão opostos: vale o cartão, onde o texto fica', () => {
+    for (const [background, surface] of [
+      ['#ffffff', '#131722'],
+      ['#f6f7fb', '#0b0d12'],
+      ['#0b0d12', '#ffffff'],
+    ] as const) {
+      const live = liveColorFor(background, surface);
+      expect(contrast(live, tinted(live, surface))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(warnColorFor(background, surface), surface)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('cor fora do hex: decide o modo do tema', () => {
+    expect(liveColorFor('transparent', 'rgba(0,0,0,.4)', 'dark')).toBe('#ff6b6b');
+    expect(liveColorFor('transparent', 'transparent', 'light')).toBe('#b91c1c');
+  });
 });

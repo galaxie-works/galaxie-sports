@@ -2,13 +2,21 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { AppState, Text } from 'react-native';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_THEMES } from '@galaxie/widgets/model';
+import { DEFAULT_THEMES, themeToCssVars } from '@galaxie/widgets/model';
 
 import { GalaxieNativeProvider, useGalaxieNative, useGalaxieQuery, nativeTheme, firstFont } from './index.js';
 
 /* Núcleo do pacote React Native (#720): o mesmo modelo do web, o tema em objeto de estilo e os dados com AppState. */
 
 describe('tema em objeto de estilo', () => {
+  it('vermelho do ao vivo e aviso iguais aos do web em todos os temas prontos (#2857)', () => {
+    for (const theme of Object.values(DEFAULT_THEMES)) {
+      const web = themeToCssVars(theme);
+      expect(nativeTheme(theme).colors.live).toBe(web['--gs-live']);
+      expect(nativeTheme(theme).colors.warn).toBe(web['--gs-warn']);
+    }
+  });
+
   it('converte o tema do Builder e aumenta tudo no preset da TV', () => {
     const phone = nativeTheme(DEFAULT_THEMES.dark, 'phone');
     const tv = nativeTheme(DEFAULT_THEMES.dark, 'tv');

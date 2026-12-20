@@ -1842,38 +1842,52 @@ function luminanceOf(rgb: Rgb): number {
 
 const contrastOf = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
+/** Cor do tema misturada sobre a de baixo quando tem transparência (`#rrggbbaa`); null quando não é hex. */
+function flatten(color: string, under: Rgb): Rgb | null {
+  const rgb = parseHex(color);
+  const alpha = hexAlpha(color);
+  return rgb && (rgb.map((v, i) => v * alpha + under[i]! * (1 - alpha)) as Rgb);
+}
+
 /**
- * Cor de estado usada como texto: a 1ª da lista com 4,5:1 sobre o fundo e o cartão do tema, escolhida pela luminância
- * (cartão claro → tons escuros; escuro → claros). Nenhuma chega lá (tema com cartão no meio-termo): a de maior
- * contraste. `tint` é quanto da própria cor tinge o fundo do selo (0 a 1); com ele, o texto precisa passar no fundo puro
- * e no tingido.
+ * Cor de estado usada como texto: a 1ª da lista com 4,5:1 sobre o cartão e o fundo do tema. O cartão manda, porque é
+ * nele que o texto fica: a luminância dele diz qual lista vem primeiro (claro → tons escuros; escuro → claros) e, quando nenhuma
+ * passa nos dois, vale a que passa no cartão ou, sem nenhuma, a de maior contraste nele. Cor fora do hex não entra na
+ * conta; sem nenhuma, decide o modo do tema. `tint` é quanto da própria cor tinge o fundo do selo (0 a 1): com ele, o
+ * texto precisa passar no fundo puro e no tingido.
  */
 function stateColorFor(
   background: string,
   surface: string,
+  mode: WidgetTheme['mode'],
   colors: { light: readonly string[]; dark: readonly string[] },
   tint = 0,
 ): string {
-  const under = [parseHex(background), parseHex(surface)].filter((c): c is Rgb => c !== null);
-  if (!under.length) return colors.light[0]!;
-  const light = under.reduce((sum, c) => sum + luminanceOf(c), 0) / under.length > 0.18;
-  const options = light ? colors.light : colors.dark;
-  const worst = (color: string) => {
+  const base: Rgb = mode === 'dark' ? [0, 0, 0] : [255, 255, 255];
+  const page = flatten(background, base);
+  const card = flatten(surface, page ?? base) ?? page;
+  if (!card) return colors[mode][0]!;
+  const options =
+    luminanceOf(card) > 0.18 ? [...colors.light, ...colors.dark] : [...colors.dark, ...colors.light];
+  const worstOn = (color: string, under: Rgb) => {
     const text = parseHex(color)!;
-    const l = luminanceOf(text);
-    return Math.min(
-      ...under.flatMap((bg) => {
-        const tinted = bg.map((v, i) => text[i]! * tint + v * (1 - tint)) as Rgb;
-        return [contrastOf(l, luminanceOf(bg)), contrastOf(l, luminanceOf(tinted))];
-      }),
-    );
+    const tinted = under.map((v, i) => text[i]! * tint + v * (1 - tint)) as Rgb;
+    return Math.min(...[under, tinted].map((bg) => contrastOf(luminanceOf(text), luminanceOf(bg))));
   };
-  return options.find((c) => worst(c) >= 4.5) ?? options.reduce((a, b) => (worst(b) > worst(a) ? b : a));
+  return (
+    options.find((o) => worstOn(o, card) >= 4.5 && worstOn(o, page ?? card) >= 4.5) ??
+    options.find((o) => worstOn(o, card) >= 4.5) ??
+    options.reduce((a, b) => (worstOn(b, card) > worstOn(a, card) ? b : a))
+  );
 }
 
 /** Cor do aviso (#2190): texto sobre o fundo e o cartão do tema. */
-export function warnColorFor(background: string, surface: string): string {
-  return stateColorFor(background, surface, {
+export function warnColorFor(
+  background: string,
+  surface: string,
+  mode: WidgetTheme['mode'] = 'light',
+): string {
+  return stateColorFor(background, surface, mode, {
     light: ['#b45309', '#92400e', '#78350f'],
     dark: ['#f59e0b', '#fbbf24', '#fde68a'],
   });
@@ -1883,10 +1897,15 @@ export function warnColorFor(background: string, surface: string): string {
 const LIVE_BADGE_TINT = 0.12;
 
 /** Vermelho do ao vivo (#2857): texto do ticker sobre o cartão e do selo sobre o fundo tingido pela própria cor. */
-export function liveColorFor(background: string, surface: string): string {
+export function liveColorFor(
+  background: string,
+  surface: string,
+  mode: WidgetTheme['mode'] = 'light',
+): string {
   return stateColorFor(
     background,
     surface,
+    mode,
     { light: ['#b91c1c', '#991b1b', '#7f1d1d'], dark: ['#ff6b6b', '#ff9b9b', '#ffc9c9'] },
     LIVE_BADGE_TINT,
   );
@@ -1924,10 +1943,10 @@ export function themeToCssVars(theme: WidgetTheme): GsCssVars {
     '--gs-foreground': theme.foreground,
     '--gs-muted-foreground': theme.mutedForeground,
     '--gs-border': theme.border,
-    '--gs-live': liveColorFor(theme.background, theme.surface),
+    '--gs-live': liveColorFor(theme.background, theme.surface, theme.mode),
     // cores de estado com contraste AA (#2190): aviso como texto sobre o fundo e o cartão do tema; vitória e derrota como
     // fundo de texto branco
-    '--gs-warn': warnColorFor(theme.background, theme.surface),
+    '--gs-warn': warnColorFor(theme.background, theme.surface, theme.mode),
     '--gs-win': '#15803d',
     '--gs-loss': '#c62828',
     '--gs-radius': `${radius}px`,
