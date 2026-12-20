@@ -6,6 +6,8 @@
 import { readRuntimeOverrides, type Database } from '@galaxie/db';
 import { applyOverrides } from '@galaxie/runtime-config';
 import { settingsSecretBox } from '@galaxie/runtime-config/sealed';
+import type { Logger } from '@galaxie/observability';
+import { logger } from '../../logger.js';
 
 /** Postgres `undefined_table` (42P01), direto ou embrulhado pelo driver. */
 function missingTable(err: unknown): boolean {
@@ -41,11 +43,19 @@ export async function applyPanelSecrets(
   db: Database,
   env: NodeJS.ProcessEnv = process.env,
   read: (db: Database) => Promise<ReadonlyMap<string, string>> = readRuntimeOverrides,
+  log: Pick<Logger, 'warn'> = logger,
 ): Promise<string[]> {
   let overrides: ReadonlyMap<string, string>;
   try {
     overrides = await read(db);
-  } catch {
+  } catch (err) {
+    // banco antigo, sem a tabela: segue calado com as do .env. Outro erro (conexão, permissão) fica no log, para a
+    // falha mais adiante (chave errada do fornecedor) não parecer outra coisa.
+    if (!missingTable(err))
+      log.warn(
+        { err },
+        'não deu para ler as chaves do painel (ops.runtime_setting); a tarefa segue com as do .env',
+      );
     return [];
   }
   const sealed = new Map([...overrides].filter(([key]) => key.endsWith('_SEALED')));
