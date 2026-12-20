@@ -103,6 +103,12 @@ Variáveis que ele deixa no `.env` da VPS (todas com padrão em [`env.example`](
 `REPLICATOR_PASSWORD`, `REPLICA_WAL_KEEP_SIZE`, `REPLICA_MAX_SLOT_WAL_KEEP_SIZE`, `REPLICA_PROXY_IP`,
 `REPLICA_HBA_CIDR`, `REPLICA_PROXY_BIND`. Mudou um valor: rode o script de novo.
 
+**Por que 8 GB no teto do slot** (#2232): a produção gera cerca de 2,3 GB de WAL por dia, então 4 GB davam menos de 2 dias
+de NAS fora antes de perder o slot e refazer o basebackup. Com 8 GB são uns 3 dias, o bastante para um fim de semana, e o
+aviso chega na metade. O custo no pior caso é 8% do disco de 100 GB, que em 18/12/2026 estava em 71%; os avisos de disco
+em 80% e 85% continuam valendo. Na VPS que já tem `REPLICA_MAX_SLOT_WAL_KEEP_SIZE=4GB` no `.env`, troque o valor e rode o
+script: é `ALTER SYSTEM` com reload, sem reiniciar o Postgres.
+
 ### 2. NAS: pastas, chaves e a `nas-lib.sh`
 
 Pela API do Portainer (ou pela pasta compartilhada do NAS, se o dono preferir), criar `NAS_REPLICA_PATH`
@@ -223,8 +229,11 @@ Regra operacional que continua valendo: no máximo um deploy com migration por d
 - **Alertas** (`backup-disco`, push): `BackupCheckFailed` (verificador da VPS: sem prova de backup com até 26 h, ou dump
   semanal local com mais de 8 dias), `NasDumpStale` (sem recibo novo do NAS há 32 h, só enquanto
   `BACKUP_DUMP_SOURCE=nas`: o verificador registra o job `backup-mode-nas` a cada 6 h e o alerta exige um com menos de
-  12 h), `BackupStale` (a VPS sem dump há 26 h e o NAS há 32 h). O slot e a conexão de replicação não têm exporter: a
-  consulta está em [Paradas](#paradas) e o `--status` a imprime; conferir uma vez por semana enquanto não houver alerta.
+  12 h), `BackupStale` (a VPS sem dump há 26 h e o NAS há 32 h). O slot tem métricas na API desde o #2248
+  (`galaxie_db_replication_slot_retained_bytes`, `…_safe_bytes`, `…_active` e `…_info` com o `wal_status`) e dois avisos:
+  `ReplicationSlotWalRetained` (mais da metade do `max_slot_wal_keep_size` retida por 15 min) e
+  `ReplicationSlotWalStatus` (slot `unreserved` ou `lost` por 1 min). A consulta à mão está em [Paradas](#paradas), e o
+  `--status` a imprime.
 - **Onde ver**: logs dos três contêineres no Portainer; na VPS, `preparar-replica.sh --status`.
 
 ## Paradas
