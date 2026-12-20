@@ -206,6 +206,9 @@ describe('telas do app de smart TV', () => {
     expect(year([edition(2025, '2025-12-21'), edition(2024, '2024-11-10')])).toBe(2025);
     // anual com lacuna no fim: 2020 não é a última
     expect(year([edition(2020, '2021-03-07'), edition(2019, '2019-09-19')])).toBeNull();
+    // anual com lacuna no meio: o campeão de 2023 não vale em 2026
+    expect(year([2023, 2020, 2019, 2018].map((season) => edition(season, `${season}-12-10`)))).toBeNull();
+    expect(year([2025, 2018, 2017, 2016].map((season) => edition(season, `${season}-12-10`)))).toBe(2025);
     // de quatro em quatro anos
     expect(year([edition(2024, '2024-07-14'), edition(2020, '2021-07-10')])).toBe(2024);
     expect(year([])).toBeNull();

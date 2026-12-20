@@ -44,6 +44,9 @@ const NEXT_DAYS = 7;
 const RESULT_DAYS = { short: 5, long: 30 };
 const RESULTS = 12;
 
+/** Já respondeu, com dados ou com erro. */
+const settled = (q: { data: unknown; error: unknown }) => q.data !== null || q.error !== null;
+
 export function Competition({
   competition,
   tab,
@@ -164,12 +167,30 @@ export function Competition({
     { id: 'bracket', label: t.bracket, on: Boolean(bracket.data?.rounds.length) },
     { id: 'champions', label: t.champions, on: Boolean(champions.data?.editions.length) },
   ];
-  // o foco espera só o que a aba aberta mostra; a primeira, também o que decide se ela existe
-  const waits = tab === 'results' ? [recent] : tab === 'overview' ? [next, standings, bracket] : [next];
-  const loading = waits.some((q) => q.loading && !q.data);
-  const order: CompetitionTab[] = ['overview', 'bracket', 'results', 'leaders', 'champions'];
-  const isOn = (id: CompetitionTab) => tabs.some((x) => x.id === id && x.on);
-  const shown = tab === 'overview' && !loading ? (order.find(isOn) ?? tab) : tab;
+  // a primeira aba que tem o que mostrar, quando já se sabe que as anteriores não têm
+  const order: { id: CompetitionTab; known: boolean }[] = [
+    { id: 'overview', known: settled(next) && settled(standings) },
+    { id: 'bracket', known: settled(bracket) },
+    { id: 'results', known: settled(recent) && (!few || settled(month)) },
+    { id: 'leaders', known: settled(leaders) },
+    { id: 'champions', known: settled(champions) },
+  ];
+  const candidate = order.find((x) => !x.known || tabs.some((y) => y.id === x.id && y.on));
+  const choice = candidate ? (candidate.known ? candidate.id : null) : 'overview';
+  // escolhida, a aba não muda com as respostas seguintes: a que tem o foco não pode sumir
+  const [first, setFirst] = useState<CompetitionTab | null>(null);
+  const tablist = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tab === 'overview' && first === null && choice !== null) setFirst(choice);
+  }, [choice, first, tab]);
+  useEffect(() => {
+    // respostas lentas: o foco já tinha caído na aba que deu lugar a esta
+    if (tab === 'overview' && first && first !== 'overview' && document.activeElement === document.body)
+      tablist.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus();
+  }, [first, tab]);
+  const shown = tab === 'overview' ? (first ?? 'overview') : tab;
+  // o foco espera só o que a aba aberta mostra
+  const loading = tab === 'overview' ? first === null : !settled(tab === 'results' ? recent : next);
 
   return (
     <section className="tv-competition" aria-busy={loading}>
@@ -188,7 +209,7 @@ export function Competition({
           ))}
         </div>
       </header>
-      <div className="tv-tabs" role="tablist" onKeyDown={onTabsKey}>
+      <div className="tv-tabs" role="tablist" ref={tablist} onKeyDown={onTabsKey}>
         {tabs
           .filter((x) => x.on || x.id === shown)
           .map((x) => (
@@ -199,7 +220,10 @@ export function Competition({
               aria-selected={shown === x.id}
               className="tv-tab"
               data-main={shown === x.id || undefined}
-              onClick={() => onTab(x.id)}
+              onClick={() => {
+                if (x.id === 'overview') setFirst('overview');
+                onTab(x.id);
+              }}
             >
               {x.label}
             </button>
@@ -219,7 +243,7 @@ export function Competition({
                   <GameTile key={e.id} event={e} withDay onSelect={onGame} />
                 ))}
               </div>
-            ) : next.loading ? null : next.error ? (
+            ) : next.loading || loading ? null : next.error ? (
               <LoadError onRetry={next.retry} />
             ) : (
               <Notice>{t.noNextGames}</Notice>
