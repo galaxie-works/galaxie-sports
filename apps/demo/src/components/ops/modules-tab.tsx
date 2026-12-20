@@ -73,6 +73,7 @@ import {
   type CapDraft,
   type ModuleDraft,
 } from './modules-draft';
+import { numberFormat } from '@/lib/i18n/format';
 
 const settingOf = (snapshot: OpsSnapshot, key: string) => snapshot.settings.find((s) => s.key === key);
 
@@ -176,7 +177,7 @@ function SportModules({
   }
   const dirty = Object.keys(changes).length > 0;
   const view: MirrorApiView | undefined = snapshot.mirror.apis.find((a) => a.api === api);
-  const n = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
+  const n = (v: number) => numberFormat(locale, { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
 
   // o cabeçalho soma os módulos; a API inteira (cargas e outros jobs incluídos) vai na linha de baixo
   const measuredTotal = measuredModulesPerDay(api, snapshot.modules);
@@ -344,7 +345,7 @@ function TierRow({
   const { t, locale } = useI18n();
   const T = t.ops;
   const M = T.modules;
-  const n = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
+  const n = (v: number) => numberFormat(locale, { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
   const name = (id: string) => M.names[id] ?? id;
   const tierLabel = tier === null ? M.allTiers : fill(tier === 3 ? M.tierLast : M.tier, { tier });
   const rowEstimate = defs.reduce((s, d) => {
@@ -492,7 +493,7 @@ function CapsSection({
   const { t, locale } = useI18n();
   const M = t.ops.modules;
   const C = M.caps;
-  const n = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(v);
+  const n = (v: number) => numberFormat(locale, { maximumFractionDigits: 0 }).format(v);
   const name = (id: string) => M.names[id] ?? id;
   const max = capSliderMax(dailyLimit);
   const step = capStep(max);

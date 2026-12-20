@@ -11,7 +11,7 @@ auditoria de 28/10/2026.
 |---|---|---|---|
 | Prometheus + Grafana | Na própria VPS | Banco, jobs, ao vivo, IA, backup, disco, processo da API | Push (ntfy) na hora para o crítico; resumo diário por e-mail para o resto; uma issue no GitHub por alerta |
 | Workflow de deploy | GitHub Actions | Deploy falho, cancelado ou travado (teto de 45 min) | Push (ntfy) pelo mesmo tópico |
-| Produção atrasada | GitHub Actions (`producao-atrasada.yml`, a cada 30 min) | A versão no ar atrás da main há mais de 2 h, sem deploy rodando (deploy verde sem publicar, trava presa) | Issue `alerta` e push (ntfy) |
+| Produção atrasada | GitHub Actions (`producao-atrasada.yml`, a cada 2 h) | A versão no ar atrás da main há mais de 2 h, sem deploy rodando (deploy verde sem publicar, trava presa) | Issue `alerta` e push (ntfy) |
 | Monitor externo | Better Stack (fora da VPS) | Site e API vistos da internet; a VPS inteira fora do ar. Página pública em status.galaxie.works | E-mail (e app da Better Stack) |
 
 O alertador mora na mesma VPS que vigia: se a VPS cair, ele cai junto. Por isso o monitor externo é parte do desenho,
@@ -24,6 +24,7 @@ Só alerta `severity: critical` vira push. Cada um tem o rótulo `sinal`, que ap
 | Sinal | Alerta | Dispara quando |
 |---|---|---|
 | `api` | `ApiDown` | O Prometheus não raspa a API há 2 min |
+| `api` | `WebDown` | O Prometheus não raspa o site ou o console há 5 min (o site caído mostra a página de manutenção, que parece no ar para quem olha só a API; #2247) |
 | `api` (de fora) | Monitores da Better Stack | Site, API ou assets sem resposta para a internet |
 | `api` (SLO) | `SloBurnRateFast` com `slo` `api-disponibilidade` ou `api-latencia` | A API gasta o orçamento de erro rápido demais: 2% dele em 1 h ou 5% em 6 h ([docs/14](../14-slos-e-error-budget.md)) |
 | `api` | `HostMemoryCritical` | Memória real do host acima de 90% por 5 min, sem swap: o próximo passo é o kernel matar processo |
@@ -31,11 +32,24 @@ Só alerta `severity: critical` vira push. Cada um tem o rótulo `sinal`, que ap
 | `ao-vivo` | `LiveTickGap` | Há jogo em andamento (janela do plano aberta) e o último tick do `live-run`, de qualquer cópia, passou de 60 s (ou de 2 intervalos do plano, quando o plano espaça mais) por 1 min. Meio-tempo, orçamento do dia e espera depois de erro da fonte não contam. Olha o runner parado, antes de o jogo ficar atrasado: deploy do `live` que não passou o bastão aparece aqui |
 | `ia` | `AiCreditExhausted` | A checagem horária do crédito voltou `fail`: conta sem crédito (402, cota/billing) ou chave recusada (401/403) |
 | `ia` | `AiSpendNearDailyBudget` | Gasto do dia de orçamento em 80% ou mais do `AI_DAILY_USD_BUDGET` efetivo |
-| `backup-disco` | `BackupStale`, `NasDumpStale`, `BackupCheckFailed`, `RestoreDrillFailed`, `DiskFilling`, `DiskAlmostFull` | Backup atrasado (nem na VPS nem no NAS há 26 h), dump da réplica do NAS sem recibo novo há 26 h, só enquanto `BACKUP_DUMP_SOURCE=nas` ([replica-no-nas.md](replica-no-nas.md)), verificação ou ensaio falhando, disco acima de 80% (aviso) e de 85% (crítico): o que ocupa o disco e como liberar sem perder backup em [disco-da-vps.md](disco-da-vps.md) |
+| `backup-disco` | `BackupStale`, `NasDumpStale`, `BackupCheckFailed`, `RestoreDrillFailed`, `DiskFilling`, `DiskAlmostFull` | Backup atrasado (VPS sem dump há 26 h e NAS há 32 h), dump da réplica do NAS sem recibo novo há 32 h, só enquanto `BACKUP_DUMP_SOURCE=nas` ([replica-no-nas.md](replica-no-nas.md)), verificação ou ensaio falhando, disco acima de 80% (aviso) e de 85% (crítico): o que ocupa o disco e como liberar sem perder backup em [disco-da-vps.md](disco-da-vps.md) |
 | `deploy` | Passo "Aviso por push" do `deploy.yml` | Deploy falhou, foi cancelado ou estourou o teto de 45 min |
 | (alertador cego) | `DatasourceError` do Grafana | O Grafana não consegue consultar o Prometheus |
 
 O push repete a cada 3 h enquanto o alerta durar e avisa quando resolve. Todo crítico também entra no resumo diário.
+
+### Serviços fora do ar e serviços pausados (#2247)
+
+`ServiceDown` (worker e webhooks) e `LiveDown` (nenhuma cópia do `live` no ar) são avisos do resumo diário, não push.
+Os serviços parados por ordem do dono não alertam: o Prometheus lê `ALERT_PAUSED_SERVICES` (padrão
+`live worker webhooks ingestor agents`, no `compose.obs.yml`) e o `entrypoint.sh` grava a série `galaxie_service_paused`
+de cada um. A série cala tudo o que só dispara porque o serviço está parado: `ServiceDown`, `LiveDown`,
+`WebhookWorkerDown`, `LiveEventStale` e `LiveTickGap` (live), `ExploreSummaryStale` (ingestor) e o
+`SchedulerHeartbeatStale` e o `JobOverdue` dos componentes pausados. Os SLOs `ao-vivo` (live, sem amostra enquanto pausado) e `frescor-diario` (ingestor, conta o tempo pausado como ok) não gastam orçamento com o serviço pausado e não disparam `SloBurnRateFast`, `SloBurnRateSlow` nem `ErrorBudgetExhausted` enquanto o serviço está na lista. Falha de job que roda (`JobFailingRepeatedly`)
+continua alertando. Religou um serviço? Tire-o da lista (variável no `.env` da VPS) e recrie o Prometheus: com o
+mesmo SHA no ar o deploy termina em SKIP, então rode o deploy do obs com `FORCE=1` ou, na VPS,
+`docker compose -f compose.obs.yml up -d prometheus`. Parou de novo, volte-o à lista do mesmo jeito. Para ver o que
+está calado: `galaxie_service_paused` no Prometheus.
 O primeiro passo de cada sinal está no [runbook de on-call](on-call.md).
 
 ## Resumo diário (e-mail, 08:00 de Brasília)
@@ -187,8 +201,8 @@ Para listar as abertas: `gh issue list --label alerta --state open`.
    tem). Com este token sozinho, nunca sai um SHA escolhido, `force=1` ou `skip_ci_check=1`, e nunca o Trem de merge,
    nem por um branch antigo (#2228; [deploy-pelo-github.md › Chave de disparo](deploy-pelo-github.md#chave-de-disparo)).
    O que sobra é o Deploy comum, que não é só o que o automático faria: publica o head verde da `main` por cima de uma
-   volta de versão proposital, e `project=obs` publica o obs da `main`, que o automático não publica. Pedir a chave em
-   todo disparo manual é decisão do dono.
+   volta de versão proposital, e `project=obs` publica o obs da `main` na hora (o automático também o publica, logo depois
+   dos apps). Pedir a chave em todo disparo manual é decisão do dono.
 2. No `.env` da VPS (`/docker/galaxie-sports/.env`):
 
    ```dotenv
@@ -288,7 +302,7 @@ disco, erros dos serviços, linhas do backup e dono e SHA da trava de deploy, um
   | `servicos_com_erro`       | serviços reiniciando ou com healthcheck reprovado; `?` se algum dos três projetos não respondeu (parado de propósito não conta) |
   | `servicos_com_erro_nomes` | os nomes deles, separados por vírgula (vazio se nenhum)                               |
   | `trava_deploy`            | `livre` ou `ocupada` (sem dono nem SHA)                                               |
-  | `backup`                  | `ok` (pg-backup ou dump do NAS com sucesso em 26 h, a conta do `BackupStale`) ou `falha` |
+  | `backup`                  | `ok` (pg-backup com sucesso em 26 h ou dump do NAS em 32 h, a conta do `BackupStale`) ou `falha` |
   | `arquivo`                 | o caminho em `/root/diag/`                                                            |
 
   Exemplo (fictício) do corpo do push:
@@ -299,7 +313,7 @@ disco, erros dos serviços, linhas do backup e dono e SHA da trava de deploy, um
   Alertas disparando: 1
   Serviços com erro: 0
   Trava do deploy: livre
-  Backup: ok (sucesso nas últimas 26 h)
+  Backup: ok (sucesso recente)
   Arquivo: /root/diag/20261216T210000Z.txt
   ```
 
@@ -319,7 +333,7 @@ ssh "$VPS" 'cat /root/diag/20261216T210000Z.txt'
 Entre 30/10 e 02/11/2026 os deploys terminaram verdes sem publicar e ninguém soube até olhar a VPS. Este alerta avisa
 quando a produção fica para trás da main por mais de 2 h com o deploy parado. Não é pelo Prometheus: o alertador da VPS
 cairia junto com ela. Quem vigia é o workflow **Produção atrasada** (`.github/workflows/producao-atrasada.yml`), no
-GitHub, a cada 30 min (`infra/ops/producao-atrasada.mjs`, testes em `producao-atrasada.test.mjs`).
+GitHub, a cada 2 h (`infra/ops/producao-atrasada.mjs`, testes em `producao-atrasada.test.mjs`). Com o limite de 2 h e a checagem a cada 2 h, o aviso chega até cerca de 4 h depois do merge que ficou de fora (#2264).
 
 **Como decide:**
 
@@ -337,7 +351,7 @@ GitHub, a cada 30 min (`infra/ops/producao-atrasada.mjs`, testes em `producao-at
 
 | Situação | Faz |
 |---|---|
-| Atraso de mais de 2 h, sem deploy rodando | Abre (ou reabre, se fechada há menos de 24 h) a issue `Alerta: ProducaoAtrasada` com o rótulo `alerta` (diagnóstico só leitura comentado) e manda o push pelo ntfy. A issue aberta não gera push novo a cada 30 min |
+| Atraso de mais de 2 h, sem deploy rodando | Abre (ou reabre, se fechada há menos de 24 h) a issue `Alerta: ProducaoAtrasada` com o rótulo `alerta` (diagnóstico só leitura comentado) e manda o push pelo ntfy. A issue aberta não gera push novo a cada checagem |
 | API, demo e ingestor lidos e no hash da main | Fecha a issue sozinha |
 | Atraso de menos de 2 h, deploy rodando, ou alguma leitura falhou (`/version` fora do ar, release ilegível) | Nada: a issue aberta segue aberta até as três leituras baterem (API fora do ar é do `ApiDown`) |
 

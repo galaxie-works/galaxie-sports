@@ -256,7 +256,7 @@ test.describe('autoatendimento ligado', () => {
     } finally {
       await sql.end();
     }
-    // a data no fuso de referência do México, no idioma da organização (o do cadastro)
+    // a data no fuso de referência do México, no idioma de quem se cadastrou (a tela em pt-BR), com o nome do fuso depois
     const expected = new Intl.DateTimeFormat('pt-BR', {
       dateStyle: 'long',
       timeZone: 'America/Mexico_City',

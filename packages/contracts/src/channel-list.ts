@@ -115,7 +115,24 @@ export const ChannelListMatch = z
         '`code` = broadcaster dictionary · `ai` = leftovers, checked by the validator · `client` = ' +
         'correction made in the portal.',
     }),
-    note: z.string().nullable().meta({ description: 'Audit note (mismatch, validator, correction).' }),
+    note: z
+      .string()
+      .nullable()
+      .meta({ description: 'Audit note in English (mismatch, validator, correction).' }),
+    note_code: z
+      .enum([
+        'client_fixed',
+        'client_no_channel',
+        'suffix_mismatch',
+        'validator_rejected',
+        'ai_name_mismatch',
+        'ai_note',
+      ])
+      .nullable()
+      .meta({
+        description:
+          'Code of the note, to translate it on your side. `ai_note` is free text from the AI; null when there is no note.',
+      }),
   })
   .meta({
     id: 'ChannelListMatch',

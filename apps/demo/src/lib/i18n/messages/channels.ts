@@ -70,6 +70,13 @@ export default defineMessages(
       not_in_list: 'Nenhum canal da sua lista leva esta emissora.',
     },
     origin: { code: 'Dicionário', ai: 'IA (validada)', client: 'Sua correção' },
+    notes: {
+      client_fixed: 'Corrigido por você.',
+      client_no_channel: 'Sem canal na lista, pela sua correção.',
+      suffix_mismatch: 'Mesma marca com sufixo diferente ({suffixes}): confirme se é o sinal de {name}.',
+      validator_rejected: 'Recusado pelo validador da IA ({reason}).',
+      ai_name_mismatch: 'Nome diferente (IA).',
+    },
     table: {
       broadcaster: 'Emissora',
       match: 'Casamento',
@@ -180,6 +187,13 @@ export default defineMessages(
         not_in_list: 'No channel in your list carries this broadcaster.',
       },
       origin: { code: 'Dictionary', ai: 'AI (validated)', client: 'Your fix' },
+      notes: {
+        client_fixed: 'Fixed by you.',
+        client_no_channel: 'No channel in the list, by your fix.',
+        suffix_mismatch: 'Same brand with a different suffix ({suffixes}): check it is the {name} signal.',
+        validator_rejected: 'Rejected by the AI validator ({reason}).',
+        ai_name_mismatch: 'Different name (AI).',
+      },
       table: {
         broadcaster: 'Broadcaster',
         match: 'Match',
@@ -232,14 +246,14 @@ export default defineMessages(
         generic: 'Could not save. Try again.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Mi lista de canales' },
       title: 'Mi lista de canales',
       upload: {
         title: 'Enviar la lista de canales',
         replaceTitle: 'Reemplazar la lista',
         description:
-          'Mandá los nombres de los canales: un archivo M3U, un CSV o un nombre por línea. Con el id (tvg-id) y el número (tvg-chno) del canal en tu operadora, la API devuelve los dos en dónde ver y tu app sintoniza directo. No envíes la programación del EPG: la licencia tu proveedor y no la necesitamos.',
+          'Envía los nombres de los canales: un archivo M3U, un CSV o un nombre por línea. Con el id (tvg-id) y el número (tvg-chno) del canal en tu operadora, la API devuelve los dos en dónde ver y tu app sintoniza directo. No envíes la programación del EPG: la licencia tu proveedor y no la necesitamos.',
         privacy:
           'Las URLs de stream del M3U se cortan en tu navegador; guardamos el nombre, el grupo, el id y el número del canal.',
         csvHint:
@@ -252,7 +266,7 @@ export default defineMessages(
         pastePlaceholder: 'BR: |SP| GLOBO HD\nARG: FOX SPORTS HD\nESPN HD',
         country: 'País de los canales sin país en el nombre',
         countryHint:
-          'Usalo cuando toda la lista es de un solo país y los nombres no traen prefijo (BR:, ARG:…).',
+          'Úsalo cuando toda la lista es de un solo país y los nombres no traen prefijo (BR:, ARG:…).',
         countryAuto: 'Detectar por el nombre',
         submit: 'Enviar y cruzar',
         sent: 'Lista recibida y cruzada con los derechos.',
@@ -280,7 +294,7 @@ export default defineMessages(
           failed: 'La IA no revisó (reintenta)',
         },
         aiPending:
-          'El código ya cruzó lo que reconoce el diccionario de señales. La IA todavía va a revisar lo que sobra; podés confirmar ahora y, si encuentra algo, la lista vuelve a revisión.',
+          'El código ya cruzó lo que reconoce el diccionario de señales. La IA todavía va a revisar lo que sobra; puedes confirmar ahora y, si encuentra algo, la lista vuelve a revisión.',
         reprocess: 'Reprocesar',
         reprocessed: 'Lista reprocesada con el diccionario actual.',
         confirm: 'Confirmar cruce',
@@ -297,10 +311,17 @@ export default defineMessages(
       kindHints: {
         exact: 'El canal es la señal en el país (cualquier plaza).',
         generic_feed: 'Señal panregional o de otro país, sin el feed del país en tu lista.',
-        name_mismatch: 'Misma marca con otro sufijo: revisá que sea la misma señal.',
+        name_mismatch: 'Misma marca con otro sufijo: revisa que sea la misma señal.',
         not_in_list: 'Ningún canal de tu lista lleva esta señal.',
       },
       origin: { code: 'Diccionario', ai: 'IA (validada)', client: 'Tu corrección' },
+      notes: {
+        client_fixed: 'Corregido por ti.',
+        client_no_channel: 'Sin canal en la lista, por tu corrección.',
+        suffix_mismatch: 'Misma marca con sufijo diferente ({suffixes}): confirma que es la señal de {name}.',
+        validator_rejected: 'Rechazado por el validador de la IA ({reason}).',
+        ai_name_mismatch: 'Nombre diferente (IA).',
+      },
       table: {
         broadcaster: 'Señal',
         match: 'Cruce',
@@ -320,18 +341,18 @@ export default defineMessages(
       correct: {
         trigger: 'Corregir',
         title: 'Canales de {name} ({country})',
-        description: 'Marcá los canales de tu lista que llevan esta señal. Pueden entrar todas las plazas.',
+        description: 'Marca los canales de tu lista que llevan esta señal. Pueden entrar todas las plazas.',
         search: 'Buscar en tu lista',
         empty: 'Ningún canal con ese nombre.',
         selected: { one: '{count} canal marcado', other: '{count} canales marcados' },
         save: 'Guardar corrección',
         none: 'Ningún canal',
         undo: 'Deshacer corrección',
-        saved: 'Corrección guardada. Confirmá el cruce para que la API la use.',
+        saved: 'Corrección guardada. Confirma el cruce para que la API la use.',
       },
       empty: {
         title: 'Ninguna lista enviada',
-        description: 'Enviá la lista de canales para ver en cuáles pasa cada partido.',
+        description: 'Envía la lista de canales para ver en cuáles pasa cada partido.',
       },
       errors: {
         forbidden: 'Sin acceso al panel del cliente.',
@@ -341,9 +362,9 @@ export default defineMessages(
         csvHeader:
           'CSV sin encabezado: la 1ª fila necesita la columna nombre y la columna id, numero o grupo.',
         country: 'País fuera de dónde ver.',
-        noList: 'Enviá primero la lista de canales.',
+        noList: 'Envía primero la lista de canales.',
         notFound: 'Señal fuera de tus mercados.',
-        generic: 'No se pudo guardar. Probá de nuevo.',
+        generic: 'No se pudo guardar. Prueba de nuevo.',
       },
     },
   },

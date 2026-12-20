@@ -85,6 +85,8 @@ o que faltar.
    - No **disparo manual**, o gate espera os workflows terminarem, até `ci_wait_min` minutos (padrão 30, no máximo
      60). Se não terminarem, ou terminarem sem sucesso, o job **falha** com o motivo (`skip_ci_check=1` pula essa
      conferência, só em emergência). O disparo manual nunca termina verde sem publicar.
+   - `skip_dump=1` e `skip_ci_check=1` exigem o **motivo** (`-f motivo="..."`, 10 letras ou mais). Ele sai no resumo do
+     job e nas notas de versão, que são públicos. Sem ele, o job falha antes de tocar a VPS (#2236).
    - Disparo manual com `sha`, `force=1` ou `skip_ci_check=1` exige a **chave de disparo** (`-f chave=...`), conferida
      no primeiro passo do job do deploy, antes de tocar a VPS. Ver [Chave de disparo](#chave-de-disparo).
    - Jogo ao vivo **não** segura o deploy: a espera por jogo de prioridade alta (28/10/2026) saiu em 02/11/2026, porque
@@ -236,12 +238,12 @@ Um `docker compose up -d` à mão, sem nome de serviço, recriaria esse contêin
 
 ### Voltar um serviço só
 
-O `.env.bak-<sha7>` e o `compose.yml.bak-<sha7>` são os do deploy anterior ao `<sha7>`. Para voltar o site e o console, sem tocar
+A cópia do `.env` de antes do último deploy fica em `.env.bak-<sha7>`, e as tags das mais antigas, em `.tags.bak-<sha7>`. Para voltar o site e o console, sem tocar
 nos outros:
 
 ```bash
 cd /docker/galaxie-sports
-grep '^TAG_DEMO=' .env.bak-<sha7>                                  # a tag anterior
+grep '^TAG_DEMO=' $(ls -1t .env.bak-* .tags.bak-*)                 # da mais nova para a mais velha; a tag anterior é a 1ª diferente da do .env
 sed -i 's|^TAG_DEMO=.*|TAG_DEMO=in-<hash anterior>|' .env
 PULL_POLICY=missing docker compose up -d --no-deps site console
 ```
@@ -276,8 +278,7 @@ Confira com `docker compose ps` que nenhum serviço ficou `Exited` e que as tags
 
 ### Dados e observabilidade
 
-O deploy automático só conhece o `compose.yml` de apps. `gh workflow run deploy.yml -f project=obs` publica Prometheus e
-Grafana. Dados, só por runbook: [Dados e observabilidade](stack-dados-e-observabilidade.md). VPS ainda num projeto só: o deploy
+O deploy automático publica os apps (`compose.yml`) e, no mesmo job, Prometheus e Grafana (`compose.obs.yml`, passo "Observabilidade", #2701). O passo de obs só troca o que mudou, volta sozinho se falhar e, se falhar, só avisa: o deploy de apps não é desfeito. `gh workflow run deploy.yml -f project=obs` continua publicando só obs, à mão. Dados, só por runbook: [Dados e observabilidade](stack-dados-e-observabilidade.md). VPS ainda num projeto só: o deploy
 recusa ([transição](stack-em-tres-projetos.md)).
 
 ### Site de docs (docs.galaxiesports.com)
@@ -336,9 +337,15 @@ chave:
 ## SSH da VPS fora do ar
 
 Antes de pegar a trava, o `deploy-gh.sh` confere se a VPS responde ao SSH. Num timeout na porta 22 (exit 255), ele tenta
-de novo com espera crescente: por padrão 5 tentativas, com 20, 40, 60 e 80 s entre elas (`SSH_TRIES` e `SSH_RETRY_S`).
-Cada tentativa já faz até 3 conexões de 20 s, então o pior caso com o padrão é de uns 8,5 min. Só depois disso desiste, com `FAIL  a VPS não respondeu ao SSH…`, sem ter tocado em nada: basta rodar o workflow de novo.
+de novo com a espera dobrando: por padrão 8 tentativas, com 20, 40, 80, 160 e depois 180 s entre elas (`SSH_TRIES`,
+`SSH_RETRY_S` e o teto `SSH_RETRY_MAX_S`). Cada tentativa já faz até 3 conexões de 20 s, então o pior caso com o padrão
+é de uns 22 min (eram 5 tentativas e ~8,5 min até as três quedas de 18/12, #2807). Só depois disso desiste, com
+`FAIL  a VPS não respondeu ao SSH…`, sem ter tocado em nada: basta rodar o workflow de novo.
 Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `ConnectTimeout=20`), nunca o comando (#2418).
+As exceções são três passos que podem repetir sem risco, cada um até 3 vezes quando a conexão cai (exit 255, #2807):
+- o pull das imagens novas, que continua do que já baixou (`PULL_TRIES` muda o número de vezes);
+- a comparação do que está no ar com o que o SHA pede, que só lê (também usa `PULL_TRIES`);
+- a limpeza do fim, que tira a trava e os temporários. Se ela falhar nas 3, o log traz o comando para conferir.
 
 Na primeira falha, o log também mostra `WARN  IP de saída deste executor: …`, lido do `/cdn-cgi/trace` da Cloudflare
 (`EGRESS_IP_URL` troca a origem; vazio desliga). Um timeout que dura minutos para um executor, enquanto a VPS responde de

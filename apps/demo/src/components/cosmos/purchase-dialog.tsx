@@ -8,12 +8,12 @@ import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { startCosmosCheckout } from '@/lib/cosmos/actions';
 import { useI18n } from '@/lib/i18n/client';
+import { formatMoney, numberFormat, type FormatTarget } from '@/lib/i18n/format';
 import { fill } from '@/lib/i18n/text';
 
-export function formatPrice(locale: string, cents: number, currency: string): string {
-  return new Intl.NumberFormat(locale, { style: 'currency', currency: currency.toUpperCase() }).format(
-    cents / 100,
-  );
+/** Preço do pacote no formato do mercado (`{ locale, region }` de `useI18n()`). */
+export function formatPrice(target: FormatTarget, cents: number, currency: string): string {
+  return formatMoney(cents / 100, currency, target);
 }
 
 /**
@@ -30,9 +30,9 @@ export function PurchaseDialog({
   onOpenChange: (open: boolean) => void;
   packages: CreditPackageView[];
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, region } = useI18n();
   const T = t.cosmos.purchase;
-  const n = new Intl.NumberFormat(locale);
+  const n = numberFormat({ locale, region });
   const [value, setValue] = useState<string>(packages[0]?.id ?? '');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -63,7 +63,7 @@ export function PurchaseDialog({
                   <FieldTitle className="flex items-center justify-between">
                     <span>{plan.name}</span>
                     <span className="text-sm font-semibold">
-                      {formatPrice(locale, plan.priceCents, plan.currency)}
+                      {formatPrice({ locale, region }, plan.priceCents, plan.currency)}
                     </span>
                   </FieldTitle>
                   <FieldDescription>{fill(T.credits, { credits: n.format(plan.credits) })}</FieldDescription>
@@ -85,7 +85,7 @@ export function PurchaseDialog({
           <p className="font-medium">
             {fill(T.summary, {
               credits: n.format(chosen.credits),
-              price: formatPrice(locale, chosen.priceCents, chosen.currency),
+              price: formatPrice({ locale, region }, chosen.priceCents, chosen.currency),
             })}
           </p>
           <p className="text-muted-foreground">{chosen.currency === 'brl' ? T.methodsBr : T.methodsCard}</p>

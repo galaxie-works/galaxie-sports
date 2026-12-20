@@ -37,7 +37,7 @@ async function Detail({ params, searchParams }: Pick<Props, 'params' | 'searchPa
     return (
       <>
         <PageHeader title={item.title} kind="ajustes" parents={parents} />
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+        <div className="flex w-full flex-col gap-4 p-4 md:p-6">
           <Button
             variant="ghost"
             size="sm"
@@ -57,7 +57,7 @@ async function Detail({ params, searchParams }: Pick<Props, 'params' | 'searchPa
     return (
       <>
         <PageHeader title={t.review.page.title} kind="ajustes" parents={parents} />
-        <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
+        <div className="w-full p-4 md:p-6">
           <Empty className="border">
             <EmptyHeader>
               <EmptyTitle>{t.review.page.unavailableTitle}</EmptyTitle>
@@ -76,7 +76,7 @@ export default function ReviewItemPage({ params, searchParams }: Props) {
       fallback={
         <>
           <PageHeader title={<Skeleton className="h-4 w-32" />} />
-          <LoadingStatus className="mx-auto w-full max-w-6xl p-4 md:p-6">
+          <LoadingStatus className="w-full p-4 md:p-6">
             <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <DetailsSkeleton rows={8} />
               <FormCardSkeleton fields={2} />

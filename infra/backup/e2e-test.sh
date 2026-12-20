@@ -105,14 +105,27 @@ run_role sh -c 'mv /backups/.last_check_ok /backups/.last_check_ok.bak'
 if run_role backup-healthcheck.sh >/dev/null 2>&1; then echo "healthcheck sem marcador deveria falhar" >&2; exit 1; fi
 run_role sh -c 'mv /backups/.last_check_ok.bak /backups/.last_check_ok'
 
+# cada conferência diz o que esperava: um [ … ] solto derrubava o job sem mensagem (#2442). O desempate por id cobre dois
+# ensaios com o mesmo started_at
+confere_ensaio() {
+  local got
+  got="$(psql_e2e "select status from ops.job_run where job = 'pg-restore-drill' order by started_at desc, id desc limit 1")"
+  [ "$got" = "$1" ] || { echo "pg-restore-drill: esperava status '$1', veio '$got'" >&2; return 1; }
+}
+sem_banco_temporario() {
+  local left
+  left="$(psql_admin "select datname from pg_database where datname like '${E2E_DB}_drill_%'")"
+  [ -z "$left" ] || { echo "o ensaio deixou banco temporário: $left" >&2; return 1; }
+}
+
 echo "8) ensaio de restauração no schema real (banco de CI sem partidas: só ops.job_run e sem a checagem de partida)"
 run_role env RESTORE_DRILL_TABLES=ops.job_run RESTORE_DRILL_EVENT_MAX_AGE_H=0 restore-drill.sh
-[ "$(psql_e2e "select status from ops.job_run where job = 'pg-restore-drill' order by started_at desc limit 1")" = ok ]
-[ -z "$(psql_admin "select datname from pg_database where datname like '${E2E_DB}_drill_%'")" ]
+confere_ensaio ok
+sem_banco_temporario
 # com a checagem padrão o banco de CI (sem core.event) falha, registra o erro e também não deixa o temporário
 if run_role restore-drill.sh >/dev/null 2>&1; then echo "ensaio sem partidas deveria falhar" >&2; exit 1; fi
-[ "$(psql_e2e "select status from ops.job_run where job = 'pg-restore-drill' order by started_at desc limit 1")" = error ]
-[ -z "$(psql_admin "select datname from pg_database where datname like '${E2E_DB}_drill_%'")" ]
+confere_ensaio error
+sem_banco_temporario
 
 echo "9) retenção por contagem (BACKUP_KEEP_DAILY=2)"
 run sh -c "for d in 01 02 03; do : > /backups/${E2E_DB}_202001\${d}T033000Z.dump; done"
@@ -149,14 +162,14 @@ run sh -c "cd /backups && sha256sum -c -s $(basename "$enc").sha256"
 run env ID="$recovery_id" F="$enc" sh -c 'printf "%s\n" "$ID" > /tmp/r && age -d -i /tmp/r "$F" | pg_restore --list >/dev/null'
 cipher restore.sh --verify latest
 cipher env RESTORE_DRILL_TABLES=ops.job_run RESTORE_DRILL_EVENT_MAX_AGE_H=0 restore-drill.sh
-[ "$(psql_e2e "select status from ops.job_run where job = 'pg-restore-drill' order by started_at desc limit 1")" = ok ]
+confere_ensaio ok
 [ -z "$(run sh -c 'ls /backups/.drill-* /backups/.restore-* 2>/dev/null')" ]
 # sem a chave do ensaio, o ensaio de um dump cifrado falha e registra o erro (não passa em silêncio)
 if run env RESTORE_DRILL_TABLES=ops.job_run RESTORE_DRILL_EVENT_MAX_AGE_H=0 restore-drill.sh >/dev/null 2>&1; then
   echo "ensaio de dump cifrado sem a chave deveria falhar" >&2
   exit 1
 fi
-[ "$(psql_e2e "select status from ops.job_run where job = 'pg-restore-drill' order by started_at desc limit 1")" = error ]
+confere_ensaio error
 # destinatário inválido: o backup falha em vez de gravar sem cifrar
 if run env BACKUP_AGE_RECIPIENTS=nao-e-chave backup.sh >/dev/null 2>&1; then
   echo "BACKUP_AGE_RECIPIENTS inválido deveria falhar" >&2
@@ -180,7 +193,7 @@ s3_ep="http://localhost:$s3_port"
 # fora do modo host (rede da stack), o RustFS fala pelo nome do contêiner
 [ "$DOCKER_NETWORK" = host ] || s3_ep="http://$s3_name:$s3_port"
 # a mesma versão do RustFS da stack: lida do compose de dados da produção, não fixada aqui (#1432)
-rustfs_image="${E2E_RUSTFS_IMAGE:-$(grep -oE 'rustfs/rustfs:[A-Za-z0-9._-]+' "$(dirname "$0")/../vps-telemetry/compose.dados.yml" | head -n 1)}"
+rustfs_image="${E2E_RUSTFS_IMAGE:-${E2E_IMAGE_PREFIX:-}$(grep -oE 'rustfs/rustfs:[A-Za-z0-9._-]+' "$(dirname "$0")/../vps-telemetry/compose.dados.yml" | head -n 1)}"
 [ -n "$rustfs_image" ] || { echo "não achei a imagem do RustFS em infra/vps-telemetry/compose.dados.yml" >&2; exit 1; }
 docker run -d --rm --name "$s3_name" "${s3_net[@]}" -e RUSTFS_ACCESS_KEY="$s3_key" -e RUSTFS_SECRET_KEY="$s3_secret"   -e RUSTFS_CONSOLE_ENABLE=false -e RUSTFS_ADDRESS=":$s3_port" "$rustfs_image" >/dev/null
 trap 'docker rm -f "$s3_name" >/dev/null 2>&1 || true; cleanup' EXIT

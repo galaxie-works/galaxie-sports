@@ -81,7 +81,8 @@ contêiner, logs). Exemplos usam `203.0.113.10` no lugar do IP real.
 ### 1. VPS: `compose.dados.yml` da `main` e `preparar-replica.sh`
 
 ```bash
-# da máquina de dev, na main já com este PR
+# da máquina de dev, na main já com este PR. O compose.dados.yml exige VALKEY_PASSWORD no .env da VPS: sem ela, o config -q falha
+# e nada é trocado (stack-dados-e-observabilidade.md › Senha do Valkey)
 scp infra/vps-telemetry/compose.dados.yml root@203.0.113.10:/docker/galaxie-sports/compose.dados.yml.new
 ssh root@203.0.113.10 'cd /docker/galaxie-sports && cp compose.dados.yml compose.dados.yml.bak-$(date +%F) && docker compose -f compose.dados.yml.new config -q && mv compose.dados.yml.new compose.dados.yml'
 # confira que não há deploy em curso (o deploy troca o .env por cima do que o script grava)
@@ -211,7 +212,7 @@ journal do SHA tem migration que o banco não tem. Nesta ordem:
    o deploy seguinte o aceita como recibo recente.
 
 Regra operacional que continua valendo: no máximo um deploy com migration por dia, de madrugada, com `st` abaixo de 20
-%. `skip_dump=1` continua pulando os dois modos (só com o OK do dono). Nada muda no deploy sem migration.
+%. `skip_dump=1` continua pulando os dois modos (só com o OK do dono e com `-f motivo="..."`). Nada muda no deploy sem migration.
 
 ## Operação diária
 
@@ -220,9 +221,9 @@ Regra operacional que continua valendo: no máximo um deploy com migration por d
 - **Dump sob demanda**: `exec` no `nas-replica-dumper-1` (`/dump.sh` ou `/dump.sh pre-migrate <rótulo>`), ou o
   arquivo-gatilho `NAS_BACKUP_PATH/.dump-now`. O deploy com migration pede sozinho ([acima](#deploy-sem-dump-local)).
 - **Alertas** (`backup-disco`, push): `BackupCheckFailed` (verificador da VPS: sem prova de backup com até 26 h, ou dump
-  semanal local com mais de 8 dias), `NasDumpStale` (sem recibo novo do NAS há 26 h, só enquanto
+  semanal local com mais de 8 dias), `NasDumpStale` (sem recibo novo do NAS há 32 h, só enquanto
   `BACKUP_DUMP_SOURCE=nas`: o verificador registra o job `backup-mode-nas` a cada 6 h e o alerta exige um com menos de
-  12 h), `BackupStale` (nem o NAS nem a VPS dumparam em 26 h). O slot e a conexão de replicação não têm exporter: a
+  12 h), `BackupStale` (a VPS sem dump há 26 h e o NAS há 32 h). O slot e a conexão de replicação não têm exporter: a
   consulta está em [Paradas](#paradas) e o `--status` a imprime; conferir uma vez por semana enquanto não houver alerta.
 - **Onde ver**: logs dos três contêineres no Portainer; na VPS, `preparar-replica.sh --status`.
 

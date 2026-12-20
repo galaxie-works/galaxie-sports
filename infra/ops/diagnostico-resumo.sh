@@ -58,8 +58,8 @@ texto() {
       trava_deploy) echo "Trava do deploy: $val" ;;
       backup)
         case "$val" in
-          ok) echo "Backup: ok (sucesso nas últimas 26 h)" ;;
-          falha) echo "Backup: falha (nenhum sucesso nas últimas 26 h)" ;;
+          ok) echo "Backup: ok (sucesso recente)" ;;
+          falha) echo "Backup: falha (nenhum sucesso recente)" ;;
           *) echo "Backup: sem leitura" ;;
         esac
         ;;

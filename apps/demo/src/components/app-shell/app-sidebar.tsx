@@ -37,6 +37,7 @@ import { canAccessClientPanel } from '@/lib/auth/roles';
 import { DOCS_NAV } from '@/lib/docs';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useI18n } from '@/lib/i18n/client';
+import { apiLocale } from '@/lib/i18n/config';
 import { fill } from '@/lib/i18n/text';
 import { countryName, EQUESTRIAN_NAV, FAMILIES, MULTISPORT_NAV, type NavItem } from '@/lib/navigation';
 import { fetchNavigationCountries, menuCountries, NAV_COUNTRIES_QUERY_KEY } from '@/lib/navigation-countries';
@@ -173,6 +174,31 @@ function ClientNavGroup({ pathname }: { pathname: string | null }) {
   const { t } = useI18n();
   const { data } = authClient.useSession();
   if (!canAccessClientPanel(data?.user.role)) return null;
+  // dentro do painel o menu agrupado da página (ClientSideNav, que filtra por estado, cargo e módulo) já lista as
+  // áreas: aqui fica só a entrada do painel, sem repetir a lista (#2672)
+  if (isActive(pathname, '/client')) {
+    return (
+      <SidebarGroup>
+        <SidebarGroupLabel>{t.shell.sidebar.client}</SidebarGroupLabel>
+        <SidebarGroupContent>
+          <SidebarMenu>
+            {CLIENT_NAV.filter(({ href }) => href === '/client').map(({ id, href, icon: Icon }) => (
+              <SidebarMenuItem key={id}>
+                <SidebarMenuButton
+                  isActive
+                  tooltip={t.client.title}
+                  render={<Link href={href} onClick={topLevelClick(href)} />}
+                >
+                  <Icon />
+                  <span>{t.client.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+    );
+  }
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{t.shell.sidebar.client}</SidebarGroupLabel>
@@ -208,7 +234,7 @@ function useNavCountries() {
   const inExample = useInExample();
   const { data } = useQuery({
     queryKey: [NAV_COUNTRIES_QUERY_KEY, locale],
-    queryFn: () => fetchNavigationCountries(fetch, locale),
+    queryFn: () => fetchNavigationCountries(fetch, apiLocale(locale)),
     staleTime: 60 * 60 * 1000,
     retry: 1,
     enabled: !inExample,

@@ -37,7 +37,21 @@ export class SubscriptionCheckoutError extends Error {
 type DbOrTx = Database | Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** Idiomas do Checkout que batem com os do app (os mesmos da Cosmos). */
-const CHECKOUT_LOCALES: Record<string, string> = { 'pt-BR': 'pt-BR', en: 'en', 'es-AR': 'es-419' };
+/**
+ * Idioma da demo → locale do Stripe. O espanhol da interface é o `es` neutro desde 16/12/2026 (#2207), e o `es-AR`
+ * antigo segue valendo: os dois vão ao espanhol latino-americano do Stripe (`es-419`).
+ */
+const CHECKOUT_LOCALES: Readonly<Record<string, string>> = {
+  'pt-BR': 'pt-BR',
+  en: 'en',
+  es: 'es-419',
+  'es-AR': 'es-419',
+};
+
+/** Locale do Stripe para o idioma pedido; desconhecido (ou propriedade herdada, como `toString`) fica de fora. */
+export function checkoutLocale(locale: string | undefined): string | undefined {
+  return locale && Object.hasOwn(CHECKOUT_LOCALES, locale) ? CHECKOUT_LOCALES[locale] : undefined;
+}
 
 /** Preços ativos de lista (a cotação escolhe mercado, moeda e ciclo). */
 export async function loadActivePrices(db: DbOrTx): Promise<PriceRow[]> {
@@ -244,7 +258,7 @@ export function subscriptionCheckoutForm(
   form.set('customer_update[address]', 'auto');
   form.set('success_url', input.successUrl);
   form.set('cancel_url', input.cancelUrl);
-  const locale = input.locale ? CHECKOUT_LOCALES[input.locale] : undefined;
+  const locale = checkoutLocale(input.locale);
   if (locale) form.set('locale', locale);
   return form;
 }
@@ -304,7 +318,7 @@ export async function openBillingPortal(
   const form = new URLSearchParams();
   form.set('customer', org.stripeCustomerId);
   form.set('return_url', input.returnUrl);
-  const locale = input.locale ? CHECKOUT_LOCALES[input.locale] : undefined;
+  const locale = checkoutLocale(input.locale);
   if (locale) form.set('locale', locale);
   const session = await stripeCall<{ url: string }>(secretKey, 'POST', '/billing_portal/sessions', {
     body: form,

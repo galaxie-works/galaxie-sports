@@ -197,7 +197,7 @@ export class ApiSportsClient {
     let ticket: QuotaTicket;
     for (;;) {
       // cada tentativa toma a vaga; a recusa a devolve antes de esperar (#2053)
-      await limiter.take(req.sport);
+      const slot = await limiter.take(req.sport);
       try {
         ticket = await this.options.governor.acquire({
           api: req.sport,
@@ -210,7 +210,7 @@ export class ApiSportsClient {
       } catch (err) {
         // a reserva foi recusada e a chamada não saiu: a vaga volta para quem vier depois e é tomada de novo só na
         // próxima tentativa (#2053)
-        limiter.giveBack(req.sport);
+        limiter.giveBack(req.sport, slot);
         if (!(err instanceof RequestInFlightError)) throw err;
         // Outro processo está buscando exatamente isto: espera o resultado dele aparecer no raw.
         await this.clock.sleep(IN_FLIGHT_POLL_MS);

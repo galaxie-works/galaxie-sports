@@ -106,7 +106,7 @@ import { DEFAULT_THEMES, GalaxieWidgetProvider, MatchCard, createPreviewFetch } 
 ## Exibição: TV, celular e site (#697, #699)
 
 Os mesmos nomes valem em três lugares: atributo do `<galaxie-widget>`, prop `display` do `GalaxieWidgetProvider` e
-(em breve) a URL da página hospedada `/w/<id>`. Parâmetro inválido é ignorado e vale o salvo no Builder.
+a URL da página hospedada `/w/<id>`. Parâmetro inválido é ignorado e vale o salvo no Builder.
 
 | Atributo / URL  | Prop `display` | Valores                          | Efeito                                                  |
 | --------------- | -------------- | -------------------------------- | ------------------------------------------------------- |
@@ -115,6 +115,7 @@ Os mesmos nomes valem em três lugares: atributo do `<galaxie-widget>`, prop `di
 | `transparent`   | `transparent`  | presente, `true`, `false`        | Cartão sem fundo nem borda, sobre o fundo/vídeo do app. |
 | `refresh`       | `refresh`      | `auto`, `off` ou segundos (≥ 10) | `off` para a atualização; número é o intervalo mínimo.  |
 | `primary-color` | `primaryColor` | `#rrggbb`                        | Só a cor principal, por cima do tema.                   |
+| `page-size`     | `pageSize`     | 1 a 50                           | Itens por página em jogos do dia, agenda e classificação; sem ele, só a TV pagina.   |
 
 ```html
 <galaxie-widget widget="<id>" key="gs_pk_live_..." display="tv" transparent refresh="60"></galaxie-widget>
@@ -158,6 +159,9 @@ jogo, os times, o horário e o campeonato; `video_selected`, o id, o título e o
 fixo: `missing_key`, `invalid_key`, `forbidden`, `not_found`, `rate_limited`, `server_error`, `network_error`,
 `invalid_response` ou `error`. `loaded` só sai com o conteúdo na tela (não junto do aviso de erro).
 
+A página hospedada (`/w/<id>`) manda ainda `resized`, com `data.height` em pixels CSS, a cada mudança de altura do widget (0 quando ele se esconde): o
+app ajusta a WebView ou o iframe dentro de uma tela com rolagem. Não sai em `display=tv`, que ocupa a tela inteira.
+
 - **React:** `onAction={(action) => …}` no `GalaxieWidgetProvider`.
 - **Embed:** evento DOM `galaxie:action` no `<galaxie-widget>` (sobe até o documento), com a ação no `detail`.
 - **Página hospedada `/w/<id>` em WebView ou iframe:** repassa no formato de `deliverWidgetAction`, que manda por `postMessage` ao pai,
@@ -170,6 +174,30 @@ imitar.
 `navigation="app"` (atributo) ou `navigation: 'app'` (prop) faz o widget só avisar: nenhum link abre, o vídeo não toca
 dentro do widget, e jogos e canais sem link viram botões que dá para escolher. O padrão, `widget`, abre o link como hoje e
 avisa também.
+
+## Listas em páginas na TV (#697)
+
+Com `display="tv"`, as listas longas viram páginas em vez de rolar: jogos do dia (6 por página), agenda do time (6) e
+tabela de classificação (10 linhas). Embaixo aparecem "‹ 1/3 ›", que o controle alcança pelas setas e troca com o OK.
+No site e no celular a lista continua inteira, a não ser com `page-size`. Para listas próprias, use `<TvPaged total={n}>{(start, end) => …}</TvPaged>`
+e `sliceGroups` quando a lista tem grupos.
+
+## Controle remoto (#698)
+
+Com `display="tv"` o widget anda pelo controle remoto sem código do app:
+
+- **Setas** levam o foco ao item mais próximo naquela direção (linha de baixo, botão ao lado). Dentro de campo de texto,
+  esquerda e direita continuam mexendo no cursor.
+- **OK/Enter** abre o item com foco, como um clique; com `navigation="app"`, só manda a ação (`game_selected` etc.).
+- **Voltar** (Escape, `GoBack`, Tizen 10009, webOS 461) manda a ação `back`, com `data` vazio, para o app fechar o
+  widget ou voltar de tela. O widget não fecha sozinho.
+- O primeiro item recebe o foco quando aparece, e o item com foco ganha contorno de 4 px na cor principal e cresce 4%.
+
+Com vários widgets na mesma tela, as teclas valem para o que tem o foco; se o item com foco some (a lista ao vivo
+atualizou), a próxima seta volta para perto de onde ele estava. App com navegação própria (setas e foco dele) desliga com
+`remote-control="off"` (atributo) ou `remoteControl={false}` (prop). No site e no celular nada muda: o widget não
+pega foco nem trata as teclas. As funções `nextFocusIndex` e `isBackKey` são exportadas para o app reaproveitar a mesma
+regra fora do widget.
 
 ## Tema
 

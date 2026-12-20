@@ -3,6 +3,7 @@ import { check, index, integer, jsonb, text, timestamp, uniqueIndex, uuid } from
 import { createdAt, pkUuidV7, updatedAt } from './_shared.js';
 import { tenant } from './api.js';
 import { ops } from './ops.js';
+import { screen } from './screens.js';
 
 // ─── Galaxie Sports Builder: widgets da operadora e chaves publicáveis (docs/05 §1.3) ────────────
 
@@ -57,6 +58,7 @@ export const WIDGET_KINDS = [
   'community_feed',
   'community_play',
   'fan_campaigns',
+  'competition_fixtures',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -174,6 +176,21 @@ export const widget = ops.table(
 );
 
 /**
+ * Versões publicadas do `embed.js` (#2185). A rota `/embed.js` segue com o script atual (cache curto, para correções
+ * chegarem no mesmo dia); quem exige SRI fixa `/embed/v/<version>/embed.js` com `integrity` e recebe sempre os
+ * mesmos bytes. O app grava a versão que serve ao subir (e, se o banco estava fora, na 1ª requisição ao embed) e guarda só as últimas (`EMBED_KEEP_VERSIONS`), para quem
+ * ficou numa versão anterior continuar carregando enquanto atualiza.
+ */
+export const embedScriptVersion = ops.table('embed_script_version', {
+  /** Hash curto do script (12 hex), o mesmo do ETag e do banner. */
+  version: text('version').primaryKey(),
+  script: text('script').notNull(),
+  /** Hash SRI do arquivo (`sha384-…`). */
+  integrity: text('integrity').notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * Tema da marca: a identidade visual que a operadora cria uma vez no Builder e aplica em vários widgets
  * (`config.brandThemeId`). Mudar o tema regrava o tema efetivo de todos os widgets ligados a ele.
  */
@@ -223,6 +240,11 @@ export const publishableKey = ops.table(
     defaultLocale: text('default_locale'),
     /** Restringe a chave a um widget; null = qualquer widget do tenant. Apagar o widget apaga a chave. */
     widgetId: uuid('widget_id').references(() => widget.id, { onDelete: 'cascade' }),
+    /**
+     * Restringe a chave a uma Screen (#2539): os módulos dela são os dos widgets da versão publicada. Arquivar a Screen
+     * revoga a chave; apagar a Screen apaga a chave. null = qualquer Screen do tenant.
+     */
+    screenId: uuid('screen_id').references(() => screen.id, { onDelete: 'cascade' }),
     createdAt: createdAt(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
@@ -230,6 +252,9 @@ export const publishableKey = ops.table(
   (t) => [
     uniqueIndex('publishable_key_hash_uq').on(t.keyHash),
     index('publishable_key_tenant_idx').on(t.tenantId),
+    index('publishable_key_screen_idx').on(t.screenId),
+    // presa a um widget ou a uma Screen, nunca aos dois
+    check('publishable_key_one_target', sql`${t.widgetId} is null or ${t.screenId} is null`),
     // #2108
     check(
       'publishable_key_default_locale',

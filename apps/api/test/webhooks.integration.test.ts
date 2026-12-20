@@ -213,7 +213,11 @@ describe('webhooks assinados', () => {
     expect(verifyWebhookSignature(rotated!, hit!.body, sig)).toBe(true);
     expect(verifyWebhookSignature(ep.secret, hit!.body, sig)).toBe(false);
     expect(hit!.headers['x-galaxie-event']).toBe('webhook.test');
-    expect(JSON.parse(hit!.body)).toMatchObject({ topic: 'webhook.test', test: true });
+    expect(JSON.parse(hit!.body)).toMatchObject({
+      topic: 'webhook.test',
+      test: true,
+      data: { code: 'test_delivery' },
+    });
     // sem filtro, ele receberia as mudanças dos testes seguintes
     await db.delete(webhookEndpoint).where(eq(webhookEndpoint.id, ep.id));
   });
@@ -787,13 +791,8 @@ describe('webhooks assinados', () => {
       name: 'Perdeu módulo',
       plan: 'enterprise',
     });
-    const ep = await create({
-      tenantSlug: 'portal-perdeu-modulo',
-      url: `${base}/perdeu-modulo`,
-      topics: ['where_to_watch'],
-      filters: { events: [id] },
-    });
-    // o acordo tira o módulo; a entrega já estava na fila, com o payload congelado no enfileiramento
+    // o acordo tira o módulo antes de o endpoint existir: o worker guarda os direitos por 5 s e, se os lesse entre as
+    // duas gravações, entregaria com os antigos. A entrega entra direto na fila, como se enfileirada antes disso
     await db.insert(tenantOverride).values({
       tenantId,
       kind: 'module_revoke',
@@ -801,6 +800,12 @@ describe('webhooks assinados', () => {
       reason: 'teste #2016',
       grantedBy: 'cli:teste',
       validUntil: new Date(Date.now() + 86_400_000),
+    });
+    const ep = await create({
+      tenantSlug: 'portal-perdeu-modulo',
+      url: `${base}/perdeu-modulo`,
+      topics: ['where_to_watch'],
+      filters: { events: [id] },
     });
     const [row] = await db
       .insert(webhookDelivery)

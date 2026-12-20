@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WIKIPEDIA_REFERENCES } from '../qa/references.js';
+import { GAMES_LABELS } from './games-labels.js';
 import { GAMES_SEED, gamesName, gamesStatus } from './games.js';
 import { NOC_SEED } from './nocs.js';
 import { PROVIDER_LEAGUE_SEED } from './provider-leagues.js';
@@ -59,8 +60,12 @@ describe('edições', () => {
     expect(gamesStatus(lima, '2026-10-21')).toBe('upcoming');
     expect(gamesStatus(lima, '2027-07-30')).toBe('in_progress');
     expect(gamesStatus(bySlug.get('og-winter-2026')!, '2026-10-21')).toBe('completed');
-    expect(gamesName(lima)['pt-BR']).toBe('Jogos Pan-Americanos Lima 2027');
-    expect(gamesName(bySlug.get('og-summer-2016')!).es).toBe('Juegos Olímpicos Río de Janeiro 2016');
+    expect(gamesName(lima)['pt-BR']).toBe('Jogos Pan-Americanos de 2027');
+    // rótulo oficial do Wikidata por idioma, sem montar nome à mão (#2043)
+    expect(gamesName(bySlug.get('og-summer-2012')!)['pt-BR']).not.toContain('London');
+    expect(gamesName(bySlug.get('og-summer-2016')!).en).toBe('2016 Summer Olympics');
+    // toda edição do seed tem rótulo nos três idiomas
+    for (const g of GAMES_SEED) expect(GAMES_LABELS[g.wikidataQid ?? '']).toBeDefined();
   });
 });
 

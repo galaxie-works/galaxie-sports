@@ -313,13 +313,18 @@ except Exception: print("?")' 2>/dev/null)"
     nomes=''
     n='?'
   fi
-  # backup em dia = o pg-backup ou o dump do NAS com sucesso nas últimas 26 h (a mesma conta do alerta BackupStale)
-  idade="$(prom_valor 'time() - max(galaxie_job_last_success_timestamp_seconds{job_name=~"pg-backup|nas-dump"})')"
-  if [[ "$idade" =~ ^-?[0-9]+$ ]]; then
-    if [ "$idade" -le $((26 * 3600)) ]; then backup=ok; else backup=falha; fi
-  else
-    backup='?'
-  fi
+  # backup em dia = pg-backup com sucesso nas últimas 26 h ou dump do NAS nas últimas 32 h (a conta do BackupStale: o
+  # recibo do NAS só vira job na verificação seguinte, até 6 h depois do dump, #2806)
+  backup='?'
+  for par in pg-backup:26 nas-dump:32; do
+    idade="$(prom_valor "time() - max(galaxie_job_last_success_timestamp_seconds{job_name=\"${par%%:*}\"})")"
+    [[ "$idade" =~ ^-?[0-9]+$ ]] || continue
+    if [ "$idade" -le $((${par##*:} * 3600)) ]; then
+      backup=ok
+      break
+    fi
+    backup=falha
+  done
   printf 'disco_pct=%s\n' "$disco"
   printf 'alertas_ativos=%s\n' "$alertas"
   printf 'servicos_com_erro=%s\n' "$n"
@@ -336,7 +341,9 @@ except Exception: print("?")' 2>/dev/null)"
 # SSH_ORIGINAL_COMMAND), é sempre /root/diag
 if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then DIAG_DIR=/root/diag; else DIAG_DIR="${DIAGNOSTICO_DIR:-/root/diag}"; fi
 umask 077
-ARQ="$DIAG_DIR/$(date -u +%Y%m%dT%H%M%SZ).txt"
+# DIAGNOSTICO_AGORA (só o teste, como DIAGNOSTICO_DIR) fixa o carimbo do nome para provar a colisão sem depender do relógio
+if [ -n "${SSH_ORIGINAL_COMMAND:-}" ] || [ -z "${DIAGNOSTICO_AGORA:-}" ]; then AGORA="$(date -u +%Y%m%dT%H%M%SZ)"; else AGORA="$DIAGNOSTICO_AGORA"; fi
+ARQ="$DIAG_DIR/$AGORA.txt"
 # Grava num temporário da mesma pasta e só então cria o arquivo final (atômico): com o disco sem espaço ou sem inodes
 # (justo o caso dos alertas de disco), a escrita falha ou trunca, e aí o resumo diz arquivo=nao_gravado em vez de apontar
 # para um arquivo pela metade. A última linha do relatório é um marcador; sem ele, a gravação não terminou.

@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { LayoutPanelTop } from 'lucide-react';
+import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { LoadingStatus } from '@/components/app-shell/loading-status';
@@ -7,6 +9,7 @@ import { CardGridSkeleton, FramePanelSkeleton, TablePanelSkeleton } from '@/comp
 import { ClientArea } from '@/components/client/client-area';
 import { WidgetsPanel } from '@/components/client/widgets-panel';
 import { WidgetComposer } from '@/components/cosmos/widget-composer';
+import { Button } from '@/components/ui/button';
 import { entityFromDefaults } from '@/lib/builder/config';
 import { CATALOG_TAB_PARAM, widgetFamily } from '@/lib/builder/sports';
 import { builderDb, listWidgets } from '@/lib/builder/store';
@@ -70,7 +73,20 @@ export default async function ClientBuilderPage({ searchParams }: PageProps<'/[l
         kind="cliente"
         parents={[{ path: '/client', label: t.client.title, kind: 'cliente' }]}
       />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
+        {/* Screens (#2535): telas com vários widgets, colunas e abas, montadas a partir dos widgets daqui */}
+        <div className="bg-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+          <p className="text-muted-foreground max-w-2xl text-sm">{t.screens.intro}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<Link href="/client/builder/screens" />}
+          >
+            <LayoutPanelTop aria-hidden />
+            {t.screens.openFromBuilder}
+          </Button>
+        </div>
         <Suspense
           fallback={
             <LoadingStatus className="flex flex-col gap-4">

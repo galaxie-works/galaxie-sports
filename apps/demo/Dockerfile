@@ -16,7 +16,8 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
 # 2) código-fonte e build; a demo não chama a API no build (nenhuma página depende dela no prerender)
 COPY . .
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --offline
+# --trust-lockfile: a conferência da política de segurança do lockfile pede rede; ela já rodou no fetch acima e no CI
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --offline --trust-lockfile
 RUN pnpm --filter "@galaxie/demo..." run build
 # 3) servidor standalone + estáticos (o server.js não copia public/ nem .next/static sozinho)
 RUN mkdir -p /out \
@@ -25,13 +26,14 @@ RUN mkdir -p /out \
  && cp -r apps/demo/.next/static /out/apps/demo/.next/static \
  && cp -r apps/demo/public /out/apps/demo/public \
  && mkdir -p /out/config \
- && cp -r config/broadcasters config/broadcast-rights config/catalog config/geo /out/config/
+ && cp -r config/broadcasters config/broadcast-rights config/catalog config/geo /out/config/ \
+ && cp config/ai-policy.yaml /out/config/
 
 # ── runtime: Node + tini, usuário sem privilégios ──
 FROM ${NODE_IMAGE} AS runtime
 RUN apk add --no-cache tini
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 WTW_CONFIG_DIR=/srv/config \
-    CATALOG_DIR=/srv/config/catalog GEO_CONFIG_DIR=/srv/config/geo
+    CATALOG_DIR=/srv/config/catalog GEO_CONFIG_DIR=/srv/config/geo AI_POLICY_FILE=/srv/config/ai-policy.yaml
 WORKDIR /srv
 COPY --from=build --chown=node:node /out ./
 COPY infra/healthcheck/selfheal.mjs infra/healthcheck/selfheal.sh /usr/local/lib/galaxie/

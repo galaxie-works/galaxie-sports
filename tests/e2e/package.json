@@ -14,8 +14,8 @@
     "@galaxie/billing": "workspace:*",
     "@galaxie/contracts": "workspace:*",
     "@galaxie/db": "workspace:*",
-    "@playwright/test": "1.64.0",
+    "@playwright/test": "1.65.2",
     "drizzle-orm": "^0.45.4",
-    "postgres": "^4.2.0"
+    "postgres": "^4.3.0"
   }
 }

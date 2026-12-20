@@ -320,7 +320,11 @@ export async function sendTenantWebhookTest(
         sport: null,
         competition_id: null,
         changed: [],
-        data: { message: 'Entrega de teste do Galaxie Sports. A assinatura vale como numa mudança real.' },
+        data: {
+          code: 'test_delivery',
+          message:
+            'Galaxie Sports test delivery. The signature is computed the same way as for a real change.',
+        },
         occurred_at: now.toISOString(),
       },
     })

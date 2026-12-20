@@ -283,12 +283,12 @@ export default defineMessages(
         broken_placeholder: 'Line {line} has an unmatched brace.',
       },
     },
-    'es-AR': {
+    es: {
       meta: { title: 'Jugada a jugada · Ajustes' },
       intro: {
         title: 'Frases del jugada a jugada',
         description:
-          'La frase que acompaña cada jugada en la API, el demo y los widgets, armada solo con los datos de la jugada (sin IA). Editá el texto de cada idioma; los marcadores entre llaves se reemplazan por los datos. Con más de una variación, cada jugada usa siempre la misma. El cambio vale en hasta 1 minuto.',
+          'La frase que acompaña cada jugada en la API, el demo y los widgets, armada solo con los datos de la jugada (sin IA). Edita el texto de cada idioma; los marcadores entre llaves se reemplazan por los datos. Con más de una variación, cada jugada usa siempre la misma. El cambio vale en hasta 1 minuto.',
         language: 'Idioma de las frases',
       },
       langs: { pt: 'Portugués', es: 'Español', en: 'Inglés' },
@@ -322,7 +322,7 @@ export default defineMessages(
         'score.shootout_teams': 'Marcador de la tanda con los equipos',
         'score.shootout': 'Marcador de la tanda sin los equipos',
         'var.goal_cancelled': 'El VAR anula el gol',
-        'var.goal_disallowed_offside': 'El VAR anula el gol por fuera de juego',
+        'var.goal_disallowed_offside': 'El VAR anula el gol por fuera de lugar',
         'var.goal_disallowed_foul': 'El VAR anula el gol por falta',
         'var.goal_disallowed_handball': 'El VAR anula el gol por mano',
         'var.goal_confirmed': 'El VAR confirma el gol',
@@ -414,9 +414,9 @@ export default defineMessages(
       },
       errors: {
         invalid: 'Frase o idioma desconocido.',
-        stale: 'Otra persona guardó esta frase antes. Abrila de nuevo para ver la versión actual.',
-        generic: 'No se pudo guardar. Intentá de nuevo.',
-        empty: 'Escribí al menos una variación.',
+        stale: 'Otra persona guardó esta frase antes. Ábrela de nuevo para ver la versión actual.',
+        generic: 'No se pudo guardar. Intenta de nuevo.',
+        empty: 'Escribe al menos una variación.',
         too_many: 'Como máximo 8 variaciones.',
         too_long: 'La variación de la línea {line} pasa de 240 caracteres.',
         unknown_placeholder: 'La línea {line} usa {placeholder}, que esta frase no acepta.',

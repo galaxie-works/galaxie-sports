@@ -4,7 +4,7 @@
 # docker save | ssh. Roda no runner, a partir do checkout no SHA:
 #
 #   SHA=<sha> infra/vps-telemetry/deploy-gh.sh                  # apps (compose.yml), o deploy automático
-#   SHA=<sha> infra/vps-telemetry/deploy-gh.sh --project obs    # observabilidade (compose.obs.yml), à mão
+#   SHA=<sha> infra/vps-telemetry/deploy-gh.sh --project obs    # observabilidade (compose.obs.yml); o deploy.yml roda depois de apps
 #
 # A stack é três projetos na mesma rede (docs/runbooks/stack-em-tres-projetos.md). Dados (compose.dados.yml) não passam por
 # aqui, só por runbook (docs/runbooks/stack-dados-e-observabilidade.md). VPS ainda num projeto só: recusa.
@@ -61,8 +61,9 @@
 #      em mais de um, ou o pós-deploy ou o smoke com mais de um trocado: volta a stack inteira para o SHA anterior quando
 #      é garantidamente o estado de antes (nenhuma migration nova aplicada, backups na VPS, imagens antigas na VPS ou
 #      no GHCR); senão imprime o rollback manual
-#  11. lineup-render (perfil render): baixa a imagem da versão do Playwright quando a pasta mudou (nunca falha)
-#  12. guarda só os 10 backups mais novos do compose e do .env na VPS
+#  11. lineup-render (perfil render): baixa a imagem da versão do Playwright quando a pasta mudou (nunca falha);
+#      LINEUP_RENDER=off no .env da VPS desliga
+#  12. guarda só a cópia mais nova do .env e dos compose na VPS; das outras ficam as tags, sem segredo (prune-backups.sh)
 #  13. poda as imagens de versões antigas (prune-images.sh: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores, padrão 1; também antes do pull, para a imagem nova caber)
 # As notas de versão são publicadas pelo workflow depois deste script, só com sucesso.
 # Em obs, sem os passos do banco (7), do candidato (7b), do pós-deploy e do smoke (9) e o de apps (11), sem notas de
@@ -288,8 +289,22 @@ on_exit() {
   [ -n "$VPS_REACHED" ] || return 0
   # credencial, trava, .env da versão nova (tem os segredos) e o smoke copiado: saem mesmo com o job cancelado (o
   # runner manda INT/TERM antes de matar)
-  ssh -o ConnectTimeout=20 "$VPS" "rm -rf $CFG $DIR/.env.next $DIR/.smoke-$RUN_ID.mjs; if [ \"\$(cut -d' ' -f1 $LOCK/owner 2>/dev/null)\" = '$LOCK_ID' ]; then rm -rf $LOCK; fi" ||
+  # A conexão pode cair também aqui (#2807): tenta de novo, senão a trava fica e segura o próximo deploy. Apagar de novo
+  # não faz mal, e a trava só sai se ainda for deste deploy.
+  local clean_try=1 clean_rc
+  while :; do
+    clean_rc=0
+    ssh -o ConnectTimeout=20 "$VPS" "rm -rf $CFG $DIR/.env.next $DIR/.smoke-$RUN_ID.mjs; if [ \"\$(cut -d' ' -f1 $LOCK/owner 2>/dev/null)\" = '$LOCK_ID' ]; then rm -rf $LOCK; fi" || clean_rc=$?
+    [ "$clean_rc" != 0 ] || break
+    if [ "$clean_rc" = 255 ] && [ "$clean_try" -lt 3 ]; then
+      echo "WARN  a conexão SSH caiu durante a limpeza (tentativa $clean_try de 3); de novo em $((${ssh_retry_s:-20} * clean_try))s"
+      sleep "$((${ssh_retry_s:-20} * clean_try))"
+      clean_try=$((clean_try + 1))
+      continue
+    fi
     echo "WARN  limpeza na VPS não rodou; confira: ssh \"\$VPS\" 'ls -d $CFG $LOCK'"
+    break
+  done
 }
 trap on_exit EXIT
 trap 'exit 143' TERM
@@ -298,12 +313,15 @@ trap 'exit 129' HUP
 
 # ── a VPS responde ao SSH? (#2418) ─────────────────────────────────────────────────────────────────────────
 # Timeout na porta 22 acontece (10 e 11/12, três vezes, cada uma num executor inteiro; o descarte é antes da VPS, #2445):
-# antes da trava, tenta de novo com espera crescente
-# (SSH_RETRY_S, 2×, 3×...) até SSH_TRIES vezes. Nada foi tocado até aqui, então desistir é seguro.
-# Cada tentativa já faz até 3 conexões de 20 s (ConnectionAttempts): no pior caso, com o padrão, ~8,5 min antes de desistir.
-ssh_tries="${SSH_TRIES:-5}"
+# antes da trava, tenta de novo com espera dobrando (SSH_RETRY_S, 2×, 4×... até SSH_RETRY_MAX_S) até SSH_TRIES vezes.
+# Nada foi tocado até aqui, então desistir é seguro. Em 18/12 o padrão antigo (5 tentativas, ~8,5 min) não bastou duas
+# vezes (#2807): agora são 8, com 20, 40, 80, 160 e depois 180 s de espera, ~22 min no pior caso contando as conexões
+# de 20 s (ConnectionAttempts=3) de cada tentativa.
+ssh_tries="${SSH_TRIES:-8}"
+ssh_retry_max_s="${SSH_RETRY_MAX_S:-180}"
 ssh_retry_s="${SSH_RETRY_S:-20}"
-[[ "$ssh_tries" =~ ^[1-9][0-9]*$ && "$ssh_retry_s" =~ ^[0-9]+$ ]] || { echo "FAIL  SSH_TRIES='$ssh_tries' ou SSH_RETRY_S='$ssh_retry_s' inválido (número)"; exit 1; }
+[[ "$ssh_tries" =~ ^[1-9][0-9]*$ && "$ssh_retry_s" =~ ^[0-9]+$ && "$ssh_retry_max_s" =~ ^[0-9]+$ ]] ||
+  { echo "FAIL  SSH_TRIES='$ssh_tries', SSH_RETRY_S='$ssh_retry_s' ou SSH_RETRY_MAX_S='$ssh_retry_max_s' inválido (número)"; exit 1; }
 ssh_try=1
 until ssh "$VPS" true; do
   if [ "$ssh_try" = 1 ] && [ -n "${EGRESS_IP_URL-https://cloudflare.com/cdn-cgi/trace}" ]; then
@@ -316,7 +334,9 @@ until ssh "$VPS" true; do
     echo "FAIL  a VPS não respondeu ao SSH em $ssh_tries tentativas; nada foi tocado. Rode o workflow de novo mais tarde"
     exit 1
   fi
-  ssh_wait=$((ssh_retry_s * ssh_try))
+  ssh_shift=$((ssh_try - 1)); [ "$ssh_shift" -le 16 ] || ssh_shift=16
+  ssh_wait=$((ssh_retry_s * (1 << ssh_shift)))
+  [ "$ssh_wait" -le "$ssh_retry_max_s" ] || ssh_wait="$ssh_retry_max_s"
   echo "WARN  SSH da VPS não respondeu (tentativa $ssh_try de $ssh_tries); de novo em ${ssh_wait}s"
   sleep "$ssh_wait"
   ssh_try=$((ssh_try + 1))
@@ -409,12 +429,27 @@ echo "baixando as imagens (${SERVICES[*]})"
 # .env.next: o .env com a versão nova, para validar, baixar e planejar; vira o .env na troca (ou sai na limpeza da saída).
 # É remontado na hora da troca, a partir do .env daquele momento: segredo gravado à mão com o deploy rodando não se perde.
 ENV_NEXT_BUILD="(umask 077 && { grep -vE '^($ENV_TAG_KEYS)=' .env | sed -e 's|^IMAGE_PREFIX=.*|IMAGE_PREFIX=$REG|'; printf '%s\n' '$ENV_LINES'; } > .env.next)"
-if ! ssh "$VPS" "$CD && $ENV_NEXT_BUILD \
-  && docker compose -f $CF.new --env-file .env.next config -q \
-  && $PULL -f $CF.new --env-file .env.next pull --policy missing --quiet ${SERVICES[*]} </dev/null"; then
+# O SSH pode cair no meio do pull (#2807): exit 255 é a conexão, não o compose nem o GHCR. Nada foi trocado e o pull
+# com --policy missing retoma do que já baixou, então tenta de novo (PULL_TRIES, espera de 30 s, 60 s...).
+pull_tries="${PULL_TRIES:-3}"
+[[ "$pull_tries" =~ ^[1-9][0-9]*$ ]] || { echo "FAIL  PULL_TRIES='$pull_tries' inválido (número)"; exit 1; }
+pull_try=1
+while :; do
+  pull_rc=0
+  ssh "$VPS" "$CD && $ENV_NEXT_BUILD \
+    && docker compose -f $CF.new --env-file .env.next config -q \
+    && $PULL -f $CF.new --env-file .env.next pull --policy missing --quiet ${SERVICES[*]} </dev/null" || pull_rc=$?
+  [ "$pull_rc" != 0 ] || break
+  if [ "$pull_rc" = 255 ] && [ "$pull_try" -lt "$pull_tries" ]; then
+    echo "WARN  a conexão SSH caiu durante o pull (tentativa $pull_try de $pull_tries); de novo em $((ssh_retry_s * 3 / 2 * pull_try))s"
+    sleep "$((ssh_retry_s * 3 / 2 * pull_try))"
+    pull_try=$((pull_try + 1))
+    continue
+  fi
+  [ "$pull_rc" != 255 ] || echo "WARN  a conexão SSH caiu nas $pull_tries tentativas do pull"
   echo "FAIL  compose.yml/.env novos inválidos ou pull do GHCR falhou; nada foi trocado na VPS"
   exit 1
-fi
+done
 
 # ── plano: quem troca ───────────────────────────────────────────────────────────────────────────────────────
 plan_args=("$SCALE")
@@ -422,11 +457,22 @@ for svc in "${SERVICES[@]}"; do
   name="${SVC_IMAGE[$svc]}"
   plan_args+=("$svc=$REG-$name:${IMAGE_TAG_OF[$name]}")
 done
-if ! plan="$(ssh "$VPS" "cd $DIR && PLAN_FILE=$CF.new bash -s -- ${plan_args[*]}" < "$HERE/deploy-plan.sh")"; then
+# Só lê, então também roda de novo quando a conexão cai (#2807: foi aqui que o deploy das 22:58 de 18/12 parou)
+plan_try=1
+while :; do
+  plan_rc=0
+  plan="$(ssh "$VPS" "cd $DIR && PLAN_FILE=$CF.new bash -s -- ${plan_args[*]}" < "$HERE/deploy-plan.sh")" || plan_rc=$?
+  [ "$plan_rc" != 0 ] || break
+  if [ "$plan_rc" = 255 ] && [ "$plan_try" -lt "$pull_tries" ]; then
+    echo "WARN  a conexão SSH caiu durante a comparação (tentativa $plan_try de $pull_tries); de novo em $((ssh_retry_s * 3 / 2 * plan_try))s"
+    sleep "$((ssh_retry_s * 3 / 2 * plan_try))"
+    plan_try=$((plan_try + 1))
+    continue
+  fi
   printf '%s\n' "$plan"
   echo "FAIL  não deu para comparar o que está no ar com o que o SHA pede; nada foi trocado na VPS"
   exit 1
-fi
+done
 TROCA="$(sed -n 's/^TROCA=//p' <<< "$plan")"
 echo "plano: $(grep -vE '^(TROCA|SAI)=' <<< "$plan" | paste -sd '|' | sed 's/|/ · /g')"
 in_troca() { case " $TROCA " in *" $1 "*) return 0 ;; esac; return 1; }
@@ -602,10 +648,15 @@ retire_leftovers() {
   done
 }
 
+prune_backups() {
+  ssh "$VPS" "cd $DIR && bash -s" < "$HERE/prune-backups.sh" || echo "WARN  cópias antigas do .env e dos compose não foram podadas"
+}
+
 # Nada mudou (docs, workflow, comentário no compose): compose.yml e .env do SHA gravados acima, e só. Sem pós-deploy
 # (o cache continua valendo) e sem smoke: não há versão nova para conferir.
 if [ -z "$TROCA" ] && [ -z "$FORCE" ]; then
   retire_leftovers
+  prune_backups
   echo "result=skip" >> "${GITHUB_OUTPUT:-/dev/null}"
   echo "SKIP  nada a publicar: ${SHA:0:7} não muda nenhum serviço no ar"
   exit 0
@@ -908,6 +959,11 @@ STAGE=finished
 lr_pull() {
   [ "$PROJECT" = apps ] || return 0
   local tree version image have
+  # LINEUP_RENDER=off no .env da VPS (#2700): o perfil render não está em uso, e a imagem ocupa ~3,6 GB
+  if [ "$(ssh "$VPS" "sed -n 's/^LINEUP_RENDER=//p' $DIR/.env | tail -n 1")" = off ]; then
+    echo "INFO  lineup-render: perfil render desligado (LINEUP_RENDER=off); imagem não baixada nem construída"
+    return 0
+  fi
   tree="$(git -C "$ROOT" rev-parse -q --verify "$SHA:infra/lineup-render")" || return 0
   version="$(git -C "$ROOT" show "$SHA:infra/lineup-render/package.json" |
     sed -n 's/^ *"playwright": *"\([0-9][0-9.]*\)".*/\1/p')"
@@ -927,9 +983,8 @@ lr_pull() {
 }
 lr_pull
 
-# ── backups do compose e do .env: os 10 mais novos de cada ─────────────────────────────────────────────────
-ssh "$VPS" "cd $DIR && for f in compose.yml compose.obs.yml .env; do ls -1t \$f.bak-* 2>/dev/null | tail -n +11 | xargs -r rm -f --; done" ||
-  echo "WARN  backups antigos do compose.yml e do .env não foram podados"
+# ── cópias do .env e dos compose: só a mais nova de cada tipo (#2300) ──────────────────────────────────────────────
+prune_backups
 
 # ── imagens de versões antigas: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores (padrão 1, a da volta) ───────────
 ssh "$VPS" "cd $DIR && bash -s -- ${DEPLOY_KEEP_IMAGES:-1}" < "$HERE/prune-images.sh" ||

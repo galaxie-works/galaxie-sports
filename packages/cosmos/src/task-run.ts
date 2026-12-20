@@ -10,6 +10,7 @@
  *
  * A equipe Galaxie acompanhando um tenant não gasta créditos dele: o custo real fica em `cosmos.staff_usage`.
  */
+import { cosmosCall } from './policy.js';
 import { estimateCostUsd } from '@galaxie/ai-ledger/pricing';
 import type { Database } from '@galaxie/db/client';
 import { reservation, staffUsage } from '@galaxie/db/schema';
@@ -22,6 +23,7 @@ import {
 import { and, count, eq, gte } from 'drizzle-orm';
 
 import { creditsFor } from './credits.js';
+import { estimatedFailedUsage, mayHaveBeenBilled } from './failed-call.js';
 import { isCosmosError } from './errors.js';
 import { cosmosApiKey } from './models.js';
 import { cosmosLimits, type CosmosSettings } from './settings.js';
@@ -124,6 +126,10 @@ interface TaskUsage {
   cachedInputTokens: number;
   cacheWriteTokens: number;
   outputTokens: number;
+  /** Alguma chamada esgotou o tempo e entrou pela estimativa (#2066). */
+  estimated?: boolean;
+  /** Chamadas que responderam de fato. */
+  answered?: number;
 }
 
 export interface TaskDeps {
@@ -210,7 +216,8 @@ export function attachmentTokens(files: readonly CompletionAttachment[] = []): n
 }
 
 /** Custo real da resposta pelo uso do provedor. */
-const costOf = (model: string, usage: TaskUsage) => estimateCostUsd(model, { ...usage });
+const costOf = (model: string, { estimated: _estimated, answered: _answered, ...usage }: TaskUsage) =>
+  estimateCostUsd(model, { ...usage });
 
 /** Roda a tarefa somando o uso de cada chamada (mesmo se uma chamada do meio falhar). */
 async function runTask<T>(
@@ -224,7 +231,20 @@ async function runTask<T>(
   const ask: TaskAsk = async (req) => {
     if (calls >= rounds) throw new TaskRoundsExceededError(rounds);
     calls += 1;
-    const r = await call(req);
+    let r: CompletionResult;
+    try {
+      r = await call(req);
+    } catch (err) {
+      // tempo esgotado pode ter sido cobrado: entra pela estimativa, para o extrato e o teto do dia (#2066)
+      if (mayHaveBeenBilled(err)) {
+        const e = estimatedFailedUsage(req, attachmentTokens(input.attachments));
+        usage.inputTokens += e.inputTokens;
+        usage.outputTokens += e.outputTokens;
+        usage.estimated = true;
+      }
+      throw err;
+    }
+    usage.answered = (usage.answered ?? 0) + 1;
     usage.inputTokens += r.usage.inputTokens;
     usage.cachedInputTokens += r.usage.cachedInputTokens;
     usage.cacheWriteTokens += r.usage.cacheWriteTokens;
@@ -279,12 +299,18 @@ export function estimateTaskCredits(input: {
 
 export async function runCosmosTask<T>(
   db: Database,
-  input: TaskInput<T>,
+  taskInput: TaskInput<T>,
   deps: TaskDeps,
 ): Promise<TaskResult<T>> {
   const now = deps.now ?? (() => new Date());
   const env = deps.env ?? process.env;
-  const timeoutMs = deps.timeoutMs ?? TASK_LIMITS.timeoutMs;
+  const limits = cosmosCall('cosmos.task');
+  const timeoutMs = deps.timeoutMs ?? limits.timeoutMs;
+  // teto da resposta da política acima do da função (#2071): só corta o que passar dele
+  const input = {
+    ...taskInput,
+    maxOutputTokens: Math.min(taskInput.maxOutputTokens, limits.maxOutputTokens),
+  };
 
   const fn = await activeFunction(db, input.functionName, env);
   const apiKey = fn ? cosmosApiKey(fn.provider, env) : null;
@@ -302,7 +328,8 @@ export async function runCosmosTask<T>(
       model: fn.model,
       system: req.system,
       messages: [{ role: 'user', content: req.message }],
-      maxOutputTokens: req.maxOutputTokens,
+      // o pedido de cada rodada (tarefas com `execute`) também fica no teto da política
+      maxOutputTokens: Math.min(req.maxOutputTokens, limits.maxOutputTokens),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       json: true,
       timeoutMs,
@@ -357,11 +384,21 @@ export async function runCosmosTask<T>(
   try {
     evaluated = await runTask(input, call, usage);
   } catch (err) {
-    // nenhuma chamada respondeu: nada foi gasto no provedor e a reserva volta inteira
-    if (!spent(usage)) {
-      await release(db, { tenantId: input.tenantId, reservationId: held.id }).catch((e) =>
-        console.error('[cosmos] reserva da tarefa não voltou', { fn: input.functionName, e }),
-      );
+    // nenhuma chamada respondeu: a reserva volta inteira, ou, se o tempo esgotou (pode ter sido cobrado), fecha sem
+    // débito com o custo estimado no extrato, para o teto do dia contar (#2066)
+    if (!usage.answered) {
+      await (
+        spent(usage)
+          ? settle(db, {
+              tenantId: input.tenantId,
+              reservationId: held.id,
+              costUsd: costOf(fn.model, usage),
+              model: fn.model,
+              waive: true,
+              metadata: { kind: input.functionName, usable: false, failed: 'timeout', estimatedCost: true },
+            })
+          : release(db, { tenantId: input.tenantId, reservationId: held.id })
+      ).catch((e) => console.error('[cosmos] reserva da tarefa não voltou', { fn: input.functionName, e }));
       console.error('[cosmos] tarefa falhou no provedor', { fn: input.functionName, err });
       return { ok: false, error: 'failed' };
     }
@@ -386,7 +423,12 @@ export async function runCosmosTask<T>(
         model: fn.model,
         // resposta que não serve não vira cobrança: o custo vai para o extrato, sem débito
         ...(evaluated.usable ? {} : { waive: true }),
-        metadata: { kind: input.functionName, usable: evaluated.usable, ...input.metadata },
+        metadata: {
+          kind: input.functionName,
+          usable: evaluated.usable,
+          ...(usage.estimated ? { estimatedCost: true } : {}),
+          ...input.metadata,
+        },
       });
       charged = s.charged;
       break;

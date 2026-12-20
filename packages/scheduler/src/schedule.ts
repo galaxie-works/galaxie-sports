@@ -59,7 +59,8 @@ export interface ScheduledJob {
    * tem de selecionar o mesmo que o job, de preferência pela mesma função.
    */
   idleCheck?: {
-    hasWork: (db: Database) => Promise<boolean>;
+    /** `env`: o env efetivo da execução (contêiner + painel), o mesmo que o job receberia. */
+    hasWork: (db: Database, env: NodeJS.ProcessEnv) => Promise<boolean>;
     fullEveryMs?: number;
   };
 }

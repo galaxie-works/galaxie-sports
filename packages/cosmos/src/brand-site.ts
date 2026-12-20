@@ -7,7 +7,8 @@
  * usadas, fontes, cantos), montado pelo código. Tudo é dado, nunca instrução; a resposta passa pela mesma validação do
  * brandbook (`parseBrandbookResult`), então um texto escondido na página não sai do formato.
  */
-import { BRANDBOOK_MAX_OUTPUT_TOKENS, normalizeHex } from './brandbook.js';
+import { cosmosCall } from './policy.js';
+import { normalizeHex } from './brandbook.js';
 
 /** Quanto do HTML o resumo lê (o resto da página não muda a paleta). */
 export const SITE_DIGEST_HTML_MAX_CHARS = 300_000;
@@ -215,7 +216,10 @@ export function siteDigest(input: { url: string; html: string; css: readonly str
 
 /** Tokens estimados da leitura do site: o resumo, as instruções e a resposta. */
 export function brandSiteTokens(digestChars: number): { inputTokens: number; outputTokens: number } {
-  return { inputTokens: Math.ceil(digestChars / 3) + 900, outputTokens: BRANDBOOK_MAX_OUTPUT_TOKENS };
+  return {
+    inputTokens: Math.ceil(digestChars / 3) + 900,
+    outputTokens: cosmosCall('cosmos.brandbook').maxOutputTokens,
+  };
 }
 
 const LANGUAGE: Record<string, string> = {

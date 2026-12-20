@@ -77,6 +77,7 @@ try {
       E2E_FOOTBALL_ONLY_API_KEY: seeded.footballOnlyApiKey,
       E2E_CONSOLE_TENANT_ID: seeded.consoleTenantId,
       E2E_CONSOLE_API_KEY: seeded.consoleApiKey,
+      E2E_CAMPAIGN_TENANT_ID: seeded.campaignTenantId,
       E2E_LIFECYCLE: JSON.stringify(seeded.lifecycle),
       E2E_WIDGET: JSON.stringify(seeded.widget),
       E2E_STATE_KEYS: JSON.stringify(seeded.stateKeys),

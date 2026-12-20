@@ -20,7 +20,6 @@ export default defineMessages(
     labelWithContext: '{label} · {name}',
     /** Rótulo numerado (degrau 2, país 3). */
     labelWithNumber: '{label} {name}',
-    seeAll: 'Ver tudo',
     showMore: 'Ver mais {count}',
     showLess: 'Ver menos',
     unknownError: 'Não foi possível concluir a ação.',
@@ -73,7 +72,6 @@ export default defineMessages(
       copied: 'Copied',
       copyFailed: "Couldn't copy",
       back: 'Back',
-      seeAll: 'See all',
       showMore: 'Show {count} more',
       showLess: 'Show less',
       unknownError: "The action couldn't be completed.",
@@ -119,7 +117,7 @@ export default defineMessages(
         swatches: 'Suggested colors',
       },
     },
-    'es-AR': {
+    es: {
       none: '—',
       loading: 'Cargando…',
       close: 'Cerrar',
@@ -129,7 +127,6 @@ export default defineMessages(
       copied: 'Copiado',
       copyFailed: 'No se pudo copiar',
       back: 'Volver',
-      seeAll: 'Ver todo',
       showMore: 'Ver {count} más',
       showLess: 'Ver menos',
       unknownError: 'No se pudo completar la acción.',
@@ -138,7 +135,7 @@ export default defineMessages(
       notFound: 'No encontrado',
       notFoundPage: {
         title: 'Página no encontrada',
-        description: 'La dirección puede estar mal, o lo que buscás salió del catálogo.',
+        description: 'La dirección puede estar mal, o lo que buscas salió del catálogo.',
         home: 'Volver al inicio',
       },
       scrollPrevious: 'Desplazar a la izquierda',
@@ -147,9 +144,9 @@ export default defineMessages(
       labelWithContext: '{label} · {name}',
       labelWithNumber: '{label} {name}',
       routeNotAllowed: 'Ruta no permitida',
-      fanTokenRequired: 'Entrá con tu perfil de hincha para participar.',
+      fanTokenRequired: 'Entra con tu perfil de hincha para participar.',
       bodyTooLarge: 'Mensaje demasiado grande.',
-      tooManyRequests: 'Demasiados pedidos en poco tiempo. Esperá un momento.',
+      tooManyRequests: 'Demasiados pedidos en poco tiempo. Espera un momento.',
       apiUnavailable: 'API no disponible',
       apiUnavailableDetail: 'No pudimos comunicarnos con la API de Galaxie Sports.',
       colorPicker: {

@@ -267,7 +267,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -451,9 +451,9 @@ jobs:
       - name: Alertas — teste simulado (promtool)
         run: |
           docker run --rm -v "$PWD/infra/observability/prometheus:/w" -w /w --entrypoint promtool \
-            prom/prometheus:v3.16.0 test rules alerts.test.yml slo.test.yml
+            mirror.gcr.io/prom/prometheus:v3.16.0 test rules alerts.test.yml slo.test.yml
           docker run --rm -v "$PWD/infra/observability/prometheus:/w" -w /w --entrypoint promtool \
-            prom/prometheus:v3.16.0 check config prometheus.yml --syntax-only
+            mirror.gcr.io/prom/prometheus:v3.16.0 check config prometheus.yml --syntax-only
 
       - name: Painel do Grafana é JSON válido
         run: jq empty infra/observability/grafana/dashboards/*.json
@@ -472,7 +472,7 @@ jobs:
             infra/vps-telemetry/preparar-replica.sh infra/vps-telemetry/preparar-replica.test.sh infra/vps-telemetry/galaxie-nas-receipt.sh \
             infra/vps-telemetry/nas-dump-check.sh infra/vps-telemetry/nas-dump-check.test.sh \
             infra/vps-telemetry/candidate.sh infra/vps-telemetry/candidate.test.sh infra/vps-telemetry/maintenance.sh infra/vps-telemetry/migrar-para-tres-projetos.sh infra/vps-telemetry/rolling-swap.sh infra/vps-telemetry/rolling-swap.test.sh infra/vps-telemetry/ligar-webhooks.sh \
-            infra/vps-telemetry/prune-images.sh infra/vps-telemetry/prune-images.test.sh infra/vps-telemetry/purge-embed.sh infra/vps-telemetry/purge-embed.test.sh infra/ops/vps-stats/*.sh \
+            infra/vps-telemetry/prune-images.sh infra/vps-telemetry/prune-images.test.sh infra/vps-telemetry/prune-backups.sh infra/vps-telemetry/prune-backups.test.sh infra/vps-telemetry/purge-embed.sh infra/vps-telemetry/purge-embed.test.sh infra/ops/vps-stats/*.sh \
             infra/ops/migrate-dev.sh infra/ops/migrate-dev.test.sh infra/ops/image-pins.test.sh infra/ops/sem-ip-publico.test.sh \
             infra/vps-telemetry/ensure-secrets.sh infra/vps-telemetry/ensure-secrets.test.sh \
             infra/healthcheck/selfheal.sh infra/healthcheck/selfheal.test.sh \
@@ -527,6 +527,9 @@ jobs:
       - name: Purge do /embed.js na Cloudflare depois do deploy (purge-embed.sh com curl falso)
         run: bash infra/vps-telemetry/purge-embed.test.sh
 
+      - name: Poda das cópias do .env e dos compose na VPS (prune-backups.sh)
+        run: bash infra/vps-telemetry/prune-backups.test.sh
+
       - name: Poda das imagens antigas na VPS (prune-images.sh com o Docker)
         run: bash infra/vps-telemetry/prune-images.test.sh
 
@@ -569,7 +572,7 @@ jobs:
       - name: Espelho produção → dev (mirror-prod-to-dev.sh com psql, pg_restore, age e aws falsos)
         run: bash infra/ops/mirror-prod-to-dev.test.sh
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -599,7 +602,7 @@ jobs:
           docker compose -f infra/vps-telemetry/compose.yml --env-file infra/vps-telemetry/env.example config --format json \
             | jq -r '.configs["maintenance-caddyfile"].content' > "$RUNNER_TEMP/Caddyfile.maintenance"
           docker run --rm -v "$RUNNER_TEMP/Caddyfile.maintenance:/etc/caddy/Caddyfile:ro" \
-            caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+            mirror.gcr.io/library/caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   backup-restore:
     name: backup e restore ponta a ponta (Postgres ${{ matrix.postgres }})
@@ -613,7 +616,7 @@ jobs:
         postgres: [17, 18]
     services:
       postgres:
-        image: postgres:${{ matrix.postgres }}-alpine
+        image: mirror.gcr.io/library/postgres:${{ matrix.postgres }}-alpine
         env:
           POSTGRES_USER: galaxie
           POSTGRES_PASSWORD: galaxie
@@ -628,6 +631,8 @@ jobs:
     env:
       E2E_DB: galaxie_backup_e2e
       BACKUP_IMAGE: galaxie-sports-backup:ci
+      # RustFS do ensaio pelo espelho (#2764): o script lê a tag do compose.dados.yml e põe este prefixo.
+      E2E_IMAGE_PREFIX: mirror.gcr.io/
       DOCKER_NETWORK: host
       PGHOST: localhost
       PGPORT: '5432'
@@ -642,7 +647,7 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -652,7 +657,7 @@ jobs:
       - run: pnpm --filter "@galaxie/db..." run build
 
       - name: Imagem de backup
-        run: docker build --build-arg "POSTGRES_IMAGE=postgres:${{ matrix.postgres }}-alpine" -t "$BACKUP_IMAGE" infra/backup
+        run: docker build --build-arg "POSTGRES_IMAGE=mirror.gcr.io/library/postgres:${{ matrix.postgres }}-alpine" -t "$BACKUP_IMAGE" infra/backup
 
       - name: Banco descartável migrado
         run: |

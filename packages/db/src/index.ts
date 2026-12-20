@@ -16,12 +16,7 @@ export {
 } from './client.js';
 export { runMigrations, migrationsFolder } from './migrate.js';
 export { journalProblems, type Journal, type JournalEntry } from './journal.js';
-export {
-  DEV_DATABASE_HOST,
-  DEV_DATABASE_PORT,
-  devDatabaseWarning,
-  isDevDatabaseUrl,
-} from './dev-database.js';
+export { devDatabaseHost, DEV_DATABASE_PORT, devDatabaseWarning, isDevDatabaseUrl } from './dev-database.js';
 export {
   APP_SCHEMAS,
   DEMO_AUTH_SCHEMA,
@@ -31,6 +26,7 @@ export {
   HISTORY_UPDATE_COLUMNS,
   privateTablePrivileges,
   ROLE_CONNECTION_LIMITS,
+  ROLE_STATEMENT_TIMEOUT_MS,
   ROLE_GRANTS,
   ROLE_SERVICES,
   ROLE_URL_ENV,
@@ -311,3 +307,26 @@ export * from './chat-visibility.js';
 export * from './chat-highlight.js';
 export * from './community-post-photo.js';
 export * from './community-staff.js';
+
+// Screens (docs/17): rascunho, publicação por versão e o que está no ar
+export {
+  archiveScreen,
+  createScreen,
+  getPublishedScreen,
+  getScreen,
+  getScreenVersion,
+  listScreens,
+  listScreenVersions,
+  MAX_SCREENS_PER_TENANT,
+  publishScreen,
+  restoreScreenVersion,
+  saveScreenDraft,
+  ScreenLimitError,
+  ScreenNotFoundError,
+  ScreenRevisionConflictError,
+  ScreenVersionNotFoundError,
+  type CreateScreenInput,
+  type SaveScreenDraftInput,
+  type Screen,
+  type ScreenVersion,
+} from './screens.js';

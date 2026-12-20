@@ -13,7 +13,8 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
 # 2) código-fonte e build da API com tudo de que ela depende (topológico)
 COPY . .
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --offline
+# --trust-lockfile: a conferência da política de segurança do lockfile pede rede; ela já rodou no fetch acima e no CI
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --offline --trust-lockfile
 RUN pnpm --filter "@galaxie/api..." run build
 # 3) pacote autocontido: só dependências de produção (workspace incluído) em /out
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
@@ -34,7 +35,8 @@ COPY --from=build /out/dist ./dist
 COPY --from=build /repo/config /srv/config
 COPY --from=build /repo/data/knowledge /srv/data/knowledge
 ENV GEO_CONFIG_DIR=/srv/config/geo RULES_CONFIG_DIR=/srv/config/rules WTW_CONFIG_DIR=/srv/config \
-    CATALOG_DIR=/srv/config/catalog MEDIA_DENYLIST_PATH=/srv/config/assets/denylist.yaml KNOWLEDGE_DIR=/srv/data/knowledge
+    CATALOG_DIR=/srv/config/catalog MEDIA_DENYLIST_PATH=/srv/config/assets/denylist.yaml KNOWLEDGE_DIR=/srv/data/knowledge \
+    AI_POLICY_FILE=/srv/config/ai-policy.yaml
 COPY infra/healthcheck/selfheal.mjs infra/healthcheck/selfheal.sh /usr/local/lib/galaxie/
 # O hash da entrada da imagem (tag in-<hash>), passado pelo docker.yml. Nunca o SHA do commit: a imagem é reaproveitada
 # entre commits, e o mesmo conteúdo tem de dar a mesma imagem. /version e build_info leem daqui.

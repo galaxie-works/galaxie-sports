@@ -148,7 +148,7 @@ export function SettingRow({
           {isRequired(def) && !setting.value ? <Badge variant="warning-light">{B.required}</Badge> : null}
         </div>
         {text.description ? (
-          <p className="text-muted-foreground text-sm leading-relaxed">{text.description}</p>
+          <p className="text-muted-foreground max-w-3xl text-sm leading-relaxed">{text.description}</p>
         ) : null}
         <code className="text-muted-foreground font-mono text-xs">{def.key}</code>
         <p className="text-muted-foreground text-xs">

@@ -12,6 +12,7 @@ import {
   getTenantDefaultLocale,
   getTenantPrivacyUrl,
   listPublishableKeys,
+  listScreens,
   listWidgets,
 } from '@/lib/builder/store';
 import { getT, getTimeZone } from '@/lib/i18n/server';
@@ -30,9 +31,10 @@ async function Keys() {
       {async (ctx) => {
         const { tenant } = ctx;
         const db = builderDb();
-        const [keys, widgets, defaultLocale, privacyUrl] = await Promise.all([
+        const [keys, widgets, screens, defaultLocale, privacyUrl] = await Promise.all([
           listPublishableKeys(db, tenant.id),
           listWidgets(db, tenant.id),
+          listScreens(db, tenant.id),
           getTenantDefaultLocale(db, tenant.id),
           getTenantPrivacyUrl(db, tenant.id),
         ]);
@@ -48,11 +50,13 @@ async function Keys() {
                 prefix: k.prefix,
                 allowedOrigins: k.allowedOrigins,
                 widgetId: k.widgetId,
+                screenId: k.screenId,
                 defaultLocale: k.defaultLocale,
                 createdAt: k.createdAt.toISOString(),
                 revokedAt: iso(k.revokedAt),
               }))}
               widgets={widgets.map((w) => ({ id: w.id, name: w.name }))}
+              screens={screens.map((s) => ({ id: s.id, name: s.name }))}
               timeZone={timeZone}
             />
             {/* #1445: idioma das respostas das chaves quando o pedido não diz */}
@@ -75,7 +79,7 @@ export default async function ClientKeysPage() {
         kind="cliente"
         parents={[{ path: '/client', label: t.client.title, kind: 'cliente' }]}
       />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <Suspense
           fallback={
             <LoadingStatus>

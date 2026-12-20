@@ -22,7 +22,7 @@ ssh root@<vps> 'cd /var/lib/docker/volumes/galaxie-sports_backups/_data && du -s
 | Dumps de antes do migrate | volume `backups`, `pre-migrate/` | ~4 GB cada, 2 guardados (`PRE_MIGRATE_KEEP`) | Sim, depois de copiados para o NAS (abaixo) |
 | Espelho dos assets | volume `backups`, `s3/` | alguns GB, cópia do `s3data` | Hoje não: o NAS puxa os assets dali (`s3-sync.sh` → `nas-pull.sh`); tirá-lo da VPS é mudança de desenho (#2697) |
 | Objetos do RustFS | volume `s3data` | alguns GB | **Não**: é o original dos assets |
-| Imagens Docker | `docker system df` | a soma passa de 10 GB; as do `lineup-render` e da base do Playwright, ~3,6 GB somadas | Sim: as que nenhum contêiner usa, mantendo a atual e a anterior de cada serviço (o deploy já poda as da stack) |
+| Imagens Docker | `docker system df` | a soma passa de 10 GB; as do `lineup-render` e da base do Playwright, ~3,6 GB somadas | Sim: as que nenhum contêiner usa, mantendo a atual e a anterior de cada serviço (o deploy já poda as da stack e as versões antigas do `lineup-render`) |
 | Métricas e logs | volumes do Prometheus e do Loki | alguns GB, com retenção própria | Não por aqui: a retenção é a da stack de observabilidade |
 
 ## Limpeza segura
@@ -75,7 +75,8 @@ volta; `DEPLOY_KEEP_IMAGES`, padrão 1), recusa imagem com contêiner, mesmo par
 ssh root@<vps> 'cd /docker/galaxie-sports && bash -s -- 1' < infra/vps-telemetry/prune-images.sh
 ```
 
-Ele não mexe no `lineup-render` (passo 4) nem em imagens de terceiros. Essas, confira à mão:
+Do `lineup-render`, ele tira as tags de versões anteriores e deixa a do `compose.yml` (#2258); a atual, quando o perfil
+`render` não está em uso, sai à mão (passo 4). Imagens de terceiros ele não toca. Essas, confira à mão:
 
 ```bash
 docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}} {{.CreatedSince}}' | sort
@@ -96,13 +97,24 @@ cd /docker/galaxie-sports && docker compose --profile render rm -sf lineup-rende
 docker image rm <…-lineup-render:versão> mcr.microsoft.com/playwright:v<versão>-noble
 ```
 
-**O espaço volta a ser ocupado no próximo deploy `apps`.** O deploy pelo Actions (`lr_pull` no `deploy-gh.sh`) baixa a
+**Sem `LINEUP_RENDER=off` no `.env` da VPS, o espaço volta a ser ocupado no próximo deploy `apps`.** O deploy pelo Actions (`lr_pull` no `deploy-gh.sh`) baixa a
 imagem do GHCR em todo deploy em que a VPS não tem uma com o rótulo da versão atual da pasta `infra/lineup-render`, e o
 `deploy.sh` (`lr_build`) a reconstrói na VPS pelo mesmo critério; imagem apagada conta como faltando, com o perfil
-`render` ligado ou não. Até a #2700 (desligar o `lineup-render` por variável do `.env`), este passo só ganha espaço até
-o deploy seguinte. Para voltar a usar o perfil, basta o deploy; para construir à mão, o comando está no `WARN` do
+`render` ligado ou não. Com `LINEUP_RENDER=off` (#2700), nenhum dos dois traz a imagem. Para voltar a usar o perfil, ponha
+`LINEUP_RENDER=on` e publique; para construir à mão, o comando está no `WARN` do
 `deploy.sh` e no [README da stack › lineup-render](../../infra/vps-telemetry/README.md) (com o fallback da imagem
 oficial e `npx`).
+
+### 5. Cópias do `.env` e dos compose
+
+O deploy deixa só a cópia mais nova de cada tipo ([`prune-backups.sh`](../../infra/vps-telemetry/prune-backups.sh), #2300).
+As feitas à mão não saem sozinhas, e cada cópia do `.env` guarda os segredos da época. Liste:
+
+```bash
+cd /docker/galaxie-sports && ls -lat .env.bak-* compose*.bak-*
+```
+
+Confirme com quem fez cada uma que ela não é mais necessária e apague pelo nome, um a um, nunca com `*`. A apagada não volta.
 
 ## O que NÃO fazer
 

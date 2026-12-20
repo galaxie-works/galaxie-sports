@@ -102,7 +102,9 @@ export function resolveDbTimeouts(
 }
 
 /**
- * Parâmetros de partida da sessão (o Postgres aceita qualquer GUC de sessão no startup; tempo 0 não é enviado).
+ * Parâmetros de partida da sessão (o Postgres aceita qualquer GUC de sessão no startup). `lock_timeout` e
+ * `idle_in_transaction_session_timeout` em 0 não são enviados. O `statement_timeout` vai sempre, porque o papel tem um
+ * padrão (`ROLE_STATEMENT_TIMEOUT_MS`) e só o 0 explícito quer dizer "sem teto".
  * `parallelWorkers` null não é enviado (vale o do servidor).
  */
 export function sessionParams(
@@ -110,10 +112,9 @@ export function sessionParams(
   applicationName?: string,
   parallelWorkers: number | null = null,
 ): Record<string, string> {
-  const params: Record<string, string> = {};
+  const params: Record<string, string> = { statement_timeout: String(timeouts.statementMs) };
   if (parallelWorkers !== null) params.max_parallel_workers_per_gather = String(parallelWorkers);
   if (applicationName) params.application_name = applicationName;
-  if (timeouts.statementMs > 0) params.statement_timeout = String(timeouts.statementMs);
   if (timeouts.lockMs > 0) params.lock_timeout = String(timeouts.lockMs);
   if (timeouts.idleInTransactionMs > 0)
     params.idle_in_transaction_session_timeout = String(timeouts.idleInTransactionMs);

@@ -46,7 +46,7 @@ export default async function CountryProfileSettingsPage() {
   return (
     <>
       <PageHeader title={t.ops.nav.countryProfile} kind="ajustes" />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+      <div className="flex w-full flex-col gap-4 p-4 md:p-6">
         <SettingsArea active="countryProfile">
           <Suspense
             fallback={
