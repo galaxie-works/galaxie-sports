@@ -129,7 +129,10 @@ test('arquivos do build citados nas páginas públicas: todos 200 pela borda', a
     }),
   );
   record(`${files.size} arquivos do build`, Date.now() - started, broken.length ? 'com falha' : 200);
-  expect(broken, 'purgue na Cloudflare as URLs com 404 que a origem já serve').toEqual([]);
+  expect(
+    broken,
+    'sem deploy em andamento, purgue na Cloudflare as URLs com 404 que a origem já serve',
+  ).toEqual([]);
 });
 
 test('/embed.js: JavaScript com etag e cabeçalho de cache', async ({ request }) => {

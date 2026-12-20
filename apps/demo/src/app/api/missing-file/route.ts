@@ -2,7 +2,7 @@ import { connection } from 'next/server';
 
 /**
  * Arquivo estático que não existe (#2842): o `next.config.ts` manda para cá o que não achou em `/_next/static` e nas
- * pastas de imagem que o proxy pula. Sem isto, o pedido cai no `[locale]/[...rest]` (com `_next` no lugar do idioma), e
+ * pastas de imagem. Sem isto, o pedido cai no `[locale]/[...rest]` (com `_next` no lugar do idioma), e
  * a 404 pré-renderizada sai com `s-maxage` de um ano: na troca de versão, a Cloudflare guardava o 404 de um script novo.
  */
 export async function GET() {

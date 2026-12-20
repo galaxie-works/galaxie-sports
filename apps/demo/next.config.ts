@@ -29,7 +29,8 @@ const devAssets = (() => {
 })();
 
 /**
- * Arquivos que o proxy pula (o `matcher` do src/proxy.ts). O que não existe neles responde 404 sem cache pela
+ * Pastas de arquivos estáticos: as que o proxy pula (o `matcher` do src/proxy.ts) e as imagens do exemplo público, que
+ * ele deixa passar. O que não existe nelas responde 404 sem cache pela
  * `/api/missing-file`, em vez de cair no catch-all de idioma, cuja 404 sai com um ano de cache na borda (#2842).
  */
 const STATIC_FILES = [
@@ -37,6 +38,7 @@ const STATIC_FILES = [
   '/brand/:path*',
   '/crests/:path*',
   '/demo-seed/:path*',
+  '/example/img/:path*',
   '/flags/:path*',
   '/showcase/:path*',
   '/smarttv/:file(.+\\.jpg)',

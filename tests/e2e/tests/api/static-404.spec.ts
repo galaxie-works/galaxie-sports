@@ -13,6 +13,7 @@ const MISSING = [
   '/brand/nao-existe.svg',
   '/crests/nao-existe.png',
   '/demo-seed/nao-existe.png',
+  '/example/img/nao-existe.png',
   '/flags/nao-existe.svg',
   '/showcase/nao-existe.png',
   '/smarttv/nao-existe.jpg',
