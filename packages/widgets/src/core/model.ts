@@ -1829,30 +1829,86 @@ function hexAlpha(color: string): number {
   return parseInt(a, 16) / 255;
 }
 
-/** Luminância relativa WCAG de um hex; null quando não é hex. */
-function luminanceOf(color: string): number | null {
-  const rgb = parseHex(color);
-  if (!rgb) return null;
+type Rgb = [number, number, number];
+
+/** Luminância relativa WCAG de um RGB (0 a 255). */
+function luminanceOf(rgb: Rgb): number {
   const [r, g, b] = rgb.map((v) => {
     const c = v / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
+  }) as Rgb;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 const contrastOf = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
+/** Cor do tema misturada sobre a de baixo quando tem transparência (`#rrggbbaa`); null quando não é hex. */
+function flatten(color: string, under: Rgb): Rgb | null {
+  const rgb = parseHex(color);
+  const alpha = hexAlpha(color);
+  return rgb && (rgb.map((v, i) => v * alpha + under[i]! * (1 - alpha)) as Rgb);
+}
+
 /**
- * Cor do aviso (#2190): a 1ª da lista com 4,5:1 sobre o fundo e o cartão do tema, escolhida pela luminância (cartão
- * claro → tons escuros; escuro → claros). Nenhuma chega lá (tema com cartão no meio-termo): a de maior contraste.
+ * Cor de estado usada como texto: a 1ª da lista com 4,5:1 sobre o cartão e o fundo do tema. O cartão manda, porque é
+ * nele que o texto fica: a luminância dele diz qual lista vem primeiro (claro → tons escuros; escuro → claros) e, quando nenhuma
+ * passa nos dois, vale a que passa no cartão ou, sem nenhuma, a de maior contraste nele. Cor fora do hex não entra na
+ * conta; sem nenhuma, decide o modo do tema. `tint` é quanto da própria cor tinge o fundo do selo (0 a 1): com ele, o
+ * texto precisa passar no fundo puro e no tingido.
  */
-export function warnColorFor(background: string, surface: string): string {
-  const under = [luminanceOf(background), luminanceOf(surface)].filter((l): l is number => l !== null);
-  if (!under.length) return '#b45309';
-  const light = under.reduce((a, b) => a + b, 0) / under.length > 0.18;
-  const options = light ? ['#b45309', '#92400e', '#78350f'] : ['#f59e0b', '#fbbf24', '#fde68a'];
-  const worst = (c: string) => Math.min(...under.map((l) => contrastOf(luminanceOf(c)!, l)));
-  return options.find((c) => worst(c) >= 4.5) ?? options.reduce((a, b) => (worst(b) > worst(a) ? b : a));
+function stateColorFor(
+  background: string,
+  surface: string,
+  mode: WidgetTheme['mode'],
+  colors: { light: readonly string[]; dark: readonly string[] },
+  tint = 0,
+): string {
+  const base: Rgb = mode === 'dark' ? [0, 0, 0] : [255, 255, 255];
+  const page = flatten(background, base);
+  const card = flatten(surface, page ?? base) ?? page;
+  if (!card) return colors[mode][0]!;
+  const options =
+    luminanceOf(card) > 0.18 ? [...colors.light, ...colors.dark] : [...colors.dark, ...colors.light];
+  const worstOn = (color: string, under: Rgb) => {
+    const text = parseHex(color)!;
+    const tinted = under.map((v, i) => text[i]! * tint + v * (1 - tint)) as Rgb;
+    return Math.min(...[under, tinted].map((bg) => contrastOf(luminanceOf(text), luminanceOf(bg))));
+  };
+  return (
+    options.find((o) => worstOn(o, card) >= 4.5 && worstOn(o, page ?? card) >= 4.5) ??
+    options.find((o) => worstOn(o, card) >= 4.5) ??
+    options.reduce((a, b) => (worstOn(b, card) > worstOn(a, card) ? b : a))
+  );
+}
+
+/** Cor do aviso (#2190): texto sobre o fundo e o cartão do tema. */
+export function warnColorFor(
+  background: string,
+  surface: string,
+  mode: WidgetTheme['mode'] = 'light',
+): string {
+  return stateColorFor(background, surface, mode, {
+    light: ['#b45309', '#92400e', '#78350f'],
+    dark: ['#f59e0b', '#fbbf24', '#fde68a'],
+  });
+}
+
+/** Quanto do vermelho tinge o fundo do selo do ao vivo (`.gs-badge[data-tone=live]`). */
+const LIVE_BADGE_TINT = 0.12;
+
+/** Vermelho do ao vivo (#2857): texto do ticker sobre o cartão e do selo sobre o fundo tingido pela própria cor. */
+export function liveColorFor(
+  background: string,
+  surface: string,
+  mode: WidgetTheme['mode'] = 'light',
+): string {
+  return stateColorFor(
+    background,
+    surface,
+    mode,
+    { light: ['#b91c1c', '#991b1b', '#7f1d1d'], dark: ['#ff6b6b', '#ff9b9b', '#ffc9c9'] },
+    LIVE_BADGE_TINT,
+  );
 }
 
 /**
@@ -1887,10 +1943,10 @@ export function themeToCssVars(theme: WidgetTheme): GsCssVars {
     '--gs-foreground': theme.foreground,
     '--gs-muted-foreground': theme.mutedForeground,
     '--gs-border': theme.border,
-    '--gs-live': theme.mode === 'dark' ? '#ff6b6b' : '#e5383b',
+    '--gs-live': liveColorFor(theme.background, theme.surface, theme.mode),
     // cores de estado com contraste AA (#2190): aviso como texto sobre o fundo e o cartão do tema; vitória e derrota como
     // fundo de texto branco
-    '--gs-warn': warnColorFor(theme.background, theme.surface),
+    '--gs-warn': warnColorFor(theme.background, theme.surface, theme.mode),
     '--gs-win': '#15803d',
     '--gs-loss': '#c62828',
     '--gs-radius': `${radius}px`,
@@ -1939,7 +1995,7 @@ export const WIDGET_CSS = `
 .gs-versus{font-size:1.1em;font-weight:700;color:var(--gs-muted-foreground)}
 .gs-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--gs-muted-foreground);font-size:.85em}
 .gs-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid var(--gs-border);border-radius:999px;font-size:.78em;font-weight:700;white-space:nowrap;color:var(--gs-muted-foreground)}
-.gs-badge[data-tone=live]{color:var(--gs-live);border-color:color-mix(in srgb,var(--gs-live) 45%,transparent);background:color-mix(in srgb,var(--gs-live) 12%,transparent)}
+.gs-badge[data-tone=live]{color:var(--gs-live);border-color:color-mix(in srgb,var(--gs-live) 45%,transparent);background:color-mix(in srgb,var(--gs-live) ${LIVE_BADGE_TINT * 100}%,transparent)}
 .gs-badge[data-tone=done]{color:var(--gs-foreground);background:color-mix(in srgb,var(--gs-foreground) 7%,transparent);border-color:transparent}
 .gs-badge[data-tone=warn]{color:var(--gs-warn);border-color:color-mix(in srgb,var(--gs-warn) 45%,transparent)}
 .gs-badge[data-tone=primary]{color:var(--gs-primary-foreground);background:var(--gs-primary);border-color:transparent}
