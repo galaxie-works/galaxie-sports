@@ -53,7 +53,16 @@ têm as duas. Sem a `SITE_SETTINGS_KEK`, tudo usa a `SETTINGS_KEK`, como antes.
 3. Só então publicar a versão que tira a `SETTINGS_KEK` do site. Antes do passo 2, o site perderia as chaves gravadas no
    painel e voltaria às do `.env`.
 
-Voltar para uma versão anterior à variável depois do passo 2, ou de gravar uma dessas chaves já na versão nova, tem o mesmo efeito, só nessas chaves: vale o `.env`.
+**Cópia fora da VPS:** a mesma regra das chaves de recuperação. Logo depois do deploy que a gera, uma cópia vai para a
+pasta de chaves de recuperação da empresa, com um `.txt` que diz o que ela é, e dali o dono a leva ao cofre. Só então se
+recifra. Se ela se perder, só as chaves que o site lê precisam ser cadastradas de novo; os valores vêm do fornecedor.
+
+**Voltar para uma versão anterior à variável** depois do passo 2 (ou de gravar uma dessas chaves já na versão nova): a
+versão antiga não abre as chaves do site, e nelas vale o `.env`. As outras abrem. Para abrir todas, antes de voltar ponha
+a chave do site no fim da lista, `SETTINGS_KEK=<a atual>,<a SITE_SETTINGS_KEK>`, e recrie os serviços. Ao voltar para a
+versão nova, tire-a da lista: com ela ali, os outros serviços aceitariam
+qualquer chave cifrada com a do site.
+
 Trocar a `SITE_SETTINGS_KEK` segue os mesmos passos da `SETTINGS_KEK`. Depois do passo 3, uma chave existente que passe a ser
 lida pelo site (`demo` em `services`) precisa ser recifrada antes.
 

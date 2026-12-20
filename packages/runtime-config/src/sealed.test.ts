@@ -116,6 +116,12 @@ describe('KEK do site (#2239)', () => {
     expect(site.canSeal('SMTP_PASSWORD')).toBe(true);
   });
 
+  it('versão de antes da variável abre tudo com SETTINGS_KEK=<atual>,<a do site>', () => {
+    const before = SettingsSecretBox.fromEnv({ SETTINGS_KEK: `${KEK},${OTHER_KEK}` });
+    for (const key of ['SMTP_PASSWORD', 'APISPORTS_KEY'])
+      expect(before.open(key, full.seal(key, API_KEY))).toBe(API_KEY);
+  });
+
   it('rotação das duas chaves ao mesmo tempo: tudo abre, e só o antigo pede para recifrar', () => {
     const NEW = 'n'.repeat(40);
     const NEW_SITE = 's'.repeat(40);
