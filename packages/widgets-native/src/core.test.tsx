@@ -82,6 +82,36 @@ describe('dados com AppState', () => {
     expect(Object.keys(init.headers as object)).toEqual(['accept']);
   });
 
+  it('200 com null vira erro, não carregando sem fim', async () => {
+    const fetch = vi.fn(async () => Response.json(null));
+    const { getByTestId } = render(
+      <GalaxieNativeProvider baseUrl="https://parceiro.test/galaxie" fetch={fetch}>
+        <Probe path="/v1/events/abc" />
+      </GalaxieNativeProvider>,
+    );
+    await waitFor(() => expect(getByTestId('probe').textContent).toBe('error 200'));
+  });
+
+  it('a URL que aparece depois já começa como carregando, sem passar pelo vazio', async () => {
+    const seen: string[] = [];
+    function Late({ path }: { path: string | null }) {
+      const q = useGalaxieQuery<{ n: number }>(path);
+      if (path) seen.push(q.data ? 'dados' : q.error ? 'erro' : q.loading ? 'carregando' : 'vazio');
+      return null;
+    }
+    const fetch = vi.fn(async () => Response.json({ n: 1 }));
+    const tree = (path: string | null) => (
+      <GalaxieNativeProvider baseUrl="https://parceiro.test/galaxie" fetch={fetch}>
+        <Late path={path} />
+      </GalaxieNativeProvider>
+    );
+    const { rerender } = render(tree(null));
+    rerender(tree('/v1/events/abc'));
+    await waitFor(() => expect(seen.at(-1)).toBe('dados'));
+    expect(seen[0]).toBe('carregando');
+    expect(seen).not.toContain('vazio');
+  });
+
   it('em segundo plano o polling espera o app voltar à frente', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let listener: ((s: string) => void) | undefined;

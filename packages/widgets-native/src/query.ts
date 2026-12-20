@@ -114,7 +114,9 @@ export function useGalaxieQuery<T>(
           const problem = (await res.json().catch(() => null)) as { title?: string } | null;
           throw new GalaxieNativeError(res.status, problem?.title ?? `HTTP ${res.status}`);
         }
-        const data = (await res.json()) as T;
+        const data = (await res.json()) as T | null;
+        // 200 com `null` (proxy ou base errada) não é dado: vira erro, como no pacote web
+        if (data === null) throw new GalaxieNativeError(res.status, 'invalid_response');
         if (cancelled) return;
         hasData.current = true;
         setState({ data, error: null, loading: false });
@@ -147,5 +149,7 @@ export function useGalaxieQuery<T>(
   }, [url, publishableKey, origin, fetchImpl, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { ...state, retry };
+  // a URL acabou de aparecer e o efeito ainda não rodou: já é carregando, e não "sem dados" (igual ao pacote web)
+  const loading = state.loading || (url !== null && state.data === null && state.error === null);
+  return { ...state, loading, retry };
 }
