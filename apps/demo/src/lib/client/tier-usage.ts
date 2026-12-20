@@ -13,8 +13,8 @@ import {
   tierUsage,
   type UsageLevel,
 } from '@galaxie/billing';
-import { organizationUsageReadings, type TenantUsageReading } from '@galaxie/db';
 import { MODULE_USAGE_METRICS, type ApiModule, type ModuleUsageMetric } from '@galaxie/db/schema';
+import { organizationUsageReadings, type TenantUsageReading } from '@galaxie/db/usage-readings';
 
 import { builderDb } from '@/lib/builder/store';
 import { catalog } from '@/lib/client/entitlements';
