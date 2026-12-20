@@ -346,8 +346,8 @@ do executor: quem falha segue falhando, e outro executor conecta na hora (#2445)
    caso de a própria VPS estar fora. Aí falha de verdade, com `FAIL  a VPS não respondeu ao SSH…`, e o aviso vai por push.
 
 Os três usam os mesmos passos (âncoras YAML no `deploy.yml`): mude no primeiro e vale para todos. Entre um e outro o deploy
-volta para a fila. Se outro publicar um commit mais novo nesse meio-tempo, a nova tentativa não volta a versão
-(`KEEP_NEWER`): o disparo manual falha com a explicação, e o automático é pulado. Com `sha` pedido, publica o que foi pedido.
+volta para a fila. Se outro publicar nesse meio-tempo, para a frente ou de volta, a nova tentativa para sem publicar
+(`STOP_IF_PUBLISHED_SINCE`): o disparo manual falha com a explicação, e o automático é pulado. Vale também com `sha` e `force=1`.
 `SSH_TRIES`, `SSH_RETRY_S` e o teto `SSH_RETRY_MAX_S` mudam os números do roteiro.
 
 Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `ConnectTimeout=20`), nunca o comando (#2418).

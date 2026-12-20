@@ -193,6 +193,7 @@ jobs:
       packages: read # a VPS baixa as imagens com o token deste job (vale só enquanto ele roda)
     outputs: &deploy_saidas
       result: ${{ steps.deploy.outputs.result }}
+      unreachable_at: ${{ steps.deploy.outputs.unreachable_at }}
       versions: ${{ steps.deploy.outputs.versions }}
       swapped: ${{ steps.deploy.outputs.swapped }}
       api_image: ${{ steps.images.outputs.api }}
@@ -350,9 +351,9 @@ jobs:
           # só o último executor insiste e falha; os outros passam a vez depois de 2 tentativas (#2807)
           SSH_TRIES: ${{ github.job == 'deploy-3' && '8' || '2' }}
           ON_UNREACHABLE: ${{ github.job == 'deploy-3' && 'fail' || 'pass' }}
-          # a nova tentativa volta para a fila, e outro deploy pode ter publicado um commit mais novo enquanto isso: sem
-          # sha pedido, ela não volta a versão
-          KEEP_NEWER: ${{ github.job != 'deploy' && !inputs.sha && '1' || '' }}
+          # a nova tentativa volta para a fila: se outro deploy publicou depois que o 1º executor desistiu, ela para (vazio
+          # no 1º, que não tem o `deploy` no needs)
+          STOP_IF_PUBLISHED_SINCE: ${{ needs.deploy.outputs.unreachable_at }}
           # só no disparo manual: o automático (workflow_run) nunca pula o dump
           SKIP_PRE_MIGRATE_DUMP: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_dump == '1' && '1' || '' }}
           # vps (padrão): pg_dump na VPS antes do migrate; nas: a prova é o dump feito na réplica do NAS (recibo
@@ -380,6 +381,7 @@ jobs:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROJECT: obs
+          STOP_IF_PUBLISHED_SINCE: ${{ needs.deploy.outputs.unreachable_at }}
           ON_SKIP: pass
           TARGET_DIR: ${{ runner.temp }}/alvo
         run: |

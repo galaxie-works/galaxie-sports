@@ -15,7 +15,7 @@
 # (disparo manual: nunca verde sem publicar). SWAP_HEALTH_TIMEOUT (padrão 240 s) é o teto para um serviço trocado ficar
 # healthy. SSH_TRIES (padrão 8) e SSH_RETRY_S (padrão 20) regem as novas tentativas quando a VPS não responde ao SSH;
 # ON_UNREACHABLE=pass sai com 0 e result=unreachable quando elas acabam, para o workflow tentar em outro executor (#2807);
-# KEEP_NEWER=1 não publica por cima de um commit mais novo que já esteja no ar;
+# STOP_IF_PUBLISHED_SINCE=<época> para sem publicar se outro deploy deste projeto trocou a versão depois dessa hora;
 # EGRESS_IP_URL (padrão: o /cdn-cgi/trace da Cloudflare; vazio desliga) diz o IP de saída do executor na primeira falha
 # antes da trava (#2418). A chave SSH e o known_hosts vêm do workflow.
 #
@@ -71,7 +71,7 @@
 # Em obs, sem os passos do banco (7), do candidato (7b), do pós-deploy e do smoke (9) e o de apps (11), sem notas de
 # versão, e com o SHA em DEPLOY_SHA_OBS. O espelho de assets não é mais religado aqui: roda só como job do scheduler
 # (assets-mirror, com cursor), e job manual longo é contêiner avulso (docs/runbooks/on-call.md), que o deploy não toca.
-# Saída: 0 = publicado, já estava no ar ou nada a publicar; 1 = falhou (a mensagem diz o que voltou e o que ficou).
+# Saída: 0 = publicado, já estava no ar, nada a publicar ou VPS fora de alcance com ON_UNREACHABLE=pass; 1 = falhou (a mensagem diz o que voltou e o que ficou).
 set -euo pipefail
 
 PROJECT="${PROJECT:-apps}"
@@ -335,7 +335,7 @@ until ssh "$VPS" true; do
   if [ "$ssh_try" -ge "$ssh_tries" ]; then
     if [ "${ON_UNREACHABLE:-fail}" = pass ]; then
       echo "WARN  a VPS não respondeu ao SSH em $ssh_tries tentativas neste executor; nada foi tocado, o próximo job tenta de outro"
-      echo "result=unreachable" >> "${GITHUB_OUTPUT:-/dev/null}"
+      printf 'result=unreachable\nunreachable_at=%s\n' "$(date +%s)" >> "${GITHUB_OUTPUT:-/dev/null}"
       exit 0
     fi
     echo "FAIL  a VPS não respondeu ao SSH em $ssh_tries tentativas; nada foi tocado. Rode o workflow de novo mais tarde"
@@ -387,14 +387,21 @@ if [ "$OLD" = "$SHA" ] && [ -z "$FORCE" ]; then
   echo "result=skip" >> "${GITHUB_OUTPUT:-/dev/null}"
   exit 0
 fi
-if [ -n "${KEEP_NEWER:-}" ] && [ "$OLD" != "$SHA" ] && git merge-base --is-ancestor "$SHA" "$OLD" 2>/dev/null; then
-  if [ "${ON_SKIP:-pass}" = fail ]; then
-    echo "FAIL  outro deploy já publicou ${OLD:0:7}, mais novo que ${SHA:0:7}, enquanto este trocava de executor; nada foi publicado"
-    exit 1
+# Ao trocar de executor, o deploy volta para a fila e outro pode passar na frente (#2807). Toda troca grava a cópia
+# $CF.bak-<sha7>: uma mais nova que a desistência do primeiro executor diz que alguém publicou no meio, para a frente ou
+# de volta. Publicar agora desfaria o pedido mais novo.
+if [ -n "${STOP_IF_PUBLISHED_SINCE:-}" ]; then
+  [[ "$STOP_IF_PUBLISHED_SINCE" =~ ^[0-9]+$ ]] || { echo "FAIL  STOP_IF_PUBLISHED_SINCE='$STOP_IF_PUBLISHED_SINCE' inválido (época em segundos)"; exit 1; }
+  later="$(ssh "$VPS" "find $DIR -maxdepth 1 -name '$CF.bak-*' -newermt '@$STOP_IF_PUBLISHED_SINCE'")"
+  if [ -n "$later" ]; then
+    if [ "${ON_SKIP:-pass}" = fail ]; then
+      echo "FAIL  outro deploy publicou ${OLD:0:7} enquanto este trocava de executor; ${SHA:0:7} não foi publicado. Se ainda o quer no ar, dispare de novo"
+      exit 1
+    fi
+    echo "SKIP  outro deploy publicou ${OLD:0:7} enquanto este trocava de executor; nada a fazer"
+    echo "result=skip" >> "${GITHUB_OUTPUT:-/dev/null}"
+    exit 0
   fi
-  echo "SKIP  ${OLD:0:7}, no ar, é mais novo que ${SHA:0:7}; nada a fazer"
-  echo "result=skip" >> "${GITHUB_OUTPUT:-/dev/null}"
-  exit 0
 fi
 echo "na VPS: ${OLD:0:7} → ${SHA:0:7}${FORCE:+ (force: publica de novo)}"
 
