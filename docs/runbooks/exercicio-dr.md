@@ -188,7 +188,13 @@ Com `BACKUP_AGE_RECIPIENTS` no `.env` da VPS, o dump sai do contêiner só cifra
 
 - **Obrigatória (#2252).** Sem `BACKUP_AGE_RECIPIENTS`, o diário e o pré-migrate falham em vez de gravar em claro. O
   mesmo vale para o dump do NAS, com `DUMP_AGE_RECIPIENTS`. Para um dump em claro de propósito (ambiente de teste, sem
-  dado real): `BACKUP_REQUIRE_AGE=false` na VPS ou `DUMP_REQUIRE_AGE=false` no NAS.
+  dado real): `BACKUP_REQUIRE_AGE=false` na VPS ou `DUMP_REQUIRE_AGE=false` no NAS. Exceção: o
+  dump `pre-sync` das rodadas NAS → produção (`infra/ops/sync/`) segue em claro, só com `core` e `multisport`.
+- **A trava só vale com o compose novo.** O deploy comum não leva o compose do backup. Aplicar nesta ordem:
+  1. NAS: conferir que a stack `nas-replica` tem `DUMP_AGE_RECIPIENTS` e `DRILL_AGE_IDENTITY` preenchidas; atualizar o
+     `dump.sh` da pasta e o compose da stack; rodar `/dump.sh` e `/drill.sh` uma vez.
+  2. VPS: levar o `compose.dados.yml`, trocar a imagem pelo `dados-backup.yml` e recriar só o serviço `backup`.
+  3. VPS, conferir: `docker compose -f compose.dados.yml exec backup sh -c 'echo $BACKUP_REQUIRE_AGE'` diz `true`.
 
 **As duas chaves:**
 

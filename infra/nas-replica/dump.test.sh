@@ -237,7 +237,15 @@ dump && r=0 || r=$?
 confere "DUMP_AGE_RECIPIENTS inválido: falha antes do pg_dump" '[ "$r" != 0 ] && ! grep -q "pg_dump " "$CALLS"'
 
 limpa
-export DUMP_REQUIRE_AGE=true
+mkdir -p "$nas/incoming"
+: >"$nas/incoming/galaxie_sports_20200101T000000Z.dump.partial"
+: >"$nas/incoming/outro-arquivo.txt"
+dump && r=0 || r=$?
+confere "sobra em claro de um dump interrompido é apagada; o resto de incoming/ fica" \
+  '[ "$r" = 0 ] && [ "$(ls "$nas/incoming")" = outro-arquivo.txt ]'
+
+limpa
+export DUMP_REQUIRE_AGE=sim # só `false` desliga
 dump && r=0 || r=$?
 confere "cifragem obrigatória sem chave: falha antes do pg_dump, sem dump em claro" \
   '[ "$r" != 0 ] && ! grep -q "pg_dump " "$CALLS" && grep -q "DUMP_AGE_RECIPIENTS vazio" "$work/out.log" && [ "$(n_daily)" = 0 ]'

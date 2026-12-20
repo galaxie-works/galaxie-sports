@@ -369,6 +369,6 @@ recibo saem em claro, e o `dump.sh` recusa só o envio e diz por quê;
   é validado dos dois lados.
 - O papel `replicador` só tem `REPLICATION` e `LOGIN`: lê WAL e as views de sistema (o `dump.sh` consulta
   `pg_replication_slots` com ele), nenhuma tabela. A senha fica no `.env` da VPS e nas variáveis da stack do NAS.
-- O `replica-proxy` publica só em loopback da VPS. O NAS tem a cópia inteira do banco em claro (como já tinha os dumps):
-  é a LAN do dono, e a cópia que sai de lá (fora de casa) vai cifrada.
+- O `replica-proxy` publica só em loopback da VPS. O NAS tem a cópia inteira do banco em claro
+  (os dumps saem cifrados): é a LAN do dono, e a cópia que sai de lá (fora de casa) vai cifrada.
 - Nada de segredo, chave ou IP real no repositório: `env.example` tem placeholders.

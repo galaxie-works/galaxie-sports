@@ -39,9 +39,10 @@ fail() {
   exit 1
 }
 
-# BACKUP_REQUIRE_AGE=true (padrão do compose): sem as chaves, o backup falha em vez de gravar o banco em claro (#2252)
-if [ "${BACKUP_REQUIRE_AGE:-false}" = true ] && ! age_enabled; then
-  fail "BACKUP_AGE_RECIPIENTS vazio com BACKUP_REQUIRE_AGE=true: o dump sairia em claro (docs/runbooks/exercicio-dr.md)"
+# BACKUP_REQUIRE_AGE=true (padrão do compose): sem as chaves, o backup falha em vez de gravar o banco em claro
+# (#2252). Só `false` desliga: um valor errado não vira dump em claro
+if [ "${BACKUP_REQUIRE_AGE:-false}" != false ] && ! age_enabled; then
+  fail "BACKUP_AGE_RECIPIENTS vazio com BACKUP_REQUIRE_AGE ligada: o dump sairia em claro (docs/runbooks/exercicio-dr.md)"
 fi
 # destinatário inválido não vira dump em claro: o backup falha (e o alerta do job dispara)
 if age_enabled; then
