@@ -233,6 +233,13 @@ export function textLocaleOf(file: KnowledgeFile): TextLocale {
     : DEFAULT_TEXT_LOCALE;
 }
 
+/** `text_locale` do próprio item quando válido (#2082), senão o do arquivo. */
+function entryLocale(entry: { text_locale?: unknown }, fileLocale: TextLocale): TextLocale {
+  return (TEXT_LOCALES as readonly unknown[]).includes(entry.text_locale)
+    ? (entry.text_locale as TextLocale)
+    : fileLocale;
+}
+
 export function buildKnowledgeBase(dir: string, files: KnowledgeFile[]): KnowledgeBase {
   const kb: KnowledgeBase = {
     dir,
@@ -259,7 +266,8 @@ export function buildKnowledgeBase(dir: string, files: KnowledgeFile[]): Knowled
             kind: 'club',
             sport: sportOf(file.rel)!,
             listKey: 'teams',
-            textLocale,
+            // clube com voz própria no arquivo (o curador escreve em inglês num arquivo pt-BR, #2082)
+            textLocale: entryLocale(t.entry, textLocale),
           });
         break;
       }
@@ -271,7 +279,7 @@ export function buildKnowledgeBase(dir: string, files: KnowledgeFile[]): Knowled
             kind: 'national_team',
             sport: sportOf(file.rel)!,
             listKey: 'teams',
-            textLocale,
+            textLocale: entryLocale(t.entry, textLocale),
           });
         break;
       }
@@ -287,7 +295,7 @@ export function buildKnowledgeBase(dir: string, files: KnowledgeFile[]): Knowled
             kind,
             sport: sportOf(file.rel)!,
             listKey: 'participants',
-            textLocale,
+            textLocale: entryLocale(t.entry, textLocale),
           });
         break;
       }
