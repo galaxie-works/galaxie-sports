@@ -5,8 +5,15 @@
  * uso de todas as marcas dela (#1965). Nada desliga: a faixa é aviso e
  * excedente no fechamento.
  */
-import { assessUsage, entitlements, projectedUsage, tierUsage, type UsageLevel } from '@galaxie/billing';
-import { organizationUsageReadings } from '@galaxie/db';
+import {
+  assessUsage,
+  entitlements,
+  isCapacityKey,
+  projectedUsage,
+  tierUsage,
+  type UsageLevel,
+} from '@galaxie/billing';
+import { organizationUsageReadings, type TenantUsageReading } from '@galaxie/db';
 import { MODULE_USAGE_METRICS, type ApiModule, type ModuleUsageMetric } from '@galaxie/db/schema';
 
 import { builderDb } from '@/lib/builder/store';
@@ -43,8 +50,24 @@ export interface TierUsageView {
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
-/** Uso das faixas da marca no mês corrente; null = sem direitos (tenant inexistente) ou faixa nenhuma a mostrar. */
-export async function getTierUsage(tenantId: string, now = new Date()): Promise<TierUsageView | null> {
+/**
+ * A capacidade soma as marcas da organização: quem só alcança uma marca não vê o número quando há uso de outra (daria
+ * para achar o da outra por subtração). Sem uso de outra marca, o número é o da própria marca e aparece para todos.
+ */
+export const showsCapacity = (
+  readings: readonly Pick<TenantUsageReading, 'tenantId'>[],
+  tenantId: string,
+  seesOrganization: boolean,
+): boolean => seesOrganization || readings.every((r) => r.tenantId === tenantId);
+
+/**
+ * Uso das faixas da marca no mês corrente; null = sem direitos (tenant inexistente) ou faixa nenhuma a mostrar.
+ * `seesOrganization`: quem pede responde pela cobrança da organização (`canManageBilling`).
+ */
+export async function getTierUsage(
+  tenantId: string,
+  { seesOrganization, now = new Date() }: { seesOrganization: boolean; now?: Date },
+): Promise<TierUsageView | null> {
   if (!isUuid(tenantId)) return null;
   const c = catalog();
   const ent = await entitlements({ db: builderDb(), catalog: c }, tenantId);
@@ -52,7 +75,8 @@ export async function getTierUsage(tenantId: string, now = new Date()): Promise<
   const month = now.toISOString().slice(0, 7);
   const readings = await organizationUsageReadings(builderDb(), tenantId, month);
   const usage = tierUsage(c);
-  const checks = assessUsage(ent, readings, usage, tenantId);
+  const capacity = showsCapacity(readings, tenantId, seesOrganization);
+  const checks = assessUsage(ent, readings, usage, tenantId).filter((c) => capacity || !isCapacityKey(c.key));
   if (!checks.length) return null;
   return {
     month,

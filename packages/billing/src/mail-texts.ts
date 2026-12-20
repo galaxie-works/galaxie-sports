@@ -3,7 +3,7 @@
  * espanhol neutro (com tú) e português do Brasil. Fonte única (#2213): o worker (`tenant.lifecycle`) e o console da
  * demo (boas-vindas no provisionamento) leem daqui. O idioma é o de cada pessoa (`user.locale`, gravado no login e na
  * troca de idioma), com o da organização (`billing.organization.locale`) como reserva; `mailLocale` reduz qualquer tag
- * a um dos três. Variáveis entre chaves (`{brand}`, `{date}`, `{days}`, `{day}`, `{module}`) são preenchidas por `fill`.
+ * a um dos três. Variáveis entre chaves (`{brand}`, `{owner}`, `{date}`, `{days}`, `{day}`, `{module}`) são preenchidas por `fill`.
  */
 export const MAIL_LOCALES = ['pt-BR', 'en', 'es'] as const;
 export type MailLocale = (typeof MAIL_LOCALES)[number];

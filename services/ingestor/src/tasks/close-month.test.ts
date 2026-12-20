@@ -158,6 +158,32 @@ describe('fechamento do mês (#1138)', () => {
     expect([...late.statements.keys()].some((k) => k.includes('capacity.'))).toBe(false);
   });
 
+  it('marca que outra rodada simultânea já fechou também conta: a capacidade não sai de novo (#1965)', async () => {
+    const brand = { organizationId: 'o1', market: 'BR', currency: 'usd' as const, isGalaxie: false };
+    const base = fake();
+    const inserted: string[] = [];
+    await runCloseMonth(
+      db,
+      {
+        ...base.deps,
+        tenants: async () => [
+          { id: 't1', slug: 'marca-um', ...brand },
+          { id: 't2', slug: 'marca-dois', ...brand },
+        ],
+        // a leitura veio antes de a outra rodada gravar t1
+        closed: async () => new Set(),
+        capacityClosed: async () => new Set(),
+        insert: async (_db, tenantId, _month, lines) => {
+          if (tenantId === 't1') return 0;
+          inserted.push(...lines.map((l) => l.key));
+          return lines.length;
+        },
+      },
+      now,
+    );
+    expect(inserted.some((k) => k.startsWith('capacity.'))).toBe(false);
+  });
+
   it('sem chave do Stripe ou com erro: guarda o erro e tenta na próxima rodada', async () => {
     const { deps, statements, report } = fake({ stripeKey: () => null });
     const r = await runCloseMonth(db, deps, now);

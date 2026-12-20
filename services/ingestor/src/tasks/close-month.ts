@@ -157,8 +157,10 @@ export async function runCloseMonth(
         report.overages += lines.filter((l) => l.overage > 0).length;
         continue;
       }
-      if (await deps.insert(db, t.id, month, lines, now)) {
-        if (t.organizationId) capacityDone.add(t.organizationId);
+      const inserted = await deps.insert(db, t.id, month, lines, now);
+      // gravou, ou outra rodada fechou esta marca antes: nos dois casos a capacidade da organização já saiu
+      if (t.organizationId) capacityDone.add(t.organizationId);
+      if (inserted) {
         report.closed.push(t.slug);
         report.overages += lines.filter((l) => l.overage > 0).length;
       }
