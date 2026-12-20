@@ -20,6 +20,19 @@ senhas do Wagner, nunca neste repositório. Meta: a API de volta em até 2 h.
 - Ubuntu 24.04 LTS, 2 vCPU, 8 GB de RAM, 100 GB de disco (a de 29/10 usa 43 GB), com 2 GB de swap desde 20/12/2026.
 - Fuso `Etc/UTC` e NTP ligado (`timedatectl`): os crons do scheduler e o dia da cota são em UTC.
 - `unattended-upgrades` ligado (padrão da imagem).
+- Swap e rede em `/etc/sysctl.d/90-galaxie.conf` (issues #2279 e #2283; aplicado na VPS em 20/12/2026). O backlog e a
+  faixa de portas padrão derrubam conexão nova num pico; o `swappiness` baixo deixa o swap só para o aperto:
+
+```bash
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw,nofail 0 0' >> /etc/fstab
+cat > /etc/sysctl.d/90-galaxie.conf <<'EOF'
+vm.swappiness=10
+net.ipv4.tcp_max_syn_backlog=4096
+net.ipv4.ip_local_port_range=10240 65535
+EOF
+sysctl --system
+```
 
 ## 2. SSH
 
