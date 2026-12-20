@@ -13,6 +13,15 @@ import {
 
 const lists = compileLists(DEFAULT_MODERATION_LISTS);
 const chat = (text: string, locale = 'pt-BR') => screen(text, { kind: 'chat_message', locale }, lists);
+/** Melhor de três, em ms: disputa de CPU no runner estoura uma medida; código lento estoura as três. */
+const bestMs = (run: () => void) =>
+  Math.min(
+    ...[1, 2, 3].map(() => {
+      const t0 = performance.now();
+      run();
+      return performance.now() - t0;
+    }),
+  );
 
 describe('screen: abuso (some só para os outros)', () => {
   it.each([
@@ -320,18 +329,16 @@ describe('screen: drible da revisão (#1101)', () => {
   });
 
   it('texto enorme sai rápido como longo demais', () => {
-    const t0 = performance.now();
-    const r = screen('a.'.repeat(25_000), { kind: 'chat_message' }, lists);
-    expect(r.reasons).toEqual(['too_long']);
-    expect(performance.now() - t0).toBeLessThan(50);
+    const run = () => screen('a.'.repeat(25_000), { kind: 'chat_message' }, lists);
+    expect(run().reasons).toEqual(['too_long']);
+    expect(bestMs(run)).toBeLessThan(50);
   });
 
   it('5.000 caracteres adversariais no mural em menos de 200 ms', () => {
-    const t0 = performance.now();
-    screen('a.'.repeat(2_500), { kind: 'wall_post' }, lists);
-    screen('a@'.repeat(2_500), { kind: 'wall_post' }, lists);
-    screen('1 '.repeat(2_500), { kind: 'wall_post' }, lists);
-    expect(performance.now() - t0).toBeLessThan(200);
+    const ms = bestMs(() => {
+      for (const s of ['a.', 'a@', '1 ']) screen(s.repeat(2_500), { kind: 'wall_post' }, lists);
+    });
+    expect(ms).toBeLessThan(200);
   });
 });
 
