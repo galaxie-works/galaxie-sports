@@ -1024,6 +1024,38 @@ expect_eq "só as 3 tentativas, sem a limpeza do fim" "$(cat "$WORK/ssh-falhas")
 expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
 expect_recreated "$before"
 
+echo "── SSH fora do ar com ON_UNREACHABLE=pass: passa a vez a outro executor, sem tocar em nada (#2807)"
+echo 99 > "$WORK/ssh-falhas"
+deploy "$C15" FORCE=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0 SSH_TRIES=2 ON_UNREACHABLE=pass EGRESS_IP_URL=
+expect_rc 0
+expect_log '^WARN  a VPS não respondeu ao SSH em 2 tentativas neste executor; nada foi tocado'
+expect_eq "result=unreachable" "$(sed -n 1p "$WORK/github_output")" "result=unreachable"
+gave_up="$(sed -n 's/^unreachable_at=//p' "$WORK/github_output")"
+if [[ "$gave_up" =~ ^[0-9]{10}$ ]]; then ok "hora da 1ª tentativa: $gave_up"; else bad "unreachable_at: '$gave_up'"; fi
+expect_eq "só as 2 tentativas" "$(cat "$WORK/ssh-falhas")" 97
+expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
+expect_recreated "$before"
+
+echo "── STOP_IF_PUBLISHED_SINCE: ninguém publicou no meio, a nova tentativa publica (#2807)"
+sleep 1 # a troca grava a cópia do compose depois da desistência
+deploy "$C15" STOP_IF_PUBLISHED_SINCE="$gave_up" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 EGRESS_IP_URL=
+expect_rc 0
+expect_log '^PASS  '
+
+echo "── STOP_IF_PUBLISHED_SINCE: outro deploy publicou no meio (o de cima): para sem tocar em nada, mesmo com FORCE (#2807)"
+before="$(created)"
+deploy "$C15" STOP_IF_PUBLISHED_SINCE="$gave_up" FORCE=1 ON_SKIP=fail EGRESS_IP_URL=
+expect_rc 1
+expect_log "^FAIL  outro deploy mexeu na versão enquanto este trocava de executor \(no ar: ${C15:0:7}\); ${C15:0:7} não foi publicado"
+expect_eq "sem result" "$(cat "$WORK/github_output")" ""
+expect_eq "a trava saiu" "$([ -e "$VPS_D/.deploy.lock" ] && echo ficou || echo saiu)" saiu
+deploy "$C15" STOP_IF_PUBLISHED_SINCE="$gave_up" FORCE=1 EGRESS_IP_URL=
+expect_rc 0
+expect_log "^SKIP  outro deploy mexeu na versão enquanto este trocava de executor \(no ar: ${C15:0:7}\)"
+expect_eq "result=skip" "$(cat "$WORK/github_output")" "result=skip"
+expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
+expect_recreated "$before"
+
 echo "── SSH cai no meio do pull: tenta o pull de novo, e desiste depois de PULL_TRIES sem tocar em nada (#2807)"
 before="$(created)"
 echo 1 > "$WORK/ssh-falhas-pull"

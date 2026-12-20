@@ -336,11 +336,22 @@ chave:
 
 ## SSH da VPS fora do ar
 
-Antes de pegar a trava, o `deploy-gh.sh` confere se a VPS responde ao SSH. Num timeout na porta 22 (exit 255), ele tenta
-de novo com a espera dobrando: por padrão 8 tentativas, com 20, 40, 80, 160 e depois 180 s entre elas (`SSH_TRIES`,
-`SSH_RETRY_S` e o teto `SSH_RETRY_MAX_S`). Cada tentativa já faz até 3 conexões de 20 s, então o pior caso com o padrão
-é de uns 22 min (eram 5 tentativas e ~8,5 min até as três quedas de 18/12, #2807). Só depois disso desiste, com
-`FAIL  a VPS não respondeu ao SSH…`, sem ter tocado em nada: basta rodar o workflow de novo.
+Antes de pegar a trava, o `deploy-gh.sh` confere se a VPS responde ao SSH. O timeout na porta 22 costuma acompanhar o IP
+do executor: quem falha segue falhando, e outro executor conecta na hora (#2445). Por isso o workflow troca de executor (#2807):
+
+1. O job `produção` tenta 2 vezes (cada uma com até 3 conexões de 20 s, ~2,5 min ao todo). Sem resposta, termina verde com
+   `WARN  a VPS não respondeu ao SSH…`, sem ter tocado em nada.
+2. O `produção (2º executor)` faz o mesmo em outro runner.
+3. O `produção (3º executor)` insiste 8 vezes, com 20, 40, 80, 160 e depois 180 s de espera (~22 min no pior caso), para o
+   caso de a própria VPS estar fora. Aí falha de verdade, com `FAIL  a VPS não respondeu ao SSH…`, e o aviso vai por push.
+
+Os três usam os mesmos passos (âncoras YAML no `deploy.yml`): mude no primeiro e vale para todos. Entre um e outro o deploy
+volta para a fila. Se outro publicar nesse meio-tempo, para a frente ou de volta, a nova tentativa para sem publicar
+(`STOP_IF_PUBLISHED_SINCE`): o disparo manual falha com a explicação, e o automático é pulado. Vale também com `sha` e `force=1`.
+Um deploy que trocou a versão, falhou e voltou sozinho também conta: se o seu ainda precisa ir ao ar, dispare de novo. A volta
+manual de um serviço (`TAG_*` no `.env`, acima) não conta: antes de fazê-la, cancele a execução que estiver trocando de executor.
+`SSH_TRIES`, `SSH_RETRY_S` e o teto `SSH_RETRY_MAX_S` mudam os números do roteiro.
+
 Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `ConnectTimeout=20`), nunca o comando (#2418).
 As exceções são três passos que podem repetir sem risco, cada um até 3 vezes quando a conexão cai (exit 255, #2807):
 - o pull das imagens novas, que continua do que já baixou (`PULL_TRIES` muda o número de vezes);
@@ -350,8 +361,8 @@ As exceções são três passos que podem repetir sem risco, cada um até 3 veze
 Na primeira falha, o log também mostra `WARN  IP de saída deste executor: …`, lido do `/cdn-cgi/trace` da Cloudflare
 (`EGRESS_IP_URL` troca a origem; vazio desliga). Um timeout que dura minutos para um executor, enquanto a VPS responde de
 fora, foi descartado antes da VPS: na borda do provedor ou na rota (#2445; em 11/12 a VPS não tinha fail2ban nem
-CrowdSec, e nada chegou ao sshd nem ao ufw). Anote esse IP na #2445 para cruzar com o provedor. Redisparar o workflow
-costuma resolver, porque cai em outro executor.
+CrowdSec, e nada chegou ao sshd nem ao ufw). Anote esse IP na #2445 para cruzar com o provedor. Se os três
+executores falharem, confira a VPS antes de disparar de novo.
 
 ## Purge do /embed.js na Cloudflare
 

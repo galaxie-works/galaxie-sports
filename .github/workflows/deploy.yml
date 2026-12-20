@@ -29,6 +29,11 @@ name: Deploy
 # No disparo manual, o gate espera o CI e as imagens do SHA terminarem (até ci_wait_min, padrão 30 min) e falha se não
 # terminarem ou não ficarem verdes; SHA já no ar sem force=1 também falha. Disparo manual nunca termina verde sem
 # publicar.
+#
+# Três executores (#2807): o timeout na porta 22 acompanha o IP do executor (#2445), então insistir no mesmo só gasta
+# tempo. Os jobs deploy e deploy-2 tentam o SSH 2 vezes (~2,5 min) e, sem resposta, terminam verdes com
+# result=unreachable, sem tocar a VPS; o job seguinte roda os mesmos passos (âncoras YAML) em outro executor. O deploy-3
+# insiste as 8 vezes de sempre (~22 min), para uma queda da própria VPS, e aí falha de verdade.
 on:
   workflow_run:
     workflows: [CI, Imagens e stack de staging]
@@ -173,32 +178,33 @@ jobs:
     # do grupo, e um deploy automático trocava o rollback manual ou o backup (dados-backup.yml, mesmo grupo) que
     # esperavam. Com a fila, nada é descartado; o automático que chega à vez com a main já à frente não publica (passo
     # "Ainda é a ponta da main"), então merges em sequência continuam virando um deploy só, do último commit.
-    concurrency:
+    concurrency: &deploy_fila
       group: deploy-producao
       queue: max
     # segredos da VPS só neste ambiente (restrito à branch main nas configurações do repositório)
-    environment:
+    environment: &deploy_ambiente
       name: producao
       # vars.DEMO_DOMAIN (Settings › Variables) troca junto com o DEMO_DOMAIN do .env da VPS no corte de domínio (#627)
       url: https://${{ vars.DEMO_DOMAIN || 'platform.galaxiesports.com' }}
     # Só leitura: o token deste job vai à VPS (login no GHCR do deploy-gh.sh) e vale enquanto o job roda. A tag e a
     # release das notas de versão saem do job release-notes, o único com escrita (#2229)
-    permissions:
+    permissions: &deploy_permissoes
       contents: read
       packages: read # a VPS baixa as imagens com o token deste job (vale só enquanto ele roda)
-    outputs:
+    outputs: &deploy_saidas
       result: ${{ steps.deploy.outputs.result }}
+      unreachable_at: ${{ steps.deploy.outputs.unreachable_at }}
       versions: ${{ steps.deploy.outputs.versions }}
       swapped: ${{ steps.deploy.outputs.swapped }}
       api_image: ${{ steps.images.outputs.api }}
       demo_image: ${{ steps.images.outputs.demo }}
       motivo: ${{ steps.motivo.outputs.texto }}
-    env:
+    env: &deploy_env
       SHA: ${{ needs.gate.outputs.sha }}
       # alvo e pasta da stack na VPS: só pelas vars do ambiente producao (Settings › Environments › producao), sem reserva no código
       VPS: ${{ secrets.VPS_SSH_TARGET || vars.VPS_SSH_TARGET }}
       VPS_DIR: ${{ vars.VPS_DIR }}
-    steps:
+    steps: &deploy_passos
       # Disparo manual privilegiado só com a chave (#2228). Antes de qualquer outro passo: nada da VPS foi tocado. O
       # automático (workflow_run) e o disparo manual sem sha, force nem skip_ci_check (skip_dump e project são livres)
       # não pedem chave. A chave sai do arquivo do evento, nunca de env: (o cabeçalho do passo a imprimiria)
@@ -342,6 +348,12 @@ jobs:
           # disparo manual com o SHA já no ar e sem force: falha (nunca verde sem publicar); no automático, só pula
           ON_SKIP: ${{ github.event_name == 'workflow_dispatch' && 'fail' || 'pass' }}
           PROJECT: ${{ inputs.project || 'apps' }}
+          # só o último executor insiste e falha; os outros passam a vez depois de 2 tentativas (#2807)
+          SSH_TRIES: ${{ github.job == 'deploy-3' && '8' || '2' }}
+          ON_UNREACHABLE: ${{ github.job == 'deploy-3' && 'fail' || 'pass' }}
+          # a nova tentativa volta para a fila: se outro deploy mexeu na versão desde a 1ª tentativa do 1º executor, ela para (vazio
+          # no 1º, que não tem o `deploy` no needs)
+          STOP_IF_PUBLISHED_SINCE: ${{ needs.deploy.outputs.unreachable_at }}
           # só no disparo manual: o automático (workflow_run) nunca pula o dump
           SKIP_PRE_MIGRATE_DUMP: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_dump == '1' && '1' || '' }}
           # vps (padrão): pg_dump na VPS antes do migrate; nas: a prova é o dump feito na réplica do NAS (recibo
@@ -361,7 +373,7 @@ jobs:
       # novos ficavam na main até alguém disparar `-f project=obs` à mão. O deploy-gh.sh só troca o que mudou
       # (DEPLOY_SHA_OBS) e volta sozinho se a troca falhar; falha aqui só avisa, sem derrubar o deploy de apps.
       - name: Observabilidade (Prometheus e Grafana)
-        if: steps.deploy.outcome == 'success' && (inputs.project || 'apps') == 'apps'
+        if: steps.deploy.outcome == 'success' && steps.deploy.outputs.result != 'unreachable' && (inputs.project || 'apps') == 'apps'
         continue-on-error: true
         # o teto do job é 90 min e o deploy de apps tem até 75: o de obs (só duas imagens) cabe nos 10 que sobram
         timeout-minutes: 10
@@ -369,6 +381,7 @@ jobs:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROJECT: obs
+          STOP_IF_PUBLISHED_SINCE: ${{ needs.deploy.outputs.unreachable_at }}
           ON_SKIP: pass
           TARGET_DIR: ${{ runner.temp }}/alvo
         run: |
@@ -468,14 +481,43 @@ jobs:
           $RUN_URL" "${NTFY_URL%/}" >/dev/null ||
             echo "::warning::push do aviso de deploy não saiu"
 
+  deploy-2:
+    name: produção (2º executor)
+    needs: [gate, deploy]
+    if: needs.deploy.outputs.result == 'unreachable'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency: *deploy_fila
+    environment: *deploy_ambiente
+    permissions: *deploy_permissoes
+    outputs: *deploy_saidas
+    env: *deploy_env
+    steps: *deploy_passos
+
+  deploy-3:
+    name: produção (3º executor)
+    needs: [gate, deploy, deploy-2]
+    if: needs.deploy-2.outputs.result == 'unreachable'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency: *deploy_fila
+    environment: *deploy_ambiente
+    permissions: *deploy_permissoes
+    outputs: *deploy_saidas
+    env: *deploy_env
+    steps: *deploy_passos
+
   # Notas de versão (tag deploy-AAAA-MM-DD.N e release), só quando publicou. Job à parte por causa do token: o do job
   # deploy vai à VPS e só lê; este tem contents: write, não sai do runner e não vê os segredos do ambiente producao
   # (#2229). Falha aqui só avisa, como antes: a release seguinte conclui tag sem release e cobre os PRs que faltarem. O
   # job inteiro não deixa o run vermelho (um checkout que falhe aqui, com a produção já publicada, também não).
   release-notes:
     name: notas de versão
-    needs: [gate, deploy]
-    if: needs.deploy.outputs.result == 'deployed'
+    needs: [gate, deploy, deploy-2, deploy-3]
+    # os executores que não precisaram rodar ficam pulados: sem o !failure() && !cancelled(), este também seria
+    if: >-
+      !failure() && !cancelled() &&
+      (needs.deploy-3.outputs.result || needs.deploy-2.outputs.result || needs.deploy.outputs.result) == 'deployed'
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 10
@@ -496,8 +538,8 @@ jobs:
       - name: Notas de versão
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSIONS: ${{ needs.deploy.outputs.versions }}
-          SWAPPED: ${{ needs.deploy.outputs.swapped }}
+          VERSIONS: ${{ needs.deploy-3.outputs.versions || needs.deploy-2.outputs.versions || needs.deploy.outputs.versions }}
+          SWAPPED: ${{ needs.deploy-3.outputs.swapped || needs.deploy-2.outputs.swapped || needs.deploy.outputs.swapped }}
           MOTIVO: ${{ needs.deploy.outputs.motivo }}
         run: node infra/vps-telemetry/release-notes.mjs --to "$SHA" --versions "$VERSIONS" --swapped "$SWAPPED" --reason "$MOTIVO" || echo "::warning::release não publicada"
 
@@ -505,12 +547,14 @@ jobs:
   # que a API e a demo no ar são as imagens deste deploy. Vermelho não desfaz o deploy: manda o aviso por push.
   smoke:
     name: smoke de fora (só GET)
-    needs: deploy
-    if: needs.deploy.outputs.result == 'deployed'
+    needs: [deploy, deploy-2, deploy-3]
+    if: >-
+      !failure() && !cancelled() &&
+      (needs.deploy-3.outputs.result || needs.deploy-2.outputs.result || needs.deploy.outputs.result) == 'deployed'
     permissions:
       contents: read
     uses: ./.github/workflows/smoke-producao.yml
     with:
-      api_image: ${{ needs.deploy.outputs.api_image }}
-      demo_image: ${{ needs.deploy.outputs.demo_image }}
+      api_image: ${{ needs.deploy-3.outputs.api_image || needs.deploy-2.outputs.api_image || needs.deploy.outputs.api_image }}
+      demo_image: ${{ needs.deploy-3.outputs.demo_image || needs.deploy-2.outputs.demo_image || needs.deploy.outputs.demo_image }}
     secrets: inherit
