@@ -75,6 +75,20 @@ export function hostedPageHeaders({ production }: SecurityHeadersOptions): { key
 export const HOSTED_PAGE_SOURCE = '/w/:path*';
 export const APP_PAGES_SOURCE = '/:path((?!w/).*)';
 
+/**
+ * Páginas HTML: tudo menos `/api`, `/_next`, arquivo com extensão e as rotas que têm cache próprio (`/e`, `/r`, `/s`, `/w`).
+ *
+ * A página pré-renderizada sai do Next com `s-maxage` de um ano (#2293). Hoje a Cloudflare não guarda HTML, mas bastaria uma
+ * regra de cache para ela ficar parada na versão velha e abrir sem passar pela conferência do login, que é do `proxy.ts`.
+ * O valor é o mesmo que o Next manda nas páginas geradas por pedido: o cabeçalho do `headers()` vale sobre o dele, e um mais
+ * fraco tiraria o `no-store` das páginas de quem está logado. O servidor segue usando a página pronta.
+ */
+export const HTML_PAGES_SOURCE = '/:path((?!(?:api|_next|[ersw])/|.*\\..*).*)';
+export const HTML_PAGES_CACHE = {
+  key: 'Cache-Control',
+  value: 'private, no-cache, no-store, max-age=0, must-revalidate',
+};
+
 export function securityHeaders({ production }: SecurityHeadersOptions): { key: string; value: string }[] {
   return [
     // produção: a CSP completa (inclui o frame-ancestors); dev: só o frame-ancestors

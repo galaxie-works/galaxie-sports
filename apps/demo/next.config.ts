@@ -4,6 +4,8 @@ import type { NextConfig } from 'next';
 import {
   APP_PAGES_SOURCE,
   HOSTED_PAGE_SOURCE,
+  HTML_PAGES_CACHE,
+  HTML_PAGES_SOURCE,
   hostedPageHeaders,
   securityHeaders,
 } from './src/lib/security-headers';
@@ -83,6 +85,8 @@ const nextConfig: NextConfig = {
         source: HOSTED_PAGE_SOURCE,
         headers: hostedPageHeaders({ production: process.env.NODE_ENV === 'production' }),
       },
+      // sem isto, a página pré-renderizada sai com `s-maxage` de um ano (#2293)
+      { source: HTML_PAGES_SOURCE, headers: [HTML_PAGES_CACHE] },
     ];
   },
   // depois da busca do arquivo em disco e antes das rotas dinâmicas (`afterFiles`): só o que não existe chega aqui
