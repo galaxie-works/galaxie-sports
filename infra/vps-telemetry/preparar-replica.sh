@@ -15,7 +15,7 @@
 #      volume pgdata, então sobrevivem a recriar o contêiner) o que vem do .env: wal_keep_size
 #      (REPLICA_WAL_KEEP_SIZE, padrão 512MB: WAL que fica mesmo sem slot, o bastante para uma queda curta do link; a
 #      retenção longa é do slot, com teto) e
-#      max_slot_wal_keep_size (REPLICA_MAX_SLOT_WAL_KEEP_SIZE, padrão 4GB: teto do slot nas_replica; com o NAS fora por
+#      max_slot_wal_keep_size (REPLICA_MAX_SLOT_WAL_KEEP_SIZE, padrão 8GB: teto do slot nas_replica; com o NAS fora por
 #      muito tempo o slot é invalidado em vez de encher o disco da VPS, e a réplica se refaz com pg_basebackup).
 #      Divergência do padrão do repo (que passa -c no comando do compose): -c exigiria recriar o postgres (API e ao vivo
 #      fora por segundos); ALTER SYSTEM faz o mesmo sem parar nada e o .env segue como fonte. Se um dia esses -c entrarem
@@ -66,7 +66,7 @@ WAL_KEEP="${REPLICA_WAL_KEEP_SIZE:-$(env_of REPLICA_WAL_KEEP_SIZE)}"
 SLOT_KEEP="${REPLICA_MAX_SLOT_WAL_KEEP_SIZE:-$(env_of REPLICA_MAX_SLOT_WAL_KEEP_SIZE)}"
 HBA_CIDR="${REPLICA_HBA_CIDR:-$(env_of REPLICA_HBA_CIDR)}"
 PROXY_BIND="${REPLICA_PROXY_BIND:-$(env_of REPLICA_PROXY_BIND)}"
-: "${WAL_KEEP:=512MB}" "${SLOT_KEEP:=4GB}" "${HBA_CIDR:=172.30.50.250/32}" "${PROXY_BIND:=127.0.0.1:5432}"
+: "${WAL_KEEP:=512MB}" "${SLOT_KEEP:=8GB}" "${HBA_CIDR:=172.30.50.250/32}" "${PROXY_BIND:=127.0.0.1:5432}"
 BACKUPS_DIR="${NAS_BACKUPS_DIR:-/var/lib/docker/volumes/galaxie-sports_backups/_data}"
 
 [ -n "$("${DADOS[@]}" ps -q postgres </dev/null 2>/dev/null)" ] || fail "o serviço postgres do projeto dados não está no ar"
