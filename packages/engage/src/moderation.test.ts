@@ -13,10 +13,10 @@ import {
 
 const lists = compileLists(DEFAULT_MODERATION_LISTS);
 const chat = (text: string, locale = 'pt-BR') => screen(text, { kind: 'chat_message', locale }, lists);
-/** Melhor de quinze, em ms: disputa de CPU no runner estoura algumas medidas; código lento estoura todas. */
+/** Melhor de três, em ms: disputa de CPU no runner estoura uma medida; código lento estoura as três. */
 const bestMs = (run: () => void) =>
   Math.min(
-    ...Array.from({ length: 15 }, () => {
+    ...[1, 2, 3].map(() => {
       const t0 = performance.now();
       run();
       return performance.now() - t0;
@@ -332,11 +332,11 @@ describe('screen: drible da revisão (#1101)', () => {
   it('texto enorme sai como longo demais sem passar pelos detectores', () => {
     const huge = () => screen('a.'.repeat(25_000), { kind: 'chat_message' }, lists);
     expect(huge().reasons).toEqual(['too_long']);
-    // o mesmo texto em 100 mensagens do tamanho máximo passa por tudo: umas 100 vezes mais caro
+    // um quinto do mesmo texto, em mensagens do tamanho máximo, passa por tudo: umas 20 vezes mais caro
     const inParts = () => {
-      for (let i = 0; i < 100; i++) screen('a.'.repeat(250), { kind: 'chat_message' }, lists);
+      for (let i = 0; i < 20; i++) screen('a.'.repeat(250), { kind: 'chat_message' }, lists);
     };
-    expect(bestMs(huge)).toBeLessThan(bestMs(inParts) / 5);
+    expect(bestMs(huge)).toBeLessThan(bestMs(inParts));
   });
 
   // `a.` é o que as regex antigas de link e de e-mail deixavam quadrático; os outros dois vigiam regex nova
