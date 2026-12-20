@@ -34,16 +34,19 @@ const FALLBACK_FIELDS = ['fallbackReason', 'budgetRefusal', 'fallbackViolations'
 
 /**
  * O rascunho ainda vale? Só enquanto o jogo mostra o texto automático que entrou no lugar dele (mesmos fatos, por
- * reprovação). O cenário é de antes do jogo: vale até ele começar, como na geração. O resumo com placar vale enquanto o
- * placar do jogo é o mesmo. `r` = pendência, `served` = `content` do texto no ar, `e` = jogo.
+ * reprovação). O cenário é de antes do jogo: vale até ele começar, como na geração. O resumo vale
+ * com o jogo encerrado e, quando tem placar (`final_score` no futebol, `facts.result` nas ligas), enquanto ele é o
+ * mesmo; F1 e MMA não têm esse par e seguem só pelos fatos. `r` = pendência, `served` = `content` do texto no ar, `e` = jogo.
  */
 export const EVENT_CONTEXT_REVIEW_VALID_SQL = `(
   served.content->>'factsHash' = r.facts_hash
   and served.content->>'origin' = 'fallback' and served.content->>'fallbackReason' = 'rejected'
   and case when r.kind = 'scenario' then e.status in ('scheduled', 'starting') and e.starts_at > now()
-      else served.content#>'{data,final_score}' is null
-        or (served.content#>>'{data,final_score,home}' = e.score->>'home'
-            and served.content#>>'{data,final_score,away}' = e.score->>'away') end)`;
+      else e.status = 'finished'
+        and (coalesce(served.content#>'{data,final_score}', served.content#>'{data,facts,result}') is null
+          or (coalesce(served.content#>'{data,final_score}', served.content#>'{data,facts,result}')->>'home' = e.score->>'home'
+            and coalesce(served.content#>'{data,final_score}', served.content#>'{data,facts,result}')->>'away' = e.score->>'away'))
+      end)`;
 
 export interface DecideEventContextReviewInput {
   id: string;

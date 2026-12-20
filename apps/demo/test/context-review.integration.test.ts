@@ -250,23 +250,30 @@ describe('textos de contexto reprovados', () => {
     expect(await codeOf(decide(r, 'approve'))).toBe('outdated');
   });
 
-  it('resumo só vale enquanto o placar do jogo é o do texto no ar', async () => {
-    const r = await seed('pt-PT', 'h1', 'h1');
+  it.each([
+    ['futebol', 'pt-PT', { final_score: { home: 2, away: 1 } }],
+    ['ligas', 'en-GB', { facts: { result: { home: 2, away: 1, periods: [] } } }],
+  ])('resumo só vale com o jogo encerrado e o mesmo placar: %s', async (_, locale, data) => {
+    const r = await seed(locale, 'h1', 'h1');
     await sql.query(`update enrich.event_context_review set kind = 'recap' where id = $1`, [r.id]);
     await sql.query(
-      `update enrich.event_context set kind = 'recap',
-              content = jsonb_set(content, '{data}', '{"final_score":{"home":2,"away":1}}')
-        where event_id = $1 and locale = 'pt-PT'`,
-      [eventId],
+      `update enrich.event_context set kind = 'recap', content = jsonb_set(content, '{data}', $3::jsonb)
+        where event_id = $1 and locale = $2`,
+      [eventId, locale, JSON.stringify(data)],
     );
-    const score = (home: number) =>
-      sql.query(`update core.event set status = 'finished', score = $2 where id = $1`, [
+    const game = (status: string, home: number) =>
+      sql.query(`update core.event set status = $2::core.event_status, score = $3 where id = $1`, [
         eventId,
+        status,
         JSON.stringify({ home, away: 1 }),
       ]);
-    await score(2);
-    expect((await server.listContextReviews('pending')).map((x) => x.id)).toEqual([r.id]);
-    await score(3);
+    const pending = async () => (await server.listContextReviews('pending')).some((x) => x.id === r.id);
+    await game('finished', 2);
+    expect(await pending()).toBe(true);
+    await game('live', 2);
+    expect(await pending()).toBe(false);
+    await game('finished', 3);
+    expect(await pending()).toBe(false);
     expect(await codeOf(decide(r, 'approve'))).toBe('outdated');
   });
 });
