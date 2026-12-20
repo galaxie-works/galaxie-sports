@@ -140,7 +140,7 @@ Testada em 29/10/2026 com o Traefik v3.7.16 numa stack descartável no NAS: JSON
 middlewares vazio deixa o router como está; o mesmo middleware declarado igual em vários contêineres não dá conflito.
 
 O middleware `gsports-compress` é declarado por labels na `api`, no `site`, no `console`, no `s3` e na `maintenance` (igual nos
-quatro: some só se os quatro caírem) e só comprime os tipos de texto da lista (`includedcontenttypes`). Fica fora: SSE,
+cinco: some só se os cinco caírem) e só comprime os tipos de texto da lista (`includedcontenttypes`). Fica fora: SSE,
 imagens já comprimidas e qualquer resposta que já venha com `Content-Encoding` (a demo, o Next.js, já comprime parte; a API
 manda as respostas do cache acima de 1 KB já comprimidas em `br` ou `gzip`, feitas uma vez por cálculo, #1832).
 Os routers `gsports-*` usam `middlewares=${EDGE_MIDDLEWARES:-}`: vazio, nada muda. O `env.example` já vem com os
@@ -151,18 +151,18 @@ Ligar (precisa do OK do Wagner; não reinicia o Traefik):
 ```bash
 cd /docker/galaxie-sports
 cp .env .env.bak-compress
-echo 'EDGE_MIDDLEWARES=gsports-compress' >> .env
+sed -i '/^EDGE_MIDDLEWARES=/d' .env && echo 'EDGE_MIDDLEWARES=gsports-compress,gsports-retry' >> .env   # uma linha só, com os dois
 docker compose up -d --no-deps api site console maintenance && docker compose -f compose.dados.yml up -d --no-deps s3   # recria os cinco (site, console e API ficam ~30 s na página de manutenção)
 curl -sS -o /dev/null -D - -H 'Accept-Encoding: br, gzip' "https://$API_DOMAIN/v1/sports" -H "x-galaxie-key: $KEY" | grep -i content-encoding   # br
 curl -sS -N -m 5 -o /dev/null -D - -H 'Accept-Encoding: br, gzip' "https://$API_DOMAIN/v1/stream?token=$TOKEN" | grep -ci content-encoding   # 0
 ```
 
-Voltar: tirar a linha do `.env` (ou `cp .env.bak-compress .env`) e os mesmos dois comandos.
+Voltar: `cp .env.bak-compress .env` (ou deixar `EDGE_MIDDLEWARES=` vazio) e os mesmos dois comandos.
 O próximo deploy já usa o `.env` como estiver.
 
 ## Nova tentativa (`gsports-retry`)
 
-Declarado do mesmo jeito (labels iguais nos quatro serviços, o CI confere): até 2 tentativas, a primeira depois de
+Declarado do mesmo jeito (labels iguais nos cinco serviços, o CI confere): até 2 tentativas, a primeira depois de
 100 ms, **só quando a conexão com o contêiner falha** (recusada ou caída antes de o pedido sair); com resposta,
 qualquer status, não tenta de novo. Serve à troca sem página de manutenção do deploy: o contêiner antigo da API ou da
 demo para de aceitar conexão no SIGTERM, antes de o Traefik tirá-lo do balanceamento, e a requisição vai para o novo.
@@ -179,7 +179,7 @@ No `compose.yml`, explícitos desde o #2295, com os mesmos valores que o Traefik
 
 | Limite | Valor | O quê |
 | --- | --- | --- |
-| `readTimeout` | 60 s | receber o pedido inteiro, com o corpo (upload do brandbook da Cosmos: até 20 MB) |
+| `readTimeout` | 60 s | receber o pedido inteiro, com o corpo (upload do brandbook da Cosmos, até 20 MB: pede uns 3 Mbit/s de subida). A API corta antes, em 30 s |
 | `writeTimeout` | sem limite | responder: o SSE do ao vivo e do chat fica aberto por horas, e o assistente da Cosmos, por minutos |
 | `idleTimeout` | 180 s | conexão parada entre um pedido e outro |
 
