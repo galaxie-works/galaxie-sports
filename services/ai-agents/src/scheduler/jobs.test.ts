@@ -71,9 +71,9 @@ describe('agenda dos agentes de IA', () => {
     // a consulta usa a mesma fila da CLI: com o banco respondendo "nada", não há trabalho
     const none = { execute: async () => [{ found: false }] } as unknown as Database;
     const review = AGENT_JOBS.find((j) => j.name === 'review-suggestions')!;
-    expect(await review.idleCheck!.hasWork(none)).toBe(false);
+    expect(await review.idleCheck!.hasWork(none, {})).toBe(false);
     const some = { execute: async () => [{ found: true }] } as unknown as Database;
-    expect(await review.idleCheck!.hasWork(some)).toBe(true);
+    expect(await review.idleCheck!.hasWork(some, {})).toBe(true);
   });
 
   it('cada job aponta para um CLI que existe no pacote (dist/cli/x.js ← src/cli/x.ts)', () => {
