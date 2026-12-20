@@ -73,7 +73,8 @@ fail2ban-client get sshd bantime && fail2ban-client status sshd
 
 ## 3. Docker
 
-Docker Engine e o plugin compose do repositório oficial da Docker (em 29/10: `docker-ce 29.6.1`, compose `v5.3.0`).
+Docker Engine e o plugin compose do repositório oficial da Docker (desde 20/12/2026: `docker-ce 29.10.2`, containerd `2.4.3`, compose `v5.8.1`,
+buildx `0.39.1`). Atualizar depois: [atualizar-a-vps.md](atualizar-a-vps.md).
 
 `/etc/docker/daemon.json`:
 
