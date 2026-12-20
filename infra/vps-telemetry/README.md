@@ -79,7 +79,7 @@ antes do `up`, e nada vem do registry fora do deploy.
 
 **`lineup-render`** (navegador headless do perfil `render`, [`infra/lineup-render`](../lineup-render/Dockerfile)): a
 imagem oficial do Playwright com o pacote npm já instalado (sem `npx` na partida). A tag é a **versão do Playwright**
-(`…-lineup-render:1.64.0`), não o SHA, e o serviço usa `pull_policy: missing`. O `deploy.sh` a constrói **na VPS**
+(`…-lineup-render:1.65.2`), não o SHA, e o serviço usa `pull_policy: missing`. O `deploy.sh` a constrói **na VPS**
 quando a pasta muda (a base tem ~2 GB e a VPS já a tem; vai só a pasta), no fim do deploy, depois do smoke, em até
 `LR_BUILD_MIN` minutos (padrão 15) e só se couber no teto. Falha ali não para o deploy: o `WARN` diz se o perfil
 `render` segue com a imagem anterior ou se **não sobe** (sem imagem anterior; a VPS não tem credencial do GHCR) e traz
@@ -89,7 +89,7 @@ juntos o `FROM` do Dockerfile (tag e digest), o `package.json`/`package-lock.jso
 `services/ai-agents` e a tag no `compose.yml` (o CI confere com `infra/lineup-render/versions.mjs`; o Dependabot ignora
 o `playwright-core`). Reconstruir a mesma tag deixa a imagem anterior órfã (`<none>`); não há limpeza automática (e
 `docker system prune` é proibido aqui): remova com `docker image rm <id>`. Fallback, sem a imagem própria: no
-`compose.yml`, `image: mcr.microsoft.com/playwright:v1.64.0-noble` com `command: ['npx', '-y', 'playwright@1.64.0',
+`compose.yml`, `image: mcr.microsoft.com/playwright:v1.65.2-noble` com `command: ['npx', '-y', 'playwright@1.65.2',
 'run-server', '--port', '3000', '--host', '0.0.0.0']` e `working_dir: /home/pwuser`, o resto igual.
 
 ## Atualizar (rotina: toda publicação passa por aqui)
