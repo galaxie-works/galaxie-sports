@@ -5,6 +5,7 @@
  */
 import { countOpenLineupRequests } from '@/lib/lineup/server';
 import { readOpsSnapshot } from '@/lib/ops/data';
+import { countContextReviews } from '@/lib/context-review/server';
 import { listReviewItems } from '@/lib/review/store';
 import { parseFilters } from '@/lib/review/types';
 import type { Dictionary } from '@/lib/i18n/dictionary';
@@ -20,8 +21,12 @@ import {
 
 /** Só a contagem por situação interessa: a menor página, sem filtro. */
 async function readReviewPending(words: Dictionary['review']['summary']): Promise<HomeSources['review']> {
-  const data = await listReviewItems({ ...parseFilters({}), per: 25 }, words);
-  return { pending: data.counts.needs_review };
+  const [data, contexts] = await Promise.all([
+    listReviewItems({ ...parseFilters({}), per: 25 }, words),
+    // os textos de contexto reprovados (#2641) somam na mesma fila, como no selo do menu
+    countContextReviews().catch(() => 0),
+  ]);
+  return { pending: data.counts.needs_review + contexts };
 }
 
 /** Os abertos filtrados no banco, a mesma contagem do selo do menu (`settingsNavCounts`). */

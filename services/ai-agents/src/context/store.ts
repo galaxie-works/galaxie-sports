@@ -10,7 +10,7 @@ import {
   type EventContextRow,
 } from '@galaxie/db';
 import { UTC_BUDGET_DAY, budgetDayOf, type BudgetDay } from '@galaxie/runtime-config';
-import { AGENT_LOCALES, surfaceFit, type Surface } from '../guardrails/index.js';
+import { AGENT_LOCALES, joinSentences, surfaceFit, type Surface } from '../guardrails/index.js';
 import type { BudgetNeed, LlmUsage } from '../llm/types.js';
 import { confidenceOf, type LocaleText } from './writer.js';
 
@@ -192,6 +192,7 @@ export async function saveEventContexts(db: Database, input: SaveContextInput): 
       const tried = t.rejected.filter((r) => r.sentences?.length);
       const last = tried.at(-1);
       if (!last) return null;
+      const text = joinSentences(last.sentences!);
       return {
         eventId: input.eventId,
         locale: t.locale,
@@ -201,6 +202,8 @@ export async function saveEventContexts(db: Database, input: SaveContextInput): 
           attempt: r.attempt,
           sentences: r.sentences!,
           violations: r.violations.map((v) => ({ kind: v.kind, value: v.value })),
+          // a aprovação no painel publica este texto, já com a medida por superfície (#2641)
+          ...(r === last ? { text, fits: surfaceFit(text) } : {}),
         })),
         model: input.run.model,
         factsHash: typeof input.factsHash === 'string' ? input.factsHash : input.factsHash(t.locale),
