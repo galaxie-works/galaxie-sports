@@ -495,7 +495,7 @@ export interface StaffAskInput {
  * `pending` antes da chamada, então o limite por minuto conta também as perguntas em andamento, entre processos.
  */
 export async function* askAssistantAsStaff(
-  db: Pick<Database, 'insert' | 'select' | 'update'>,
+  db: Pick<Database, 'insert' | 'select' | 'update' | 'transaction'>,
   input: StaffAskInput,
   deps: Pick<AskDeps, 'stream' | 'signal' | 'now'>,
 ): AsyncGenerator<AssistantEvent> {
@@ -510,27 +510,37 @@ export async function* askAssistantAsStaff(
     yield { type: 'error', code: 'unavailable' };
     return;
   }
-  const [recent] = await db
-    .select({ n: count() })
-    .from(staffUsage)
-    .where(
-      and(eq(staffUsage.userId, input.userId), gte(staffUsage.createdAt, new Date(at.getTime() - 60_000))),
+  const limit = cosmosLimits(input.settings).askUserPerMinute;
+  // contar e inserir sob a trava da pessoa (#2077): pedidos em paralelo esperam um ao outro e o segundo já conta a
+  // linha do primeiro; sem a trava, todos contavam antes de qualquer um inserir e furavam o limite
+  const row = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext('cosmos.staff_usage'), hashtext(${input.userId}))`,
     );
-  if ((recent?.n ?? 0) >= cosmosLimits(input.settings).askUserPerMinute) {
+    const [recent] = await tx
+      .select({ n: count() })
+      .from(staffUsage)
+      .where(
+        and(eq(staffUsage.userId, input.userId), gte(staffUsage.createdAt, new Date(at.getTime() - 60_000))),
+      );
+    if ((recent?.n ?? 0) >= limit) return null;
+    const [inserted] = await tx
+      .insert(staffUsage)
+      .values({
+        tenantId: input.tenantId,
+        userId: input.userId,
+        route: input.route.slice(0, 200),
+        provider: input.provider,
+        model: input.model,
+        createdAt: at,
+      })
+      .returning({ id: staffUsage.id });
+    return inserted ?? null;
+  });
+  if (!row) {
     yield { type: 'error', code: 'rate_limited' };
     return;
   }
-  const [row] = await db
-    .insert(staffUsage)
-    .values({
-      tenantId: input.tenantId,
-      userId: input.userId,
-      route: input.route.slice(0, 200),
-      provider: input.provider,
-      model: input.model,
-      createdAt: at,
-    })
-    .returning({ id: staffUsage.id });
 
   const usage: StreamUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
   const controller = new AbortController();
@@ -560,18 +570,17 @@ export async function* askAssistantAsStaff(
       (input.prompt.fileTokens ?? 0);
     usage.cachedInputTokens = 0;
   }
-  if (row)
-    await db
-      .update(staffUsage)
-      .set({
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
-        costUsd: assistantCostUsd(usage, input.model).toFixed(6),
-        outcome: error || !text ? 'error' : 'ok',
-        error: error ?? (text ? null : 'empty'),
-      })
-      .where(eq(staffUsage.id, row.id))
-      .catch((err) => console.error('[cosmos] uso do assistente da equipe não foi registrado', err));
+  await db
+    .update(staffUsage)
+    .set({
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      costUsd: assistantCostUsd(usage, input.model).toFixed(6),
+      outcome: error || !text ? 'error' : 'ok',
+      error: error ?? (text ? null : 'empty'),
+    })
+    .where(eq(staffUsage.id, row.id))
+    .catch((err) => console.error('[cosmos] uso do assistente da equipe não foi registrado', err));
   const failed = error !== null;
   if (!text) {
     yield { type: 'error', code: 'failed' };
