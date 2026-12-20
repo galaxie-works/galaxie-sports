@@ -117,7 +117,7 @@ limpa() {
   rm -rf "$nas/daily" "$nas/weekly" "$nas/monthly" "$nas/pre-migrate" "$nas/incoming" "$nas/last_dump.txt" "$vps/.nas_last_dump" "$vps/.nas_dump_request" "$remote"
   mkdir -p "$remote"
   : >"$CALLS"
-  unset RECOVERY PAUSED RESUME_FAILS LAG_MB SLOT PRIMARY_DOWN SSH_OLD DUMP_AGE_RECIPIENTS OFFSITE_RCLONE_REMOTE OFFSITE_ALLOW_PLAINTEXT FLOCK_BUSY
+  unset RECOVERY PAUSED RESUME_FAILS LAG_MB SLOT PRIMARY_DOWN SSH_OLD DUMP_AGE_RECIPIENTS DUMP_REQUIRE_AGE OFFSITE_RCLONE_REMOTE OFFSITE_ALLOW_PLAINTEXT FLOCK_BUSY
 }
 n_daily() { ls -1 "$nas/daily/"*.dump 2>/dev/null | wc -l; }
 
@@ -235,6 +235,12 @@ limpa
 export DUMP_AGE_RECIPIENTS="nao-e-chave"
 dump && r=0 || r=$?
 confere "DUMP_AGE_RECIPIENTS inválido: falha antes do pg_dump" '[ "$r" != 0 ] && ! grep -q "pg_dump " "$CALLS"'
+
+limpa
+export DUMP_REQUIRE_AGE=true
+dump && r=0 || r=$?
+confere "cifragem obrigatória sem chave: falha antes do pg_dump, sem dump em claro" \
+  '[ "$r" != 0 ] && ! grep -q "pg_dump " "$CALLS" && grep -q "DUMP_AGE_RECIPIENTS vazio" "$work/out.log" && [ "$(n_daily)" = 0 ]'
 
 if [ "$fails" -gt 0 ]; then
   echo "$fails falha(s)" >&2

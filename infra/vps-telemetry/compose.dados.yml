@@ -261,7 +261,9 @@ services:
       BACKUP_ON_START: ${BACKUP_ON_START:-true}
       BACKUP_ON_START_MIN_AGE_H: ${BACKUP_ON_START_MIN_AGE_H:-20}
       # dumps cifrados com age (docs/runbooks/exercicio-dr.md › Dumps cifrados): chaves públicas da recuperação (privada só
-      # com o Wagner) e do ensaio; a privada do ensaio decifra no ensaio mensal e no restore. Vazio = dump em claro
+      # com o Wagner) e do ensaio; a privada do ensaio decifra no ensaio mensal e no restore. Vazio = o
+      # backup falha; em claro, só com BACKUP_REQUIRE_AGE=false (#2252)
+      BACKUP_REQUIRE_AGE: ${BACKUP_REQUIRE_AGE:-true}
       BACKUP_AGE_RECIPIENTS: ${BACKUP_AGE_RECIPIENTS:-}
       BACKUP_AGE_IDENTITY: ${BACKUP_AGE_IDENTITY:-}
       BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}

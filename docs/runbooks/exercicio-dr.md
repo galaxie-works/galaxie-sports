@@ -186,6 +186,10 @@ Com `BACKUP_AGE_RECIPIENTS` no `.env` da VPS, o dump sai do contêiner só cifra
 - **No NAS.** O NAS guarda o `.age` como veio. Ele nunca tem uma chave privada, então a cópia de 12 meses de lá não se
   lê sem a chave de recuperação.
 
+- **Obrigatória (#2252).** Sem `BACKUP_AGE_RECIPIENTS`, o diário e o pré-migrate falham em vez de gravar em claro. O
+  mesmo vale para o dump do NAS, com `DUMP_AGE_RECIPIENTS`. Para um dump em claro de propósito (ambiente de teste, sem
+  dado real): `BACKUP_REQUIRE_AGE=false` na VPS ou `DUMP_REQUIRE_AGE=false` no NAS.
+
 **As duas chaves:**
 
 | chave | pública | privada | para quê |

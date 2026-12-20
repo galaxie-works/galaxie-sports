@@ -91,7 +91,8 @@ VPS (produção)                                   NAS (LAN do dono)
 | `DUMP_LOCK_WAIT` | `1800` | segundos que o dump diário, o gatilho `.dump-now` e o `--se-velho` esperam a trava `.lock` (a mesma do `nas-pull.sh`); o `--pedido` só pega a trava quando há pedido, sem esperar |
 | `NAS_KEEP_DAILY`, `NAS_KEEP_WEEKLY`, `NAS_KEEP_MONTHLY` | `7`, `4`, `6` | Retenção de `daily/weekly/monthly` (a mesma do `nas-pull.sh`; com `NAS_DUMPS_FROM_REPLICA=1` na stack de backup, a rotação passa a ser feita aqui) |
 | `PRE_MIGRATE_KEEP` | `2` | Dumps guardados em `pre-migrate/` |
-| `DUMP_AGE_RECIPIENTS` | vazio | Chaves **públicas** do age (as mesmas `BACKUP_AGE_RECIPIENTS` da VPS): o dump sai `.dump.age`. Vazio = em claro no NAS (que já tem a réplica inteira em claro). Exigido pela cópia fora de casa |
+| `DUMP_AGE_RECIPIENTS` | vazio | Chaves **públicas** do age (as mesmas `BACKUP_AGE_RECIPIENTS` da VPS): o dump sai `.dump.age`. Vazio = o dump falha, salvo `DUMP_REQUIRE_AGE=false`. Exigido pela cópia fora de casa |
+| `DUMP_REQUIRE_AGE` | `true` | `false` aceita dump em claro no NAS (só em teste) (#2252) |
 | `OFFSITE_RCLONE_REMOTE` | vazio | **Opcional, desligado.** Remoto do rclone (`remoto:bucket[/pasta]`) para a cópia fora de casa; o `rclone.conf` fica em `NAS_REPLICA_PATH`, fora do git |
 | `OFFSITE_KEEP` | `2` | Dumps mantidos no remoto (os mais novos; os pré-migrate contam) |
 | `OFFSITE_ALLOW_PLAINTEXT` | `false` | `true` deixa enviar dump em claro (não recomendado) |

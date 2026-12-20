@@ -40,6 +40,7 @@ set -eu
 : "${DUMP_MAX_LAG_MB:=256}"
 : "${DUMP_COMPRESS:=zstd:5}"
 : "${DUMP_AGE_RECIPIENTS:=}"
+: "${DUMP_REQUIRE_AGE:=false}"
 : "${PRE_MIGRATE_KEEP:=2}"
 : "${VPS_HOST:?defina VPS_HOST}"
 : "${VPS_USER:=root}"
@@ -202,6 +203,10 @@ fi
 # arquivo sobre ele mesmo, que o mv do Linux recusa); com age, o .age é gerado a partir do em claro, que some
 plain="$NAS_DIR/incoming/$name.partial"
 tmp="$plain"
+# DUMP_REQUIRE_AGE=true (padrão do compose): sem as chaves, falha em vez de gravar o banco em claro (#2252)
+if [ "$DUMP_REQUIRE_AGE" = true ] && [ -z "$DUMP_AGE_RECIPIENTS" ]; then
+  fail "DUMP_AGE_RECIPIENTS vazio com DUMP_REQUIRE_AGE=true: o dump sairia em claro"
+fi
 if [ -n "$DUMP_AGE_RECIPIENTS" ]; then
   recipients=$(mktemp)
   printf '%s\n' "$DUMP_AGE_RECIPIENTS" | tr ', \t' '\n\n\n' | sed '/^$/d' >"$recipients"

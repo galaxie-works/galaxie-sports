@@ -170,6 +170,13 @@ if run env RESTORE_DRILL_TABLES=ops.job_run RESTORE_DRILL_EVENT_MAX_AGE_H=0 rest
   exit 1
 fi
 confere_ensaio error
+# cifragem obrigatória sem chave nenhuma: o backup falha e nada em claro fica no volume
+before=$(run sh -c 'ls -1 /backups | sort')
+if run env BACKUP_REQUIRE_AGE=true backup.sh >/dev/null 2>&1; then
+  echo "BACKUP_REQUIRE_AGE=true sem BACKUP_AGE_RECIPIENTS deveria falhar" >&2
+  exit 1
+fi
+[ "$(run sh -c 'ls -1 /backups | sort')" = "$before" ]
 # destinatário inválido: o backup falha em vez de gravar sem cifrar
 if run env BACKUP_AGE_RECIPIENTS=nao-e-chave backup.sh >/dev/null 2>&1; then
   echo "BACKUP_AGE_RECIPIENTS inválido deveria falhar" >&2

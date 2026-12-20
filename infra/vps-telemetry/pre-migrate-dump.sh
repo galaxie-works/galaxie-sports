@@ -83,6 +83,10 @@ fail() {
   echo "FAIL  $1"
   exit 1
 }
+# BACKUP_REQUIRE_AGE=true (padrão do compose): sem as chaves, para aqui em vez de gravar o banco em claro (#2252)
+if [ "${BACKUP_REQUIRE_AGE:-false}" = true ] && [ -z "${BACKUP_AGE_RECIPIENTS:-}" ]; then
+  fail "BACKUP_AGE_RECIPIENTS vazio com BACKUP_REQUIRE_AGE=true: o dump sairia em claro"
+fi
 # imagem de antes da cifragem (sem age_enabled no lib.sh): dump em claro, como os diários dela
 if type age_enabled >/dev/null 2>&1 && age_enabled; then
   recipients=$(age_recipients_file) || fail "BACKUP_AGE_RECIPIENTS inválido: use chaves públicas do age, todas age1pq1… ou todas age1… (o age não mistura)"

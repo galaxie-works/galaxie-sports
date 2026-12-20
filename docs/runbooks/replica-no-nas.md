@@ -357,7 +357,8 @@ ele, fora do NAS, como em [exercicio-dr.md › Dumps cifrados](exercicio-dr.md#d
 4. Conferir de fora: `rclone lsl r2:galaxie-dumps` na máquina de dev com o mesmo `rclone.conf`. Restaurar daí é baixar o
    `.dump.age` e o `.sha256` para o volume da VPS e seguir [Restaurar](#restaurar-a-partir-de-um-dump-do-nas).
 
-Sem `DUMP_AGE_RECIPIENTS`, o `dump.sh` recusa enviar e diz por quê (o dump e o recibo saem normalmente);
+Sem `DUMP_AGE_RECIPIENTS`, o dump falha (`DUMP_REQUIRE_AGE=true`, o padrão). Com `DUMP_REQUIRE_AGE=false`, o dump e o
+recibo saem em claro, e o `dump.sh` recusa só o envio e diz por quê;
 `OFFSITE_ALLOW_PLAINTEXT=true` força, e não é recomendado.
 
 ## Segurança
