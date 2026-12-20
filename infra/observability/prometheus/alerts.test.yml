@@ -1097,6 +1097,38 @@ tests:
               summary: 'site fora do ar para o Prometheus'
               description: 'O alvo site:9464 (site) não responde ao /metrics há 5 minutos.'
 
+  - name: console que reinicia na mesma versão alerta; deploy do site, não (#2766)
+    interval: 1m
+    input_series:
+      # console: mesma imagem, processo novo aos 30 min
+      - series: 'process_start_time_seconds{job="galaxie-services",service="console",instance="console:9464"}'
+        values: '1000x29 2800x60'
+      - series: 'build_info{job="galaxie-services",service="console",instance="console:9464",image_hash="in-a"}'
+        values: '1x90'
+      # site: processo novo aos 30 min com a imagem nova; na troca lado a lado o DNS ainda devolve o antigo uma vez
+      - series: 'process_start_time_seconds{job="galaxie-services",service="site",instance="site:9464"}'
+        values: '1000x29 2800 1000 2800x58'
+      - series: 'build_info{job="galaxie-services",service="site",instance="site:9464",image_hash="in-a"}'
+        values: '1x29 stale 1 stale'
+      - series: 'build_info{job="galaxie-services",service="site",instance="site:9464",image_hash="in-b"}'
+        values: '_x30 1 stale 1x58'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: WebRestarted
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: WebRestarted
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              owner: ops
+              job: galaxie-services
+              service: console
+              instance: console:9464
+            exp_annotations:
+              summary: 'console reiniciou sozinho nas últimas 24 h'
+              description: 'O processo do console começou de novo na mesma versão. Procure `heap out of memory` no log do contêiner e `oom-kill` no `journalctl -k`; a conta de memória está no README da stack. Recriar à mão com o mesmo SHA também acende.'
+
   - name: worker fora do ar alerta; webhooks pausado fica calado (#2247)
     interval: 1m
     input_series:

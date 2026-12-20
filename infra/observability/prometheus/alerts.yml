@@ -335,6 +335,26 @@ groups:
           summary: '{{ $labels.service }} fora do ar para o Prometheus'
           description: 'O alvo {{ $labels.instance }} ({{ $labels.service }}) não responde ao /metrics há 5 minutos.'
 
+      # Site ou console que reiniciou sem trocar de versão nas últimas 24 h (#2766): quase sempre falta de memória, que o
+      # Docker esconde subindo o contêiner de novo. O deploy não conta, porque troca a imagem: compara a de agora com a de
+      # 20 min antes, 5 min depois do reinício, quando a troca lado a lado já acabou. Fica aceso por 24 h para entrar no
+      # resumo diário.
+      - alert: WebRestarted
+        expr: >-
+          count_over_time((
+            changes(process_start_time_seconds{job="galaxie-services",service=~"site|console"}[10m] offset 5m) > 0
+            and on(service) (
+              build_info{job="galaxie-services",service=~"site|console"}
+              and on(service, image_hash) build_info{job="galaxie-services",service=~"site|console"} offset 20m
+            )
+          )[24h:5m]) > 0
+        labels:
+          severity: warning
+          owner: ops
+        annotations:
+          summary: '{{ $labels.service }} reiniciou sozinho nas últimas 24 h'
+          description: 'O processo do {{ $labels.service }} começou de novo na mesma versão. Procure `heap out of memory` no log do contêiner e `oom-kill` no `journalctl -k`; a conta de memória está no README da stack. Recriar à mão com o mesmo SHA também acende.'
+
       # Worker e webhooks fora do ar (#2247). Parados por ordem do dono ficam calados pela série
       # galaxie_service_paused (ALERT_PAUSED_SERVICES do obs, entrypoint.sh do Prometheus).
       - alert: ServiceDown

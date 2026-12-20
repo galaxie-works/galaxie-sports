@@ -200,7 +200,7 @@ services:
   # ele sai do ar, e o de manutenção da demo (1) o resto. Um contêiner `demo` de antes da divisão (rótulo sem prioridade:
   # a do tamanho da regra, ~30) perde dos dois; o deploy o tira depois que eles sobem (deploy-plan.sh › SAI). Login e /api/auth ficam no site: o cookie de sessão é do host, vale nos dois.
   # Healthcheck: o da imagem (/robots.txt, que os dois papéis atendem), com o intervalo da partida curto para a troca.
-  # Memória: README › Memória dos jobs (site 512m como a demo de antes; console 512m, heap 224).
+  # Memória: README › Memória dos jobs (site 512m como a demo de antes; console 512m, heap 288).
   site: &site
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-demo:${TAG_DEMO:?defina TAG_DEMO}
     security_opt: *no-new-privileges
@@ -330,9 +330,9 @@ services:
   console: &console
     <<: *site
     mem_limit: 512m
-    # heap menor que o do site (320): sem o cache do explorador; 224 + geração nova 3 × 16 + ~50 (~322 MB). Com 320m o
-    # kernel matou o processo 3 vezes em 18/12, com poucas páginas do painel ao mesmo tempo (#2766)
-    command: ['node', '--max-old-space-size=224', '--max-semi-space-size=16', 'apps/demo/server.js']
+    # heap menor que o do site (320): sem o cache do explorador. Com todas as telas abertas uma vez, só o código delas
+    # ocupa ~200 MB e não sai mais; com 224 o processo caía ao abrir 6 telas juntas, com 288 não cai (#2766)
+    command: ['node', '--max-old-space-size=288', '--max-semi-space-size=16', 'apps/demo/server.js']
     environment: &console-env
       <<: *demo-env
       APP_ROLE: console
