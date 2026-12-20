@@ -348,6 +348,8 @@ do executor: quem falha segue falhando, e outro executor conecta na hora (#2445)
 Os três usam os mesmos passos (âncoras YAML no `deploy.yml`): mude no primeiro e vale para todos. Entre um e outro o deploy
 volta para a fila. Se outro publicar nesse meio-tempo, para a frente ou de volta, a nova tentativa para sem publicar
 (`STOP_IF_PUBLISHED_SINCE`): o disparo manual falha com a explicação, e o automático é pulado. Vale também com `sha` e `force=1`.
+Um deploy que trocou a versão, falhou e voltou sozinho também conta: se o seu ainda precisa ir ao ar, dispare de novo. A volta
+manual de um serviço (`TAG_*` no `.env`, acima) não conta: antes de fazê-la, cancele a execução que estiver trocando de executor.
 `SSH_TRIES`, `SSH_RETRY_S` e o teto `SSH_RETRY_MAX_S` mudam os números do roteiro.
 
 Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `ConnectTimeout=20`), nunca o comando (#2418).

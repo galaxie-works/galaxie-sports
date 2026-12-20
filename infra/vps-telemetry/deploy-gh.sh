@@ -325,6 +325,7 @@ ssh_retry_s="${SSH_RETRY_S:-20}"
 [[ "$ssh_tries" =~ ^[1-9][0-9]*$ && "$ssh_retry_s" =~ ^[0-9]+$ && "$ssh_retry_max_s" =~ ^[0-9]+$ ]] ||
   { echo "FAIL  SSH_TRIES='$ssh_tries', SSH_RETRY_S='$ssh_retry_s' ou SSH_RETRY_MAX_S='$ssh_retry_max_s' inválido (número)"; exit 1; }
 ssh_try=1
+ssh_since="$(date +%s)" # antes da 1ª tentativa: o que trocar a versão enquanto este executor insiste também conta
 until ssh "$VPS" true; do
   if [ "$ssh_try" = 1 ] && [ -n "${EGRESS_IP_URL-https://cloudflare.com/cdn-cgi/trace}" ]; then
     # o timeout costuma ser o IP de saída deste executor descartado na borda do provedor ou na rota (#2445): o IP vai
@@ -335,7 +336,7 @@ until ssh "$VPS" true; do
   if [ "$ssh_try" -ge "$ssh_tries" ]; then
     if [ "${ON_UNREACHABLE:-fail}" = pass ]; then
       echo "WARN  a VPS não respondeu ao SSH em $ssh_tries tentativas neste executor; nada foi tocado, o próximo job tenta de outro"
-      printf 'result=unreachable\nunreachable_at=%s\n' "$(date +%s)" >> "${GITHUB_OUTPUT:-/dev/null}"
+      printf 'result=unreachable\nunreachable_at=%s\n' "$ssh_since" >> "${GITHUB_OUTPUT:-/dev/null}"
       exit 0
     fi
     echo "FAIL  a VPS não respondeu ao SSH em $ssh_tries tentativas; nada foi tocado. Rode o workflow de novo mais tarde"
@@ -388,17 +389,17 @@ if [ "$OLD" = "$SHA" ] && [ -z "$FORCE" ]; then
   exit 0
 fi
 # Ao trocar de executor, o deploy volta para a fila e outro pode passar na frente (#2807). Toda troca grava a cópia
-# $CF.bak-<sha7>: uma mais nova que a desistência do primeiro executor diz que alguém publicou no meio, para a frente ou
-# de volta. Publicar agora desfaria o pedido mais novo.
+# $CF.bak-<sha7>: uma mais nova que a 1ª tentativa do primeiro executor diz que alguém mexeu na versão no meio, para a
+# frente ou de volta (também o deploy que trocou, falhou e voltou sozinho). Publicar agora desfaria o pedido mais novo.
 if [ -n "${STOP_IF_PUBLISHED_SINCE:-}" ]; then
   [[ "$STOP_IF_PUBLISHED_SINCE" =~ ^[0-9]+$ ]] || { echo "FAIL  STOP_IF_PUBLISHED_SINCE='$STOP_IF_PUBLISHED_SINCE' inválido (época em segundos)"; exit 1; }
   later="$(ssh "$VPS" "find $DIR -maxdepth 1 -name '$CF.bak-*' -newermt '@$STOP_IF_PUBLISHED_SINCE'")"
   if [ -n "$later" ]; then
     if [ "${ON_SKIP:-pass}" = fail ]; then
-      echo "FAIL  outro deploy publicou ${OLD:0:7} enquanto este trocava de executor; ${SHA:0:7} não foi publicado. Se ainda o quer no ar, dispare de novo"
+      echo "FAIL  outro deploy mexeu na versão enquanto este trocava de executor (no ar: ${OLD:0:7}); ${SHA:0:7} não foi publicado. Se ainda o quer no ar, dispare de novo"
       exit 1
     fi
-    echo "SKIP  outro deploy publicou ${OLD:0:7} enquanto este trocava de executor; nada a fazer"
+    echo "SKIP  outro deploy mexeu na versão enquanto este trocava de executor (no ar: ${OLD:0:7}); nada a fazer"
     echo "result=skip" >> "${GITHUB_OUTPUT:-/dev/null}"
     exit 0
   fi

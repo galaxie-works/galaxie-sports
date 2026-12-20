@@ -1031,7 +1031,7 @@ expect_rc 0
 expect_log '^WARN  a VPS não respondeu ao SSH em 2 tentativas neste executor; nada foi tocado'
 expect_eq "result=unreachable" "$(sed -n 1p "$WORK/github_output")" "result=unreachable"
 gave_up="$(sed -n 's/^unreachable_at=//p' "$WORK/github_output")"
-if [[ "$gave_up" =~ ^[0-9]{10}$ ]]; then ok "hora da desistência: $gave_up"; else bad "unreachable_at: '$gave_up'"; fi
+if [[ "$gave_up" =~ ^[0-9]{10}$ ]]; then ok "hora da 1ª tentativa: $gave_up"; else bad "unreachable_at: '$gave_up'"; fi
 expect_eq "só as 2 tentativas" "$(cat "$WORK/ssh-falhas")" 97
 expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
 expect_recreated "$before"
@@ -1046,12 +1046,12 @@ echo "── STOP_IF_PUBLISHED_SINCE: outro deploy publicou no meio (o de cima):
 before="$(created)"
 deploy "$C15" STOP_IF_PUBLISHED_SINCE="$gave_up" FORCE=1 ON_SKIP=fail EGRESS_IP_URL=
 expect_rc 1
-expect_log "^FAIL  outro deploy publicou ${C15:0:7} enquanto este trocava de executor; ${C15:0:7} não foi publicado"
+expect_log "^FAIL  outro deploy mexeu na versão enquanto este trocava de executor (no ar: ${C15:0:7}); ${C15:0:7} não foi publicado"
 expect_eq "sem result" "$(cat "$WORK/github_output")" ""
 expect_eq "a trava saiu" "$([ -e "$VPS_D/.deploy.lock" ] && echo ficou || echo saiu)" saiu
 deploy "$C15" STOP_IF_PUBLISHED_SINCE="$gave_up" FORCE=1 EGRESS_IP_URL=
 expect_rc 0
-expect_log "^SKIP  outro deploy publicou ${C15:0:7} enquanto este trocava de executor"
+expect_log "^SKIP  outro deploy mexeu na versão enquanto este trocava de executor (no ar: ${C15:0:7})"
 expect_eq "result=skip" "$(cat "$WORK/github_output")" "result=skip"
 expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
 expect_recreated "$before"

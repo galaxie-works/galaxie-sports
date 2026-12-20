@@ -351,7 +351,7 @@ jobs:
           # só o último executor insiste e falha; os outros passam a vez depois de 2 tentativas (#2807)
           SSH_TRIES: ${{ github.job == 'deploy-3' && '8' || '2' }}
           ON_UNREACHABLE: ${{ github.job == 'deploy-3' && 'fail' || 'pass' }}
-          # a nova tentativa volta para a fila: se outro deploy publicou depois que o 1º executor desistiu, ela para (vazio
+          # a nova tentativa volta para a fila: se outro deploy mexeu na versão desde a 1ª tentativa do 1º executor, ela para (vazio
           # no 1º, que não tem o `deploy` no needs)
           STOP_IF_PUBLISHED_SINCE: ${{ needs.deploy.outputs.unreachable_at }}
           # só no disparo manual: o automático (workflow_run) nunca pula o dump
