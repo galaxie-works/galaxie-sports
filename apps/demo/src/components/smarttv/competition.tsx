@@ -171,7 +171,7 @@ export function Competition({
   const order: { id: CompetitionTab; known: boolean }[] = [
     { id: 'overview', known: settled(next) && settled(standings) },
     { id: 'bracket', known: settled(bracket) },
-    { id: 'results', known: settled(recent) && (!few || settled(month)) },
+    { id: 'results', known: results.length > 0 || (settled(recent) && (!few || settled(month))) },
     { id: 'leaders', known: settled(leaders) },
     { id: 'champions', known: settled(champions) },
   ];
