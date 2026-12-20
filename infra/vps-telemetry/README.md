@@ -623,7 +623,7 @@ heap (geração nova e o próprio Node):
 | `worker` (384m, `cpus: 0.2`) | worker 64 + `WORKER_TASK_SLOTS` 1 × (heap do filho `WORKER_TASK_HEAP_MB` 160 + 64) | 288 MB (96 de folga) |
 | `agents` (448m, `cpus: 0.4`) | scheduler 64 + `AGENTS_MAX_JOBS` 3 × 128, + 4 × 64 | 704 MB se todos enchessem o heap; pico medido 314 |
 | `api` e `site` (512m) | heap 320 + geração nova 3 × 16 + ~50 | ~420 MB |
-| `console` (512m) | heap 288 (`command` do compose) + geração nova 3 × 16 + ~50; sem o cache do explorador e sem o seguidor do change feed | ~386 MB |
+| `console` (512m) | heap 288 (`command` do compose) + ~130 fora do heap (medido em 18/12: 354 de RSS com heap de 224); sem o cache do explorador e sem o seguidor do change feed | ~420 MB |
 | `community` (320m) | heap 192 (`command` do compose) + geração nova 3 × 16 + ~50; o App da Comunidade (#1780), só páginas e proxy da API | ~290 MB |
 
 O ao vivo saiu do ingestor para o `live` (#535) e o trabalho longo (espelho de assets, carga histórica, acervo,
