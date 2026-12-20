@@ -86,6 +86,8 @@ tem janela de indisponibilidade:
 
 O token das sugestões gravado antes deste mecanismo (cifrado com a `WEBHOOK_SIGNING_SECRET`) continua abrindo enquanto a
 demo tiver a `WEBHOOK_SIGNING_SECRET`; o mesmo "Recifrar" o passa para a `SETTINGS_KEK`.
+Desde o #2239 só o console tem essa variável: um token nesse formato antigo para de abrir no site, então recifre antes. Na
+produção não há nenhum (conferido em 20/12/2026).
 
 ## Se a SETTINGS_KEK se perder
 

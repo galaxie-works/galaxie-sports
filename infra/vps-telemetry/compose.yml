@@ -337,7 +337,8 @@ services:
       <<: *demo-env
       APP_ROLE: console
       # Só no console (#2239): nenhuma tela do site usa estes dois, e o site é a superfície exposta. Segredo novo do portal
-      # ou de Ajustes entra aqui, e não no env do site
+      # ou de Ajustes entra aqui, e não no env do site. A exceção era o token das sugestões gravado antes do cofre
+      # (enc:v1:), que o site abriria com a KEK dos webhooks: recifre antes (docs/runbooks/chaves-no-painel.md)
       #
       # Webhooks no painel do cliente (/client/webhooks): a mesma KEK do worker cifra o segredo no cadastro e na
       # rotação. Vazia: o painel lista, testa e reenvia, mas não cadastra (docs/runbooks/webhooks.md)
@@ -898,7 +899,7 @@ networks:
     name: galaxie-sports_default
     external: true
   # Navegador headless (lineup-render) e agents; com saída para a internet, sem os serviços da stack.
-  # O host continua alcançável pelo gateway desta rede (Traefik em network_mode: host e outras portas do host).
+  # Pelo gateway desta rede só se alcançam as portas do host já abertas à internet: o ufw nega o resto (#2244).
   render: {}
 
 # Página de manutenção (serviço `maintenance`). Conteúdo inline para ir junto com este arquivo no deploy (a VPS só
