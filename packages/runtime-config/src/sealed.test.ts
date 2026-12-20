@@ -93,6 +93,42 @@ describe('cofre dos segredos do painel', () => {
   });
 });
 
+describe('KEK do site (#2239)', () => {
+  const env = { SETTINGS_KEK: KEK, SITE_SETTINGS_KEK: OTHER_KEK };
+  const full = SettingsSecretBox.fromEnv(env);
+  const site = SettingsSecretBox.fromEnv({ SITE_SETTINGS_KEK: OTHER_KEK });
+
+  it('o site abre o que ele lê, e não abre o resto', () => {
+    expect(site.configured).toBe(true);
+    expect(site.open('SMTP_PASSWORD', full.seal('SMTP_PASSWORD', 'senha do smtp'))).toBe('senha do smtp');
+    for (const key of ['APISPORTS_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'])
+      expect(site.open(key, full.seal(key, API_KEY))).toBeNull();
+    // nem grava: ficaria cifrado com a KEK errada
+    expect(() => site.seal('APISPORTS_KEY', API_KEY)).toThrow(/SETTINGS_KEK/);
+  });
+
+  it('o gravado antes, com a SETTINGS_KEK, segue abrindo fora do site e pede para recifrar', () => {
+    const old = box.seal('COSMOS_ANTHROPIC_API_KEY', API_KEY);
+    expect(full.open('COSMOS_ANTHROPIC_API_KEY', old)).toBe(API_KEY);
+    expect(full.needsReseal('COSMOS_ANTHROPIC_API_KEY', old)).toBe(true);
+    const again = full.seal('COSMOS_ANTHROPIC_API_KEY', API_KEY);
+    expect(full.needsReseal('COSMOS_ANTHROPIC_API_KEY', again)).toBe(false);
+    // as outras não mudam de KEK
+    expect(full.needsReseal('APISPORTS_KEY', box.seal('APISPORTS_KEY', API_KEY))).toBe(false);
+  });
+
+  it('sem ela, tudo usa a SETTINGS_KEK, como antes', () => {
+    expect(sealedKid(box.seal('SMTP_PASSWORD', 'senha do smtp'))).toBe(box.kids[0]);
+    expect(box.needsReseal('SMTP_PASSWORD', box.seal('SMTP_PASSWORD', 'senha do smtp'))).toBe(false);
+  });
+
+  it('o relato leva as duas', () => {
+    const entry = envReportWithKek('api', env).find((e) => e.key === 'SETTINGS_KEK');
+    expect(parseSettingsKekStatus(entry!.value)).toEqual({ kids: full.kids, invalid: false });
+    expect(full.kids).toEqual([...box.kids, ...site.kids]);
+  });
+});
+
 describe('relato da KEK de cada serviço ao painel', () => {
   it('leva os ids e a validade, nunca a KEK', () => {
     const [entry] = envReportWithKek('live', { SETTINGS_KEK: `${KEK},curta` }).filter(

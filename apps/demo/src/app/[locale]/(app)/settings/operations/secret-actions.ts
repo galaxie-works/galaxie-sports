@@ -20,7 +20,7 @@ import {
   validateSecretValue,
   type RuntimeService,
 } from '@galaxie/runtime-config';
-import { parseSettingsKekStatus } from '@galaxie/runtime-config/sealed';
+import { parseSettingsKekStatus, sealedKid } from '@galaxie/runtime-config/sealed';
 
 import { requireAdmin } from '@/lib/auth/admin';
 import { pool } from '@/lib/auth/db';
@@ -111,16 +111,15 @@ export async function saveSecret(key: string, raw: string): Promise<SecretAction
   const box = settingsSecrets();
   // sem a KEK a chave ficaria em texto puro no banco: não grava
   if (!box) return { ok: false, error: T.noKek };
+  let sealed: string;
   try {
-    await writeAll(
-      [{ key: sealedKey(key), value: box.seal(key, checked.value), valueType: 'secret', secret: true }],
-      me.email,
-    );
+    sealed = box.seal(key, checked.value);
+    await writeAll([{ key: sealedKey(key), value: sealed, valueType: 'secret', secret: true }], me.email);
   } catch (err) {
     logFailure('falha ao gravar a chave', err);
     return { ok: false, error: T.saveFailed };
   }
-  const warning = await afterWrite(key, box.kids[0] ?? null);
+  const warning = await afterWrite(key, sealedKid(sealed));
   return warning ? { ok: true, warning } : { ok: true };
 }
 

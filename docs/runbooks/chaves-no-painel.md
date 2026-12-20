@@ -33,6 +33,23 @@ a `SETTINGS_KEK`, que fica só no `.env` de cada serviço.
 (o Prometheus manda o mesmo token lido do `.env`) e as URLs e senhas de banco e Valkey. Não dá para guardar no banco a
 chave que abre o cofre, o login ou o próprio banco.
 
+## A chave do site (SITE_SETTINGS_KEK, #2239)
+
+O site público é a parte mais exposta, e a `SETTINGS_KEK` abre todas as chaves do painel. Por isso as chaves que o site
+lê (SMTP, S3, token das sugestões e as `COSMOS_*_API_KEY`) são cifradas com outra, a `SITE_SETTINGS_KEK`. Os outros serviços
+têm as duas. Sem a `SITE_SETTINGS_KEK`, tudo usa a `SETTINGS_KEK`, como antes.
+
+**Passar a produção para ela, nesta ordem:**
+
+1. Publicar a versão que traz a variável. O deploy gera a chave no `.env` (`ensure-secrets.sh`) e avisa para guardar uma
+   cópia no cofre.
+2. Em Ajustes → Credenciais, clicar em "Recifrar com a chave atual" e conferir que o botão sumiu.
+3. Só então publicar a versão que tira a `SETTINGS_KEK` do site. Antes do passo 2, o site perderia as chaves gravadas no
+   painel e voltaria às do `.env`.
+
+Voltar para uma versão anterior à variável depois do passo 2 tem o mesmo efeito, só nessas chaves: vale o `.env`.
+Trocar a `SITE_SETTINGS_KEK` segue os mesmos passos da `SETTINGS_KEK`.
+
 ## Criar a SETTINGS_KEK
 
 1. Gere uma chave (32 caracteres ou mais):

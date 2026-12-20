@@ -40,6 +40,8 @@ x-node-env: &node-env
   # KEK das chaves trocadas no painel (#1087): abre as linhas <CHAVE>_SEALED de ops.runtime_setting. Vazia = vale o .env
   # (docs/runbooks/chaves-no-painel.md)
   SETTINGS_KEK: ${SETTINGS_KEK:-}
+  # KEK só dos segredos que o site público lê (SMTP, sugestões, Cosmos, S3; #2239)
+  SITE_SETTINGS_KEK: ${SITE_SETTINGS_KEK:-}
   APISPORTS_PLAN: ${APISPORTS_PLAN:-free}
   # Plano por API (cada API tem assinatura própria); vazio = APISPORTS_PLAN.
   APISPORTS_PLAN_FOOTBALL: ${APISPORTS_PLAN_FOOTBALL:-}
@@ -252,8 +254,10 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       # Chaves de API trocadas no painel (Ajustes → Credenciais, #1087): a demo cifra ao gravar e abre ao reler (a cada
       # minuto). Vazia: o painel não grava chaves. O site também precisa dela: as chaves do SMTP, da Cosmos e das sugestões,
-      # que as telas dele usam, podem vir do painel
+      # que as telas dele usam, podem vir do painel. Elas passam para a SITE_SETTINGS_KEK; com tudo recifrado, a
+      # SETTINGS_KEK sai daqui e fica só no console (#2239, docs/runbooks/chaves-no-painel.md)
       SETTINGS_KEK: ${SETTINGS_KEK:-}
+      SITE_SETTINGS_KEK: ${SITE_SETTINGS_KEK:-}
       # Cosmos AI (#1003): chaves dos provedores só do assistente do app (também trocáveis no painel). Vazia a do
       # provedor escolhido: o assistente responde "indisponível"
       COSMOS_ANTHROPIC_API_KEY: ${COSMOS_ANTHROPIC_API_KEY:-}

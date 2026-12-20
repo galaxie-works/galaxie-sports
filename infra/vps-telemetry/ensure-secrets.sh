@@ -29,6 +29,8 @@ KEYS=(
   # Ajustes → Credenciais. Gerada só quando falta; NUNCA troque nem apague: sem a mesma KEK, as chaves gravadas pelo
   # painel não abrem mais e precisam ser cadastradas de novo (rotação só pelo runbook docs/runbooks/chaves-no-painel.md)
   SETTINGS_KEK
+  # o mesmo cofre, só para as chaves que o site público lê (#2239). Também NUNCA troque nem apague
+  SITE_SETTINGS_KEK
   # KEK dos segredos dos webhooks de clientes (#360): worker de webhooks e painel (site e console) cifram e abrem com
   # ela. Gerada só quando falta; NUNCA troque nem apague: sem a mesma KEK, os segredos já cadastrados não abrem e cada
   # cliente precisa rotacionar o dele no portal (rotação da KEK pelo runbook docs/runbooks/webhooks.md)
@@ -132,6 +134,10 @@ echo "segredos internos gerados no $ENV_FILE: ${missing[*]}"
 if [[ " ${missing[*]} " == *" WEBHOOK_SIGNING_SECRET "* ]]; then
   echo "WARN  WEBHOOK_SIGNING_SECRET nova: guarde uma cópia fora da VPS (cofre de senhas). Se ela for perdida ou trocada,"
   echo "      os segredos dos webhooks já cadastrados não abrem e cada cliente precisa rotacionar o dele no portal"
+fi
+if [[ " ${missing[*]} " == *" SITE_SETTINGS_KEK "* ]]; then
+  echo "WARN  SITE_SETTINGS_KEK nova: guarde uma cópia fora da VPS (cofre de senhas) e, em Ajustes → Credenciais, clique em"
+  echo "      Recifrar com a chave atual"
 fi
 if [[ " ${missing[*]} " == *" SETTINGS_KEK "* ]]; then
   echo "WARN  SETTINGS_KEK nova: guarde uma cópia fora da VPS (cofre de senhas). Se ela for perdida ou trocada, as chaves"
