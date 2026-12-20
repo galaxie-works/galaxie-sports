@@ -45,6 +45,8 @@ img "$P-api:manual"
 img "$OTHER-api:${S[0]}"
 CTR="$(docker create "$P-api:${S[1]}")"
 
+# o teste nunca poda as imagens de terceiros de verdade de quem o roda
+export PRUNE_THIRD_PARTY=""
 cd "$WORK"
 printf 'IMAGE_PREFIX=%s\nIMAGE_TAG=%s\n' "$P" "${S[5]}" > .env
 # .env.bak-<sha7> do deploy (o mais novo é o anterior ao no ar) e um backup manual com a mesma tag de outro
@@ -145,6 +147,33 @@ out="$(bash -s -- 1 < "$HERE/prune-images.sh")"
 want "$P-lineup-render:1.65.2"
 gone "$P-lineup-render:1.63.0"
 rm -f compose.yml
+
+# terceiros (#2302): ficam a em uso (mesmo mais velha) e a baixada por último; repositório fora da lista não é tocado
+T3="galaxie-prune-test/terceiro"
+FORA="galaxie-prune-test/fora"
+for v in 1.0 1.1 1.2 1.3; do img "$T3:$v"; img "$FORA:$v"; done
+docker rm -f "$CTR" >/dev/null
+CTR="$(docker create "$T3:1.0")"
+out="$(PRUNE_THIRD_PARTY="$T3" bash -s -- 1 < "$HERE/prune-images.sh")"
+want "$T3:1.0"
+gone "$T3:1.1"
+gone "$T3:1.2"
+want "$T3:1.3"
+for v in 1.0 1.1 1.2 1.3; do want "$FORA:$v"; done
+# sem contêiner nenhum, ficam duas: a que estaria no ar e a anterior
+docker rm -f "$CTR" >/dev/null
+CTR=""
+img "$T3:1.4"
+out="$(PRUNE_THIRD_PARTY="$T3" bash -s -- 1 < "$HERE/prune-images.sh")"
+want "$T3:1.4"
+want "$T3:1.3"
+gone "$T3:1.0"
+# duas tags da mesma versão ocupam uma vaga só
+docker tag "$T3:1.4" "$T3:1"
+out="$(PRUNE_THIRD_PARTY="$T3" bash -s -- 1 < "$HERE/prune-images.sh")"
+want "$T3:1"
+want "$T3:1.4"
+want "$T3:1.3"
 
 # .env sem tag: não remove nada
 printf 'IMAGE_PREFIX=%s\n' "$P" > .env

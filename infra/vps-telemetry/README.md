@@ -660,12 +660,13 @@ Postgres, Grafana e backup têm limite abaixo de pico × 1,5, e o RustFS, que é
 | `ingestor` | 331 | 512m | `cpus: 0.4` |
 | `worker` | 172 | 384m | `cpus: 0.2`; sem carga Ultra |
 | `agents` | 314 | 448m | `cpus: 0.4`; só os jobs de IA do horário |
-| `prometheus` | 168 | 192m | |
-| `grafana` | 482 | 288m | 215 presos; o resto é cache |
+| `prometheus` | 168 | 256m | 163 do processo em 35 dias (#2263) |
+| `grafana` | 482 | 384m | 215 presos; o resto é cache |
 | `node-exporter` | 16 | 64m | |
 
-Soma dos limites dos 17 contêineres: **8896 MiB**; com o `community` (320), 9216. Com a reserva de 512 para o que roda sem limite na
-mesma máquina (`traefik` 323, `openobserve` 176, `coturn` e `signaling` 7): **9728, acima dos 7940 da máquina**. Os limites são teto de
+Soma dos limites dos 17 contêineres: **9056 MiB**; com o `community` (320), 9376. Com a reserva de 512 para o que roda fora da
+stack na mesma máquina (uso medido: `traefik` 323, `openobserve` 176, `coturn` e `signaling` 7; o limite de cada um fica no compose dele, #2279):
+**9888, acima dos 7940 da máquina**. Os limites são teto de
 cada um, não reserva: o que cabe é o uso real (abaixo). Fora dessa conta, só por minutos: os candidatos do deploy (1536 de limite, 565 medidos)
 e o `lineup-render` (1024, perfil `render`). A 2ª cópia da API somaria 512 de limite e ~260 reais.
 
