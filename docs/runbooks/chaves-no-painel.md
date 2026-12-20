@@ -17,7 +17,7 @@ a `SETTINGS_KEK`, que fica só no `.env` de cada serviço.
     reserva), então a `APISPORTS_KEY` nova só chega a ele **ao reiniciar** o serviço `live`;
   - tarefas do worker: na próxima tarefa;
   - demo (site e console, incluindo o assistente da Cosmos com as chaves `COSMOS_*_API_KEY`): em até **1 minuto** (e
-    na hora, no processo que gravou);
+    na hora, no processo que gravou). A `STRIPE_SECRET_KEY` só o console abre (#2239);
   - API (`STRIPE_WEBHOOK_SECRET`, `STRIPE_BILLING_WEBHOOK_SECRET`, `STRIPE_SECRET_KEY`, `DIDIT_*`): **ao reiniciar** a API.
 - Se a `SETTINGS_KEK` faltar, for curta ou não abrir o cifrado, o serviço usa a chave do `.env` e a tela mostra
   "Não abre com a chave atual". Cada serviço relata ao painel os ids (8 hex, não secretos) das KEKs que tem; o diálogo

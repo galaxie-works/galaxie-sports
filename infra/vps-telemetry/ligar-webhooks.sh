@@ -81,10 +81,10 @@ unset kek first kekfile
 # ── 2. worker e demo ─────────────────────────────────────────────────────────────────────────────────────────
 h "2. worker de webhooks (e demo) lendo a KEK"
 painel=""
-if docker compose config 2>/dev/null | awk '/^  site:/{d=1} d&&/^  [a-z]/&&!/^  site:/{d=0} d' | grep -q WEBHOOK_SIGNING_SECRET; then
+if docker compose config 2>/dev/null | awk '/^  console:/{d=1} d&&/^  [a-z]/&&!/^  console:/{d=0} d' | grep -q WEBHOOK_SIGNING_SECRET; then
   painel=1
 fi
-svcs="api webhooks"; [ -n "$painel" ] && svcs="api webhooks site console"
+svcs="api webhooks"; [ -n "$painel" ] && svcs="api webhooks console"
 [ -f /tmp/rolling-swap.sh ] || { echo "falta /tmp/rolling-swap.sh: copie infra/vps-telemetry/rolling-swap.sh da repo para /tmp"; exit 1; }
 if bash /tmp/rolling-swap.sh $svcs >/tmp/rolling-swap-webhooks.log 2>&1; then ok "trocados lado a lado: $svcs"
 else

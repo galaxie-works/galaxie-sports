@@ -11,15 +11,20 @@
  * processo, e a segunda cópia já encontraria no env as chaves que a primeira aplicou. As releituras também ficam
  * enfileiradas no global: a do relógio (numa cópia) e a de depois de gravar (na outra) nunca se cruzam.
  */
-import { SETTINGS, applyOverrides, isPanelSecret } from '@galaxie/runtime-config';
+import { SETTINGS, applyOverrides, isPanelSecret, sealedKey } from '@galaxie/runtime-config';
 import { settingsSecretBox, type SettingsSecretBox } from '@galaxie/runtime-config/sealed';
 
+import { appRole } from '@/lib/app-role';
 import { pool } from '@/lib/auth/db';
 
-/** Segredos do painel que a demo lê. */
-const DEMO_SECRETS = SETTINGS.filter((d) => isPanelSecret(d) && d.services.includes('demo')).map(
-  (d) => d.key,
-);
+/** Segredos que só o portal e os Ajustes usam: o processo do site não os abre (#2239). */
+const CONSOLE_ONLY = ['STRIPE_SECRET_KEY'];
+const HIDDEN: readonly string[] = appRole() === 'site' ? CONSOLE_ONLY : [];
+
+/** Segredos do painel que este processo da demo lê. */
+const DEMO_SECRETS = SETTINGS.filter(
+  (d) => isPanelSecret(d) && d.services.includes('demo') && !HIDDEN.includes(d.key),
+).map((d) => d.key);
 
 interface PanelSecretsState {
   /** O .env do contêiner para as chaves da demo, antes de qualquer troca pelo painel. */
@@ -99,7 +104,8 @@ export function refreshPanelSecrets(
 }
 
 async function applyPanelSecrets(read: () => Promise<ReadonlyMap<string, string>>): Promise<string[]> {
-  const rows = await read();
+  const rows = new Map(await read());
+  for (const key of HIDDEN) rows.delete(sealedKey(key));
   const base = containerEnv();
   const out = applyOverrides(base, rows, { secrets: settingsSecrets(), services: ['demo'] });
   for (const key of DEMO_SECRETS) {
