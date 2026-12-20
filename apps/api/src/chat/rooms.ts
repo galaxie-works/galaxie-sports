@@ -248,6 +248,10 @@ export async function hiddenMessageIds(
 /**
  * O mesmo de `hiddenMessageIds`, dizendo qual está em `shadow` (só o autor vê, #2179): o autor guarda a dele na tela
  * como "só você vê", então a reconexão do stream não pode tirá-la de lá. Perfil excluído nunca conta como shadow.
+ *
+ * `window` vale duas vezes: as mais novas da sala (onde aparece o Perfil excluído) e as mais novas fora do ar, pelo
+ * índice parcial `message_room_held_idx`. Sem a segunda, na sala cheia a mensagem tirada do ar com mais de `window`
+ * mensagens depois dela ficava na tela de quem voltava (#2461).
  */
 export async function hiddenMessages(
   db: Database,
@@ -265,12 +269,18 @@ export async function hiddenMessages(
        order by m.id desc
        limit ${window}
     ),
+    held as (
+      select m.id, m.profile_id, m.visibility from chat.message m
+       where m.tenant_id = ${tenantId} and m.room_id = ${roomId} and m.visibility <> 'public'
+       order by m.id desc
+       limit ${window}
+    ),
     asked as (
       select m.id, m.profile_id, m.visibility from chat.message m
        where m.tenant_id = ${tenantId} and m.room_id = ${roomId}
          and m.id = any(${`{${asked.join(',')}}`}::uuid[])
     ),
-    seen as (select * from recent union select * from asked)
+    seen as (select * from recent union select * from held union select * from asked)
     select s.id, (s.visibility = 'shadow' and p.deleted_at is null) as shadow from seen s
       left join fan.profile p on p.tenant_id = ${tenantId} and p.id = s.profile_id
      where s.visibility <> 'public' or p.deleted_at is not null

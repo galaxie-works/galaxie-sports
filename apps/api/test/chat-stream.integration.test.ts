@@ -316,6 +316,39 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     ).toEqual([{ ids: [hidden!.id] }, { ids: [shadowed!.id], shadow: true }]);
   });
 
+  it('sala cheia: a tirada do ar com mais de 300 mensagens depois dela sai da tela no stream e no feed (#2461)', async () => {
+    const key = await tenantKey('lote-reconexao-multidao');
+    const tenantId = tenantIds.get(key)!;
+    const fixture = await game();
+    const token = await fan(key, 1);
+    const first = await stream(baseA, key, fixture);
+    await first.waitFor((m) => m.event === 'ready');
+    await send(baseB, token, fixture, 'antiga');
+    const b1 = await first.waitFor((m) => m.event === 'chat.batch', 3_000);
+    first.close();
+    await db.execute(sql`
+      insert into chat.message (tenant_id, room_id, profile_id, body, purge_at)
+      select m.tenant_id, m.room_id, m.profile_id, 'multidão ' || n, m.purge_at
+        from chat.message m, generate_series(1, 320) n
+       where m.tenant_id = ${tenantId} and m.body = 'antiga'`);
+    const [hidden] = await db.execute<{ id: string; newer: number }>(sql`
+      update chat.message m set visibility = 'hidden'
+       where m.tenant_id = ${tenantId} and m.body = 'antiga'
+      returning m.id, (select count(*)::int from chat.message x
+                        where x.tenant_id = m.tenant_id and x.room_id = m.room_id and x.id > m.id) as newer`);
+    expect(hidden!.newer).toBe(320);
+
+    const back = await stream(baseB, key, fixture, { 'last-event-id': b1.id! });
+    await back.waitFor((m) => m.event === 'ready');
+    expect(
+      back.messages.filter((m) => m.event === 'chat.removed').map((m) => JSON.parse(m.data) as object),
+    ).toEqual([{ ids: [hidden!.id] }]);
+
+    const room = await appA.inject({ url: `/v1/chat/rooms/${fixture}`, headers: { 'x-galaxie-key': key } });
+    const feed = await appA.inject({ url: room.json().data.feed_url, headers: { 'x-galaxie-key': key } });
+    expect(feed.json().data.removed).toEqual([hidden!.id]);
+  });
+
   it('sequência perdida no Valkey: a conexão aberta recebe chat.reset e segue recebendo', async () => {
     const key = await tenantKey('lote-epoca');
     const fixture = await game();
