@@ -32,8 +32,9 @@ import { activeFunction, getWallet, release, reserve, safetyCeilingReached, sett
 
 /**
  * Limites das tarefas de uma chamada. Os pedidos por pessoa por minuto, em cada função, vêm de Ajustes → Cosmos
- * (#1442, `settings.limits.taskUserPerMinute`). A contagem vem antes da reserva, então pedidos simultâneos podem passar
- * juntos: o saldo segue protegido pela reserva, só o ritmo vaza (aceito).
+ * (#1442, `settings.limits.taskUserPerMinute`). No caminho do cliente a contagem vem antes da reserva, então pedidos
+ * simultâneos podem passar juntos: o saldo segue protegido pela reserva, só o ritmo vaza (aceito). O da equipe, sem
+ * reserva, conta e grava sob trava (`admitStaff`, #2620).
  */
 export const TASK_LIMITS = {
   /** Tempo máximo da chamada ao provedor (ms): fica no código, coerente com o prazo da reserva. */
