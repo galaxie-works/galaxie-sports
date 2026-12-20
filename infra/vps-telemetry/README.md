@@ -84,7 +84,9 @@ quando a pasta muda (a base tem ~2 GB e a VPS já a tem; vai só a pasta), no fi
 `LR_BUILD_MIN` minutos (padrão 15) e só se couber no teto. Falha ali não para o deploy: o `WARN` diz se o perfil
 `render` segue com a imagem anterior ou se **não sobe** (sem imagem anterior; a VPS não tem credencial do GHCR) e traz
 o comando para construir à mão. O `docker.yml` também a publica no GHCR quando a pasta muda, e o deploy pelo Actions
-(`deploy-gh.sh`) baixa essa imagem na VPS, no fim do deploy, quando a VPS ainda não tem esta versão da pasta. Subir a versão é mudar
+(`deploy-gh.sh`) baixa essa imagem na VPS, no fim do deploy, quando a VPS ainda não tem esta versão da pasta. Com
+`LINEUP_RENDER=off` no `.env` (perfil `render` fora de uso), nenhum dos dois traz a imagem (#2700); `LINEUP_RENDER=on` a
+traz de volta no próximo deploy. Subir a versão é mudar
 juntos o `FROM` do Dockerfile (tag e digest), o `package.json`/`package-lock.json` da pasta, o `playwright-core` do
 `services/ai-agents` e a tag no `compose.yml` (o CI confere com `infra/lineup-render/versions.mjs`; o Dependabot ignora
 o `playwright-core`). Reconstruir a mesma tag deixa a imagem anterior órfã (`<none>`); não há limpeza automática (e
@@ -161,7 +163,8 @@ lista:
    do pós-deploy continua valendo. O `worker` da fila troca do mesmo jeito, logo depois do ingestor: o antigo **drena**
    antes de sair (`docker stop -t 75`, com o `/health` acompanhado até dizer `idle`), e o novo retoma a tarefa devolvida
    do checkpoint ([tarefas › O worker](../../docs/runbooks/tarefas.md#o-worker)).
-3. O deploy guarda só os 10 backups mais novos de `compose.yml` e `.env`.
+3. O deploy guarda só a cópia anterior do `.env` e de cada compose. Das cópias apagadas ficam as tags, sem segredo, em
+   `.tags.bak-*` (as 50 mais novas, [`prune-backups.sh`](prune-backups.sh), #2300).
 
 A troca sem erro nenhum na borda depende de `EDGE_MIDDLEWARES` ter o `gsports-retry` ([infra/traefik](../traefik/README.md)).
 No log do Actions: `candidato healthy`, o resultado do smoke do candidato e `ok  <serviço> trocado sem manutenção`. Um SHA
@@ -475,7 +478,9 @@ Um serviço por vez. Cada passo é um `up -d` de um serviço só, e o resto cont
 3. **Agents primeiro, o serviço de menor impacto:** `docker compose up -d --no-deps agents`. Acompanhe
    `docker compose logs -f agents` por um ciclo de jobs (10 min).
    - Erro `permission denied for …` (código 42501): volte (passo 7) e anote a tabela, que falta na matriz.
-4. **Ingestor, live, depois a API e por último a demo**, com o `up -d --no-deps` de cada serviço.
+4. **Ingestor e live, depois a API e por último a demo**, com `docker compose up -d --no-deps` e os serviços de cada vez:
+   `ingestor worker`, `live`, `api webhooks` e `site console`. Nomeie só os que estavam no ar: o `up -d` sobe também o
+   serviço nomeado que estava parado.
    - Ingestor: espere um `live-run` e o `normalize`.
    - API: rode `curl -s https://api.sports.galaxie.works/health/db` e confira o `/metrics` pelo Prometheus.
    - Demo: entre no painel, aprove um item na revisão e confira Ajustes → Sistema. Na subida, a demo roda as migrações

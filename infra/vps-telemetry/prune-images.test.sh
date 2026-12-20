@@ -104,10 +104,10 @@ img "$P-ingestor:in-$FIX"
 # a demo mudou em todo deploy; a API, só no mais velho: ela guarda a anterior mesmo com a demo tendo girado várias vezes.
 tags_env "$A" "${D[3]}" > .env
 tags_env "$A" "${D[2]}" > .env.bak-c
-tags_env "$A" "${D[1]}" > .env.bak-b
+tags_env "$A" "${D[1]}" > .tags.bak-b # cópia já podada: só as tags (prune-backups.sh)
 tags_env "$A_OLD" "${D[0]}" > .env.bak-a
 touch -d "@1700000000" .env.bak-a
-touch -d "@1700000060" .env.bak-b
+touch -d "@1700000060" .tags.bak-b
 touch -d "@1700000120" .env.bak-c
 out="$(bash -s -- 1 < "$HERE/prune-images.sh")"
 echo "$out"

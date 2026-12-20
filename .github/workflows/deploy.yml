@@ -8,7 +8,7 @@ name: Deploy
 # docs/runbooks/deploy-pelo-github.md.
 #
 #   gh workflow run deploy.yml                           # o commit mais novo da main
-#   gh workflow run deploy.yml -f skip_dump=1            # idem, sem o dump antes do migrate (não pede chave)
+#   gh workflow run deploy.yml -f skip_dump=1 -f motivo="..."  # idem, sem o dump antes do migrate (não pede chave)
 #   gh workflow run deploy.yml -f project=obs            # só Prometheus e Grafana (o automático publica apps e, em seguida, obs)
 #   gh workflow run deploy.yml -f sha=<sha> -f force=1 -f chave="$(cat <arquivo da chave>)"
 #                                                        # um commit específico, mesmo já no ar (voltar versão)
@@ -49,6 +49,10 @@ on:
         default: ''
       skip_dump:
         description: Publicar sem o dump antes do migrate (só com o OK do Wagner, quando o dump não cabe no tempo; 1 = sim)
+        required: false
+        default: ''
+      motivo:
+        description: Por que pular o dump ou o CI (obrigatório com skip_dump ou skip_ci_check; sai nas notas de versão, público)
         required: false
         default: ''
       ci_wait_min:
@@ -188,6 +192,7 @@ jobs:
       swapped: ${{ steps.deploy.outputs.swapped }}
       api_image: ${{ steps.images.outputs.api }}
       demo_image: ${{ steps.images.outputs.demo }}
+      motivo: ${{ steps.motivo.outputs.texto }}
     env:
       SHA: ${{ needs.gate.outputs.sha }}
       # alvo e pasta da stack na VPS: só pelas vars do ambiente producao (Settings › Environments › producao), sem reserva no código
@@ -234,6 +239,32 @@ jobs:
             exit 1
           fi
           echo "chave de disparo conferida (${why[*]})"
+
+      # Pular um portão exige dizer por quê (#2236): o motivo vai ao resumo e às notas de versão. Segunda aprovação não
+      # há: o revisor obrigatório do ambiente travaria o deploy automático (runbook › Chave de disparo).
+      # Depois da chave: um disparo sem ela precisa cair no aviso de token vazado, e não escreve no resumo
+      - name: Motivo para pular o dump ou o CI
+        id: motivo
+        env:
+          EVENT: ${{ github.event_name }}
+          SKIP_CI: ${{ inputs.skip_ci_check }}
+          SKIP_DUMP: ${{ inputs.skip_dump }}
+        run: |
+          [ "$EVENT" = workflow_dispatch ] || exit 0
+          # os mesmos valores que pulam de verdade: o dump no passo do deploy, o CI no gate
+          skipped=""
+          [ "$SKIP_DUMP" != 1 ] || skipped="dump"
+          case "$SKIP_CI" in 1 | true | sim | yes) skipped="${skipped:+$skipped e }CI" ;; esac
+          [ -n "$skipped" ] || exit 0
+          # uma linha só, sem crase, marcação, menção nem #número: o texto vai ao log, ao resumo e à release
+          motivo=$(jq -r '.inputs.motivo // ""' "$GITHUB_EVENT_PATH" | tr -s '[:space:]' ' ' | tr -d '`<>|*_[]@#' | sed 's/:://g; s/^ *//; s/ *$//')
+          motivo=${motivo:0:300}
+          if [ "${#motivo}" -lt 10 ]; then
+            echo "::error::pular $skipped exige o motivo (-f motivo=\"...\", 10 letras ou mais): nada publicado"
+            exit 1
+          fi
+          echo "texto=sem $skipped: $motivo" >> "$GITHUB_OUTPUT"
+          echo "**Portão pulado** ($skipped): $motivo" >> "$GITHUB_STEP_SUMMARY"
 
       # o alvo (root@<ip>) só fica fora do log público como secret do ambiente producao: o runner imprime o `env:` do
       # job e do passo no cabeçalho de cada passo, e variável não é mascarada. Enquanto só existir a var, o cabeçalho
@@ -403,7 +434,8 @@ jobs:
       # celular pelo mesmo tópico do Grafana (secrets ALERT_NTFY_URL e, opcional, ALERT_NTFY_TOKEN do ambiente
       # producao). Sem o secret, fica só o e-mail do GitHub. docs/runbooks/alertas-e-monitoramento.md
       - name: Aviso por push
-        if: failure() || cancelled()
+        # faltou o motivo: nada tocou a VPS, e quem disparou vê o erro no run
+        if: (failure() || cancelled()) && steps.motivo.outcome != 'failure'
         env:
           NTFY_URL: ${{ secrets.ALERT_NTFY_URL }}
           NTFY_TOKEN: ${{ secrets.ALERT_NTFY_TOKEN }}
@@ -466,7 +498,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSIONS: ${{ needs.deploy.outputs.versions }}
           SWAPPED: ${{ needs.deploy.outputs.swapped }}
-        run: node infra/vps-telemetry/release-notes.mjs --to "$SHA" --versions "$VERSIONS" --swapped "$SWAPPED" || echo "::warning::release não publicada"
+          MOTIVO: ${{ needs.deploy.outputs.motivo }}
+        run: node infra/vps-telemetry/release-notes.mjs --to "$SHA" --versions "$VERSIONS" --swapped "$SWAPPED" --reason "$MOTIVO" || echo "::warning::release não publicada"
 
   # Depois da troca de versão: o smoke de fora da VPS, só GET, no domínio público (#1326; smoke-producao.yml). Confere
   # que a API e a demo no ar são as imagens deste deploy. Vermelho não desfaz o deploy: manda o aviso por push.

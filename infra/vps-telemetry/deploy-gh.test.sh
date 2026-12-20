@@ -96,6 +96,15 @@ if [ -n "${SSH_FALHAS_PULL:-}" ] && [ -s "$SSH_FALHAS_PULL" ] && [[ "$*" == *" p
     exit 255
   fi
 fi
+# SSH que cai num comando qualquer (#2807): SSH_FALHAS_EM=<arquivo com N> e SSH_FALHAS_CMD=<trecho do comando>
+if [ -n "${SSH_FALHAS_EM:-}" ] && [ -s "$SSH_FALHAS_EM" ] && [[ "$*" == *"$SSH_FALHAS_CMD"* ]]; then
+  n=$(cat "$SSH_FALHAS_EM")
+  if [ "$n" -gt 0 ]; then
+    echo $((n - 1)) > "$SSH_FALHAS_EM"
+    echo "client_loop: send disconnect: Broken pipe" >&2
+    exit 255
+  fi
+fi
 # segredo gravado à mão no .env durante o deploy: antes da troca (GRAVA_NO_DEPLOY) e depois dela (GRAVA_POS_TROCA)
 if [ -n "${GRAVA_NO_DEPLOY:-}" ] && [ -e "$VPS_DIR/.env.next" ] && ! grep -q '^NO_DEPLOY=' "$VPS_DIR/.env"; then
   echo "NO_DEPLOY=$GRAVA_NO_DEPLOY" >> "$VPS_DIR/.env"
@@ -130,7 +139,7 @@ echo x | tee "$REPO_T/config/broadcasters/a" "$REPO_T/config/broadcast-rights/a"
 printf '{"entries":[{"idx":0}]}\n' | sed 's/{"idx"/\n{"idx"/' > "$REPO_T/packages/db/drizzle/meta/_journal.json"
 cp "$REPO/infra/ops/image-inputs.mjs" "$REPO/infra/ops/image-hash.sh" "$REPO_T/infra/ops/"
 for f in deploy-gh.sh deploy-plan.sh deploy-verify.sh maintenance.sh migrar-para-tres-projetos.sh rolling-swap.sh candidate.sh \
-  pre-migrate-dump.sh nas-dump-check.sh prune-images.sh ensure-secrets.sh; do
+  pre-migrate-dump.sh nas-dump-check.sh prune-images.sh prune-backups.sh ensure-secrets.sh; do
   cp "$HERE/$f" "$REPO_T/infra/vps-telemetry/"
 done
 # pós-deploy e smoke de faz de conta. O node do contêiner é um sh: o smoke.mjs daqui é shell.
@@ -551,9 +560,21 @@ publish
 before="$(created)"
 api_tag="$(env_of TAG_API)"
 : > "$VPS_D/post-deploy.log"
+# #2300 e #2700: backups velhos do deploy, do projeto obs e um feito à mão; e o perfil render desligado
+touch -d @1700000000 "$VPS_D/.env.bak-aaaaaaa" "$VPS_D/compose.yml.bak-aaaaaaa" "$VPS_D/.env.bak-obs-aaaaaaa"
+touch -d @1700000060 "$VPS_D/.env.bak-obs-bbbbbbb"
+touch -d @1700000000 "$VPS_D/.env.bak-a-mao"
+echo LINEUP_RENDER=off >> "$VPS_D/.env"
 deploy "$C2" GRAVA_NO_DEPLOY=mantida
 expect_rc 0
 expect_eq "o que foi gravado no .env durante o deploy fica" "$(env_of NO_DEPLOY)" "mantida"
+expect_eq "backups do .env: o do deploy anterior de cada projeto e o feito à mão" "$(cd "$VPS_D" && ls -d .env.bak-* | sort | xargs)" \
+  "$(printf '%s\n' .env.bak-a-mao ".env.bak-${C1:0:7}" .env.bak-obs-bbbbbbb | sort | xargs)"
+expect_eq "backup do compose: só o do deploy anterior" "$(cd "$VPS_D" && ls -d compose.yml.bak-* | paste -sd ' ')" "compose.yml.bak-${C1:0:7}"
+expect_eq "as tags da cópia apagada ficam" "$(ls "$VPS_D/.tags.bak-aaaaaaa")" "$VPS_D/.tags.bak-aaaaaaa"
+expect_log '^INFO  lineup-render: perfil render desligado'
+rm -f "$VPS_D"/.tags.bak-* "$VPS_D/.env.bak-a-mao" "$VPS_D/.env.bak-obs-bbbbbbb"
+sed -i '/^LINEUP_RENDER=/d' "$VPS_D/.env"
 expect_log '^plano:.*demo: troca \(in-[0-9a-f]+ → in-[0-9a-f]+\)'
 expect_log '^plano:.*ingestor: igual, fica'
 expect_log '^plano:.*live: igual, fica'
@@ -1019,6 +1040,26 @@ expect_log '^FAIL  compose.yml/.env novos inválidos ou pull do GHCR falhou; nad
 expect_eq "só os 2 pulls" "$(cat "$WORK/ssh-falhas-pull")" 97
 expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
 expect_recreated "$before"
+
+echo "── SSH cai na comparação e na limpeza: as duas rodam de novo, e a trava não fica para trás (#2807)"
+echo 1 > "$WORK/ssh-falhas-em"
+deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS_EM="$WORK/ssh-falhas-em" SSH_FALHAS_CMD=PLAN_FILE= SSH_RETRY_S=0 EGRESS_IP_URL=
+expect_rc 0
+expect_log '^WARN  a conexão SSH caiu durante a comparação \(tentativa 1 de 3\)'
+expect_log '^PASS  '
+before="$(created)"
+echo 99 > "$WORK/ssh-falhas-em"
+deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS_EM="$WORK/ssh-falhas-em" SSH_FALHAS_CMD=PLAN_FILE= SSH_RETRY_S=0 EGRESS_IP_URL=
+expect_rc 1
+expect_log '^FAIL  não deu para comparar o que está no ar com o que o SHA pede; nada foi trocado na VPS'
+expect_eq "só as 3 comparações" "$(cat "$WORK/ssh-falhas-em")" 96
+expect_eq "a trava saiu" "$([ -e "$VPS_D/.deploy.lock" ] && echo ficou || echo saiu)" saiu
+expect_recreated "$before"
+echo 1 > "$WORK/ssh-falhas-em"
+deploy "$C15" FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 SSH_FALHAS_EM="$WORK/ssh-falhas-em" SSH_FALHAS_CMD="rm -rf $VPS_D/.ghcr-" SSH_RETRY_S=0 EGRESS_IP_URL=
+expect_rc 0
+expect_log '^WARN  a conexão SSH caiu durante a limpeza \(tentativa 1 de 3\)'
+expect_eq "a trava saiu" "$([ -e "$VPS_D/.deploy.lock" ] && echo ficou || echo saiu)" saiu
 
 [ "$fail" = 0 ] && echo "PASS  deploy só do que mudou, transição para três projetos, a divisão em site e console e o DUMP_MODE=nas"
 exit "$fail"
