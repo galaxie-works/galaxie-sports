@@ -52,7 +52,7 @@ export async function normalizeMarketsFromRaw(
         sport,
         row.endpoint,
         (raw?.body ?? { response: [] }) as EnvelopeLike,
-        new Date(row.fetched_at),
+        new Date(row.observed_at),
         params,
       );
       if (!normalized) continue;
