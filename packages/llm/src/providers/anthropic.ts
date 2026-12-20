@@ -23,6 +23,7 @@ import { assertMatchesSchema, strictSchemaProblems } from '../json-schema.js';
 import { estimateCostUsd, WEB_SEARCH_USD_PER_CALL } from '../pricing.js';
 import { withRetry, type RetryOptions } from '../retry.js';
 import type { LlmCitation, LlmClient, LlmJsonRequest, LlmMessage, LlmResult, LlmTier } from '../types.js';
+import { escapeUntrusted, untrustedBlock } from '../untrusted.js';
 import {
   countryFromPurpose,
   dedupeCitations,
@@ -335,12 +336,12 @@ function deliveryNote(notes: CallNotes): string {
 function deliveryMessages(dialog: LlmMessage[], notes: CallNotes): Turn[] {
   const sources = dedupeCitations(notes.citations)
     .map((c) => {
-      const quotes = (notes.quotes.get(c.url) ?? []).map((q) => `\n   - "${q}"`).join('');
-      return `- ${c.url}${c.title ? ` (${c.title})` : ''}${quotes}`;
+      const quotes = (notes.quotes.get(c.url) ?? []).map((q) => `\n   - "${escapeUntrusted(q)}"`).join('');
+      return `- ${c.url}${c.title ? ` (${escapeUntrusted(c.title)})` : ''}${quotes}`;
     })
     .join('\n');
   const content = [
-    `## Resultado da pesquisa\n${notes.texts.join('\n\n') || '(o modelo não deixou texto da pesquisa)'}`,
+    `## Resultado da pesquisa\n${untrustedBlock(notes.texts.join('\n\n') || '(o modelo não deixou texto da pesquisa)')}`,
     `## Fontes encontradas\n${sources || '(nenhuma)'}`,
     rejectedNote(notes),
   ]
