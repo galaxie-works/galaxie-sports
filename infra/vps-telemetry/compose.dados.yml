@@ -11,9 +11,14 @@ x-logging: &logging
     max-size: '10m'
     max-file: '5'
 
+# nenhum processo do contêiner ganha privilégio novo por setuid (#2304)
+x-no-new-privileges: &no-new-privileges
+  - no-new-privileges:true
+
 services:
   postgres:
     image: postgres:17.12-alpine
+    security_opt: *no-new-privileges
     restart: unless-stopped
     # Com o banco em ~18 GB (carga completa de 11–12/11), 1,25 GB deixava quase nada de cache de disco: no Docker o
     # page cache conta no limite do contêiner, e cada dump pré-migrate esfriava a home por 20–30 s (smoke do 13/11).
@@ -97,6 +102,10 @@ services:
   # preparar-replica.sh (ou docker compose -f compose.dados.yml up -d --no-deps replica-proxy).
   replica-proxy:
     image: alpine/socat:1.8.1.3
+    security_opt: *no-new-privileges
+    # só repassa TCP: sem root e sem escrever em disco (#2304)
+    user: nobody
+    read_only: true
     restart: unless-stopped
     mem_limit: 32m
     ports:
@@ -111,6 +120,7 @@ services:
 
   valkey:
     image: valkey/valkey:8.1.12-alpine
+    security_opt: *no-new-privileges
     restart: unless-stopped
     mem_limit: 256m
     memswap_limit: 256m
@@ -144,6 +154,7 @@ services:
   # Object storage S3-compatível (assets espelhados). O RustFS usa ~0,5–1 GB em uso normal: 256m causa OOM. Exposto pelo Traefik só para leitura (GET/HEAD) do bucket.
   s3:
     image: rustfs/rustfs:1.0.7
+    security_opt: *no-new-privileges
     restart: unless-stopped
     # memória presa de 924 MiB medida no limite de 1 g, e OOM em 29/10 (#533); pico 973 × 1,4
     mem_limit: 1344m
@@ -184,6 +195,7 @@ services:
   #     política que alguém tenha posto à mão é apagada) e fora do Traefik. Só quem tem a chave do RustFS lê (#587).
   s3-init:
     image: amazon/aws-cli:2.42.6
+    security_opt: *no-new-privileges
     depends_on:
       s3:
         condition: service_healthy
@@ -218,6 +230,7 @@ services:
   # dos assets do RustFS (e, com BACKUP_S3_SYNC_TASKS_BUCKET=true, a do bucket das tarefas; docs/runbooks/exercicio-dr.md).
   backup:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-backup:${TAG_BACKUP:?defina TAG_BACKUP}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
     mem_limit: 160m

@@ -19,6 +19,10 @@ x-logging: &logging
     max-size: '10m'
     max-file: '5'
 
+# nenhum processo do contêiner ganha privilégio novo por setuid (#2304)
+x-no-new-privileges: &no-new-privileges
+  - no-new-privileges:true
+
 x-node-env: &node-env
   NODE_ENV: production
   # production (#2259); o código aceita staging também, o valor de antes
@@ -59,6 +63,7 @@ services:
   # Aplica as migrations (idempotente) antes de API e ingestor subirem.
   migrate:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-api:${TAG_API:?defina TAG_API}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     command: ['node', 'node_modules/@galaxie/db/dist/migrate-cli.js']
     environment:
@@ -77,6 +82,7 @@ services:
 
   api: &api
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-api:${TAG_API:?defina TAG_API}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
     # tetos de CPU da VPS de 2 vCPU (#2243, #2280): um serviço em laço não para os outros; a API e o banco têm o dobro
@@ -197,6 +203,7 @@ services:
   # Memória: README › Memória dos jobs (site 512m como a demo de antes; console 512m, heap 224).
   site: &site
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-demo:${TAG_DEMO:?defina TAG_DEMO}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
     cpus: 1.0
@@ -364,6 +371,7 @@ services:
   # Memória: README › Memória dos jobs (320m, heap 192).
   community:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-community:${TAG_COMMUNITY:?defina TAG_COMMUNITY}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
     cpus: 0.5
@@ -405,6 +413,7 @@ services:
   # --remove-orphans (deploy-gh.sh/deploy.sh), para o worker da versão recusada não seguir entregando.
   webhooks:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-api:${TAG_API:?defina TAG_API}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
     cpus: 0.3
@@ -488,8 +497,7 @@ services:
     restart: unless-stopped
     mem_limit: 64m
     # sem read_only: as configs inline são copiadas para dentro do contêiner na criação
-    security_opt:
-      - no-new-privileges:true
+    security_opt: *no-new-privileges
     configs:
       - source: maintenance-caddyfile
         target: /etc/caddy/Caddyfile
@@ -546,6 +554,7 @@ services:
   # líder cair. O deploy troca uma cópia por vez, a líder primeiro (rolling-swap.sh), antes de ingestor e agents.
   live:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-ingestor:${TAG_INGESTOR:?defina TAG_INGESTOR}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
     cpus: 0.5
@@ -604,6 +613,7 @@ services:
   # vivo roda no serviço `live` (SCHEDULER_LIVE=external).
   ingestor:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-ingestor:${TAG_INGESTOR:?defina TAG_INGESTOR}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
     # scheduler + SCHEDULER_MAX_JOBS jobs, cada um com heap fixo: a soma no pior caso é 352 MB; pico medido 331 (#533) × 1,5 = 497.
@@ -683,6 +693,7 @@ services:
   # /health, /version e /metrics na 8080 (sem router no Traefik).
   worker:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-ingestor:${TAG_INGESTOR:?defina TAG_INGESTOR}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
     command: ['node', '--max-old-space-size=64', '--max-semi-space-size=8', 'dist/cli/worker.js']
@@ -747,6 +758,7 @@ services:
   # packages/runtime-config, #1440): o compose não define padrão de IA.
   agents:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-ingestor:${TAG_INGESTOR:?defina TAG_INGESTOR}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
     # scheduler + AGENTS_MAX_JOBS jobs de 128 MB de heap: ~690 MB se todos enchessem o heap; pico medido 314 (#533), sem job de IA provocado

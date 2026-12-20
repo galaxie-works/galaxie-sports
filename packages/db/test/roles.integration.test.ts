@@ -10,6 +10,7 @@ import {
   HISTORY_UPDATE_COLUMNS,
   ROLE_CONNECTION_LIMITS,
   ROLE_STATEMENT_TIMEOUT_MS,
+  ROLE_WORK_MEM,
   ROLE_GRANTS,
   ROLE_SERVICES,
   applyRoles,
@@ -522,7 +523,7 @@ describe('papéis por serviço', () => {
     }
   });
 
-  it('statement_timeout padrão de cada papel vem de ROLE_STATEMENT_TIMEOUT_MS (#2286)', async () => {
+  it('statement_timeout e work_mem de cada papel vêm dos mapas (#2286, #2284)', async () => {
     const rows = await owner<{ rolname: string; rolconfig: string[] | null }[]>`
       select rolname, rolconfig from pg_roles where rolname like ${`${prefix}%`}`;
     for (const service of ROLE_SERVICES) {
@@ -532,6 +533,11 @@ describe('papéis por serviço', () => {
         config.filter((c) => c.startsWith('statement_timeout=')),
         service,
       ).toEqual(timeout ? [`statement_timeout=${timeout}`] : []);
+      const workMem = ROLE_WORK_MEM[service];
+      expect(
+        config.filter((c) => c.startsWith('work_mem=')),
+        service,
+      ).toEqual(workMem ? [`work_mem=${workMem}`] : []);
     }
   });
 
