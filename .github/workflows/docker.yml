@@ -466,7 +466,7 @@ jobs:
             infra/ops/alerta-issue.sh infra/ops/alerta-issue.test.sh infra/ops/alerta-lote.sh infra/ops/alerta-lote.test.sh infra/ops/alerta-sobras.sh infra/ops/alerta-sobras.test.sh \
             infra/ops/image-hash.sh infra/ops/image-hash.test.sh \
             infra/ops/mover-tasks-para-bucket-privado.sh infra/ops/mover-tasks-para-bucket-privado.test.sh             infra/ops/mirror-prod-to-dev.sh infra/ops/mirror-prod-to-dev.test.sh \
-            infra/nas-backup/nas-pull.sh infra/nas-backup/nas-lib.sh infra/nas-backup/nas-pull.test.sh infra/ops/merge-train.test.sh infra/ops/codex-gate.test.sh \
+            infra/nas-backup/nas-pull.sh infra/nas-backup/nas-lib.sh infra/nas-backup/nas-pull.test.sh infra/ops/merge-train.sh infra/ops/merge-train.test.sh infra/ops/codex-gate.test.sh \
             infra/nas-replica/dump.sh infra/nas-replica/replica-entrypoint.sh infra/nas-replica/dump.test.sh infra/nas-replica/replica-entrypoint.test.sh \
             infra/nas-replica/drill.sh infra/nas-replica/drill.test.sh \
             infra/vps-telemetry/preparar-replica.sh infra/vps-telemetry/preparar-replica.test.sh infra/vps-telemetry/galaxie-nas-receipt.sh \
