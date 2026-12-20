@@ -184,6 +184,11 @@ export function Competitions({
             </button>
           ))}
         </div>
+      ) : navigation.loading && !navigation.data ? (
+        // guarda o lugar das abas: quando o menu chega depois da lista, os cartões não descem
+        <div className="tv-tabs tv-tabs-rail" style={{ visibility: 'hidden' }} aria-hidden>
+          <span className="tv-tab">{t.allSports}</span>
+        </div>
       ) : null}
       {list.length ? (
         <div className="tv-grid">

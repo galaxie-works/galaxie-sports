@@ -20,7 +20,7 @@ import {
 } from '@galaxie/widgets';
 
 import { fill } from '@/lib/i18n/text';
-import { byWins, railOrder, shortName } from '@/lib/smarttv/view';
+import { byWins, currentChampion, railOrder, shortName } from '@/lib/smarttv/view';
 
 import { GameTile } from './cards';
 import { Badge, LoadError, Notice, Widgets, useScrollKeys, useTv } from './parts';
@@ -98,7 +98,13 @@ export function Competition({
   }>(`${base}/seasons/current/leaders`, { category: 'goals', limit: 10 });
   const bracket = useGalaxieQuery<{ rounds: unknown[] }>(`${base}/seasons/current/bracket`);
   const champions = useGalaxieQuery<{
-    editions: { season_label: string; champion: TeamRef | null; champion_name: string }[];
+    editions: {
+      season_year: number;
+      season_label: string;
+      decided_on: string;
+      champion: TeamRef | null;
+      champion_name: string;
+    }[];
   }>(`${base}/champions`);
 
   const events = railOrder(next.data?.data ?? []);
@@ -116,7 +122,7 @@ export function Competition({
   const groups = standings.data?.groups ?? [];
   const leader = groups.length === 1 ? groups[0]!.rows[0] : undefined;
   const scorer = leaders.data?.data[0];
-  const champion = champions.data?.editions[0];
+  const champion = currentChampion(champions.data?.editions ?? [], new Date());
   const facts = [
     leader
       ? {
@@ -145,15 +151,25 @@ export function Competition({
       : null,
   ].filter((x) => x !== null);
 
+  // copa sem tabela: a primeira aba fica só com os próximos jogos ou, sem eles, dá lugar ao mata-mata
+  const hasTable =
+    groups.some((g) => g.rows.length > 0) ||
+    (standings.loading && !standings.data) ||
+    (standings.error?.status ?? 404) !== 404;
+  const hasNext = events.length > 0 || Boolean(next.error && !next.data);
   const tabs: { id: CompetitionTab; label: string; on: boolean }[] = [
-    { id: 'overview', label: t.standings, on: true },
+    { id: 'overview', label: hasTable ? t.standings : t.nextGames, on: hasTable || hasNext },
     { id: 'results', label: t.results, on: results.length > 0 },
     { id: 'leaders', label: t.topScorers, on: Boolean(leaders.data?.data.length) },
     { id: 'bracket', label: t.bracket, on: Boolean(bracket.data?.rounds.length) },
     { id: 'champions', label: t.champions, on: Boolean(champions.data?.editions.length) },
   ];
-  // o foco espera só o que a aba aberta mostra
-  const loading = tab === 'results' ? recent.loading && !recent.data : next.loading && !next.data;
+  // o foco espera só o que a aba aberta mostra; a primeira, também o que decide se ela existe
+  const waits = tab === 'results' ? [recent] : tab === 'overview' ? [next, standings, bracket] : [next];
+  const loading = waits.some((q) => q.loading && !q.data);
+  const order: CompetitionTab[] = ['overview', 'bracket', 'results', 'leaders', 'champions'];
+  const isOn = (id: CompetitionTab) => tabs.some((x) => x.id === id && x.on);
+  const shown = tab === 'overview' && !loading ? (order.find(isOn) ?? tab) : tab;
 
   return (
     <section className="tv-competition" aria-busy={loading}>
@@ -174,15 +190,15 @@ export function Competition({
       </header>
       <div className="tv-tabs" role="tablist" onKeyDown={onTabsKey}>
         {tabs
-          .filter((x) => x.on || x.id === tab)
+          .filter((x) => x.on || x.id === shown)
           .map((x) => (
             <button
               key={x.id}
               type="button"
               role="tab"
-              aria-selected={tab === x.id}
+              aria-selected={shown === x.id}
               className="tv-tab"
-              data-main={tab === x.id || undefined}
+              data-main={shown === x.id || undefined}
               onClick={() => onTab(x.id)}
             >
               {x.label}
@@ -190,13 +206,15 @@ export function Competition({
           ))}
       </div>
       <div className="tv-scroll" ref={scroller}>
-        {tab === 'overview' ? (
-          <div className="tv-split">
-            <Widgets zoom={zoom}>
-              <StandingsTable competitionId={competition.id} />
-            </Widgets>
+        {shown === 'overview' ? (
+          <div className={hasTable ? 'tv-split' : undefined}>
+            {hasTable ? (
+              <Widgets zoom={zoom}>
+                <StandingsTable competitionId={competition.id} />
+              </Widgets>
+            ) : null}
             {events.length ? (
-              <div className="tv-grid" data-cols="2">
+              <div className="tv-grid" data-cols={hasTable ? '2' : '3'}>
                 {events.map((e) => (
                   <GameTile key={e.id} event={e} withDay onSelect={onGame} />
                 ))}
@@ -208,14 +226,14 @@ export function Competition({
             )}
           </div>
         ) : null}
-        {tab === 'results' ? (
+        {shown === 'results' ? (
           <div className="tv-grid" data-cols="3">
             {results.map((e) => (
               <GameTile key={e.id} event={e} withDay onSelect={onGame} />
             ))}
           </div>
         ) : null}
-        {tab === 'leaders' ? (
+        {shown === 'leaders' ? (
           <div className="tv-split">
             <Widgets zoom={zoom}>
               <CompetitionLeaders competitionId={competition.id} category="goals" limit={10} />
@@ -225,12 +243,12 @@ export function Competition({
             </Widgets>
           </div>
         ) : null}
-        {tab === 'bracket' ? (
+        {shown === 'bracket' ? (
           <Widgets zoom={zoom}>
             <Bracket competitionId={competition.id} layout="rounds" />
           </Widgets>
         ) : null}
-        {tab === 'champions' ? (
+        {shown === 'champions' ? (
           <Widgets zoom={zoom}>
             <ChampionsGallery competitionId={competition.id} showRunnerUp />
           </Widgets>

@@ -199,3 +199,19 @@ const BY_WINS = new Set(['nba', 'basketball', 'baseball', 'american-football']);
 export function byWins(sport: string | null | undefined): boolean {
   return BY_WINS.has(sport ?? '');
 }
+
+/**
+ * Campeão da última edição, ou `null` quando a lista tem lacuna no fim: a edição mais nova que conhecemos não é a última
+ * disputada. O intervalo entre as duas edições mais novas diz se a competição é anual ou de quatro em quatro anos.
+ */
+export function currentChampion<T extends { season_year: number; decided_on: string }>(
+  editions: readonly T[],
+  now: Date,
+): T | null {
+  const [last, previous] = [...editions].sort((a, b) => b.decided_on.localeCompare(a.decided_on));
+  if (!last) return null;
+  const years = previous ? Math.max(1, last.season_year - previous.season_year) : 1;
+  const days = (now.getTime() - Date.parse(last.decided_on)) / 86_400_000;
+  // dois meses de folga: o calendário muda de um ano para o outro
+  return days <= years * 366 + 60 ? last : null;
+}
