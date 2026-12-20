@@ -322,6 +322,7 @@ function SectionCard({
       {secrets.length ? (
         <CredentialsList
           settings={secrets}
+          resealPending={snapshot.settings.some((s) => s.secret?.needsReseal)}
           aiProvider={effective(snapshot, 'AI_PROVIDER')}
           {...(onlyTable && !postgame.length && !plans.length
             ? { title: text.title, description: text.description }

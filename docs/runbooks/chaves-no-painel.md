@@ -44,11 +44,18 @@ têm as duas. Sem a `SITE_SETTINGS_KEK`, tudo usa a `SETTINGS_KEK`, como antes.
 1. Publicar a versão que traz a variável. O deploy gera a chave no `.env` (`ensure-secrets.sh`) e avisa para guardar uma
    cópia no cofre.
 2. Em Ajustes → Credenciais, clicar em "Recifrar com a chave atual" e conferir que o botão sumiu.
+   Conferir também no banco, só leitura: a consulta tem de devolver o mesmo id em todas as linhas, o da chave nova.
+
+   ```sql
+   select key, split_part(value, ':', 3) as id from ops.runtime_setting
+    where key ~ '^(SMTP_|S3_|COSMOS_|FEEDBACK_GITHUB_TOKEN).*_SEALED$';
+   ```
 3. Só então publicar a versão que tira a `SETTINGS_KEK` do site. Antes do passo 2, o site perderia as chaves gravadas no
    painel e voltaria às do `.env`.
 
-Voltar para uma versão anterior à variável depois do passo 2 tem o mesmo efeito, só nessas chaves: vale o `.env`.
-Trocar a `SITE_SETTINGS_KEK` segue os mesmos passos da `SETTINGS_KEK`.
+Voltar para uma versão anterior à variável depois do passo 2, ou de gravar uma dessas chaves já na versão nova, tem o mesmo efeito, só nessas chaves: vale o `.env`.
+Trocar a `SITE_SETTINGS_KEK` segue os mesmos passos da `SETTINGS_KEK`. Depois do passo 3, uma chave existente que passe a ser
+lida pelo site (`demo` em `services`) precisa ser recifrada antes.
 
 ## Criar a SETTINGS_KEK
 

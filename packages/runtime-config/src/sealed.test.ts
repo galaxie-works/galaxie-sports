@@ -107,6 +107,30 @@ describe('KEK do site (#2239)', () => {
     expect(() => site.seal('APISPORTS_KEY', API_KEY)).toThrow(/SETTINGS_KEK/);
   });
 
+  it('a KEK do site não serve para forjar uma chave de outro serviço', () => {
+    const key = 'STRIPE_WEBHOOK_SECRET';
+    const forged = new SettingsSecretBox([OTHER_KEK]).seal(key, API_KEY);
+    expect(sealedKid(forged)).toBe(site.kids[0]);
+    expect(full.open(key, forged)).toBeNull();
+    expect(site.canSeal(key)).toBe(false);
+    expect(site.canSeal('SMTP_PASSWORD')).toBe(true);
+  });
+
+  it('rotação das duas chaves ao mesmo tempo: tudo abre, e só o antigo pede para recifrar', () => {
+    const NEW = 'n'.repeat(40);
+    const NEW_SITE = 's'.repeat(40);
+    const rotating = SettingsSecretBox.fromEnv({
+      SETTINGS_KEK: `${NEW},${KEK}`,
+      SITE_SETTINGS_KEK: `${NEW_SITE},${OTHER_KEK}`,
+    });
+    for (const key of ['APISPORTS_KEY', 'SMTP_PASSWORD']) {
+      const old = full.seal(key, API_KEY);
+      expect(rotating.open(key, old)).toBe(API_KEY);
+      expect(rotating.needsReseal(key, old)).toBe(true);
+      expect(rotating.needsReseal(key, rotating.seal(key, API_KEY))).toBe(false);
+    }
+  });
+
   it('o gravado antes, com a SETTINGS_KEK, segue abrindo fora do site e pede para recifrar', () => {
     const old = box.seal('COSMOS_ANTHROPIC_API_KEY', API_KEY);
     expect(full.open('COSMOS_ANTHROPIC_API_KEY', old)).toBe(API_KEY);

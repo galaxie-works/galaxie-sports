@@ -38,6 +38,8 @@ interface PanelSecretsState {
   running: Promise<string[]> | null;
   queued: Promise<string[]> | null;
   timer: NodeJS.Timeout | undefined;
+  /** As que não abriram na última releitura (para avisar só quando muda). */
+  closed?: string;
 }
 
 declare global {
@@ -113,6 +115,16 @@ async function applyPanelSecrets(read: () => Promise<ReadonlyMap<string, string>
   for (const key of HIDDEN) rows.delete(sealedKey(key));
   const base = containerEnv();
   const out = applyOverrides(base, rows, { secrets: settingsSecrets(), services: ['demo'] });
+  // só nos registros do contêiner e só os nomes: a tela é desenhada pelo console, e não diz se o site abre a linha
+  const closed = out.rejected
+    .filter((r) => r.error.code === 'sealed')
+    .map((r) => r.key)
+    .sort()
+    .join(', ');
+  if (closed !== state.closed) {
+    state.closed = closed;
+    if (closed) console.warn('[ajustes] chaves do painel que não abrem aqui; vale o .env:', closed);
+  }
   for (const key of DEMO_SECRETS) {
     const value = out.env[key];
     if (value === undefined) delete process.env[key];

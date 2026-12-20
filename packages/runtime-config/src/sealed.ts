@@ -129,6 +129,11 @@ export class SettingsSecretBox implements SealedSecretOpener {
     return this.keks.length + this.site.length > 0;
   }
 
+  /** Há KEK para cifrar esta chave: com só a KEK do site, as outras não podem ser gravadas. */
+  canSeal(key: string): boolean {
+    return this.sealer(key) !== undefined;
+  }
+
   /** A KEK que cifra a chave `key`: a do site para o que ele lê, a `SETTINGS_KEK` para o resto. */
   private sealer(key: string): Kek | undefined {
     return (isSiteSecret(key) ? this.site[0] : undefined) ?? this.keks[0];
@@ -156,7 +161,12 @@ export class SettingsSecretBox implements SealedSecretOpener {
   /** Abre a linha cifrada da chave `key`; `null` se não abrir (sem KEK, KEK trocada, dado alterado ou texto puro). */
   open(key: string, stored: string): string | null {
     if (stored.startsWith(PREFIX))
-      return decrypt([...this.keks, ...this.site], stored.slice(PREFIX.length), aad(key));
+      // a KEK do site só vale para o que é dele: quem a tiver não forja uma linha que os outros serviços aceitem
+      return decrypt(
+        isSiteSecret(key) ? [...this.keks, ...this.site] : this.keks,
+        stored.slice(PREFIX.length),
+        aad(key),
+      );
     if (key === LEGACY_KEY && stored.startsWith(LEGACY_PREFIX))
       return decrypt(this.legacy, stored.slice(LEGACY_PREFIX.length), legacyAad(key));
     return null;
@@ -164,7 +174,7 @@ export class SettingsSecretBox implements SealedSecretOpener {
 
   state(key: string, stored: string): SealedState {
     if (this.open(key, stored) !== null) return 'ok';
-    return this.configured ? 'unreadable' : 'no-kek';
+    return this.canSeal(key) ? 'unreadable' : 'no-kek';
   }
 
   /** Abre, mas não com a KEK atual (legado ou KEK antiga): recifrar com a atual. */

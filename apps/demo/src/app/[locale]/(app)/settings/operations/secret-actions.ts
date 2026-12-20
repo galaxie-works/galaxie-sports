@@ -110,7 +110,7 @@ export async function saveSecret(key: string, raw: string): Promise<SecretAction
   if (!checked.ok) return { ok: false, error: validationMessage(t, checked.error) };
   const box = settingsSecrets();
   // sem a KEK a chave ficaria em texto puro no banco: não grava
-  if (!box) return { ok: false, error: T.noKek };
+  if (!box?.canSeal(key)) return { ok: false, error: T.noKek };
   let sealed: string;
   try {
     sealed = box.seal(key, checked.value);

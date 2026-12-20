@@ -35,7 +35,7 @@ Domínios (registro A → IP da VPS): `DEMO_DOMAIN` (demo), `API_DOMAIN` (API p�
   isso tudo muda junto com as sessões. `METRICS_TOKEN` só avisa, porque o Prometheus só lê o novo quando o obs sobe de
   novo. Chaves de fornecedor seguem à mão. A `WEBHOOK_SIGNING_SECRET` nova também gera aviso de guardar cópia; perdida, o deploy gera outra e cada cliente rotaciona o segredo do webhook no portal (docs/runbooks/webhooks.md). Linha com `export`, espaços em volta do `=` ou `:` no
   lugar do `=` faz o script parar sem gerar nada.
-- **`SETTINGS_KEK` nunca pode ser trocada nem perdida.** Ela abre as chaves gravadas em Ajustes → Credenciais
+- **`SETTINGS_KEK` e `SITE_SETTINGS_KEK` nunca podem ser trocadas nem perdidas.** Elas abrem as chaves gravadas em Ajustes → Credenciais
   (api-sports, provedores de IA, Stripe etc.; runbook `docs/runbooks/chaves-no-painel.md`, que chega com o #1089). Quando o deploy
   gera uma nova, a saída avisa: guarde uma cópia fora da VPS (cofre de senhas). Se ela for
   perdida ou apagada, o deploy gera outra; se for trocada à mão por outro valor, vale o novo. Nos dois casos as chaves
