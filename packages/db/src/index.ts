@@ -65,6 +65,7 @@ export {
   type EventContextSource,
   type EventContextContentBase,
 } from './event-context.js';
+export { lockEventContext } from './event-context-lock.js';
 export {
   AUTO_CHANNEL_RULE_BY,
   clearRelatedChannelRefusals,
