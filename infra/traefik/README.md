@@ -143,7 +143,8 @@ O middleware `gsports-compress` é declarado por labels na `api`, no `site`, no 
 quatro: some só se os quatro caírem) e só comprime os tipos de texto da lista (`includedcontenttypes`). Fica fora: SSE,
 imagens já comprimidas e qualquer resposta que já venha com `Content-Encoding` (a demo, o Next.js, já comprime parte; a API
 manda as respostas do cache acima de 1 KB já comprimidas em `br` ou `gzip`, feitas uma vez por cálculo, #1832).
-Os routers `gsports-*` usam `middlewares=${EDGE_MIDDLEWARES:-}`: vazio (o padrão), nada muda.
+Os routers `gsports-*` usam `middlewares=${EDGE_MIDDLEWARES:-}`: vazio, nada muda. O `env.example` já vem com os
+dois ligados (#2238), como na produção.
 
 Ligar (precisa do OK do Wagner; não reinicia o Traefik):
 
@@ -162,7 +163,33 @@ O próximo deploy já usa o `.env` como estiver.
 ## Nova tentativa (`gsports-retry`)
 
 Declarado do mesmo jeito (labels iguais nos quatro serviços, o CI confere): até 2 tentativas, a primeira depois de
-100 ms, **só quando a conexão com o contêiner falha** (recusada ou caída antes de qualquer resposta); com resposta,
+100 ms, **só quando a conexão com o contêiner falha** (recusada ou caída antes de o pedido sair); com resposta,
 qualquer status, não tenta de novo. Serve à troca sem página de manutenção do deploy: o contêiner antigo da API ou da
 demo para de aceitar conexão no SIGTERM, antes de o Traefik tirá-lo do balanceamento, e a requisição vai para o novo.
+
+Um POST que já chegou ao serviço não se repete: quando os cabeçalhos do pedido saem, o Traefik desliga a nova tentativa
+(conferido no código da 3.8.0, #2281). Não ligue `retryNonIdempotentMethod` com `status` neste middleware: aí um POST poderia
+duplicar.
+
 Ligar junto com a compressão: `EDGE_MIDDLEWARES=gsports-compress,gsports-retry` (mesmo `up -d` acima).
+
+## Tempos limite
+
+No `compose.yml`, explícitos desde o #2295, com os mesmos valores que o Traefik já usava por padrão:
+
+| Limite | Valor | O quê |
+| --- | --- | --- |
+| `readTimeout` | 60 s | receber o pedido inteiro, com o corpo (upload do brandbook da Cosmos: até 20 MB) |
+| `writeTimeout` | sem limite | responder: o SSE do ao vivo e do chat fica aberto por horas, e o assistente da Cosmos, por minutos |
+| `idleTimeout` | 180 s | conexão parada entre um pedido e outro |
+
+Não há `responseHeaderTimeout` no caminho até o serviço. As tarefas da Cosmos só respondem no fim da chamada ao modelo, e um
+limite de 30 s as cortaria no meio.
+
+## Cabeçalhos de segurança e limite de login
+
+Ficam nos aplicativos, e não aqui. API, site, console, smart TV e App da Comunidade mandam HSTS, `nosniff` e a trava de
+iframe (conferido de fora em 20/12/2026); a página hospedada dos widgets abre em iframe de propósito, e um cabeçalho posto pela
+borda em tudo a quebraria. O login limita por IP no Better Auth (3 códigos e 10 tentativas por minuto,
+`apps/demo/src/lib/auth/server.ts`), e cada código aceita 5 tentativas. Com o domínio atrás da Cloudflare, o IP
+que conta é o dela até o `trustedIPs` entrar (acima, #2282): várias pessoas dividem o mesmo limite.
