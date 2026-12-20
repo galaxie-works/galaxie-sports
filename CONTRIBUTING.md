@@ -17,8 +17,8 @@ pnpm e2e                  # ponta a ponta no navegador (Playwright), com o Mailp
 ```
 
 No PR, o CI roda build, typecheck e testes só nos pacotes que a mudança alcança (os que mudaram e quem depende deles, `turbo --affected`); na fila de
-merge e no push para a `main` roda tudo. Mudou `config/`, `data/`, `docs/rules/` ou o `package.json` da raiz? Todos os pacotes entram (estão em
-`globalDependencies` do `turbo.json`). Para ver o mesmo recorte localmente: `pnpm test --affected` (compara com a `main`).
+merge e no push para a `main` roda tudo. Mudou `config/`, `data/`, `docs/rules/`, `docs/gamificacao/`, `infra/` ou o `package.json` da raiz? Todos os pacotes entram (estão em
+`globalDependencies` do `turbo.json`). Para ver o mesmo recorte localmente: `pnpm test --affected` (compara com a `main`). O cache local do turbo (`.turbo/cache`) é salvo no push para a `main` e restaurado só nos PRs (#2234): build, typecheck e unitários de pacote com as mesmas entradas saem do cache; a fila de merge e o push rodam sem cache, e integração e E2E rodam sempre.
 
 ## Organização
 
