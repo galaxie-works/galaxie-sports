@@ -48,6 +48,21 @@ export function isSameOrigin(request: Request): boolean {
   }
 }
 
+/**
+ * A leitura (GET) veio de uma página da própria demo? O navegador não manda `Origin` num GET do mesmo site; sem
+ * `Sec-Fetch-Site` (TVs antigas) vale o `Referer`.
+ */
+export function isSameOriginRead(request: Request): boolean {
+  if (isSameOrigin(request)) return true;
+  const referer = request.headers.get('referer');
+  if (request.headers.get('sec-fetch-site') || !referer) return false;
+  try {
+    return expectedHosts(request).has(new URL(referer).host.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 /** Corpo declarado como JSON (`application/json`, com ou sem charset)? */
 export function isJsonBody(request: Request): boolean {
   const type = request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
