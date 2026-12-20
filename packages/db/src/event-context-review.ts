@@ -6,14 +6,16 @@
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { publishChange } from './change-feed.js';
 import type { Database } from './client.js';
-import { eventContext, eventContextReview } from './schema/index.js';
+import { lockEventContext } from './event-context-lock.js';
+import { event, eventContext, eventContextReview } from './schema/index.js';
 
 export const EVENT_CONTEXT_DECISIONS = ['approve', 'discard'] as const;
 export type EventContextDecision = (typeof EVENT_CONTEXT_DECISIONS)[number];
 
 /**
  * `not_found`: a pendência não existe. `decided`: outra pessoa já decidiu. `changed`: a IA trocou o rascunho depois que
- * a tela abriu. `outdated`: os fatos do jogo mudaram depois do rascunho, e publicá-lo diria o que já não vale.
+ * a tela abriu. `outdated`: o jogo seguiu depois do rascunho (fatos novos, texto melhor no ar, começou ou mudou de placar), e
+ * publicá-lo diria o que já não vale.
  */
 export type EventContextReviewErrorCode = 'not_found' | 'decided' | 'changed' | 'outdated';
 
@@ -30,6 +32,19 @@ const UNKNOWN_FIT = { tv: false, mobile: false, web: false };
 /** Campos que explicam por que o determinístico saiu: não valem para o texto aprovado. */
 const FALLBACK_FIELDS = ['fallbackReason', 'budgetRefusal', 'fallbackViolations'] as const;
 
+/**
+ * O rascunho ainda vale? Só enquanto o jogo mostra o texto automático que entrou no lugar dele (mesmos fatos, por
+ * reprovação). O cenário é de antes do jogo: vale até ele começar, como na geração. O resumo com placar vale enquanto o
+ * placar do jogo é o mesmo. `r` = pendência, `served` = `content` do texto no ar, `e` = jogo.
+ */
+export const EVENT_CONTEXT_REVIEW_VALID_SQL = `(
+  served.content->>'factsHash' = r.facts_hash
+  and served.content->>'origin' = 'fallback' and served.content->>'fallbackReason' = 'rejected'
+  and case when r.kind = 'scenario' then e.status in ('scheduled', 'starting') and e.starts_at > now()
+      else served.content#>'{data,final_score}' is null
+        or (served.content#>>'{data,final_score,home}' = e.score->>'home'
+            and served.content#>>'{data,final_score,away}' = e.score->>'away') end)`;
+
 export interface DecideEventContextReviewInput {
   id: string;
   decision: EventContextDecision;
@@ -44,6 +59,13 @@ export async function decideEventContextReview(
   input: DecideEventContextReviewInput,
 ): Promise<{ eventId: string }> {
   return db.transaction(async (tx) => {
+    const [target] = await tx
+      .select({ eventId: eventContextReview.eventId })
+      .from(eventContextReview)
+      .where(eq(eventContextReview.id, input.id));
+    if (!target) throw new EventContextReviewError('not_found');
+    // a mesma trava da geração: a decisão nunca passa por cima de um texto que está sendo gravado
+    await lockEventContext(tx, target.eventId);
     const [review] = await tx
       .select()
       .from(eventContextReview)
@@ -67,8 +89,15 @@ export async function decideEventContextReview(
         )
         .orderBy(desc(eventContext.createdAt))
         .limit(1);
-      const served = current?.content as Record<string, unknown> | undefined;
-      if (!current || served?.factsHash !== review.factsHash) throw new EventContextReviewError('outdated');
+      if (!current) throw new EventContextReviewError('outdated');
+      const [valid] = await tx.execute<{ ok: boolean | null }>(sql`
+        select ${sql.raw(EVENT_CONTEXT_REVIEW_VALID_SQL)} as ok
+          from ${eventContextReview} r
+          join ${event} e on e.id = r.event_id
+          cross join (select ${JSON.stringify(current.content)}::jsonb as content) served
+         where r.id = ${review.id}`);
+      if (!valid?.ok) throw new EventContextReviewError('outdated');
+      const served = current.content as Record<string, unknown>;
 
       const draft = review.attempts.at(-1);
       const now = new Date();
@@ -79,6 +108,7 @@ export async function decideEventContextReview(
         origin: 'llm',
         generatedAt: now.toISOString(),
         fits: draft?.fits ?? UNKNOWN_FIT,
+        reviewId: review.id,
       };
       for (const field of FALLBACK_FIELDS) delete content[field];
       await tx.insert(eventContext).values({

@@ -19,7 +19,8 @@ export async function settingsNavCounts(): Promise<SettingsNavCounts> {
     orNull(countContextReviews()),
     orNull(countOpenLineupRequests()),
   ]);
-  const review = catalog === null && contexts === null ? null : (catalog ?? 0) + (contexts ?? 0);
+  // sem uma das duas, o número sairia menor do que é: melhor sem selo
+  const review = catalog === null || contexts === null ? null : catalog + contexts;
   const home = review === null && lineup === null ? null : (review ?? 0) + (lineup ?? 0);
   return { home, review, lineup };
 }

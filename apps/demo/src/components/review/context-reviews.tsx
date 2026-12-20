@@ -14,6 +14,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   CONTEXT_REVIEW_FILTERS,
+  CONTEXT_REVIEWS_LIMIT,
   type ContextReviewFilter,
   type ContextReviewRow,
 } from '@/lib/context-review/types';
@@ -62,7 +63,10 @@ function ReviewItem({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="font-medium">
-            {fill(C.vs, { home: event.home ?? C.unknownTeam, away: event.away ?? C.unknownTeam })}
+            {/* prova sem mandante e visitante (F1): só a competição */}
+            {event.home || event.away
+              ? fill(C.vs, { home: event.home ?? C.unknownTeam, away: event.away ?? C.unknownTeam })
+              : (event.competition ?? C.unknownTeam)}
           </span>
           <span className="text-muted-foreground text-xs">
             {[event.competition, f.dateTime(event.startsAt)].filter(Boolean).join(' · ')}
@@ -76,7 +80,7 @@ function ReviewItem({
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <Text label={C.draft}>{row.sentences.join(' ')}</Text>
+        <Text label={C.draft}>{row.draft}</Text>
         {row.status === 'pending_review' ? <Text label={C.current}>{row.current ?? C.none}</Text> : null}
       </div>
       <div className="flex flex-col gap-1">
@@ -164,6 +168,9 @@ export function ContextReviews({
         ))}
       </ToggleGroup>
       {filter === 'outdated' ? <p className="text-muted-foreground text-sm">{C.outdatedHint}</p> : null}
+      {rows.length === CONTEXT_REVIEWS_LIMIT ? (
+        <p className="text-muted-foreground text-sm">{fill(C.limit, { n: String(CONTEXT_REVIEWS_LIMIT) })}</p>
+      ) : null}
       {rows.length ? (
         <ul>
           {rows.map((row) => (

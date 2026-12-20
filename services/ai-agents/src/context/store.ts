@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import {
   eventContext,
   eventContextReview,
+  lockEventContext,
   publishChange,
   readEventContext as readStoredContext,
   type Database,
@@ -150,39 +151,39 @@ export interface SaveContextInput {
 
 /** Grava as linhas (uma por locale) e publica `event.context_published`. Retorna o id do change feed. */
 export async function saveEventContexts(db: Database, input: SaveContextInput): Promise<number> {
-  const generatedAt = new Date();
-  const rows = input.texts.map((t) => {
-    const content: StoredContextContent = {
-      text: t.text,
-      sentences: t.sentences,
-      origin: t.origin,
-      attempts: t.attempts,
-      rejected: t.rejected.map((r) => ({
-        attempt: r.attempt,
-        violations: r.violations.map((v) => ({ kind: v.kind, value: v.value })),
-      })),
-      factsHash: typeof input.factsHash === 'string' ? input.factsHash : input.factsHash(t.locale),
-      generatedAt: generatedAt.toISOString(),
-      fits: surfaceFit(t.text),
-      run: input.run,
-      data: input.data,
-    };
-    if (t.fallbackReason) content.fallbackReason = t.fallbackReason;
-    if (t.fallbackReason === 'budget' && input.budgetRefusal) content.budgetRefusal = input.budgetRefusal;
-    if (t.fallbackViolations?.length)
-      content.fallbackViolations = t.fallbackViolations.map((v) => ({ kind: v.kind, value: v.value }));
-    return {
-      eventId: input.eventId,
-      locale: t.locale,
-      kind: input.kind,
-      content,
-      sources: input.sources,
-      model: t.origin === 'llm' ? (input.run.model ?? 'llm') : FALLBACK_MODEL[input.kind],
-      confidence: confidenceOf(t).toFixed(2),
-      reviewStatus: 'auto',
-      createdAt: generatedAt,
-    };
-  });
+  const rowsAt = (generatedAt: Date) =>
+    input.texts.map((t) => {
+      const content: StoredContextContent = {
+        text: t.text,
+        sentences: t.sentences,
+        origin: t.origin,
+        attempts: t.attempts,
+        rejected: t.rejected.map((r) => ({
+          attempt: r.attempt,
+          violations: r.violations.map((v) => ({ kind: v.kind, value: v.value })),
+        })),
+        factsHash: typeof input.factsHash === 'string' ? input.factsHash : input.factsHash(t.locale),
+        generatedAt: generatedAt.toISOString(),
+        fits: surfaceFit(t.text),
+        run: input.run,
+        data: input.data,
+      };
+      if (t.fallbackReason) content.fallbackReason = t.fallbackReason;
+      if (t.fallbackReason === 'budget' && input.budgetRefusal) content.budgetRefusal = input.budgetRefusal;
+      if (t.fallbackViolations?.length)
+        content.fallbackViolations = t.fallbackViolations.map((v) => ({ kind: v.kind, value: v.value }));
+      return {
+        eventId: input.eventId,
+        locale: t.locale,
+        kind: input.kind,
+        content,
+        sources: input.sources,
+        model: t.origin === 'llm' ? (input.run.model ?? 'llm') : FALLBACK_MODEL[input.kind],
+        confidence: confidenceOf(t).toFixed(2),
+        reviewStatus: 'auto',
+        createdAt: generatedAt,
+      };
+    });
   // Mesma transação e mesma entidade do trigger de captura (ops.capture_context_published): o
   // ops.publish_change funde as duas publicações numa única linha do change feed, unindo as tags.
   // o texto do LLM reprovado nas tentativas vai para a revisão humana (#2062); o determinístico segue no ar
@@ -211,6 +212,9 @@ export async function saveEventContexts(db: Database, input: SaveContextInput): 
     })
     .filter((r) => r !== null);
   return db.transaction(async (tx) => {
+    // a aprovação no painel usa a mesma trava (#2641): a hora da versão sai depois dela
+    await lockEventContext(tx, input.eventId);
+    const rows = rowsAt(new Date());
     if (rows.length) await tx.insert(eventContext).values(rows);
     if (reviews.length)
       await tx

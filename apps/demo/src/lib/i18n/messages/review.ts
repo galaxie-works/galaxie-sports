@@ -27,7 +27,8 @@ export default defineMessages(
       done: { approve: 'Texto publicado.', discard: 'Texto descartado.' },
       filters: { label: 'Mostrar', pending: 'Esperando', outdated: 'Desatualizados', decided: 'Decididos' },
       outdatedHint:
-        'O jogo mudou depois destes rascunhos (placar, tabela ou outra informação), então não dá mais para publicá-los.',
+        'O jogo seguiu depois destes rascunhos (começou, mudou de placar ou já tem outro texto), então não dá mais para publicá-los.',
+      limit: 'Só os mais recentes aparecem aqui: {n}.',
       empty: {
         pending: 'Nenhum texto esperando decisão.',
         outdated: 'Nenhum texto desatualizado.',
@@ -37,7 +38,7 @@ export default defineMessages(
         not_found: 'Texto não encontrado.',
         decided: 'Outra pessoa já decidiu este texto. Atualize a página.',
         changed: 'A IA trocou este rascunho depois que a página abriu. Atualize e leia de novo.',
-        outdated: 'O jogo mudou depois deste rascunho, então ele não pode mais ser publicado.',
+        outdated: 'O jogo seguiu depois deste rascunho, então ele não pode mais ser publicado.',
         failed: 'Não foi possível concluir. Tente de novo.',
       },
       violations: {
@@ -273,7 +274,8 @@ export default defineMessages(
         done: { approve: 'Text published.', discard: 'Text discarded.' },
         filters: { label: 'Show', pending: 'Waiting', outdated: 'Outdated', decided: 'Decided' },
         outdatedHint:
-          'The match changed after these drafts (score, table or other facts), so they can no longer be published.',
+          'The match moved on after these drafts (it started, the score changed or another text is live), so they can no longer be published.',
+        limit: 'Only the most recent appear here: {n}.',
         empty: {
           pending: 'No text waiting for a decision.',
           outdated: 'No outdated text.',
@@ -283,7 +285,7 @@ export default defineMessages(
           not_found: 'Text not found.',
           decided: 'Someone else already decided this text. Refresh the page.',
           changed: 'The AI replaced this draft after the page opened. Refresh and read it again.',
-          outdated: 'The match changed after this draft, so it can no longer be published.',
+          outdated: 'The match moved on after this draft, so it can no longer be published.',
           failed: 'Could not complete. Try again.',
         },
         violations: {
@@ -527,7 +529,8 @@ export default defineMessages(
           decided: 'Decididos',
         },
         outdatedHint:
-          'El partido cambió después de estos borradores (marcador, tabla u otros datos), así que ya no se pueden publicar.',
+          'El partido siguió después de estos borradores (empezó, cambió el marcador o ya hay otro texto), así que ya no se pueden publicar.',
+        limit: 'Aquí solo aparecen los más recientes: {n}.',
         empty: {
           pending: 'Ningún texto espera una decisión.',
           outdated: 'Ningún texto desactualizado.',
@@ -537,7 +540,7 @@ export default defineMessages(
           not_found: 'Texto no encontrado.',
           decided: 'Otra persona ya decidió este texto. Actualiza la página.',
           changed: 'La IA cambió este borrador después de abrir la página. Actualiza y léelo de nuevo.',
-          outdated: 'El partido cambió después de este borrador, así que ya no se puede publicar.',
+          outdated: 'El partido siguió después de este borrador, así que ya no se puede publicar.',
           failed: 'No se pudo completar. Prueba de nuevo.',
         },
         violations: {

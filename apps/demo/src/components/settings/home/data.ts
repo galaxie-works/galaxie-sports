@@ -24,7 +24,7 @@ async function readReviewPending(words: Dictionary['review']['summary']): Promis
   const [data, contexts] = await Promise.all([
     listReviewItems({ ...parseFilters({}), per: 25 }, words),
     // os textos de contexto reprovados (#2641) somam na mesma fila, como no selo do menu
-    countContextReviews().catch(() => 0),
+    countContextReviews(),
   ]);
   return { pending: data.counts.needs_review + contexts };
 }

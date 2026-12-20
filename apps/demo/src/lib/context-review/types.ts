@@ -4,7 +4,10 @@
  */
 import type { CorrectionEvent } from '@/lib/event-overrides/types';
 
-/** `outdated`: pendência cujos fatos mudaram depois do rascunho (placar, tabela); não dá mais para publicar. */
+/** Linhas por lista (a tela é de revisão, não um relatório). */
+export const CONTEXT_REVIEWS_LIMIT = 100;
+
+/** `outdated`: o jogo seguiu depois do rascunho (fatos, placar ou início); não dá mais para publicar. */
 export const CONTEXT_REVIEW_FILTERS = ['pending', 'outdated', 'decided'] as const;
 export type ContextReviewFilter = (typeof CONTEXT_REVIEW_FILTERS)[number];
 export const parseContextReviewFilter = (v: unknown): ContextReviewFilter =>
@@ -15,8 +18,8 @@ export interface ContextReviewRow {
   event: CorrectionEvent;
   kind: 'scenario' | 'recap';
   locale: string;
-  /** O rascunho da IA que o validador reprovou. */
-  sentences: string[];
+  /** O rascunho da IA que o validador reprovou, como iria ao ar. */
+  draft: string;
   /** O que o validador apontou no rascunho, sem repetição. */
   violations: { kind: string; value: string }[];
   /** O texto que está no ar para o mesmo jogo, idioma e tipo; null = nenhum. */

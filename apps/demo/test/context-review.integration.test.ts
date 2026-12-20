@@ -1,7 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closeDb, createDb, readEventContext, runMigrations, type Database } from '@galaxie/db';
+import { sql as drizzleSql } from 'drizzle-orm';
+import {
+  closeDb,
+  createDb,
+  lockEventContext,
+  readEventContext,
+  runMigrations,
+  type Database,
+} from '@galaxie/db';
 import { decideEventContextReview, EventContextReviewError } from '@galaxie/db/event-context-review';
 
 /*
@@ -127,7 +135,7 @@ describe('textos de contexto reprovados', () => {
       locale: 'pt-BR',
       kind: 'scenario',
       current: 'Texto automático.',
-      sentences: ['O São Exemplo vence por 3.', 'Vale vaga.'],
+      draft: 'O São Exemplo vence por 3. Vale vaga.',
       violations: [{ kind: 'unknown_number', value: '3' }],
       event: { id: eventId, competition: 'Liga Exemplo' },
     });
@@ -154,6 +162,7 @@ describe('textos de contexto reprovados', () => {
       origin: 'llm',
       factsHash: 'h1',
       data: { stakes: 1 },
+      reviewId: row!.id,
       fits: { tv: false, mobile: true, web: true },
     });
     expect(now.content).not.toHaveProperty('fallbackReason');
@@ -185,11 +194,79 @@ describe('textos de contexto reprovados', () => {
     expect(await codeOf(decide({ id: eventId, seenAt: r.seenAt }, 'approve'))).toBe('not_found');
   });
 
+  it('texto da IA já aceito com os mesmos fatos não é trocado pelo rascunho reprovado', async () => {
+    const r = await seed('es-CL', 'h1', 'h1');
+    await sql.query(
+      `insert into enrich.event_context (event_id, locale, kind, content, sources, model, confidence, review_status)
+       values ($1, 'es-CL', 'scenario', $2, '[]', 'modelo-x', 0.9, 'auto')`,
+      [eventId, JSON.stringify({ text: 'Aceito.', sentences: ['Aceito.'], origin: 'llm', factsHash: 'h1' })],
+    );
+    expect(await codeOf(decide(r, 'approve'))).toBe('outdated');
+    expect((await server.listContextReviews('outdated')).map((x) => x.id)).toContain(r.id);
+  });
+
+  it('aprovação espera a geração em andamento e não passa por cima do texto novo', async () => {
+    const r = await seed('es-CO', 'h1', 'h1');
+    let approval: Promise<string> | undefined;
+    await db.transaction(async (tx) => {
+      await lockEventContext(tx, eventId);
+      approval = codeOf(decide(r, 'approve'));
+      // a aprovação já está parada na trava quando a geração grava
+      await expect
+        .poll(
+          async () =>
+            (
+              await sql.query(
+                `select 1 from pg_locks where locktype = 'advisory' and not granted
+                   and database = (select oid from pg_database where datname = current_database())`,
+              )
+            ).rowCount,
+        )
+        .toBe(1);
+      await tx.execute(drizzleSql`
+        insert into enrich.event_context (event_id, locale, kind, content, sources, model, confidence, review_status)
+        values (${eventId}, 'es-CO', 'scenario', '{"text":"Fatos novos.","origin":"llm","factsHash":"h9"}', '[]', 'm', 0.9, 'auto')`);
+    });
+    expect(await approval).toBe('outdated');
+    expect((await served('es-CO')).content.text).toBe('Fatos novos.');
+  });
+
   it('pendência antiga, sem a medida gravada, não promete caber em nenhuma superfície', async () => {
     await decide(await seed('es-MX', 'h1', 'h1', false), 'approve');
     expect((await served('es-MX')).content).toMatchObject({
       text: 'O São Exemplo vence por 3. Vale vaga.',
       fits: { tv: false, mobile: false, web: false },
     });
+  });
+
+  it('cenário de jogo que já começou fica desatualizado', async () => {
+    const r = await seed('es-PE', 'h1', 'h1');
+    expect((await server.listContextReviews('pending')).map((x) => x.id)).toEqual([r.id]);
+    await sql.query(
+      `update core.event set status = 'live', starts_at = now() - interval '5 min' where id = $1`,
+      [eventId],
+    );
+    expect(await server.listContextReviews('pending')).toEqual([]);
+    expect(await codeOf(decide(r, 'approve'))).toBe('outdated');
+  });
+
+  it('resumo só vale enquanto o placar do jogo é o do texto no ar', async () => {
+    const r = await seed('pt-PT', 'h1', 'h1');
+    await sql.query(`update enrich.event_context_review set kind = 'recap' where id = $1`, [r.id]);
+    await sql.query(
+      `update enrich.event_context set kind = 'recap',
+              content = jsonb_set(content, '{data}', '{"final_score":{"home":2,"away":1}}')
+        where event_id = $1 and locale = 'pt-PT'`,
+      [eventId],
+    );
+    const score = (home: number) =>
+      sql.query(`update core.event set status = 'finished', score = $2 where id = $1`, [
+        eventId,
+        JSON.stringify({ home, away: 1 }),
+      ]);
+    await score(2);
+    expect((await server.listContextReviews('pending')).map((x) => x.id)).toEqual([r.id]);
+    await score(3);
+    expect(await codeOf(decide(r, 'approve'))).toBe('outdated');
   });
 });
