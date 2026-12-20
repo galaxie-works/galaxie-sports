@@ -998,7 +998,7 @@
       "id": 118,
       "type": "timeseries",
       "title": "Heap do V8 em uso por serviço",
-      "description": "Heap em uso de cada processo Node. Teto do heap: site 320 MB, console 224 MB, API 320 MB (--max-old-space-size).",
+      "description": "Heap em uso de cada processo Node. Teto do heap: site 320 MB, console 288 MB, API 320 MB (--max-old-space-size).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

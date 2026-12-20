@@ -69,6 +69,7 @@ disparando naquela hora. O que disparou e resolveu de madrugada fica no históri
 |---|---|
 | `CpuStealHigh` | O provedor tira mais de 30% da CPU da VPS por 10 min (#2243) |
 | `HostMemoryHigh` | Memória real do host acima de 80% por 10 min |
+| `WebRestarted` | Site ou console começou de novo no mesmo contêiner nas últimas 24 h, quase sempre por falta de memória. Deploy e recriação não contam; `docker restart` e reinício da máquina contam (#2766) |
 | `JobOverdue` | Job sem sucesso há mais de 2 intervalos da agenda efetiva (painel > env > padrão), com piso de 30 min; não conta enquanto há execução em andamento (o `live-run` fica no ar a janela inteira do ao vivo) |
 | `SchedulerHeartbeatStale` | O scheduler do ingestor ou dos agentes não relata em `ops.runtime_env` há 10 min |
 | `JobFailingRepeatedly` | Job com 3 falhas seguidas (saiu do push: o que importa nele já tem sinal próprio) |
