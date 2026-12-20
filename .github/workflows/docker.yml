@@ -566,8 +566,8 @@ jobs:
       - name: Variáveis do dump semanal e da prova pelo NAS chegam ao serviço backup
         run: |
           docker compose -f infra/vps-telemetry/compose.dados.yml --env-file infra/vps-telemetry/env.example config --format json |
-            jq -e '.services.backup.environment | .BACKUP_DUMP_SOURCE == "vps" and .BACKUP_LOCAL_MAX_AGE_H == "192" and has("BACKUP_DAYS")' >/dev/null ||
-            { echo "::error::BACKUP_DAYS, BACKUP_DUMP_SOURCE ou BACKUP_LOCAL_MAX_AGE_H não chegam ao serviço backup (compose.dados.yml)"; exit 1; }
+            jq -e '.services.backup.environment | .BACKUP_DUMP_SOURCE == "vps" and .BACKUP_LOCAL_MAX_AGE_H == "192" and .BACKUP_REQUIRE_AGE == "true" and has("BACKUP_DAYS")' >/dev/null ||
+            { echo "::error::BACKUP_DAYS, BACKUP_DUMP_SOURCE, BACKUP_LOCAL_MAX_AGE_H ou BACKUP_REQUIRE_AGE não chegam ao serviço backup (compose.dados.yml)"; exit 1; }
 
       - name: Espelho produção → dev (mirror-prod-to-dev.sh com psql, pg_restore, age e aws falsos)
         run: bash infra/ops/mirror-prod-to-dev.test.sh

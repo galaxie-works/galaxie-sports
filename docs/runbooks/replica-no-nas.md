@@ -357,7 +357,8 @@ ele, fora do NAS, como em [exercicio-dr.md › Dumps cifrados](exercicio-dr.md#d
 4. Conferir de fora: `rclone lsl r2:galaxie-dumps` na máquina de dev com o mesmo `rclone.conf`. Restaurar daí é baixar o
    `.dump.age` e o `.sha256` para o volume da VPS e seguir [Restaurar](#restaurar-a-partir-de-um-dump-do-nas).
 
-Sem `DUMP_AGE_RECIPIENTS`, o `dump.sh` recusa enviar e diz por quê (o dump e o recibo saem normalmente);
+Sem `DUMP_AGE_RECIPIENTS`, o dump falha (`DUMP_REQUIRE_AGE=true`, o padrão). Com `DUMP_REQUIRE_AGE=false`, o dump e o
+recibo saem em claro, e o `dump.sh` recusa só o envio e diz por quê;
 `OFFSITE_ALLOW_PLAINTEXT=true` força, e não é recomendado.
 
 ## Segurança
@@ -368,6 +369,6 @@ Sem `DUMP_AGE_RECIPIENTS`, o `dump.sh` recusa enviar e diz por quê (o dump e o 
   é validado dos dois lados.
 - O papel `replicador` só tem `REPLICATION` e `LOGIN`: lê WAL e as views de sistema (o `dump.sh` consulta
   `pg_replication_slots` com ele), nenhuma tabela. A senha fica no `.env` da VPS e nas variáveis da stack do NAS.
-- O `replica-proxy` publica só em loopback da VPS. O NAS tem a cópia inteira do banco em claro (como já tinha os dumps):
-  é a LAN do dono, e a cópia que sai de lá (fora de casa) vai cifrada.
+- O `replica-proxy` publica só em loopback da VPS. O NAS tem a cópia inteira do banco em claro
+  (os dumps saem cifrados): é a LAN do dono, e a cópia que sai de lá (fora de casa) vai cifrada.
 - Nada de segredo, chave ou IP real no repositório: `env.example` tem placeholders.

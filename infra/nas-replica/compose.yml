@@ -156,8 +156,9 @@ services:
       NAS_KEEP_MONTHLY: ${NAS_KEEP_MONTHLY:-6}
       PRE_MIGRATE_KEEP: ${PRE_MIGRATE_KEEP:-2}
       # dumps cifrados com age (chaves PÚBLICAS, as mesmas BACKUP_AGE_RECIPIENTS da VPS; a privada nunca fica no NAS).
-      # Vazio = dump em claro no NAS. Obrigatório para a cópia fora de casa (abaixo), salvo OFFSITE_ALLOW_PLAINTEXT=true
+      # Vazio = o dump falha; em claro, só com DUMP_REQUIRE_AGE=false (#2252). Obrigatório para a cópia fora de casa (abaixo), salvo OFFSITE_ALLOW_PLAINTEXT=true
       DUMP_AGE_RECIPIENTS: ${DUMP_AGE_RECIPIENTS:-}
+      DUMP_REQUIRE_AGE: ${DUMP_REQUIRE_AGE:-true}
       # recibo na VPS (.nas_last_dump), pela chave de recibo da stack galaxie-sports-backup-nas (NAS_BACKUP_PATH/ssh)
       VPS_HOST: ${VPS_HOST:?defina VPS_HOST}
       VPS_USER: ${VPS_USER:-root}

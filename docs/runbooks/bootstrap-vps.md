@@ -8,7 +8,7 @@ senhas do Wagner, nunca neste repositório. Meta: a API de volta em até 2 h.
 
 | Item | Onde está |
 |---|---|
-| `.env` da stack (`/docker/galaxie-sports/.env`): senhas do Postgres, do Valkey (`VALKEY_PASSWORD`) e do S3, `BETTER_AUTH_SECRET`, `METRICS_TOKEN`, `STREAM_TOKEN_SECRET`, `APISPORTS_KEY`, chaves de IA, SMTP, `GALAXIE_DEMO_KEY`, `DB_URL_*` | cofre de senhas (o modelo é [`infra/vps-telemetry/env.example`](../../infra/vps-telemetry/env.example)) |
+| `.env` da stack (`/docker/galaxie-sports/.env`): senhas do Postgres, do Valkey (`VALKEY_PASSWORD`) e do S3, `BETTER_AUTH_SECRET`, `METRICS_TOKEN`, `STREAM_TOKEN_SECRET`, `APISPORTS_KEY`, chaves de IA, SMTP, `GALAXIE_DEMO_KEY`, `DB_URL_*`, `BACKUP_AGE_RECIPIENTS` e `BACKUP_AGE_IDENTITY` (sem as duas, o backup falha) | cofre de senhas (o modelo é [`infra/vps-telemetry/env.example`](../../infra/vps-telemetry/env.example)) |
 | `ACME_EMAIL` do Traefik | cofre de senhas ([`infra/traefik/env.example`](../../infra/traefik/env.example)) |
 | Dump mais recente do Postgres (`.dump.age` + `.sha256`) e a chave privada de recuperação do age | NAS (`/volume1/Docker/galaxie-sports-backups`) e cofre ([exercicio-dr.md › Dumps cifrados](exercicio-dr.md)) |
 | Acesso ao DNS (registros A dos três domínios) | painel da Hostinger |
