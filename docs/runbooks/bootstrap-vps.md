@@ -25,7 +25,7 @@ senhas do Wagner, nunca neste repositório. Meta: a API de volta em até 2 h.
 
 ```bash
 fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
-echo '/swapfile none swap sw,nofail 0 0' >> /etc/fstab
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw,nofail 0 0' >> /etc/fstab
 cat > /etc/sysctl.d/90-galaxie.conf <<'EOF'
 vm.swappiness=10
 net.ipv4.tcp_max_syn_backlog=4096
