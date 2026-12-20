@@ -339,12 +339,27 @@ describe('screen: drible da revisão (#1101)', () => {
     expect(bestMs(huge)).toBeLessThan(bestMs(inParts) / 5);
   });
 
-  it.each(['a.', 'a@', '1 '])('dobrar o texto adversarial do mural não quadruplica o tempo: %j', (unit) => {
-    const ms = (chars: number) =>
-      bestMs(() => void screen(unit.repeat(chars / unit.length), { kind: 'wall_post' }, lists));
-    // linear fica perto de 2; regex quadrática, perto de 4
-    expect(ms(5_000) / ms(2_500)).toBeLessThan(3);
-  });
+  // `a.` é o que as regex antigas de link e de e-mail deixavam quadrático; os outros dois vigiam regex nova
+  it.each(['a.', 'a@', '1 '])(
+    'texto adversarial 4 vezes maior no mural não custa 16 vezes mais: %j',
+    (unit) => {
+      const run = (chars: number) => {
+        const text = unit.repeat(chars / unit.length);
+        const t0 = performance.now();
+        for (let i = 0; i < 5; i++) screen(text, { kind: 'wall_post' }, lists);
+        return performance.now() - t0;
+      };
+      // tamanhos intercalados: disputa de CPU no runner pega os dois, e o melhor de dez a descarta
+      let short = Infinity;
+      let long = Infinity;
+      for (let round = 0; round < 10; round++) {
+        short = Math.min(short, run(1_250));
+        long = Math.min(long, run(5_000));
+      }
+      // linear fica perto de 4; regex quadrática, perto de 16
+      expect(long / short).toBeLessThan(9);
+    },
+  );
 });
 
 describe('screen: rodada 4 da revisão (#1101)', () => {
