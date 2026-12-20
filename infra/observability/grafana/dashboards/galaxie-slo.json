@@ -857,7 +857,7 @@
       "id": 110,
       "type": "table",
       "title": "Versão no ar por serviço",
-      "description": "Hash da entrada da imagem (tag in-<hash>) que cada serviço roda e há quanto tempo o processo está no ar. O SHA do deploy está nas notas de versão (tag deploy-AAAA-MM-DD.N), ao lado destes hashes. A demo não é raspada: GET /api/version.",
+      "description": "Hash da entrada da imagem (tag in-<hash>) que cada serviço roda e há quanto tempo o processo está no ar. O SHA do deploy está nas notas de versão (tag deploy-AAAA-MM-DD.N), ao lado destes hashes. O mesmo hash sai em GET /api/version.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
