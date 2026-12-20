@@ -12,9 +12,14 @@ x-logging: &logging
     max-size: '10m'
     max-file: '5'
 
+# nenhum processo do contêiner ganha privilégio novo por setuid (#2304)
+x-no-new-privileges: &no-new-privileges
+  - no-new-privileges:true
+
 services:
   prometheus:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-prometheus:${TAG_PROMETHEUS:?defina TAG_PROMETHEUS}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
     mem_limit: 192m
@@ -36,6 +41,7 @@ services:
   # desse disco. Só os coletores de disco, memória e CPU; sem porta publicada (o Prometheus raspa pela rede da stack).
   node-exporter:
     image: prom/node-exporter:v1.13.1
+    security_opt: *no-new-privileges
     restart: unless-stopped
     mem_limit: 64m
     command:
@@ -51,6 +57,7 @@ services:
 
   grafana:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-grafana:${TAG_GRAFANA:?defina TAG_GRAFANA}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
     mem_limit: 288m

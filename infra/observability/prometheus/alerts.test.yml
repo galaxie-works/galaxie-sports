@@ -612,6 +612,30 @@ tests:
               summary: 'node-exporter fora do ar: sem medida de disco'
               description: 'O alvo node-exporter:9100 não responde há 10 minutos; o alerta DiskAlmostFull fica cego.'
 
+  - name: CPU tirada pelo provedor
+    interval: 1m
+    input_series:
+      # duas vCPUs: 10% de steal por 20 min e depois 50% numa e 40% na outra (média de 45%)
+      - series: 'node_cpu_seconds_total{job="node",instance="node-exporter:9100",cpu="0",mode="steal"}'
+        values: '0+6x20 150+30x40'
+      - series: 'node_cpu_seconds_total{job="node",instance="node-exporter:9100",cpu="1",mode="steal"}'
+        values: '0+6x20 144+24x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CpuStealHigh
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: CpuStealHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              owner: ops
+              job: node
+              instance: node-exporter:9100
+            exp_annotations:
+              summary: 'O provedor está tirando 45% da CPU da VPS'
+              description: 'Steal acima de 30% há 10 minutos. Adie carga, dump e deploy, e veja no painel do provedor se há limite de CPU.'
+
   - name: memória do host
     interval: 1m
     input_series:
@@ -634,7 +658,7 @@ tests:
               instance: node-exporter:9100
             exp_annotations:
               summary: 'Memória do host em 85%'
-              description: 'Acima de 80% de uso real (fora o cache de disco). Sem swap: veja o uso por contêiner (docs/runbooks/on-call.md) antes de chegar aos 90%.'
+              description: 'Acima de 80% de uso real (fora o cache de disco). O swap é só de 2 GB: veja o uso por contêiner (docs/runbooks/on-call.md) antes de chegar aos 90%.'
       - eval_time: 35m
         alertname: HostMemoryCritical
         exp_alerts: []
@@ -649,7 +673,7 @@ tests:
               instance: node-exporter:9100
             exp_annotations:
               summary: 'Memória do host em 95%: risco de OOM'
-              description: 'Acima de 90% de uso real, sem swap: o kernel vai matar processo, e API e ao vivo estão na lista. Veja o uso por contêiner (docs/runbooks/on-call.md).'
+              description: 'Acima de 90% de uso real, com 2 GB de swap: o kernel vai matar processo, e API e ao vivo estão na lista. Veja o uso por contêiner (docs/runbooks/on-call.md).'
 
   - name: disco acabando em menos de 3 dias no ritmo atual
     # amostra por minuto: com amostras espaçadas, o lookback de 5 min deixa a série sumir e o `for` recomeça
