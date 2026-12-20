@@ -5,6 +5,8 @@
  * - **Extrato** (`billing.usage_statement`): uma linha por marca, mês e faixa, com o uso consolidado
  *   (`api.module_usage_monthly`), a faixa contratada e o excedente; gravado uma vez (`on conflict do nothing`), a
  *   segunda rodada não reescreve. A marca da Galaxie (organização `is_galaxie`) não tem extrato: consome sem cobrança.
+ * - **Capacidade** (#1965): a faixa é da organização, com o uso somado de todas as marcas; a linha entra no extrato de uma
+ *   marca só (a primeira fechada), para o excedente nunca contar uma vez por marca.
  * - **Cobrança**: só o excedente com add-on medido e preço em `billing.price` (`statementLines`). O evento sai com o
  *   cliente do Stripe da organização e o identificador `<tenant>:<mês>:<faixa>`; aceito, grava `reported_at`. Sem
  *   chave do Stripe, sem cliente ou com erro, grava `report_error` e a próxima rodada tenta de novo (até
@@ -12,10 +14,11 @@
  *
  * Nunca desliga nada e nunca apaga: o extrato só cresce.
  */
-import { and, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, isNull, like, sql } from 'drizzle-orm';
 import {
   assessUsage,
   entitlements,
+  isCapacityKey,
   loadCatalog,
   meterErrorIsDefinite,
   previousMonth,
@@ -26,11 +29,12 @@ import {
   type Entitlements,
   type PriceRow,
   type StatementLine,
-  type UsageReading,
+  type TenantUsageReading,
 } from '@galaxie/billing';
 import {
   moduleUsageMonthly,
   organization,
+  organizationUsageReadings,
   price,
   subscription,
   subscriptionItem,
@@ -74,7 +78,10 @@ export interface CloseMonthDeps {
   tenants: (db: Database, month: string) => Promise<ClosingTenant[]>;
   /** Marcas que já têm extrato do mês (o fechamento não reescreve). */
   closed: (db: Database, month: string) => Promise<Set<string>>;
-  readings: (db: Database, tenantId: string, month: string) => Promise<UsageReading[]>;
+  /** Organizações que já têm a linha de capacidade no extrato do mês, em qualquer marca. */
+  capacityClosed: (db: Database, month: string) => Promise<Set<string>>;
+  /** Uso do mês de todas as marcas da organização desta marca. */
+  readings: (db: Database, tenantId: string, month: string) => Promise<TenantUsageReading[]>;
   entitlements: (db: Database, tenantId: string, now: Date) => Promise<Entitlements | null>;
   prices: (db: Database) => Promise<PriceRow[]>;
   catalog: () => Pick<Catalog, 'modules' | 'addons'>;
@@ -123,13 +130,17 @@ export async function runCloseMonth(
   const catalog = deps.catalog();
   const usage = tierUsage(catalog);
   const done = await deps.closed(db, month);
+  const capacityDone = await deps.capacityClosed(db, month);
   let prices: PriceRow[] | undefined;
   for (const t of await deps.tenants(db, month)) {
     if (t.isGalaxie || done.has(t.id)) continue;
     try {
       const ent = await deps.entitlements(db, t.id, monthEnd);
       if (!ent) continue;
-      const checks = assessUsage(ent, await deps.readings(db, t.id, month), usage);
+      const withCapacity = !t.organizationId || !capacityDone.has(t.organizationId);
+      const checks = assessUsage(ent, await deps.readings(db, t.id, month), usage, t.id).filter(
+        (c) => withCapacity || !isCapacityKey(c.key),
+      );
       if (!checks.length) continue;
       prices ??= await deps.prices(db);
       const lines = statementLines(checks, {
@@ -141,11 +152,13 @@ export async function runCloseMonth(
         month,
       });
       if (opts.dryRun) {
+        if (t.organizationId) capacityDone.add(t.organizationId);
         report.closed.push(t.slug);
         report.overages += lines.filter((l) => l.overage > 0).length;
         continue;
       }
       if (await deps.insert(db, t.id, month, lines, now)) {
+        if (t.organizationId) capacityDone.add(t.organizationId);
         report.closed.push(t.slug);
         report.overages += lines.filter((l) => l.overage > 0).length;
       }
@@ -236,18 +249,15 @@ export const pgCloseMonthDeps = (): CloseMonthDeps => {
         .where(eq(usageStatement.month, monthDate(month)));
       return new Set(rows.map((r) => r.id));
     },
-    async readings(db, tenantId, month) {
-      return db
-        .select({
-          module: moduleUsageMonthly.module,
-          metric: moduleUsageMonthly.metric,
-          value: moduleUsageMonthly.value,
-        })
-        .from(moduleUsageMonthly)
-        .where(
-          and(eq(moduleUsageMonthly.tenantId, tenantId), eq(moduleUsageMonthly.month, monthDate(month))),
-        );
+    async capacityClosed(db, month) {
+      const rows = await db
+        .selectDistinct({ id: tenant.organizationId })
+        .from(usageStatement)
+        .innerJoin(tenant, eq(tenant.id, usageStatement.tenantId))
+        .where(and(eq(usageStatement.month, monthDate(month)), like(usageStatement.key, 'capacity.%')));
+      return new Set(rows.flatMap((r) => (r.id ? [r.id] : [])));
     },
+    readings: organizationUsageReadings,
     entitlements: (db, tenantId, now) =>
       entitlements({ db, catalog: getCatalog(), now: () => now }, tenantId),
     async prices(db) {

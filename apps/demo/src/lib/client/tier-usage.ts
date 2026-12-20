@@ -1,22 +1,16 @@
 /**
  * Uso do mês contra as faixas contratadas, por marca (plataforma comercial F6, #1138; doc 04: "o cliente vê o uso e a
  * projeção"). Só no servidor: lê o uso consolidado (`api.module_usage_monthly`, a cada 5 min) e resolve os direitos e
- * a avaliação com as mesmas funções do aviso por e-mail e do fechamento do mês. Nada desliga: a faixa é aviso e
+ * a avaliação com as mesmas funções do aviso por e-mail e do fechamento do mês. A capacidade é da organização: soma o
+ * uso de todas as marcas dela (#1965). Nada desliga: a faixa é aviso e
  * excedente no fechamento.
  */
-import {
-  assessUsage,
-  entitlements,
-  projectedUsage,
-  tierUsage,
-  type UsageLevel,
-  type UsageReading,
-} from '@galaxie/billing';
+import { assessUsage, entitlements, projectedUsage, tierUsage, type UsageLevel } from '@galaxie/billing';
+import { organizationUsageReadings } from '@galaxie/db';
 import { MODULE_USAGE_METRICS, type ApiModule, type ModuleUsageMetric } from '@galaxie/db/schema';
 
 import { builderDb } from '@/lib/builder/store';
 import { catalog } from '@/lib/client/entitlements';
-import { pool } from '@/lib/auth/db';
 
 /** Faixas de capacidade e a medida de cada uma (as de módulo vêm do catálogo). */
 const CAPACITY: Record<string, ModuleUsageMetric> = {
@@ -56,17 +50,9 @@ export async function getTierUsage(tenantId: string, now = new Date()): Promise<
   const ent = await entitlements({ db: builderDb(), catalog: c }, tenantId);
   if (!ent) return null;
   const month = now.toISOString().slice(0, 7);
-  const { rows: raw } = await pool.query<{ module: ApiModule; metric: ModuleUsageMetric; value: string }>(
-    `select module, metric, value::text from api.module_usage_monthly where tenant_id = $1 and month = $2::date`,
-    [tenantId, `${month}-01`],
-  );
-  const readings: UsageReading[] = raw.map((r) => ({
-    module: r.module,
-    metric: r.metric,
-    value: Number(r.value),
-  }));
+  const readings = await organizationUsageReadings(builderDb(), tenantId, month);
   const usage = tierUsage(c);
-  const checks = assessUsage(ent, readings, usage);
+  const checks = assessUsage(ent, readings, usage, tenantId);
   if (!checks.length) return null;
   return {
     month,

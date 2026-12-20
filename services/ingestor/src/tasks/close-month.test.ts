@@ -45,9 +45,15 @@ function fake(over: Partial<CloseMonthDeps> = {}) {
   const deps: CloseMonthDeps = {
     tenants: async () => tenants,
     closed: async () => new Set([...statements.values()].map((s) => s.tenantId)),
+    capacityClosed: async () =>
+      new Set(
+        [...statements.values()]
+          .filter((s) => s.key.startsWith('capacity.'))
+          .flatMap((s) => tenants.find((t) => t.id === s.tenantId)?.organizationId ?? []),
+      ),
     readings: async () => [
-      { module: 'live_intelligence', metric: 'enriched_games', value: 2600 },
-      { module: 'core_data', metric: 'widget_views', value: 1500 },
+      { tenantId: 't1', module: 'live_intelligence', metric: 'enriched_games', value: 2600 },
+      { tenantId: 't1', module: 'core_data', metric: 'widget_views', value: 1500 },
     ],
     entitlements: async () => ent,
     prices: async () => [metered],
@@ -120,6 +126,36 @@ describe('fechamento do mês (#1138)', () => {
     const again = await runCloseMonth(db, deps, new Date('2026-12-02T02:10:00Z'));
     expect(again.closed).toEqual([]);
     expect(report).toHaveBeenCalledTimes(1);
+  });
+
+  it('a capacidade é da organização: soma as marcas e entra no extrato de uma só (#1965)', async () => {
+    const brand = { organizationId: 'o1', market: 'BR', currency: 'usd' as const, isGalaxie: false };
+    const { deps, statements } = fake({
+      tenants: async () => [
+        { id: 't1', slug: 'marca-um', ...brand },
+        { id: 't2', slug: 'marca-dois', ...brand },
+      ],
+      capacityClosed: async () => new Set(),
+      readings: async () => [
+        { tenantId: 't1', module: 'core_data', metric: 'widget_views', value: 700 },
+        { tenantId: 't2', module: 'core_data', metric: 'widget_views', value: 800 },
+        { tenantId: 't2', module: 'live_intelligence', metric: 'enriched_games', value: 10 },
+      ],
+    });
+    const r = await runCloseMonth(db, deps, now);
+    expect(r.closed).toEqual(['marca-um', 'marca-dois']);
+    expect(statements.get('t1|capacity.viewsPerMonth')).toMatchObject({ used: 1500, overage: 500 });
+    expect(statements.has('t2|capacity.viewsPerMonth')).toBe(false);
+    expect(statements.get('t2|live_intelligence.enriched_games')).toMatchObject({ used: 10 });
+
+    // a marca que ficou para outra rodada também não repete a capacidade
+    const late = fake({
+      ...deps,
+      closed: async () => new Set(['t1']),
+      capacityClosed: async () => new Set(['o1']),
+    });
+    await runCloseMonth(db, { ...deps, ...late.deps, insert: late.deps.insert }, now);
+    expect([...late.statements.keys()].some((k) => k.includes('capacity.'))).toBe(false);
   });
 
   it('sem chave do Stripe ou com erro: guarda o erro e tenta na próxima rodada', async () => {

@@ -33,12 +33,13 @@ describe('assessUsage (F6, #1138)', () => {
     const checks = assessUsage(
       { ...ent, modules: [...ent.modules] },
       [
-        { module: 'where_to_watch', metric: 'active_markets', value: 4 },
-        { module: 'live_chat', metric: 'peak_connections', value: 4_200 },
-        { module: 'core_data', metric: 'widget_views', value: 700_000 },
-        { module: 'where_to_watch', metric: 'widget_views', value: 450_000 },
+        { tenantId: 't1', module: 'where_to_watch', metric: 'active_markets', value: 4 },
+        { tenantId: 't1', module: 'live_chat', metric: 'peak_connections', value: 4_200 },
+        { tenantId: 't1', module: 'core_data', metric: 'widget_views', value: 700_000 },
+        { tenantId: 't1', module: 'where_to_watch', metric: 'widget_views', value: 450_000 },
       ],
       usage,
+      't1',
     );
     expect(checks).toEqual([
       { key: 'capacity.peakConcurrent', used: 4_200, limit: 5_000, level: 'warn', overage: 0 },
@@ -53,15 +54,41 @@ describe('assessUsage (F6, #1138)', () => {
     expect(
       assessUsage(
         { ...ent, modules: [...ent.modules], isGalaxie: true },
-        [{ module: 'core_data', metric: 'widget_views', value: 10 ** 9 }],
+        [{ tenantId: 't1', module: 'core_data', metric: 'widget_views', value: 10 ** 9 }],
         usage,
+        't1',
       ),
     ).toEqual([]);
   });
 
   it('faixa de módulo que o tenant não tem fica de fora', () => {
-    const checks = assessUsage({ ...ent, modules: ['core_data'] }, [], usage);
+    const checks = assessUsage({ ...ent, modules: ['core_data'] }, [], usage, 't1');
     expect(checks.map((c) => c.key)).toEqual(['capacity.peakConcurrent', 'capacity.viewsPerMonth']);
+  });
+
+  it('a capacidade soma todas as marcas da organização; a faixa do módulo é só da marca (#1965)', () => {
+    const readings = [
+      { tenantId: 't1', module: 'where_to_watch' as const, metric: 'active_markets' as const, value: 2 },
+      { tenantId: 't1', module: 'live_chat' as const, metric: 'peak_connections' as const, value: 3_000 },
+      { tenantId: 't1', module: 'core_data' as const, metric: 'widget_views' as const, value: 600_000 },
+      { tenantId: 't2', module: 'where_to_watch' as const, metric: 'active_markets' as const, value: 9 },
+      { tenantId: 't2', module: 'live_chat' as const, metric: 'peak_connections' as const, value: 2_500 },
+      { tenantId: 't2', module: 'core_data' as const, metric: 'widget_views' as const, value: 500_000 },
+    ];
+    const used = (tenantId: string) =>
+      Object.fromEntries(
+        assessUsage({ ...ent, modules: [...ent.modules] }, readings, usage, tenantId).map((c) => [
+          c.key,
+          c.used,
+        ]),
+      );
+    expect(used('t1')).toEqual({
+      'capacity.peakConcurrent': 5_500,
+      'capacity.viewsPerMonth': 1_100_000,
+      'live_chat.peak_connections': 3_000,
+      'where_to_watch.markets': 2,
+    });
+    expect(used('t2')).toMatchObject({ 'capacity.viewsPerMonth': 1_100_000, 'where_to_watch.markets': 9 });
   });
 
   it('as medidas vêm do metric das faixas no modules.yaml', () => {
