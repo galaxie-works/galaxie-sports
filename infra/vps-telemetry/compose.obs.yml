@@ -22,7 +22,8 @@ services:
     security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
-    mem_limit: 192m
+    # o processo chegou a 163 MiB em 35 dias, 85% do limite antigo de 192m (#2263)
+    mem_limit: 256m
     environment:
       METRICS_TOKEN: ${METRICS_TOKEN:?defina METRICS_TOKEN (openssl rand -hex 32)}
       # Fixos aqui, fora do .env: o .env da VPS passa de um deploy para o outro (o deploy-gh.sh só troca as tags) e ainda

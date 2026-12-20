@@ -168,6 +168,12 @@ out="$(PRUNE_THIRD_PARTY="$T3" bash -s -- 1 < "$HERE/prune-images.sh")"
 want "$T3:1.4"
 want "$T3:1.3"
 gone "$T3:1.0"
+# duas tags da mesma versão ocupam uma vaga só
+docker tag "$T3:1.4" "$T3:1"
+out="$(PRUNE_THIRD_PARTY="$T3" bash -s -- 1 < "$HERE/prune-images.sh")"
+want "$T3:1"
+want "$T3:1.4"
+want "$T3:1.3"
 
 # .env sem tag: não remove nada
 printf 'IMAGE_PREFIX=%s\n' "$P" > .env
