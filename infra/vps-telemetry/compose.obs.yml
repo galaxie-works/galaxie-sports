@@ -60,7 +60,8 @@ services:
     security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
-    mem_limit: 288m
+    # 288m batia no teto o tempo todo (3.573 vezes em 5 h, 20/12/2026), sem OOM (#2279)
+    mem_limit: 384m
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?defina GRAFANA_ADMIN_PASSWORD}

@@ -76,7 +76,8 @@ ssh root@<vps> 'cd /docker/galaxie-sports && bash -s -- 1' < infra/vps-telemetry
 ```
 
 Do `lineup-render`, ele tira as tags de versões anteriores e deixa a do `compose.yml` (#2258); a atual, quando o perfil
-`render` não está em uso, sai à mão (passo 4). Imagens de terceiros ele não toca. Essas, confira à mão:
+`render` não está em uso, sai à mão (passo 4). Das imagens de terceiros da stack (`THIRD_PARTY` no script, #2302), ficam a
+que algum contêiner usa e a baixada antes dela. As de fora da lista ele não toca. Essas, confira à mão:
 
 ```bash
 docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}} {{.CreatedSince}}' | sort
