@@ -54,7 +54,7 @@ O papel não escreve em `semantic`, `enrich`, `api`, `multisport` nem `equestria
 
 ## Memória por consulta
 
-O servidor dá 8 MB de `work_mem`. O ingestor e os agentes recebem 32 MB pelo papel (`ROLE_WORK_MEM`, #2284), porque os jobs ordenam e agregam mais. O valor vale por operação de cada consulta; por isso a API, que tem mais conexões, fica com o do servidor.
+O servidor dá 8 MB de `work_mem`. O ingestor e os agentes recebem 16 MB pelo papel (`ROLE_WORK_MEM`, #2284), porque os jobs ordenam e agregam mais. O valor vale por operação de cada consulta, e o hash usa o dobro. A API atende muita consulta ao mesmo tempo e fica com o do servidor. O contêiner do Postgres tem 2,5 GB e não usa swap: antes de subir o valor, meça a memória com os jobs ligados.
 
 ## Limite de conexões
 

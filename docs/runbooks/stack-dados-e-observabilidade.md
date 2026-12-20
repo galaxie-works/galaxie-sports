@@ -66,7 +66,10 @@ Risco por serviço:
 | `backup` | Nada para o usuário |
 | `s3` | Logos e fotos sem resposta por segundos |
 | `valkey` | Cache e rate limit fora por segundos |
+| `replica-proxy` | A réplica do NAS cai e reconecta sozinha; confira o atraso depois |
 | `postgres` | API, demo e jobs falham até ele voltar. Faça um backup antes e veja a página de manutenção abaixo |
+
+Mudança no arquivo que ainda não foi aplicada entra junto na próxima vez que o serviço for recriado. Desde o #2836, por exemplo, `postgres`, `valkey`, `s3` e `replica-proxy` esperam o `no-new-privileges` (#2304). Para mexer só no `backup`, nomeie o serviço e use `--no-deps`.
 
 ### Parâmetros do Postgres (#2246, #2284, #2285, #2286)
 

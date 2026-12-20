@@ -490,11 +490,12 @@ export const ROLE_STATEMENT_TIMEOUT_MS: Partial<Record<RoleService, number>> = {
 
 /**
  * `work_mem` dos papéis de jobs (#2284): ordenam e agregam mais que a API, e com os 8 MB do servidor iam para arquivo
- * temporário. Vale por operação de cada consulta, então só os papéis de poucas conexões recebem mais.
+ * temporário. Vale por operação de cada consulta (o hash usa o dobro), e o contêiner do Postgres não usa swap: 16 MB
+ * cabem mesmo com todos os jobs no pico. A API atende muita consulta ao mesmo tempo e fica com o do servidor.
  */
 export const ROLE_WORK_MEM: Partial<Record<RoleService, string>> = {
-  ingestor: '32MB',
-  agents: '32MB',
+  ingestor: '16MB',
+  agents: '16MB',
 };
 
 export const roleName = (service: RoleService, prefix = 'galaxie_'): string => `${prefix}${service}`;

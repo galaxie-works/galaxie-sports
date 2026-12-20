@@ -17,7 +17,7 @@ senhas do Wagner, nunca neste repositório. Meta: a API de volta em até 2 h.
 
 ## 1. Máquina
 
-- Ubuntu 24.04 LTS, 2 vCPU, 8 GB de RAM, 100 GB de disco (a de 29/10 usa 43 GB; sem swap).
+- Ubuntu 24.04 LTS, 2 vCPU, 8 GB de RAM, 100 GB de disco (a de 29/10 usa 43 GB), com 2 GB de swap desde 20/12/2026.
 - Fuso `Etc/UTC` e NTP ligado (`timedatectl`): os crons do scheduler e o dia da cota são em UTC.
 - `unattended-upgrades` ligado (padrão da imagem).
 
