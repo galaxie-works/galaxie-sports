@@ -1035,12 +1035,13 @@ expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
 expect_recreated "$before"
 
 echo "── KEEP_NEWER=1: a nova tentativa não volta a versão que outro deploy publicou no meio (#2807)"
-deploy "$C14" KEEP_NEWER=1 ON_SKIP=fail EGRESS_IP_URL=
+git -C "$REPO_T" worktree add -q --detach "$WORK/alvo-c14" "$C14"
+deploy "$C14" KEEP_NEWER=1 ON_SKIP=fail EGRESS_IP_URL= TARGET_DIR="$WORK/alvo-c14"
 expect_rc 1
 expect_log "^FAIL  outro deploy já publicou ${C15:0:7}, mais novo que ${C14:0:7}"
 expect_eq "sem result" "$(cat "$WORK/github_output")" ""
 expect_eq "a trava saiu" "$([ -e "$VPS_D/.deploy.lock" ] && echo ficou || echo saiu)" saiu
-deploy "$C14" KEEP_NEWER=1 EGRESS_IP_URL=
+deploy "$C14" KEEP_NEWER=1 EGRESS_IP_URL= TARGET_DIR="$WORK/alvo-c14"
 expect_rc 0
 expect_log "^SKIP  ${C15:0:7}, no ar, é mais novo que ${C14:0:7}"
 expect_eq "result=skip" "$(cat "$WORK/github_output")" "result=skip"
