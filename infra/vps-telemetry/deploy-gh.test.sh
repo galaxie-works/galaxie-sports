@@ -1024,6 +1024,33 @@ expect_eq "só as 3 tentativas, sem a limpeza do fim" "$(cat "$WORK/ssh-falhas")
 expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
 expect_recreated "$before"
 
+echo "── SSH fora do ar com ON_UNREACHABLE=pass: passa a vez a outro executor, sem tocar em nada (#2807)"
+echo 99 > "$WORK/ssh-falhas"
+deploy "$C15" FORCE=1 SSH_FALHAS="$WORK/ssh-falhas" SSH_RETRY_S=0 SSH_TRIES=2 ON_UNREACHABLE=pass EGRESS_IP_URL=
+expect_rc 0
+expect_log '^WARN  a VPS não respondeu ao SSH em 2 tentativas neste executor; nada foi tocado'
+expect_eq "result=unreachable" "$(cat "$WORK/github_output")" "result=unreachable"
+expect_eq "só as 2 tentativas" "$(cat "$WORK/ssh-falhas")" 97
+expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
+expect_recreated "$before"
+
+echo "── KEEP_NEWER=1: a nova tentativa não volta a versão que outro deploy publicou no meio (#2807)"
+deploy "$C14" KEEP_NEWER=1 ON_SKIP=fail EGRESS_IP_URL=
+expect_rc 1
+expect_log "^FAIL  outro deploy já publicou ${C15:0:7}, mais novo que ${C14:0:7}"
+expect_eq "sem result" "$(cat "$WORK/github_output")" ""
+expect_eq "a trava saiu" "$([ -e "$VPS_D/.deploy.lock" ] && echo ficou || echo saiu)" saiu
+deploy "$C14" KEEP_NEWER=1 EGRESS_IP_URL=
+expect_rc 0
+expect_log "^SKIP  ${C15:0:7}, no ar, é mais novo que ${C14:0:7}"
+expect_eq "result=skip" "$(cat "$WORK/github_output")" "result=skip"
+expect_eq "DEPLOY_SHA não mudou" "$(env_of DEPLOY_SHA)" "$C15"
+expect_recreated "$before"
+# o mesmo SHA, com a trava ligada, publica: KEEP_NEWER só barra versão mais velha
+deploy "$C15" KEEP_NEWER=1 FORCE=1 SKIP_PRE_MIGRATE_DUMP=1 EGRESS_IP_URL=
+expect_rc 0
+expect_log '^PASS  '
+
 echo "── SSH cai no meio do pull: tenta o pull de novo, e desiste depois de PULL_TRIES sem tocar em nada (#2807)"
 before="$(created)"
 echo 1 > "$WORK/ssh-falhas-pull"

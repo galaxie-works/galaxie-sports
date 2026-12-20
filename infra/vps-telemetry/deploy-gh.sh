@@ -13,7 +13,9 @@
 # ghcr.io/galaxie-works/galaxie-sports); GHCR_USER e GHCR_TOKEN (token que lê os pacotes; vazio = pacotes públicos);
 # FORCE=1 publica de novo um SHA que já está no ar; ON_SKIP=fail faz o SHA já no ar sem FORCE sair com 1 em vez de 0
 # (disparo manual: nunca verde sem publicar). SWAP_HEALTH_TIMEOUT (padrão 240 s) é o teto para um serviço trocado ficar
-# healthy. SSH_TRIES (padrão 5) e SSH_RETRY_S (padrão 20) regem as novas tentativas quando a VPS não responde ao SSH;
+# healthy. SSH_TRIES (padrão 8) e SSH_RETRY_S (padrão 20) regem as novas tentativas quando a VPS não responde ao SSH;
+# ON_UNREACHABLE=pass sai com 0 e result=unreachable quando elas acabam, para o workflow tentar em outro executor (#2807);
+# KEEP_NEWER=1 não publica por cima de um commit mais novo que já esteja no ar;
 # EGRESS_IP_URL (padrão: o /cdn-cgi/trace da Cloudflare; vazio desliga) diz o IP de saída do executor na primeira falha
 # antes da trava (#2418). A chave SSH e o known_hosts vêm do workflow.
 #
@@ -331,6 +333,11 @@ until ssh "$VPS" true; do
     echo "WARN  IP de saída deste executor: ${egress:-desconhecido} (para cruzar com o provedor da VPS, #2445)"
   fi
   if [ "$ssh_try" -ge "$ssh_tries" ]; then
+    if [ "${ON_UNREACHABLE:-fail}" = pass ]; then
+      echo "WARN  a VPS não respondeu ao SSH em $ssh_tries tentativas neste executor; nada foi tocado, o próximo job tenta de outro"
+      echo "result=unreachable" >> "${GITHUB_OUTPUT:-/dev/null}"
+      exit 0
+    fi
     echo "FAIL  a VPS não respondeu ao SSH em $ssh_tries tentativas; nada foi tocado. Rode o workflow de novo mais tarde"
     exit 1
   fi
@@ -377,6 +384,15 @@ if [ "$OLD" = "$SHA" ] && [ -z "$FORCE" ]; then
     exit 1
   fi
   echo "SKIP  ${SHA:0:7} já está no ar; nada a fazer (FORCE=1 publica de novo)"
+  echo "result=skip" >> "${GITHUB_OUTPUT:-/dev/null}"
+  exit 0
+fi
+if [ -n "${KEEP_NEWER:-}" ] && [ "$OLD" != "$SHA" ] && git merge-base --is-ancestor "$SHA" "$OLD" 2>/dev/null; then
+  if [ "${ON_SKIP:-pass}" = fail ]; then
+    echo "FAIL  outro deploy já publicou ${OLD:0:7}, mais novo que ${SHA:0:7}, enquanto este trocava de executor; nada foi publicado"
+    exit 1
+  fi
+  echo "SKIP  ${OLD:0:7}, no ar, é mais novo que ${SHA:0:7}; nada a fazer"
   echo "result=skip" >> "${GITHUB_OUTPUT:-/dev/null}"
   exit 0
 fi
