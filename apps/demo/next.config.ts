@@ -28,6 +28,20 @@ const devAssets = (() => {
   }
 })();
 
+/**
+ * Arquivos que o proxy pula (o `matcher` do src/proxy.ts). O que não existe neles responde 404 sem cache pela
+ * `/api/missing-file`, em vez de cair no catch-all de idioma, cuja 404 sai com um ano de cache na borda (#2842).
+ */
+const STATIC_FILES = [
+  '/_next/static/:path*',
+  '/brand/:path*',
+  '/crests/:path*',
+  '/demo-seed/:path*',
+  '/flags/:path*',
+  '/showcase/:path*',
+  '/smarttv/:file(.+\\.jpg)',
+];
+
 const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
@@ -68,6 +82,10 @@ const nextConfig: NextConfig = {
         headers: hostedPageHeaders({ production: process.env.NODE_ENV === 'production' }),
       },
     ];
+  },
+  // depois da busca do arquivo em disco e antes das rotas dinâmicas (`afterFiles`): só o que não existe chega aqui
+  async rewrites() {
+    return STATIC_FILES.map((source) => ({ source, destination: '/api/missing-file' }));
   },
   cacheComponents: true,
   // por server action chegam a lista de canais do portal (/client/channels, até 2 MB de nomes) e o escudo

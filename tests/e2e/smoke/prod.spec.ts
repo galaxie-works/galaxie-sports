@@ -106,6 +106,32 @@ for (const { locale, team } of PUBLIC_PAGES) {
   });
 }
 
+/**
+ * Na troca de versão, a borda pode guardar o 404 de um script novo, e a página abre mas não responde a clique (#2842).
+ * Só as páginas abertas a todos: os scripts que só o console usa, depois do login, ficam de fora.
+ */
+test('arquivos do build citados nas páginas públicas: todos 200 pela borda', async ({ request }) => {
+  const files = new Set<string>();
+  for (const path of ['/', '/login', '/signup', '/example/team']) {
+    const res = await timedGet(request, `página ${path}`, `${SITE}${path}`);
+    expect(res.status(), path).toBe(200);
+    const found = (await res.text()).match(/\/_next\/static\/[\w./~-]+\.(?:js|css|woff2)/g) ?? [];
+    expect(found.length, `${path} não cita arquivo do build`).toBeGreaterThan(0);
+    for (const file of found) files.add(file);
+  }
+  const broken: string[] = [];
+  const started = Date.now();
+  await Promise.all(
+    [...files].map(async (file) => {
+      const res = await request.get(`${SITE}${file}`, { maxRedirects: 0 });
+      if (res.status() !== 200)
+        broken.push(`${res.status()} ${file} (borda: ${res.headers()['cf-cache-status'] ?? 'sem cache'})`);
+    }),
+  );
+  record(`${files.size} arquivos do build`, Date.now() - started, broken.length ? 'com falha' : 200);
+  expect(broken, 'purgue na Cloudflare as URLs com 404 que a origem já serve').toEqual([]);
+});
+
 test('/embed.js: JavaScript com etag e cabeçalho de cache', async ({ request }) => {
   // 4
   const res = await timedGet(request, '/embed.js', `${SITE}/embed.js`);
