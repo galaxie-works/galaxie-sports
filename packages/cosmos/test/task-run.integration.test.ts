@@ -234,6 +234,22 @@ describe('tarefa de uma chamada da Cosmos (#1005)', () => {
     expect(row).toMatchObject({ outcome: 'ok', route: '/client/builder#x', inputTokens: 1200 });
   });
 
+  it('equipe: pedidos em paralelo não furam o limite por minuto, que conta por rota (#2620)', async () => {
+    const t = await newTenant(0);
+    const limit = COSMOS_LIMIT_DEFAULTS.taskUserPerMinute;
+    const seen: CompletionRequest[] = [];
+    const client = fakeClient('{"widgets":["standings"]}', seen);
+    const ask = (route: string) =>
+      runCosmosTask(db, input(t, { userId: 'staff-paralelo', staff: { route } }), { client, env, settings });
+    const results = await Promise.all(Array.from({ length: limit + 4 }, () => ask('/client/builder#x')));
+    expect(results.filter((r) => r.ok)).toHaveLength(limit);
+    expect(results.filter((r) => !r.ok && r.error === 'rate_limited')).toHaveLength(4);
+    // o recusado não chama o provedor nem deixa linha
+    expect(seen).toHaveLength(limit);
+    expect(await db.select().from(staffUsage).where(eq(staffUsage.tenantId, t))).toHaveLength(limit);
+    expect(await ask('/client/lineup#y')).toMatchObject({ ok: true });
+  });
+
   it('tarefa de várias chamadas: o uso de todas entra num só acerto, e a reserva cobre as rodadas', async () => {
     const t = await newTenant();
     const seen: CompletionRequest[] = [];
