@@ -326,19 +326,23 @@ describe('Chat ao vivo: lotes pelo SSE (#964)', () => {
     await send(baseB, token, fixture, 'antiga');
     const b1 = await first.waitFor((m) => m.event === 'chat.batch', 3_000);
     first.close();
-    await db.execute(sql`
-      insert into chat.message (tenant_id, room_id, profile_id, body, purge_at, visibility)
-      select m.tenant_id, m.room_id, m.profile_id, 'multidão ' || n, m.purge_at,
-             case when n <= 320 then 'shadow' else 'public' end
-        from chat.message m, generate_series(1, 640) n
-       where m.tenant_id = ${tenantId} and m.body = 'antiga'`);
+    // duas gravações, com folga na segunda: dentro do mesmo milissegundo o id não segue a ordem do insert
+    for (const [visibility, count] of [
+      ['shadow', 320],
+      ['public', 500],
+    ] as const)
+      await db.execute(sql`
+        insert into chat.message (tenant_id, room_id, profile_id, body, purge_at, visibility)
+        select m.tenant_id, m.room_id, m.profile_id, 'multidão ' || n, m.purge_at, ${visibility}
+          from chat.message m, generate_series(1, ${count}::int) n
+         where m.tenant_id = ${tenantId} and m.body = 'antiga'`);
     const [hidden] = await db.execute<{ id: string; newer: number }>(sql`
       update chat.message m set visibility = 'hidden'
        where m.tenant_id = ${tenantId} and m.body = 'antiga'
       returning m.id, (select count(*)::int from chat.message x
                         where x.tenant_id = m.tenant_id and x.room_id = m.room_id and x.id > m.id) as newer`);
-    // 320 que só o autor vê e, por cima, 320 públicas: nenhuma pode tomar a vaga da que saiu do ar
-    expect(hidden!.newer).toBe(640);
+    // 320 que só o autor vê e, por cima, 500 públicas: nenhuma pode tomar a vaga da que saiu do ar
+    expect(hidden!.newer).toBe(820);
 
     const back = await stream(baseB, key, fixture, { 'last-event-id': b1.id! });
     await back.waitFor((m) => m.event === 'ready');

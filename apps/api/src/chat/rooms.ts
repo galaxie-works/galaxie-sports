@@ -251,8 +251,8 @@ export async function hiddenMessageIds(
  *
  * `window` vale duas vezes: as mais novas da sala (onde aparece o Perfil excluído) e as mais novas tiradas do ar
  * (`hidden`), pelo índice parcial `message_room_held_idx` (por isso o `<> 'public'` junto). A `shadow` fica fora da
- * segunda: nunca foi pública, e numa sala cheia ocuparia as vagas das que estavam na tela. Sem a segunda, na sala cheia a mensagem tirada do ar com mais de `window`
- * mensagens depois dela ficava na tela de quem voltava (#2461).
+ * segunda: nunca foi pública, e numa sala cheia ocuparia as vagas das que estavam na tela. Sem a segunda, na sala cheia
+ * a mensagem tirada do ar com mais de `window` mensagens depois dela ficava na tela de quem voltava (#2461).
  */
 export async function hiddenMessages(
   db: Database,
