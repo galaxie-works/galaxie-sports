@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  useState,
 } from 'react';
 
 import {
@@ -46,9 +47,15 @@ export function Badge({
   /** Foto de pessoa: ocupa o disco inteiro. */
   photo?: boolean;
 }) {
+  // imagem que não carrega dá lugar às iniciais, não ao ícone de imagem quebrada
+  const [broken, setBroken] = useState<string | null>(null);
   return (
     <span className="tv-badge" data-size={size} data-photo={photo || undefined} aria-hidden>
-      {src ? <img src={src} alt="" /> : <b>{name.slice(0, 2).toUpperCase()}</b>}
+      {src && src !== broken ? (
+        <img src={src} alt="" onError={() => setBroken(src)} />
+      ) : (
+        <b>{name.slice(0, 2).toUpperCase()}</b>
+      )}
     </span>
   );
 }

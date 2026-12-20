@@ -199,3 +199,24 @@ const BY_WINS = new Set(['nba', 'basketball', 'baseball', 'american-football']);
 export function byWins(sport: string | null | undefined): boolean {
   return BY_WINS.has(sport ?? '');
 }
+
+/**
+ * Campeão da última edição, ou `null` quando a lista tem lacuna no fim: a edição mais nova que conhecemos não é a última
+ * disputada. O intervalo mais comum entre edições diz se a competição é anual ou mais espaçada: uma lacuna no meio da
+ * lista não a faz parecer espaçada.
+ */
+export function currentChampion<T extends { season_year: number; decided_on: string }>(
+  editions: readonly T[],
+  now: Date,
+): T | null {
+  const last = [...editions].sort((a, b) => b.decided_on.localeCompare(a.decided_on))[0];
+  if (!last) return null;
+  const seasons = [...new Set(editions.map((e) => e.season_year))].sort((a, b) => a - b);
+  const gaps = seasons.slice(1).map((year, i) => year - seasons[i]!);
+  gaps.sort((a, b) => a - b);
+  // mediana, a menor das duas do meio: na dúvida, o fato some em vez de aparecer errado
+  const years = gaps[Math.floor((gaps.length - 1) / 2)] ?? 1;
+  const days = (now.getTime() - Date.parse(last.decided_on)) / 86_400_000;
+  // dois meses de folga: o calendário muda de um ano para o outro
+  return days <= years * 366 + 60 ? last : null;
+}

@@ -20,7 +20,7 @@ import {
 } from '@galaxie/widgets';
 
 import { fill } from '@/lib/i18n/text';
-import { byWins, railOrder, shortName } from '@/lib/smarttv/view';
+import { byWins, currentChampion, railOrder, shortName } from '@/lib/smarttv/view';
 
 import { GameTile } from './cards';
 import { Badge, LoadError, Notice, Widgets, useScrollKeys, useTv } from './parts';
@@ -43,6 +43,9 @@ const NEXT_DAYS = 7;
 /** A lista vem do mais antigo ao mais novo, até 100: a janela curta basta na liga com jogo todo dia. */
 const RESULT_DAYS = { short: 5, long: 30 };
 const RESULTS = 12;
+
+/** Já respondeu, com dados ou com erro. */
+const settled = (q: { data: unknown; error: unknown }) => q.data !== null || q.error !== null;
 
 export function Competition({
   competition,
@@ -98,7 +101,13 @@ export function Competition({
   }>(`${base}/seasons/current/leaders`, { category: 'goals', limit: 10 });
   const bracket = useGalaxieQuery<{ rounds: unknown[] }>(`${base}/seasons/current/bracket`);
   const champions = useGalaxieQuery<{
-    editions: { season_label: string; champion: TeamRef | null; champion_name: string }[];
+    editions: {
+      season_year: number;
+      season_label: string;
+      decided_on: string;
+      champion: TeamRef | null;
+      champion_name: string;
+    }[];
   }>(`${base}/champions`);
 
   const events = railOrder(next.data?.data ?? []);
@@ -116,7 +125,7 @@ export function Competition({
   const groups = standings.data?.groups ?? [];
   const leader = groups.length === 1 ? groups[0]!.rows[0] : undefined;
   const scorer = leaders.data?.data[0];
-  const champion = champions.data?.editions[0];
+  const champion = currentChampion(champions.data?.editions ?? [], new Date());
   const facts = [
     leader
       ? {
@@ -145,15 +154,43 @@ export function Competition({
       : null,
   ].filter((x) => x !== null);
 
+  // copa sem tabela: a primeira aba fica só com os próximos jogos ou, sem eles, dá lugar ao mata-mata
+  const hasTable =
+    groups.some((g) => g.rows.length > 0) ||
+    (standings.loading && !standings.data) ||
+    (standings.error?.status ?? 404) !== 404;
+  const hasNext = events.length > 0 || Boolean(next.error && !next.data);
   const tabs: { id: CompetitionTab; label: string; on: boolean }[] = [
-    { id: 'overview', label: t.standings, on: true },
+    { id: 'overview', label: hasTable ? t.standings : t.nextGames, on: hasTable || hasNext },
     { id: 'results', label: t.results, on: results.length > 0 },
     { id: 'leaders', label: t.topScorers, on: Boolean(leaders.data?.data.length) },
     { id: 'bracket', label: t.bracket, on: Boolean(bracket.data?.rounds.length) },
     { id: 'champions', label: t.champions, on: Boolean(champions.data?.editions.length) },
   ];
+  // a primeira aba que tem o que mostrar, quando já se sabe que as anteriores não têm
+  const order: { id: CompetitionTab; known: boolean }[] = [
+    { id: 'overview', known: settled(next) && settled(standings) },
+    { id: 'bracket', known: settled(bracket) },
+    { id: 'results', known: results.length > 0 || (settled(recent) && (!few || settled(month))) },
+    { id: 'leaders', known: settled(leaders) },
+    { id: 'champions', known: settled(champions) },
+  ];
+  const candidate = order.find((x) => !x.known || tabs.some((y) => y.id === x.id && y.on));
+  const choice = candidate ? (candidate.known ? candidate.id : null) : 'overview';
+  // escolhida, a aba não muda com as respostas seguintes: a que tem o foco não pode sumir
+  const [first, setFirst] = useState<CompetitionTab | null>(null);
+  const tablist = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tab === 'overview' && first === null && choice !== null) setFirst(choice);
+  }, [choice, first, tab]);
+  useEffect(() => {
+    // respostas lentas: o foco já tinha caído na aba que deu lugar a esta
+    if (tab === 'overview' && first && first !== 'overview' && document.activeElement === document.body)
+      tablist.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus();
+  }, [first, tab]);
+  const shown = tab === 'overview' ? (first ?? 'overview') : tab;
   // o foco espera só o que a aba aberta mostra
-  const loading = tab === 'results' ? recent.loading && !recent.data : next.loading && !next.data;
+  const loading = tab === 'overview' ? first === null : !settled(tab === 'results' ? recent : next);
 
   return (
     <section className="tv-competition" aria-busy={loading}>
@@ -172,50 +209,55 @@ export function Competition({
           ))}
         </div>
       </header>
-      <div className="tv-tabs" role="tablist" onKeyDown={onTabsKey}>
+      <div className="tv-tabs" role="tablist" ref={tablist} onKeyDown={onTabsKey}>
         {tabs
-          .filter((x) => x.on || x.id === tab)
+          .filter((x) => x.on || x.id === shown)
           .map((x) => (
             <button
               key={x.id}
               type="button"
               role="tab"
-              aria-selected={tab === x.id}
+              aria-selected={shown === x.id}
               className="tv-tab"
-              data-main={tab === x.id || undefined}
-              onClick={() => onTab(x.id)}
+              data-main={shown === x.id || undefined}
+              onClick={() => {
+                if (x.id === 'overview') setFirst('overview');
+                onTab(x.id);
+              }}
             >
               {x.label}
             </button>
           ))}
       </div>
       <div className="tv-scroll" ref={scroller}>
-        {tab === 'overview' ? (
-          <div className="tv-split">
-            <Widgets zoom={zoom}>
-              <StandingsTable competitionId={competition.id} />
-            </Widgets>
+        {shown === 'overview' ? (
+          <div className={hasTable ? 'tv-split' : undefined}>
+            {hasTable ? (
+              <Widgets zoom={zoom}>
+                <StandingsTable competitionId={competition.id} />
+              </Widgets>
+            ) : null}
             {events.length ? (
-              <div className="tv-grid" data-cols="2">
+              <div className="tv-grid" data-cols={hasTable ? '2' : '3'}>
                 {events.map((e) => (
                   <GameTile key={e.id} event={e} withDay onSelect={onGame} />
                 ))}
               </div>
-            ) : next.loading ? null : next.error ? (
+            ) : next.loading || loading ? null : next.error ? (
               <LoadError onRetry={next.retry} />
             ) : (
               <Notice>{t.noNextGames}</Notice>
             )}
           </div>
         ) : null}
-        {tab === 'results' ? (
+        {shown === 'results' ? (
           <div className="tv-grid" data-cols="3">
             {results.map((e) => (
               <GameTile key={e.id} event={e} withDay onSelect={onGame} />
             ))}
           </div>
         ) : null}
-        {tab === 'leaders' ? (
+        {shown === 'leaders' ? (
           <div className="tv-split">
             <Widgets zoom={zoom}>
               <CompetitionLeaders competitionId={competition.id} category="goals" limit={10} />
@@ -225,12 +267,12 @@ export function Competition({
             </Widgets>
           </div>
         ) : null}
-        {tab === 'bracket' ? (
+        {shown === 'bracket' ? (
           <Widgets zoom={zoom}>
             <Bracket competitionId={competition.id} layout="rounds" />
           </Widgets>
         ) : null}
-        {tab === 'champions' ? (
+        {shown === 'champions' ? (
           <Widgets zoom={zoom}>
             <ChampionsGallery competitionId={competition.id} showRunnerUp />
           </Widgets>
