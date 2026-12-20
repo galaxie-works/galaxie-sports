@@ -11,15 +11,20 @@
  * processo, e a segunda cópia já encontraria no env as chaves que a primeira aplicou. As releituras também ficam
  * enfileiradas no global: a do relógio (numa cópia) e a de depois de gravar (na outra) nunca se cruzam.
  */
-import { SETTINGS, applyOverrides, isPanelSecret, sealedKey } from '@galaxie/runtime-config';
+import {
+  CONSOLE_ONLY_SECRETS,
+  SETTINGS,
+  applyOverrides,
+  isPanelSecret,
+  sealedKey,
+} from '@galaxie/runtime-config';
 import { settingsSecretBox, type SettingsSecretBox } from '@galaxie/runtime-config/sealed';
 
 import { appRole } from '@/lib/app-role';
 import { pool } from '@/lib/auth/db';
 
 /** Segredos que só o portal e os Ajustes usam: o processo do site não os abre (#2239). */
-const CONSOLE_ONLY = ['STRIPE_SECRET_KEY'];
-const HIDDEN: readonly string[] = appRole() === 'site' ? CONSOLE_ONLY : [];
+const HIDDEN: readonly string[] = appRole() === 'site' ? CONSOLE_ONLY_SECRETS : [];
 
 /** Segredos do painel que este processo da demo lê. */
 const DEMO_SECRETS = SETTINGS.filter(
@@ -33,6 +38,8 @@ interface PanelSecretsState {
   running: Promise<string[]> | null;
   queued: Promise<string[]> | null;
   timer: NodeJS.Timeout | undefined;
+  /** As que não abriram na última releitura (para avisar só quando muda). */
+  closed?: string;
 }
 
 declare global {
@@ -58,7 +65,7 @@ export function containerEnv(): NodeJS.ProcessEnv {
   return out;
 }
 
-/** O cofre deste processo (`SETTINGS_KEK`); `null` sem KEK válida: nada é gravado nem aberto. */
+/** O cofre deste processo (`SETTINGS_KEK` e a do site); `null` sem KEK válida: nada é gravado nem aberto. */
 export function settingsSecrets(): SettingsSecretBox | null {
   const box = settingsSecretBox(process.env);
   return box.configured ? box : null;
@@ -108,6 +115,16 @@ async function applyPanelSecrets(read: () => Promise<ReadonlyMap<string, string>
   for (const key of HIDDEN) rows.delete(sealedKey(key));
   const base = containerEnv();
   const out = applyOverrides(base, rows, { secrets: settingsSecrets(), services: ['demo'] });
+  // só nos registros do contêiner e só os nomes: a tela é desenhada pelo console, e não diz se o site abre a linha
+  const closed = out.rejected
+    .filter((r) => r.error.code === 'sealed')
+    .map((r) => r.key)
+    .sort()
+    .join(', ');
+  if (closed !== state.closed) {
+    state.closed = closed;
+    if (closed) console.warn('[ajustes] chaves do painel que não abrem aqui; vale o .env:', closed);
+  }
   for (const key of DEMO_SECRETS) {
     const value = out.env[key];
     if (value === undefined) delete process.env[key];
