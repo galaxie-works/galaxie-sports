@@ -249,8 +249,9 @@ export async function hiddenMessageIds(
  * O mesmo de `hiddenMessageIds`, dizendo qual está em `shadow` (só o autor vê, #2179): o autor guarda a dele na tela
  * como "só você vê", então a reconexão do stream não pode tirá-la de lá. Perfil excluído nunca conta como shadow.
  *
- * `window` vale duas vezes: as mais novas da sala (onde aparece o Perfil excluído) e as mais novas fora do ar, pelo
- * índice parcial `message_room_held_idx`. Sem a segunda, na sala cheia a mensagem tirada do ar com mais de `window`
+ * `window` vale duas vezes: as mais novas da sala (onde aparece o Perfil excluído) e as mais novas tiradas do ar
+ * (`hidden`), pelo índice parcial `message_room_held_idx` (por isso o `<> 'public'` junto). A `shadow` fica fora da
+ * segunda: nunca foi pública, e numa sala cheia ocuparia as vagas das que estavam na tela. Sem a segunda, na sala cheia a mensagem tirada do ar com mais de `window`
  * mensagens depois dela ficava na tela de quem voltava (#2461).
  */
 export async function hiddenMessages(
@@ -271,7 +272,7 @@ export async function hiddenMessages(
     ),
     held as (
       select m.id, m.profile_id, m.visibility from chat.message m
-       where m.tenant_id = ${tenantId} and m.room_id = ${roomId} and m.visibility <> 'public'
+       where m.tenant_id = ${tenantId} and m.room_id = ${roomId} and m.visibility <> 'public' and m.visibility = 'hidden'
        order by m.id desc
        limit ${window}
     ),
