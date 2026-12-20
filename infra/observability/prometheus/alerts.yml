@@ -337,11 +337,11 @@ groups:
 
       # Site ou console que começou de novo no mesmo contêiner nas últimas 24 h (#2766): quase sempre falta de memória,
       # que o Docker esconde subindo o processo outra vez. Deploy, volta de versão e recriação criam outro contêiner (outra
-      # série), então não contam. A janela de 24 h faz o aviso entrar no resumo diário.
+      # série), então não contam; sem o rótulo `container` (versão antiga), não dá para saber. A janela de 24 h faz o aviso entrar no resumo diário.
       - alert: WebRestarted
         expr: >-
           max by (job, service, instance) (
-            changes(process_start_time_seconds{job="galaxie-services",service=~"site|console"}[24h])
+            changes(process_start_time_seconds{job="galaxie-services",service=~"site|console",container!=""}[24h])
           ) > 0
         labels:
           severity: warning

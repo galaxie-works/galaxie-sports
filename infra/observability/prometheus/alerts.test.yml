@@ -1110,6 +1110,9 @@ tests:
         values: '1000x19 stale 1000 stale'
       - series: 'process_start_time_seconds{job="galaxie-services",service="site",instance="site:9464",container="d"}'
         values: '_x20 2200 stale 2200x1500'
+      # versão antiga, sem o rótulo: cada deploy muda o valor da mesma série
+      - series: 'process_start_time_seconds{job="galaxie-services",service="site",instance="site:9464"}'
+        values: '1000x9 1600x9'
     alert_rule_test:
       # os dois já trocaram de contêiner, e nenhum caiu
       - eval_time: 22m
