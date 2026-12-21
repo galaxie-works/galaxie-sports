@@ -44,6 +44,7 @@ export {
   blockEntities,
   type GalaxieScreenData,
   type GalaxieScreenProps,
+  type ScreenFallbackBlock,
 } from './screen.js';
 export { Crest, StatusBadge, WidgetFrame, useFormatters } from './ui.js';
 export { AiContext, type AiContextProps } from './widgets/ai-context.js';

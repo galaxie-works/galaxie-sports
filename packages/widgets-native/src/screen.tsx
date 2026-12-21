@@ -1,7 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import type { GsEvent, WidgetLocale, WidgetTheme } from '@galaxie/widgets/model';
+import {
+  parseLiveListOptions,
+  parseStandingsOptions,
+  type GsEvent,
+  type WidgetLocale,
+  type WidgetTheme,
+} from '@galaxie/widgets/model';
 
 import { Focusable } from './focus.js';
 import { useGalaxieNative } from './provider.js';
@@ -28,6 +34,10 @@ interface LeafBlock {
   kind?: string;
   widgetId?: string;
   options?: Record<string, unknown>;
+  /** Legenda e cores das zonas (tabela), como salvas no Builder. */
+  standings?: unknown;
+  /** Modo, dia e dados extras (lista de jogos), como salvos no Builder. */
+  liveList?: unknown;
   bind?: Binding;
 }
 interface ColumnsBlock {
@@ -88,8 +98,21 @@ export interface GalaxieScreenProps {
    * Bloco sem versão nativa (ou de widget salvo de tipo desconhecido). Padrão: o bloco não aparece, e a Screen segue
    * com os outros. Devolva, por exemplo, um WebView do embed para aquele bloco.
    */
-  renderFallback?:
-    ((block: { id: string; kind: string | null; widgetId: string | null }) => ReactNode) | undefined;
+  renderFallback?: ((block: ScreenFallbackBlock) => ReactNode) | undefined;
+}
+
+/** O que o app recebe para montar a queda de um bloco sem versão nativa (um WebView do embed, por exemplo). */
+export interface ScreenFallbackBlock {
+  id: string;
+  kind: string | null;
+  /** Widget salvo (`widget_ref`); null = widget montado na própria Screen. */
+  widgetId: string | null;
+  /** Entidades do bloco (o jogo, o campeonato, o time), pelo vínculo. */
+  eventId: string | null;
+  competitionId: string | null;
+  teamId: string | null;
+  /** Opções de conteúdo salvas no bloco. */
+  options: Record<string, unknown>;
 }
 
 interface Ctx {
@@ -136,6 +159,23 @@ export function blockEntities(
 const tabsLabelFor = (tab: { label: Partial<Record<WidgetLocale, string>> }, locale: WidgetLocale) =>
   tab.label[locale] ?? Object.values(tab.label).find(Boolean) ?? '';
 
+/** O app não abre aba nova: a opção do web não vale aqui. */
+function omitNewTab<T extends { eventLinkNewTab?: unknown }>(o: T | undefined): Omit<T, 'eventLinkNewTab'> {
+  if (!o) return {} as Omit<T, 'eventLinkNewTab'>;
+  const { eventLinkNewTab: _drop, ...rest } = o;
+  return rest;
+}
+
+/** Aba com algum bloco que pode aparecer (o web esconde a aba vazia). */
+function hasContent(blocks: (LeafBlock | ColumnsBlock)[], ctx: Ctx): boolean {
+  const kinds: readonly string[] = NATIVE_SCREEN_KINDS;
+  const leaf = (b: LeafBlock) => {
+    const kind = b.type === 'widget' ? b.kind : ctx.refKinds[b.widgetId ?? ''];
+    return !!ctx.renderFallback || (!!kind && kinds.includes(kind));
+  };
+  return blocks.some((b) => (b.type === 'columns' ? b.columns.some((c) => c.some(leaf)) : leaf(b)));
+}
+
 function Leaf({ block, ctx }: { block: LeafBlock; ctx: Ctx }) {
   const kind = block.type === 'widget' ? (block.kind ?? null) : (ctx.refKinds[block.widgetId ?? ''] ?? null);
   const e = blockEntities(block.bind, ctx);
@@ -150,6 +190,7 @@ function Leaf({ block, ctx }: { block: LeafBlock; ctx: Ctx }) {
     case 'live_list':
       node = (
         <LiveList
+          {...omitNewTab(parseLiveListOptions(block.liveList))}
           competitionId={e.competitionId}
           teamId={e.teamId}
           sport={ctx.sport ?? undefined}
@@ -161,6 +202,7 @@ function Leaf({ block, ctx }: { block: LeafBlock; ctx: Ctx }) {
       if (e.competitionId)
         node = (
           <StandingsTable
+            {...parseStandingsOptions(block.standings)}
             competitionId={e.competitionId}
             season={
               typeof opt.season === 'number' ? opt.season : fromEvent && ctx.season ? ctx.season : undefined
@@ -190,7 +232,16 @@ function Leaf({ block, ctx }: { block: LeafBlock; ctx: Ctx }) {
       break;
     default:
       // sem versão nativa: a queda é do app; sem ela, o bloco não aparece
-      node = ctx.renderFallback?.({ id: block.id, kind, widgetId: block.widgetId ?? null }) ?? null;
+      node =
+        ctx.renderFallback?.({
+          id: block.id,
+          kind,
+          widgetId: block.widgetId ?? null,
+          eventId: e.eventId ?? null,
+          competitionId: e.competitionId ?? null,
+          teamId: e.teamId ?? null,
+          options: opt,
+        }) ?? null;
   }
   return node ? <View testID={`gs-screen-block-${block.id}`}>{node}</View> : null;
 }
@@ -215,25 +266,27 @@ function Inner({ block, ctx }: { block: LeafBlock | ColumnsBlock; ctx: Ctx }) {
 
 function Tabs({ block, ctx, locale }: { block: TabsBlock; ctx: Ctx; locale: WidgetLocale }) {
   const { theme } = useGalaxieNative();
-  const [active, setActive] = useState(0);
-  const tab = block.tabs[Math.min(active, block.tabs.length - 1)];
+  // aba guardada pelo id: versão nova com outra ordem ou menos abas não troca a aba da pessoa
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const tabs = block.tabs.filter((t) => hasContent(t.blocks, ctx));
+  const tab = tabs.find((t) => t.id === activeId) ?? tabs[0];
   if (!tab) return null;
   return (
     <View style={{ gap: theme.gap }}>
       <Row testID={`gs-screen-tabs-${block.id}`}>
-        {block.tabs.map((t, i) => (
+        {tabs.map((t) => (
           <Focusable
             key={t.id}
             label={tabsLabelFor(t, locale)}
-            onPress={() => setActive(i)}
+            onPress={() => setActiveId(t.id)}
             testID={`gs-screen-tab-${t.id}`}
             style={{
               paddingVertical: theme.gap / 2,
               paddingHorizontal: theme.gap,
-              backgroundColor: i === active ? theme.colors.primary : theme.colors.surface,
+              backgroundColor: t.id === tab.id ? theme.colors.primary : theme.colors.surface,
             }}
           >
-            <T tone="strong" style={i === active ? { color: theme.colors.primaryForeground } : undefined}>
+            <T tone="strong" style={t.id === tab.id ? { color: theme.colors.primaryForeground } : undefined}>
               {tabsLabelFor(t, locale)}
             </T>
           </Focusable>
@@ -265,14 +318,17 @@ export function GalaxieScreen({
   );
   const doc = query.data?.screen;
   // Screen de jogo: o jogo dá o campeonato, os lados e a temporada aos blocos
-  const event = useGalaxieQuery<GsEvent>(
+  const eventQuery = useGalaxieQuery<GsEvent>(
     doc?.context === 'event' && eventId ? `/v1/events/${encodeURIComponent(eventId)}` : null,
-  ).data;
+  );
+  const event = eventQuery.data;
 
   if (!query.data || !doc) {
     if (query.error) return <ErrorState error={query.error} onRetry={query.retry} />;
     return query.loading ? <LoadingState /> : null;
   }
+  // sem o jogo, os blocos do campeonato e dos lados não montam: mostra o erro com o botão de tentar de novo
+  if (!event && eventQuery.error) return <ErrorState error={eventQuery.error} onRetry={eventQuery.retry} />;
   const side = (s: string) => event?.participants.find((p) => p.side === s)?.id ?? null;
   const next = doc.eventScreenId ?? null;
   const ctx: Ctx = {

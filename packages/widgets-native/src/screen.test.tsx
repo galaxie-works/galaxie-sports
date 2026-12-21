@@ -88,7 +88,14 @@ describe('GalaxieScreen', () => {
     expect(s.seen).toContain(`/v1/screens/${SCREEN_ID}`);
     await waitFor(() => expect(s.getByTestId('gs-screen-block-b1')).toBeTruthy());
     // chat ao vivo não tem versão nativa: vai para a queda do app, e o bloco não aparece
-    expect(fallback).toHaveBeenCalledWith({ id: 'b2', kind: 'live_chat', widgetId: null });
+    expect(fallback).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'b2',
+        kind: 'live_chat',
+        widgetId: null,
+        eventId: PREVIEW_IDS.scheduledEvent,
+      }),
+    );
     expect(s.queryByTestId('gs-screen-block-b2')).toBeNull();
     // aba 1: o widget salvo (tabela) com o campeonato do jogo
     await waitFor(() => expect(s.getByTestId('gs-screen-block-b4')).toBeTruthy());
@@ -123,5 +130,34 @@ describe('GalaxieScreen', () => {
     expect(blockEntities({ from: 'away' }, ctx)).toEqual({ teamId: 'a' });
     expect(blockEntities({ from: 'fixed', entity: 'team', id: 't9' }, ctx)).toEqual({ teamId: 't9' });
     expect(blockEntities({ from: 'event' }, { ...ctx, eventId: null })).toEqual({});
+  });
+
+  it('aba sem bloco que apareça some; sem queda, o bloco sem versão nativa também', async () => {
+    const s = screen(
+      data({
+        blocks: [
+          {
+            id: 'tb',
+            type: 'tabs',
+            tabs: [
+              {
+                id: 'só-chat',
+                label: { 'pt-BR': 'Chat' },
+                blocks: [{ id: 'x1', type: 'widget', kind: 'live_chat' }],
+              },
+              {
+                id: 'placar',
+                label: { 'pt-BR': 'Placar' },
+                blocks: [{ id: 'x2', type: 'widget', kind: 'match_card' }],
+              },
+            ],
+          },
+        ],
+      }),
+      <GalaxieScreen screenId={SCREEN_ID} eventId={PREVIEW_IDS.scheduledEvent} />,
+    );
+    await waitFor(() => expect(s.getByTestId('gs-screen-block-x2')).toBeTruthy());
+    expect(s.queryByTestId('gs-screen-tab-só-chat')).toBeNull();
+    expect(s.getByTestId('gs-screen-tab-placar')).toBeTruthy();
   });
 });
