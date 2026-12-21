@@ -211,7 +211,8 @@ describe('textos de contexto reprovados', () => {
     await db.transaction(async (tx) => {
       await lockEventContext(tx, eventId);
       approval = codeOf(decide(r, 'approve'));
-      // a aprovação já está parada na trava quando a geração grava
+      // a aprovação já está parada na trava quando a geração grava. O prazo padrão do poll (1 s) não basta no CI
+      // carregado: antes da trava a aprovação ainda abre conexão e lê a pendência
       await expect
         .poll(
           async () =>
@@ -221,6 +222,7 @@ describe('textos de contexto reprovados', () => {
                    and database = (select oid from pg_database where datname = current_database())`,
               )
             ).rowCount,
+          { timeout: 15_000, interval: 50 },
         )
         .toBe(1);
       await tx.execute(drizzleSql`
