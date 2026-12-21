@@ -1,0 +1,53 @@
+# Projeto do Xcode gerado pelo XcodeGen (o .xcodeproj fica fora do git): `xcodegen generate` nesta pasta.
+name: GalaxieWidgets
+options:
+  bundleIdPrefix: com.galaxiesports
+  deploymentTarget:
+    iOS: '16.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MARKETING_VERSION: '0.1.0'
+    CURRENT_PROJECT_VERSION: '1'
+    CODE_SIGNING_ALLOWED: 'NO'
+targets:
+  GalaxieWidgets:
+    type: application
+    platform: iOS
+    sources:
+      - GalaxieWidgets
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Galaxie Widgets
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # o ambiente de teste local (http://localhost:3500) é http
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.galaxiesports.widgets
+  GalaxieWidgetsTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - GalaxieWidgetsTests
+    dependencies:
+      - target: GalaxieWidgets
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: 'YES'
+        PRODUCT_BUNDLE_IDENTIFIER: com.galaxiesports.widgets.tests
+schemes:
+  GalaxieWidgets:
+    build:
+      targets:
+        GalaxieWidgets: all
+        GalaxieWidgetsTests: [test]
+    test:
+      targets:
+        - GalaxieWidgetsTests

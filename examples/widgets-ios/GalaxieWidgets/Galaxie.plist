@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Endereço da plataforma, chave publicável e widgets do app. O padrão aponta para o ambiente de teste local
+  (http://localhost:3500, chave de teste). Para o seu app: https://platform.galaxiesports.com, a sua chave publicável
+  e os ids dos widgets salvos no Builder. A chave é publicável: pode ir no app; a secreta, nunca.
+-->
+<plist version="1.0">
+<dict>
+  <key>url</key>
+  <string>http://localhost:3500</string>
+  <key>key</key>
+  <string>gs_pk_test_x</string>
+  <key>widgets</key>
+  <array>
+    <dict><key>name</key><string>Jogos do dia</string><key>id</key><string>0199a5c0-0000-7000-8000-000000000001</string></dict>
+    <dict><key>name</key><string>Onde assistir</string><key>id</key><string>0199a5c0-0000-7000-8000-000000000002</string></dict>
+    <dict><key>name</key><string>Classificação</string><key>id</key><string>0199a5c0-0000-7000-8000-000000000003</string></dict>
+    <dict><key>name</key><string>Placar</string><key>id</key><string>0199a5c0-0000-7000-8000-000000000004</string></dict>
+    <dict><key>name</key><string>Vídeos</string><key>id</key><string>0199a5c0-0000-7000-8000-000000000007</string></dict>
+  </array>
+</dict>
+</plist>
