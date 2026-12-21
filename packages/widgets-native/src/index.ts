@@ -38,6 +38,13 @@ export {
 } from './theme.js';
 
 export { Focusable } from './focus.js';
+export {
+  GalaxieScreen,
+  NATIVE_SCREEN_KINDS,
+  blockEntities,
+  type GalaxieScreenData,
+  type GalaxieScreenProps,
+} from './screen.js';
 export { Crest, StatusBadge, WidgetFrame, useFormatters } from './ui.js';
 export { AiContext, type AiContextProps } from './widgets/ai-context.js';
 export { HeadToHead, type HeadToHeadProps } from './widgets/head-to-head.js';
