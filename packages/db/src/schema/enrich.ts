@@ -278,9 +278,20 @@ export const eventContextReview = enrich.table(
     kind: text('kind').notNull(),
     /** As frases da última tentativa reprovada. */
     sentences: jsonb('sentences').$type<string[]>().notNull(),
-    /** Tentativas reprovadas: frases e violações de cada uma. */
+    /**
+     * Tentativas reprovadas: frases e violações de cada uma. A última leva o texto corrido e as superfícies em que ele
+     * cabe, para a aprovação publicar sem refazer a medida (#2641); as pendências de antes não têm os dois.
+     */
     attempts: jsonb('attempts')
-      .$type<{ attempt: number; sentences: string[]; violations: { kind: string; value: string }[] }[]>()
+      .$type<
+        {
+          attempt: number;
+          sentences: string[];
+          violations: { kind: string; value: string }[];
+          text?: string;
+          fits?: Record<string, boolean>;
+        }[]
+      >()
       .notNull(),
     model: text('model'),
     factsHash: text('facts_hash').notNull(),

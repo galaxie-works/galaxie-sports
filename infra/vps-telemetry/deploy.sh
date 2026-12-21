@@ -38,8 +38,10 @@
 #   9. smoke test (infra/vps-telemetry/smoke.mjs); falha → código de saída 1
 #  10. notas de versão: tag deploy-AAAA-MM-DD.N e release no GitHub com os PRs desde o deploy anterior
 #  11. lineup-render (perfil render): construída na própria VPS quando a pasta muda, com a tag da versão do
-#      Playwright, em até LR_BUILD_MIN minutos (padrão 15) e só se couber no teto; nunca falha o deploy
-#  12. poda as imagens de versões antigas (prune-images.sh: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores, padrão 1)
+#      Playwright, em até LR_BUILD_MIN minutos (padrão 15) e só se couber no teto; nunca falha o deploy. LINEUP_RENDER=off no .env da
+#      VPS desliga
+#  12. guarda só a cópia mais nova do .env e dos compose na VPS (prune-backups.sh)
+#  13. poda as imagens de versões antigas (prune-images.sh: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores, padrão 1)
 # Falha depois do passo 6 deixa a versão nova no ar e imprime o comando para voltar à anterior.
 set -euo pipefail
 
@@ -462,6 +464,11 @@ lr_not_built() {
 }
 lr_build() {
   local tree version image
+  # LINEUP_RENDER=off no .env da VPS (#2700): o perfil render não está em uso, e a imagem ocupa ~3,6 GB
+  if [ "$(ssh "$VPS" "sed -n 's/^LINEUP_RENDER=//p' $DIR/.env | tail -n 1")" = off ]; then
+    echo "INFO  lineup-render: perfil render desligado (LINEUP_RENDER=off); imagem não baixada nem construída"
+    return 0
+  fi
   # SHA anterior à pasta (deploy de um commit antigo): nada a fazer
   tree="$(git -C "$WT" rev-parse -q --verify "HEAD:infra/lineup-render")" || return 0
   version="$(sed -n 's/^ *"playwright": *"\([0-9][0-9.]*\)".*/\1/p' "$WT/infra/lineup-render/package.json")"
@@ -482,6 +489,10 @@ lr_build() {
   fi
 }
 lr_build
+
+# cópias do .env e dos compose: só a mais nova de cada tipo (#2300)
+ssh "$VPS" "cd $DIR && bash -s" < "$ROOT/infra/vps-telemetry/prune-backups.sh" ||
+  echo "WARN  cópias antigas do .env e dos compose não foram podadas"
 
 # imagens de versões antigas: ficam a no ar e as DEPLOY_KEEP_IMAGES anteriores (padrão 1, a da volta). O roteiro vem deste checkout
 # (o SHA publicado pode ser anterior a ele); nada aqui falha o deploy.

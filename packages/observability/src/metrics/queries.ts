@@ -649,6 +649,42 @@ export async function dbSizes(db: Database, limit = 15): Promise<DbSizeData> {
   };
 }
 
+/** Slot de replicação (a réplica do NAS usa `nas_replica`): WAL retido, folga até o teto e estado (#2248). */
+export interface ReplicationSlotRow {
+  slot: string;
+  active: boolean;
+  /** reserved | extended | unreserved | lost (pg_replication_slots.wal_status); vazio em slot sem WAL ainda. */
+  walStatus: string;
+  /** WAL que o slot segura: pg_current_wal_lsn() - restart_lsn, em bytes. */
+  retainedBytes: number;
+  /** Quanto ainda cabe antes de o slot passar do max_slot_wal_keep_size; null sem teto. */
+  safeBytes: number | null;
+}
+
+/** Slots de replicação físicos e lógicos do banco; vazio sem slot (ou num banco em recuperação, a réplica). */
+export async function replicationSlots(db: Database): Promise<ReplicationSlotRow[]> {
+  const rows = await db.execute<{
+    slot: string;
+    active: boolean;
+    wal_status: string | null;
+    retained: string | number | null;
+    safe: string | number | null;
+  }>(sql`
+    select s.slot_name as slot, s.active, s.wal_status,
+           case when pg_is_in_recovery() or s.restart_lsn is null then 0
+                else pg_wal_lsn_diff(pg_current_wal_lsn(), s.restart_lsn)::float8 end as retained,
+           s.safe_wal_size::float8 as safe
+      from pg_replication_slots s
+     where not pg_is_in_recovery()`);
+  return rows.map((r) => ({
+    slot: r.slot,
+    active: Boolean(r.active),
+    walStatus: r.wal_status ?? '',
+    retainedBytes: Number(r.retained ?? 0),
+    safeBytes: r.safe === null || r.safe === undefined ? null : Number(r.safe),
+  }));
+}
+
 /** Gasto em US$ do dia de orçamento (todos os agentes; a mesma soma do teto global do ledger). */
 export async function aiSpendUsd(db: Database, budgetDay: string): Promise<number> {
   const [row] = await db.execute<{ usd: string | number | null }>(sql`

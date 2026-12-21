@@ -41,7 +41,7 @@ VPS (produção)                                   NAS (LAN do dono)
    (`/var/lib/postgresql/data/basebackup.tmp`); completo, vira `PGDATA` (`…/data/pgdata`, um subdiretório do volume
    nomeado `nas-replica_pgdata`) e o Postgres sobe lendo o `standby.signal`. Dali em diante recebe o WAL em streaming pelo slot `nas_replica`,
    que a produção criou no basebackup: a produção guarda o WAL que a réplica ainda não recebeu, até o teto
-   `max_slot_wal_keep_size` da VPS (4 GB; passou disso com o NAS fora, o slot é invalidado e a réplica se refaz). A
+   `max_slot_wal_keep_size` da VPS (8 GB; passou disso com o NAS fora, o slot é invalidado e a réplica se refaz). A
    réplica aceita leitura (`hot_standby=on`), nunca escrita, e **nunca é promovida**: o entrypoint recusa subir um
    cluster sem `standby.signal`, e o `dump.sh` recusa dumpar uma réplica que não está em recuperação.
 3. **`dumper`** roda o `dump.sh` no horário `DUMP_CRON` (03:30 UTC, o mesmo do dump que a VPS fazia), na partida
@@ -81,7 +81,7 @@ VPS (produção)                                   NAS (LAN do dono)
 | `NAS_BACKUP_PATH` | (obrigatório) | Pasta da stack `galaxie-sports-backup-nas`: `daily/weekly/monthly`, `nas-lib.sh`, `ssh/receipt_ed25519`, `ssh/known_hosts` |
 | `REPLICATOR_PASSWORD` | (obrigatório) | Senha do papel `replicador` da produção, gerada pelo `preparar-replica.sh` no `.env` da VPS; vai para o `.pgpass` do contêiner, nunca para a linha de comando |
 | `REPLICA_SLOT` | `nas_replica` | Nome do slot na produção e `application_name` em `pg_stat_replication` |
-| `REPLICA_MEM_LIMIT`, `REPLICA_SHARED_BUFFERS`, `REPLICA_EFFECTIVE_CACHE_SIZE` | `2560m`, `512MB`, `1792MB` | Memória da réplica (os valores da produção) |
+| `REPLICA_MEM_LIMIT`, `REPLICA_SHARED_BUFFERS`, `REPLICA_EFFECTIVE_CACHE_SIZE` | `2560m`, `512MB`, `1792MB` | Memória da réplica (a produção usa `2560m`, `768MB`, `2GB`; aqui pode ser menos) |
 | `REPLICA_MAX_CONNECTIONS` | `130` | Tem de ser ≥ o da produção, senão o standby não sobe |
 | `POSTGRES_DB` | `galaxie_sports` | O banco a dumpar |
 | `DUMP_PGUSER`, `DUMP_PGPASSWORD` | `galaxie_backup`, (obrigatório) | Quem lê tudo na réplica: o papel de backup da produção (`pg_read_all_data`) com a senha de `DB_URL_BACKUP` do `.env` da VPS. Os papéis chegam à réplica com os dados |
@@ -91,7 +91,8 @@ VPS (produção)                                   NAS (LAN do dono)
 | `DUMP_LOCK_WAIT` | `1800` | segundos que o dump diário, o gatilho `.dump-now` e o `--se-velho` esperam a trava `.lock` (a mesma do `nas-pull.sh`); o `--pedido` só pega a trava quando há pedido, sem esperar |
 | `NAS_KEEP_DAILY`, `NAS_KEEP_WEEKLY`, `NAS_KEEP_MONTHLY` | `7`, `4`, `6` | Retenção de `daily/weekly/monthly` (a mesma do `nas-pull.sh`; com `NAS_DUMPS_FROM_REPLICA=1` na stack de backup, a rotação passa a ser feita aqui) |
 | `PRE_MIGRATE_KEEP` | `2` | Dumps guardados em `pre-migrate/` |
-| `DUMP_AGE_RECIPIENTS` | vazio | Chaves **públicas** do age (as mesmas `BACKUP_AGE_RECIPIENTS` da VPS): o dump sai `.dump.age`. Vazio = em claro no NAS (que já tem a réplica inteira em claro). Exigido pela cópia fora de casa |
+| `DUMP_AGE_RECIPIENTS` | vazio | Chaves **públicas** do age (as mesmas `BACKUP_AGE_RECIPIENTS` da VPS): o dump sai `.dump.age`. Vazio = o dump falha, salvo `DUMP_REQUIRE_AGE=false`. Exigido pela cópia fora de casa |
+| `DUMP_REQUIRE_AGE` | `true` | `false` aceita dump em claro no NAS (só em teste) (#2252) |
 | `OFFSITE_RCLONE_REMOTE` | vazio | **Opcional, desligado.** Remoto do rclone (`remoto:bucket[/pasta]`) para a cópia fora de casa; o `rclone.conf` fica em `NAS_REPLICA_PATH`, fora do git |
 | `OFFSITE_KEEP` | `2` | Dumps mantidos no remoto (os mais novos; os pré-migrate contam) |
 | `OFFSITE_ALLOW_PLAINTEXT` | `false` | `true` deixa enviar dump em claro (não recomendado) |

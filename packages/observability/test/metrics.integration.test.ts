@@ -25,7 +25,7 @@ import {
 import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createMetrics, dbSizes } from '../src/index.js';
+import { createMetrics, dbSizes, replicationSlots } from '../src/index.js';
 
 const adminUrl = process.env.DATABASE_URL;
 if (!adminUrl) throw new Error('DATABASE_URL é obrigatória para os testes de integração (pnpm infra:up).');
@@ -731,6 +731,29 @@ describe('tamanho do banco (catálogo)', () => {
     const names = tables.map((t) => t.table);
     for (const t of PODADAS) expect(names).toContain(t);
     expect(names.length).toBeLessThanOrEqual(1 + PODADAS.length);
+  });
+});
+
+describe('slots de replicação (#2248)', () => {
+  it('lê pg_replication_slots com o WAL retido e a folga; sem slot, lista vazia', async () => {
+    const rows = await replicationSlots(db);
+    const [count] = await db.execute<{ n: number }>(sql`select count(*)::int as n from pg_replication_slots`);
+    expect(rows).toHaveLength(Number(count!.n));
+    for (const r of rows) {
+      expect(r.retainedBytes).toBeGreaterThanOrEqual(0);
+      expect(typeof r.active).toBe('boolean');
+    }
+  });
+
+  it('a métrica do slot entra no registro sem derrubar a coleta', async () => {
+    const metrics = createMetrics({
+      db,
+      policyFor: () => defaultPolicy(100, 15),
+      defaultMetrics: false,
+      now: () => realNow,
+    });
+    const text = await metrics.registry.metrics();
+    expect(text).toContain('galaxie_metrics_collector_up{collector="replication"} 1');
   });
 });
 

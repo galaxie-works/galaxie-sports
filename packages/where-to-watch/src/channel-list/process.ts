@@ -60,7 +60,8 @@ function overrideMatches(
     const r = rightsByKey.get(rightKey(o));
     if (!r) return [];
     const chosen = o.channelKeys.flatMap((k) => byKey.get(k) ?? []);
-    if (!chosen.length) return [noChannel(r, 'client', 'Sem canal na lista, pelo cliente.')];
+    if (!chosen.length)
+      return [noChannel(r, 'client', 'No channel in the list, set by the client.', 'client_no_channel')];
     const sameCountry = chosen.every((c) => c.country === r.country);
     return [
       {
@@ -68,7 +69,8 @@ function overrideMatches(
         match: sameCountry ? ('exact' as const) : ('generic_feed' as const),
         channels: chosen.map((c) => c.facts.idx),
         origin: 'client' as const,
-        note: 'Corrigido pelo cliente.',
+        note: 'Fixed by the client.',
+        noteCode: 'client_fixed' as const,
       },
     ];
   });

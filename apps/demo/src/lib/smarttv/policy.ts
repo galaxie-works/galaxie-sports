@@ -10,11 +10,22 @@ import { isIP } from 'node:net';
 import { clientAddress } from '@/lib/cache/request-guard';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
-const EVENT_PARTS = new Set(['timeline', 'stats', 'lineups', 'where-to-watch', 'h2h']);
+const EVENT_PARTS = new Set([
+  'timeline',
+  'stats',
+  'lineups',
+  'where-to-watch',
+  'h2h',
+  'context',
+  'predictions',
+  'sidelined',
+  'related',
+]);
+
+const SEASON_PARTS = new Set(['standings', 'leaders', 'bracket']);
 
 /**
- * Rotas liberadas, pelo formato exato (os widgets das telas: LiveList, MatchCard, MatchStakes, HeadToHead, AiContext,
- * WhereToWatch e StandingsTable). Rota nova de widget na TV entra aqui.
+ * Rotas liberadas, pelo formato exato: as que as telas da TV e os widgets delas leem. Rota nova entra aqui.
  */
 export function isTvProxyPathAllowed(path: readonly string[]): boolean {
   if (path[0] !== 'v1') return false;
@@ -24,11 +35,21 @@ export function isTvProxyPathAllowed(path: readonly string[]): boolean {
     if (path.length === 3) return id === 'live' || ID.test(id!);
     return path.length === 4 && ID.test(id!) && EVENT_PARTS.has(part!);
   }
+  if (resource === 'navigation' || (resource === 'competitions' && !id)) return path.length === 2;
+  if (resource === 'countries') return path.length === 4 && ID.test(id!) && part === 'competitions';
   if (resource === 'competitions' && id && ID.test(id)) {
-    if (path.length === 4) return part === 'context';
-    return path.length === 6 && part === 'seasons' && ID.test(season!) && last === 'standings';
+    if (path.length === 4) return part === 'context' || part === 'champions';
+    return path.length === 6 && part === 'seasons' && ID.test(season!) && SEASON_PARTS.has(last!);
   }
   return false;
+}
+
+/**
+ * Vídeos relacionados: o módulo está fechado para clientes da API (termos do YouTube, docs/12 §2) e só alimenta as telas
+ * do próprio site. O proxy da TV é público, então a rota só responde a pedidos feitos por páginas daqui.
+ */
+export function isTvOwnPagesOnly(path: readonly string[]): boolean {
+  return path[1] === 'events' && path[3] === 'related';
 }
 
 /**

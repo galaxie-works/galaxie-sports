@@ -2,7 +2,8 @@ import { QuotaExceededError } from '@galaxie/apisports-client';
 import { ApiSportsProvider } from '@galaxie/providers';
 import { describe, expect, it, vi } from 'vitest';
 import { liveWorld, wednesdayNight, type WorldMatch } from '../testing/live-world.js';
-import { LiveRunner } from './runner.js';
+import type { LiveDayPlan } from './types.js';
+import { LiveRunner, rememberPlan, SUMMARY_PLANS_KEPT } from './runner.js';
 
 const MIN = 60_000;
 
@@ -210,5 +211,19 @@ describe('LiveRunner', () => {
     );
     await runner.refreshOptions();
     expect(runner.settings.featured).toBe('auto');
+  });
+});
+
+describe('resumo da execução', () => {
+  it('guarda só os últimos dias de plano, o mais recente por último (#2633)', () => {
+    const plans = new Map<string, LiveDayPlan>();
+    const day = (i: number) => ({ day: `2026-10-${String(i).padStart(2, '0')}` }) as LiveDayPlan;
+    for (let i = 1; i <= SUMMARY_PLANS_KEPT + 5; i++) rememberPlan(plans, day(i));
+    expect(plans.size).toBe(SUMMARY_PLANS_KEPT);
+    expect([...plans.keys()][0]).toBe(day(6).day);
+    // replanejar um dia que já está no resumo troca o plano e o põe por último
+    rememberPlan(plans, day(10));
+    expect([...plans.keys()].at(-1)).toBe(day(10).day);
+    expect(plans.size).toBe(SUMMARY_PLANS_KEPT);
   });
 });

@@ -75,9 +75,15 @@ type LatestRow = {
   endpoint: string;
   params: Record<string, string | number>;
   fetched_at: Date | string;
+  /**
+   * Última entrega desse corpo (`coalesce(last_seen_at, fetched_at)`, #2054): é a hora da observação. Com o corpo
+   * repetido, o raw não ganha linha nova, só o "visto em"; usar a primeira chegada deixava a observação mais velha
+   * que a entrega e a regra "a mais nova vence" podia recusar a escrita.
+   */
+  observed_at: Date | string;
 };
 
-/** Última resposta bem-sucedida por `request_hash`, em ordem de coleta. */
+/** Última resposta bem-sucedida por `request_hash`, na ordem da última entrega (`observed_at`, #2054). */
 export async function latestSuccessfulResponses(
   db: Database,
   options: {
@@ -110,8 +116,9 @@ export async function latestSuccessfulResponses(
             and endpoint in (${endpoints}))`
       : sql``;
   return db.execute<LatestRow>(sql`
-    select id, endpoint, params, fetched_at from (
-      select distinct on (request_hash) id, endpoint, params, fetched_at
+    select id, endpoint, params, fetched_at, observed_at from (
+      select distinct on (request_hash) id, endpoint, params, fetched_at,
+             coalesce(last_seen_at, fetched_at) as observed_at
       from ${apiResponse}
       where provider = ${options.provider}
         and sport = ${options.sport}
@@ -121,7 +128,7 @@ export async function latestSuccessfulResponses(
       order by request_hash, fetched_at desc, id desc
     ) latest
     where id > ${options.afterId}${include}
-    order by fetched_at asc, id asc`);
+    order by observed_at asc, id asc`);
 }
 
 /**
@@ -206,7 +213,7 @@ async function normalizeFromRaw(
       const normalized = await normalize(
         row.endpoint,
         (raw?.body ?? { response: [] }) as EnvelopeLike,
-        new Date(row.fetched_at),
+        new Date(row.observed_at),
         params,
       );
       if (!normalized) report.outcome = 'unsupported';

@@ -233,7 +233,7 @@ export function panelSecretState(
     needsReseal: Boolean(row && box?.needsReseal(def.key, row.value)),
     kekMissing: editable ? def.services.filter((svc) => kekReported(svc) === false) : [],
     kekMismatch,
-    canSave: editable && box !== null,
+    canSave: editable && box !== null && box.canSeal(def.key),
     testable: editable && isTestableSecret(def.key),
     changedBy: row?.updated_by ?? null,
     changedAt: iso(row?.updated_at),

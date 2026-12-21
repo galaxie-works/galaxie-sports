@@ -102,7 +102,7 @@ antes de commitar.
 `smoke/prod.spec.ts`, com a configuração própria `playwright.smoke.config.ts` (sem banco, sem servidor, sem `setup`):
 de fora da VPS e **só GET**, o caminho que o cliente usa. API (`/health` e `/version` com a imagem que o deploy
 publicou), demo (`/api/version`), o exemplo público (`/example/team`) em pt-BR, en e es sem erro de console,
-`/embed.js` com `etag` e cache, e o widget de referência desenhado numa página de portal que o próprio teste serve na
+todos os arquivos de `/_next/static` citados nas páginas públicas (#2842), `/embed.js` com `etag` e cache, e o widget de referência desenhado numa página de portal que o próprio teste serve na
 origem do site (`page.route`). Cada teste falha se o navegador pedir outro método aos hosts da produção. O tempo de
 cada passo vai para o resumo do job.
 

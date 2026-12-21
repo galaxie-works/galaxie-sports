@@ -6,6 +6,8 @@ export class ApiSportsError extends Error {
     readonly outcome: Outcome,
     readonly details: unknown,
     readonly requestHash: string,
+    /** Status HTTP da resposta; sem ele, a chamada nem teve resposta (rede caiu, timeout). */
+    readonly statusCode?: number,
   ) {
     super(`api-sports respondeu ${outcome}: ${JSON.stringify(details)}`);
     this.name = 'ApiSportsError';

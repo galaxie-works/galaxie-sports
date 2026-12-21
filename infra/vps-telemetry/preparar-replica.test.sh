@@ -36,7 +36,7 @@ case "$sql" in
 *"current_setting('wal_keep_size')"*) echo "${CUR_WAL_KEEP:-0}" ;;
 *"current_setting('max_slot_wal_keep_size')"*) echo "${CUR_SLOT_KEEP:--1}" ;;
 *"pg_size_bytes('512MB')"*) echo 512 ;;
-*"pg_size_bytes('4GB')"*) echo 4096 ;;
+*"pg_size_bytes('8GB')"*) echo 8192 ;;
 *"pg_size_bytes(current_setting('wal_keep_size'))"*) echo "${CUR_WAL_KEEP:-0}" ;;
 *"pg_size_bytes(current_setting('max_slot_wal_keep_size'))"*) exit 1 ;;
 *"count(*) from pg_roles"*) echo "${ROLE_EXISTS:-0}" ;;
@@ -76,7 +76,7 @@ confere "primeira execução passa" '[ "$r" = 0 ] && grep -q "^PASS" "$work/out.
 confere "REPLICATOR_PASSWORD gerada no .env (64 hex), o resto do .env fica, e a senha não sai na tela" \
   '[[ "$pw" =~ ^[0-9a-f]{64}$ ]] && grep -q "^OUTRA=mantida" .env && ! grep -q "$pw" "$work/out.log"'
 confere "wal_keep_size e max_slot_wal_keep_size por ALTER SYSTEM e reload" \
-  'grep -q "sql: alter system set wal_keep_size = '"'"'512MB'"'"'" "$CALLS" && grep -q "sql: alter system set max_slot_wal_keep_size = '"'"'4GB'"'"'" "$CALLS" && grep -q "pg_reload_conf" "$CALLS"'
+  'grep -q "sql: alter system set wal_keep_size = '"'"'512MB'"'"'" "$CALLS" && grep -q "sql: alter system set max_slot_wal_keep_size = '"'"'8GB'"'"'" "$CALLS" && grep -q "pg_reload_conf" "$CALLS"'
 confere "papel replicador criado com a senha pela stdin (não na linha de comando do docker)" \
   'grep -q "sql: create role replicador with replication login password '"'"'$pw'"'"'" "$CALLS" && ! grep -q "^docker .*$pw" "$CALLS"'
 confere "pg_hba liberado para replication só do IP do replica-proxy" 'grep -q "LINE=host replication replicador 172.30.50.250/32 scram-sha-256" "$CALLS"'

@@ -67,7 +67,8 @@ interface Deps {
     snapshot(tenantId: string, fixtureId: string): Promise<object[]>;
   };
   /**
-   * Mensagens fora do ar (moderação, Perfil excluído) entre os ids pedidos e as mais novas da sala. Na reconexão pelo
+   * Mensagens fora do ar (moderação, Perfil excluído) entre os ids pedidos, as mais novas da sala e as tiradas do ar
+   * mais recentes. Na reconexão pelo
    * Last-Event-ID (#2179: o widget fecha o stream com a aba escondida), o `chat.removed` da janela fora não volta: o
    * histórico reenvia o lote como saiu. Com ele, o replay sai sem as que saíram do ar e um `chat.removed` tira da tela
    * as que o widget já tinha. As em `shadow` vão num `chat.removed` com `shadow: true`: o autor (o stream não sabe

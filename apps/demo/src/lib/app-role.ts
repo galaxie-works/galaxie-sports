@@ -63,6 +63,8 @@ export const ROLE_ROUTES: readonly RoleRoute[] = [
   { path: '/esqueci-senha', owner: 'comum' },
   // versão que o deploy e o smoke conferem em cada contêiner
   { path: '/api/version', owner: 'comum' },
+  // 404 sem cache dos arquivos estáticos que não existem (next.config.ts, #2842)
+  { path: '/api/missing-file', owner: 'comum' },
   // proxy autenticado da API: explorador, docs, busca e a pré-visualização do Builder
   { path: '/api/galaxie', owner: 'comum' },
   // proxy de leitura do app de smart TV (#710), da página /tv do site

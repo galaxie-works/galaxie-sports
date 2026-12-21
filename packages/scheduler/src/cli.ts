@@ -133,7 +133,7 @@ export async function runScheduler(options: SchedulerCliOptions): Promise<void> 
     creditCheck: profile === 'agents' ? (env) => checkAiCreditAll(env) : undefined,
     maxJobs,
     run: async (job, { trigger, env, signal }) => {
-      const idle = await idleGate?.check(job, trigger);
+      const idle = await idleGate?.check(job, trigger, env);
       if (idle) return idle;
       // QUEUE_MODE=enqueue: o job pesado vira tarefa da fila e o worker executa (sem banco, roda como sempre)
       return job.task && db && queueMode(env) === 'enqueue'

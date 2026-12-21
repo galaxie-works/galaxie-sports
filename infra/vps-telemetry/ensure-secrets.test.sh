@@ -36,6 +36,9 @@ kek="$(val SETTINGS_KEK)"
   ko "STREAM_TOKEN_SECRET mudou"
 [[ "$kek" =~ ^[0-9a-f]{64}$ ]] && ok "SETTINGS_KEK ausente vira 64 hex" || ko "SETTINGS_KEK não foi gerada: '$kek'"
 [[ "$out" == *"WARN  SETTINGS_KEK nova"* ]] && ok "aviso de guardar a SETTINGS_KEK nova" || ko "sem aviso da SETTINGS_KEK nova"
+skek="$(val SITE_SETTINGS_KEK)"
+[[ "$skek" =~ ^[0-9a-f]{64}$ && "$skek" != "$kek" ]] && [[ "$out" == *"WARN  SITE_SETTINGS_KEK nova"* && "$out" != *"$skek"* ]] &&
+  ok "SITE_SETTINGS_KEK gerada, diferente da SETTINGS_KEK, com aviso e sem vazar" || ko "SITE_SETTINGS_KEK não foi gerada direito"
 wkek="$(val WEBHOOK_SIGNING_SECRET)"
 [[ "$wkek" =~ ^[0-9a-f]{64}$ ]] && ok "WEBHOOK_SIGNING_SECRET ausente vira 64 hex" ||
   ko "WEBHOOK_SIGNING_SECRET não foi gerada: '$wkek'"
@@ -61,7 +64,7 @@ printf 'FAN_TOKEN_SECRET=\nSETTINGS_KEK=nova-0123456789abcdef0123456789abcdef,an
 out3="$(cd "$WORK" && bash "$HERE/ensure-secrets.sh" kek.env)"
 [ "$(sed -n 's/^SETTINGS_KEK=//p' "$WORK/kek.env" | tail -n 1)" = nova-0123456789abcdef0123456789abcdef,antiga-0123456789abcdef0123456789ab ] &&
   ok "SETTINGS_KEK existente fica" || ko "SETTINGS_KEK existente mudou"
-[[ "$out3" != *"SETTINGS_KEK nova"* ]] && ok "sem aviso quando a KEK já existe" || ko "aviso de KEK nova com KEK existente"
+[[ "$out3" != *"WARN  SETTINGS_KEK nova"* ]] && ok "sem aviso quando a KEK já existe" || ko "aviso de KEK nova com KEK existente"
 
 # SETTINGS_KEK presente e vazia, ou só com aspas: gera
 printf 'SETTINGS_KEK=\n' > "$WORK/kek-vazia.env"
@@ -81,7 +84,7 @@ if out4="$(cd "$WORK" && bash "$HERE/ensure-secrets.sh" dup.env)"; then ko "dupl
 fi
 [ "$(cat "$WORK/dup.env")" = "$before" ] && ok "duplicada: .env intocado" || ko "duplicada: .env mudou"
 # exemplo esquecido em cima do valor real: vale a última (como no compose), nada a gerar
-printf 'BETTER_AUTH_SECRET=troque-por-x\nBETTER_AUTH_SECRET=real\nFAN_TOKEN_SECRET=a\nSTREAM_TOKEN_SECRET=b\nSETTINGS_KEK=c\nWEBHOOK_SIGNING_SECRET=d\nGUARDIAN_CONTACT_KEY=e\n' > "$WORK/exemplo-em-cima.env"
+printf 'BETTER_AUTH_SECRET=troque-por-x\nBETTER_AUTH_SECRET=real\nFAN_TOKEN_SECRET=a\nSTREAM_TOKEN_SECRET=b\nSETTINGS_KEK=c\nSITE_SETTINGS_KEK=f\nWEBHOOK_SIGNING_SECRET=d\nGUARDIAN_CONTACT_KEY=e\n' > "$WORK/exemplo-em-cima.env"
 (cd "$WORK" && bash "$HERE/ensure-secrets.sh" exemplo-em-cima.env | grep -q "todos definidos") && ok "exemplo em cima do valor real passa" ||
   ko "exemplo em cima do valor real falhou"
 # duas linhas vazias: gera uma só

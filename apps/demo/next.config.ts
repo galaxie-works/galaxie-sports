@@ -4,6 +4,8 @@ import type { NextConfig } from 'next';
 import {
   APP_PAGES_SOURCE,
   HOSTED_PAGE_SOURCE,
+  HTML_PAGES_CACHE,
+  HTML_PAGES_SOURCE,
   hostedPageHeaders,
   securityHeaders,
 } from './src/lib/security-headers';
@@ -27,6 +29,22 @@ const devAssets = (() => {
     return null;
   }
 })();
+
+/**
+ * Pastas de arquivos estáticos: as que o proxy pula (o `matcher` do src/proxy.ts) e as imagens do exemplo público, que
+ * ele deixa passar. O que não existe nelas responde 404 sem cache pela
+ * `/api/missing-file`, em vez de cair no catch-all de idioma, cuja 404 sai com um ano de cache na borda (#2842).
+ */
+const STATIC_FILES = [
+  '/_next/static/:path*',
+  '/brand/:path*',
+  '/crests/:path*',
+  '/demo-seed/:path*',
+  '/example/img/:path*',
+  '/flags/:path*',
+  '/showcase/:path*',
+  '/smarttv/:file(.+\\.jpg)',
+];
 
 const nextConfig: NextConfig = {
   images: {
@@ -67,7 +85,13 @@ const nextConfig: NextConfig = {
         source: HOSTED_PAGE_SOURCE,
         headers: hostedPageHeaders({ production: process.env.NODE_ENV === 'production' }),
       },
+      // sem isto, a página pré-renderizada sai com `s-maxage` de um ano (#2293)
+      { source: HTML_PAGES_SOURCE, headers: [HTML_PAGES_CACHE] },
     ];
+  },
+  // depois da busca do arquivo em disco e antes das rotas dinâmicas (`afterFiles`): só o que não existe chega aqui
+  async rewrites() {
+    return STATIC_FILES.map((source) => ({ source, destination: '/api/missing-file' }));
   },
   cacheComponents: true,
   // por server action chegam a lista de canais do portal (/client/channels, até 2 MB de nomes) e o escudo

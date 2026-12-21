@@ -20,7 +20,7 @@ import {
   type CompletionClient,
   type CompletionResult,
 } from '@galaxie/llm';
-import { and, count, eq, gte } from 'drizzle-orm';
+import { and, count, eq, gte, sql } from 'drizzle-orm';
 
 import { creditsFor } from './credits.js';
 import { estimatedFailedUsage, mayHaveBeenBilled } from './failed-call.js';
@@ -32,8 +32,9 @@ import { activeFunction, getWallet, release, reserve, safetyCeilingReached, sett
 
 /**
  * Limites das tarefas de uma chamada. Os pedidos por pessoa por minuto, em cada função, vêm de Ajustes → Cosmos
- * (#1442, `settings.limits.taskUserPerMinute`). A contagem vem antes da reserva, então pedidos simultâneos podem passar
- * juntos: o saldo segue protegido pela reserva, só o ritmo vaza (aceito).
+ * (#1442, `settings.limits.taskUserPerMinute`). No caminho do cliente a contagem vem antes da reserva, então pedidos
+ * simultâneos podem passar juntos: o saldo segue protegido pela reserva, só o ritmo vaza (aceito). O da equipe, sem
+ * reserva, conta e grava sob trava (`admitStaff`, #2620).
  */
 export const TASK_LIMITS = {
   /** Tempo máximo da chamada ao provedor (ms): fica no código, coerente com o prazo da reserva. */
@@ -152,36 +153,25 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Caracteres por token na estimativa da reserva (para mais: a reserva cobre a chamada). */
 const CHARS_PER_TOKEN = 3;
 
-/** Pedidos da pessoa nesta função no último minuto (reservas do cliente ou linhas da equipe). */
+/** Reservas da pessoa nesta função no último minuto (cliente; o da equipe conta em `admitStaff`, sob trava). */
 async function overLimit(
   db: Database,
-  input: { tenantId: string; userId: string; functionName: string; staff?: { route: string } },
+  input: { tenantId: string; userId: string; functionName: string },
   at: Date,
   perMinute: number,
 ): Promise<boolean> {
   const since = new Date(at.getTime() - 60_000);
-  const [row] = input.staff
-    ? await db
-        .select({ n: count() })
-        .from(staffUsage)
-        .where(
-          and(
-            eq(staffUsage.userId, input.userId),
-            eq(staffUsage.route, input.staff.route.slice(0, 200)),
-            gte(staffUsage.createdAt, since),
-          ),
-        )
-    : await db
-        .select({ n: count() })
-        .from(reservation)
-        .where(
-          and(
-            eq(reservation.tenantId, input.tenantId),
-            eq(reservation.functionName, input.functionName),
-            eq(reservation.userId, input.userId),
-            gte(reservation.createdAt, since),
-          ),
-        );
+  const [row] = await db
+    .select({ n: count() })
+    .from(reservation)
+    .where(
+      and(
+        eq(reservation.tenantId, input.tenantId),
+        eq(reservation.functionName, input.functionName),
+        eq(reservation.userId, input.userId),
+        gte(reservation.createdAt, since),
+      ),
+    );
   return (row?.n ?? 0) >= perMinute;
 }
 
@@ -318,7 +308,8 @@ export async function runCosmosTask<T>(
   // arquivo para um provedor que não lê arquivo (DeepSeek) falharia no envio: recusa antes de reservar
   if (input.attachments?.length && !(BRANDBOOK_PROVIDERS as readonly string[]).includes(fn.provider))
     return { ok: false, error: 'unavailable' };
-  if (await overLimit(db, input, now(), cosmosLimits(deps.settings).taskUserPerMinute))
+  const perMinute = cosmosLimits(deps.settings).taskUserPerMinute;
+  if (!input.staff && (await overLimit(db, input, now(), perMinute)))
     return { ok: false, error: 'rate_limited' };
 
   const call = (req: { system: string; message: string; maxOutputTokens: number }) => {
@@ -341,7 +332,11 @@ export async function runCosmosTask<T>(
   // a equipe não reserva na carteira: o teto de segurança do dia é checado aqui, antes do provedor (#2063)
   if (input.staff && (await safetyCeilingReached(db, now(), deps.settings)))
     return { ok: false, error: 'unavailable' };
-  if (input.staff) return runAsStaff(db, input, fn, call);
+  if (input.staff) {
+    const usageId = await admitStaff(db, { ...input, staff: input.staff }, fn, now(), perMinute);
+    if (!usageId) return { ok: false, error: 'rate_limited' };
+    return runAsStaff(db, input, fn, call, usageId);
+  }
 
   const wallet = await getWallet(db, input.tenantId);
   const rounds = Math.max(1, input.rounds ?? 1);
@@ -453,22 +448,55 @@ export async function runCosmosTask<T>(
   return { ok: true, value: evaluated.value as T, usable: true, charged };
 }
 
+/**
+ * Conta os pedidos da pessoa nesta rota no último minuto e grava a linha do novo na mesma transação, sob a trava da
+ * pessoa (#2620, como no assistente, #2077): em paralelo, o segundo já conta a linha do primeiro. null = no limite.
+ */
+async function admitStaff(
+  db: Database,
+  input: { tenantId: string; userId: string; staff: { route: string } },
+  fn: { provider: string; model: string },
+  at: Date,
+  perMinute: number,
+): Promise<string | null> {
+  const route = input.staff.route.slice(0, 200);
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext('cosmos.staff_usage'), hashtext(${input.userId}))`,
+    );
+    const [recent] = await tx
+      .select({ n: count() })
+      .from(staffUsage)
+      .where(
+        and(
+          eq(staffUsage.userId, input.userId),
+          eq(staffUsage.route, route),
+          gte(staffUsage.createdAt, new Date(at.getTime() - 60_000)),
+        ),
+      );
+    if ((recent?.n ?? 0) >= perMinute) return null;
+    const [inserted] = await tx
+      .insert(staffUsage)
+      .values({
+        tenantId: input.tenantId,
+        userId: input.userId,
+        route,
+        provider: fn.provider,
+        model: fn.model,
+        createdAt: at,
+      })
+      .returning({ id: staffUsage.id });
+    return inserted!.id;
+  });
+}
+
 async function runAsStaff<T>(
   db: Database,
   input: TaskInput<T>,
   fn: { provider: string; model: string },
   call: (req: { system: string; message: string; maxOutputTokens: number }) => Promise<CompletionResult>,
+  usageId: string,
 ): Promise<TaskResult<T>> {
-  const [row] = await db
-    .insert(staffUsage)
-    .values({
-      tenantId: input.tenantId,
-      userId: input.userId,
-      route: input.staff!.route.slice(0, 200),
-      provider: fn.provider,
-      model: fn.model,
-    })
-    .returning({ id: staffUsage.id });
   const usage = emptyUsage();
   let evaluated: { usable: boolean; value: T } | null = null;
   let error: string | null = null;
@@ -478,19 +506,18 @@ async function runAsStaff<T>(
     error = String((err as Error)?.message ?? err).slice(0, 500);
     console.error('[cosmos] tarefa da equipe falhou', { fn: input.functionName, err });
   }
-  if (row)
-    await db
-      .update(staffUsage)
-      .set({
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
-        costUsd: costOf(fn.model, usage).toFixed(6),
-        // com keepUnusable, "não serve" é resultado (sem dado, número não conferido), não erro: fica 'ok' com a nota
-        outcome: error || (!evaluated?.usable && !input.keepUnusable) ? 'error' : 'ok',
-        error: error ?? (evaluated?.usable ? null : input.keepUnusable ? 'unusable' : 'unreadable'),
-      })
-      .where(eq(staffUsage.id, row.id))
-      .catch((err) => console.error('[cosmos] uso da tarefa da equipe não foi registrado', err));
+  await db
+    .update(staffUsage)
+    .set({
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      costUsd: costOf(fn.model, usage).toFixed(6),
+      // com keepUnusable, "não serve" é resultado (sem dado, número não conferido), não erro: fica 'ok' com a nota
+      outcome: error || (!evaluated?.usable && !input.keepUnusable) ? 'error' : 'ok',
+      error: error ?? (evaluated?.usable ? null : input.keepUnusable ? 'unusable' : 'unreadable'),
+    })
+    .where(eq(staffUsage.id, usageId))
+    .catch((err) => console.error('[cosmos] uso da tarefa da equipe não foi registrado', err));
   if (error || !evaluated) return { ok: false, error: 'failed' };
   if (!evaluated.usable)
     return input.keepUnusable

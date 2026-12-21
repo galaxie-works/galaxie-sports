@@ -197,6 +197,8 @@ jobs:
           ssh -o ConnectTimeout=20 "$VPS" "if [ \"\$(cut -d' ' -f1 $LOCK/owner 2>/dev/null)\" = '$LOCK_ID' ]; then rm -rf $LOCK; fi" ||
             echo "::warning::não consegui soltar a trava $LOCK na VPS; confira o dono e remova à mão"
 
-      - name: Guardar só os 10 .env.bak-dados-* mais novos
+      # a mais nova de cada tipo; das outras ficam as tags (#2300). O roteiro é o do checkout: num SHA de antes dele, não poda
+      - name: Guardar só a cópia mais nova do .env
         if: always()
-        run: ssh -o ConnectTimeout=20 "$VPS" "cd $DIR && ls -1t .env.bak-dados-* 2>/dev/null | tail -n +11 | xargs -r rm -f --" || true
+        run: |
+          [ ! -f infra/vps-telemetry/prune-backups.sh ] || ssh -o ConnectTimeout=20 "$VPS" "cd $DIR && bash -s" < infra/vps-telemetry/prune-backups.sh || true

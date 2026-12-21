@@ -203,4 +203,15 @@ describe('Traefik', () => {
       expect(line).toContain(rule);
     }
   });
+
+  it('o compose.yml dá ao console, e não ao site, os segredos que só o portal usa (#2239)', () => {
+    const compose = readFileSync(COMPOSE, 'utf8');
+    const block = (from: string, to: string) => compose.slice(compose.indexOf(from), compose.indexOf(to));
+    const site = block('\n  site: &site', '\n  console: &console');
+    const portal = block('\n  console: &console', '\n  community:');
+    for (const name of ['WEBHOOK_SIGNING_SECRET', 'STRIPE_SECRET_KEY']) {
+      expect(site, name).not.toContain(`${name}:`);
+      expect(portal, name).toContain(`${name}:`);
+    }
+  });
 });

@@ -38,7 +38,11 @@ export class IdleGate {
   /**
    * `null` = rode o job (e a execução conta como completa); senão, o resultado da execução pulada, já registrada.
    */
-  async check(job: ScheduledJob, trigger: RunTrigger): Promise<RunResult | null> {
+  async check(
+    job: ScheduledJob,
+    trigger: RunTrigger,
+    env: NodeJS.ProcessEnv = process.env,
+  ): Promise<RunResult | null> {
     const startedAt = this.now();
     if (!job.idleCheck || !GATED_TRIGGERS.has(trigger) || this.fullDue(job, startedAt)) {
       this.lastFull.set(job.name, startedAt);
@@ -46,7 +50,7 @@ export class IdleGate {
     }
     let hasWork: boolean;
     try {
-      hasWork = await job.idleCheck.hasWork(this.options.db);
+      hasWork = await job.idleCheck.hasWork(this.options.db, env);
     } catch (err) {
       this.options.logger.warn(
         { err, job: job.name },

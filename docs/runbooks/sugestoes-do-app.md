@@ -52,7 +52,7 @@ FEEDBACK_GITHUB_REPO=galaxie-works/galaxie-sports-customer-voice
 ## Como o token é guardado
 
 - Em `ops.runtime_setting`, chave `FEEDBACK_GITHUB_TOKEN_SEALED`, cifrado em AES-256-GCM pelo mecanismo geral das chaves
-  do painel (#1087, [chaves-no-painel.md](chaves-no-painel.md)): a KEK é a `SETTINGS_KEK`, que fica no `.env`, fora do
+  do painel (#1087, [chaves-no-painel.md](chaves-no-painel.md)): a KEK é a `SITE_SETTINGS_KEK` (ou a `SETTINGS_KEK`, sem ela), que fica no `.env`, fora do
   banco, e o dado autenticado prende o cifrado a essa chave. Sem a KEK no contêiner, o painel recusa gravar: nunca vai
   texto puro para o banco. O token gravado antes (cifrado com a `WEBHOOK_SIGNING_SECRET`) continua abrindo até o
   "Recifrar com a chave atual" de Credenciais.

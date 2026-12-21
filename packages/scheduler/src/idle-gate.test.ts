@@ -26,7 +26,7 @@ class MemoryRecorder implements RunRecorder {
   }
 }
 
-function setup(hasWork: () => Promise<boolean>, fullEveryMs?: number) {
+function setup(hasWork: (env: NodeJS.ProcessEnv) => Promise<boolean>, fullEveryMs?: number) {
   let now = 1_000_000;
   const calls = { checks: 0 };
   const recorder = new MemoryRecorder();
@@ -39,9 +39,9 @@ function setup(hasWork: () => Promise<boolean>, fullEveryMs?: number) {
     args: [],
     timeoutMs: 60_000,
     idleCheck: {
-      hasWork: () => {
+      hasWork: (_db, env) => {
         calls.checks++;
-        return hasWork();
+        return hasWork(env);
       },
       ...(fullEveryMs !== undefined ? { fullEveryMs } : {}),
     },
@@ -50,6 +50,18 @@ function setup(hasWork: () => Promise<boolean>, fullEveryMs?: number) {
 }
 
 describe('IdleGate', () => {
+  it('a consulta recebe o env efetivo da execução (painel), não o do contêiner', async () => {
+    const seen: NodeJS.ProcessEnv[] = [];
+    const { gate, job, advance } = setup(async (env) => {
+      seen.push(env);
+      return true;
+    });
+    await gate.check(job, 'schedule');
+    advance(15 * 60_000);
+    await gate.check(job, 'schedule', { EXPLORE_MIN_INTERVAL_SEC: '0' });
+    expect(seen).toEqual([{ EXPLORE_MIN_INTERVAL_SEC: '0' }]);
+  });
+
   it('na partida roda completo, sem consultar', async () => {
     const { gate, job, calls } = setup(async () => false);
     expect(await gate.check(job, 'schedule')).toBeNull();

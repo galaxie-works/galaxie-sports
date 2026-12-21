@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Galaxie Widgets</string>
+    <string name="no_action">As ações do widget aparecem aqui.</string>
+    <string name="missing">Sem chave ou widgets. Preencha o galaxie.properties e gere o APK de novo (veja o README).</string>
+    <string name="load_error">A página do widget não abriu. Confira a rede e o endereço.</string>
+</resources>
