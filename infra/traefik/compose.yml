@@ -57,6 +57,9 @@ services:
       - --providers.docker.exposedbydefault=false
       - --entrypoints.web.address=:80
       - --entrypoints.websecure.address=:443
+      # IP do torcedor (#2231): o X-Forwarded-For que chega da Cloudflare é mantido, e o Traefik só acrescenta o ponto da
+      # borda. De qualquer outro endereço ele continua apagando o que o cliente escreveu. Faixas: README › Cloudflare
+      - --entrypoints.websecure.forwardedHeaders.trustedIPs=${CLOUDFLARE_IPS:?defina CLOUDFLARE_IPS (faixas da Cloudflare)}
       # Tempos limite explícitos (#2295), com os padrões da v3.8: uma versão nova não os muda sem ninguém ver. `read` é o
       # pedido inteiro, com o corpo; `idle`, a conexão parada entre pedidos. `write` 0 = sem limite: o SSE e o assistente
       # da Cosmos passam minutos respondendo (README › Tempos limite)
@@ -89,6 +92,8 @@ services:
     # novo (#1780): o token da Cloudflare do resolver DNS-01 (vazio = resolver inerte)
     environment:
       CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:-}
+      # lido pelo dynamic.yml (middleware cloudflare-only) e pelo trustedIPs acima: uma lista só
+      CLOUDFLARE_IPS: ${CLOUDFLARE_IPS:?defina CLOUDFLARE_IPS (faixas da Cloudflare)}
     volumes:
       - traefik-letsencrypt:/letsencrypt
       - ./dynamic.yml:/etc/traefik/dynamic.yml:ro

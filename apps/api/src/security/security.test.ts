@@ -245,7 +245,33 @@ describe('configuração por ambiente', () => {
     });
     expect(hardeningFromEnv({})).toEqual({});
     expect(hardeningFromEnv({ TRUST_PROXY: 'true' }).trustProxy).toBe(true);
+    // #2231: as faixas da Cloudflare entram na lista; com TRUST_PROXY=true (confia em tudo) não muda nada
+    expect(
+      hardeningFromEnv({ TRUST_PROXY: '172.30.50.1', CLOUDFLARE_IPS: '173.245.48.0/20, 2400:cb00::/32' })
+        .trustProxy,
+    ).toEqual(['172.30.50.1', '173.245.48.0/20', '2400:cb00::/32']);
+    expect(hardeningFromEnv({ CLOUDFLARE_IPS: '173.245.48.0/20' }).trustProxy).toBeUndefined();
     expect(() => hardeningFromEnv({ API_BODY_LIMIT: 'muito' })).toThrow(/API_BODY_LIMIT/);
+  });
+
+  it('atrás da Cloudflare e do Traefik: request.ip é o torcedor, não o ponto da borda (#2231)', async () => {
+    const { store } = await memoryTenant();
+    const app = buildServer({
+      tenantStore: store,
+      ...hardeningFromEnv({ TRUST_PROXY: '172.30.50.1', CLOUDFLARE_IPS: '162.158.0.0/15' }),
+      authThrottle: { attemptsPerMinute: 1 },
+    });
+    // a Cloudflare acrescenta o torcedor; o Traefik, com trustedIPs, acrescenta o ponto da borda
+    const viaCloudflare = (fan: string, edge: string) =>
+      app.inject({
+        method: 'GET',
+        url: '/v1/sports',
+        remoteAddress: '172.30.50.1',
+        headers: { 'x-galaxie-key': generateApiKey('test').key, 'x-forwarded-for': `${fan}, ${edge}` },
+      });
+    expect((await viaCloudflare('198.51.100.1', '162.158.1.1')).statusCode).toBe(401);
+    expect((await viaCloudflare('198.51.100.2', '162.158.1.1')).statusCode).toBe(401); // mesmo ponto, outro torcedor
+    expect((await viaCloudflare('198.51.100.1', '162.158.9.9')).statusCode).toBe(429); // mesmo torcedor, outro ponto
   });
 
   it('TRUST_PROXY=uniquelocal (padrão da stack Portainer): IP do cliente atrás do proxy da rede interna', async () => {

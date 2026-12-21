@@ -20,6 +20,8 @@ const positiveInt = (name: string, value: string | undefined): number | undefine
  * - `ADMIN_KEY_HASHES` — hashes `sha256$...` das chaves administrativas (vazio = /internal desligado);
  * - `ADMIN_IP_ALLOWLIST` — IPs/CIDRs autorizados em /internal;
  * - `TRUST_PROXY` — `true`, `false` ou lista de IPs/CIDRs dos proxies confiáveis;
+ * - `CLOUDFLARE_IPS` — faixas da Cloudflare, somadas à lista do `TRUST_PROXY` (#2231): a borda grava o IP do torcedor no
+ *   `X-Forwarded-For`, e o `request.ip` passa a ser ele, e não o do ponto da Cloudflare;
  * - `API_BODY_LIMIT` (bytes), `HSTS_MAX_AGE` (s), `USAGE_FLUSH_MS`, `USAGE_PERSIST_MS`;
  * - `PUBLISHABLE_RATE_LIMIT_PER_MINUTE` — limite da chave publicável por chave × IP (padrão 60);
  * - `AUTH_ATTEMPTS_PER_MINUTE` — tentativas de autenticação fora do cache por IP e por prefixo (padrão 60);
@@ -45,7 +47,7 @@ export function hardeningFromEnv(env: NodeJS.ProcessEnv = process.env): Partial<
 
   const tp = env.TRUST_PROXY?.trim();
   if (tp === 'true') out.trustProxy = true;
-  else if (tp && tp !== 'false') out.trustProxy = csv(tp);
+  else if (tp && tp !== 'false') out.trustProxy = [...csv(tp), ...csv(env.CLOUDFLARE_IPS)];
 
   const bodyLimit = positiveInt('API_BODY_LIMIT', env.API_BODY_LIMIT);
   if (bodyLimit) out.bodyLimit = bodyLimit;
