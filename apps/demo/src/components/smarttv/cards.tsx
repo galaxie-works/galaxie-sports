@@ -120,9 +120,15 @@ const NO_MOMENTS: Moment[] = [];
  * Gols e expulsões do jogo; a leitura para quando o jogo acaba. Com `enabled` false não há pedido e os últimos
  * lances continuam. Só no futebol: nos outros esportes o cartão mostra os períodos.
  */
-export function useMoments(event: GsEvent | null | undefined, enabled = true): Moment[] {
+export function useMoments(
+  event: GsEvent | null | undefined,
+  enabled = true,
+  /** Cartão de lista: divide o teto dos cartões. A tela do jogo e o destaque da home pedem sem esperar. */
+  budgeted = false,
+): Moment[] {
   const wanted = enabled && event && event.sport === 'football' && hasStarted(event) && duelOf(event);
-  const on = useCardBudget(!!wanted) && wanted;
+  const granted = useCardBudget(budgeted && !!wanted);
+  const on = (budgeted ? granted : true) && wanted;
   const { data } = useGalaxieQuery<GsTimeline>(
     on ? `/v1/events/${encodeURIComponent(event.id)}/timeline` : null,
     {},
@@ -277,7 +283,7 @@ function Teams({ event, near }: { event: GsEvent; near: boolean }) {
 function Result({ event, near }: { event: GsEvent; near: boolean }) {
   const { texts } = useGalaxieWidget();
   const name = useMomentName();
-  const moments = useMoments(event, near);
+  const moments = useMoments(event, near, true);
   const duel = duelOf(event);
   if (!duel) return null;
   const { shown, hidden } = topMoments(moments, CARD_MOMENTS);

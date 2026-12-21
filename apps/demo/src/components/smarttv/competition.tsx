@@ -161,7 +161,10 @@ export function Competition({
     (standings.error?.status ?? 404) !== 404;
   const hasNext = events.length > 0 || Boolean(next.error && !next.data);
   // mata-mata que falhou (e não é "não existe"): a aba aparece com o "Tentar de novo", em vez de sumir (#2826)
-  const bracketFailed = Boolean(bracket.error && !bracket.data && bracket.error.status !== 404);
+  // só na copa sem tabela: num campeonato de pontos o mata-mata vem vazio, e uma falha passageira não cria a aba
+  const bracketFailed = Boolean(
+    bracket.error && !bracket.data && bracket.error.status !== 404 && !groups.some((g) => g.rows.length > 0),
+  );
   const tabs: { id: CompetitionTab; label: string; on: boolean }[] = [
     { id: 'overview', label: hasTable ? t.standings : t.nextGames, on: hasTable || hasNext },
     { id: 'results', label: t.results, on: results.length > 0 },

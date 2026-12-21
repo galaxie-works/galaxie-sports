@@ -50,11 +50,20 @@ const MAX_PAGES = 8;
  */
 function usePagedCompetitions(path: string | null, params: Record<string, string | number | undefined>) {
   const pages: ReturnType<typeof useGalaxieQuery<CompetitionPage>>[] = [];
+  // filtro trocado: as páginas de antes ainda estão na tela por um momento; o cursor delas não vale para a nova
+  // consulta, então a página seguinte espera a primeira da consulta nova
+  const key = `${path}|${JSON.stringify(params)}`;
+  const lastKey = useRef(key);
+  const stable = lastKey.current === key;
+  useEffect(() => {
+    lastKey.current = key;
+  }, [key]);
   let cursor: string | null | undefined;
   for (let i = 0; i < MAX_PAGES; i++) {
     const prev = pages[i - 1];
-    const next = i === 0 ? path : prev?.data?.next_cursor ? path : null;
-    cursor = i === 0 ? undefined : (prev?.data?.next_cursor ?? undefined);
+    const follow = stable && prev && !prev.loading && prev.data?.next_cursor;
+    const next = i === 0 ? path : follow ? path : null;
+    cursor = i === 0 || !follow ? undefined : (prev.data?.next_cursor ?? undefined);
     pages.push(useGalaxieQuery<CompetitionPage>(next, { ...params, limit: 200, cursor }));
   }
   const data = useMemo(

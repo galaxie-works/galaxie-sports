@@ -6,8 +6,11 @@
  * Módulo puro (sem React nem Node): serve aos cartões e aos testes.
  */
 
-/** Pedidos de detalhe dos cartões por minuto (o proxy aceita 120 por IP). */
-export const CARD_REQUESTS_PER_MINUTE = 80;
+/**
+ * Pedidos novos de detalhe dos cartões por minuto (o proxy aceita 120 por IP). A atualização dos cartões ao vivo na
+ * tela (uns 8 a 10 cartões, a cada 30 s) fica fora deste teto: a soma fica abaixo de 120 com folga.
+ */
+export const CARD_REQUESTS_PER_MINUTE = 60;
 
 /**
  * Janela deslizante: `take(now)` devolve 0 quando o pedido pode sair agora (e o conta), ou quantos ms esperar até
