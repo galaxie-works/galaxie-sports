@@ -2,7 +2,7 @@
   "name": "galaxie-sports",
   "private": true,
   "description": "API de dados esportivos para a América Latina — monorepo",
-  "packageManager": "pnpm@11.29.1",
+  "packageManager": "pnpm@12.30.1",
   "engines": {
     "node": ">=24 <25"
   },
