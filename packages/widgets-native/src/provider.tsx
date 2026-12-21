@@ -25,6 +25,12 @@ export interface GalaxieNativeProviderProps {
    * lista da chave. Sem ela, a API recusa a chave (403 `ORIGIN_NOT_ALLOWED`).
    */
   origin?: string | undefined;
+  /**
+   * Id do pacote do app (#703; ex.: `com.clube.app` no Android, o bundle id no iOS), para a chave de app: vai no header
+   * `x-galaxie-app-id` e a API o confere com a lista da chave. Com chave de app, use `appId` e não `origin`: a chave de
+   * app recusa pedido com origem. Prefira a chave de app à de site com `origin` num app.
+   */
+  appId?: string | undefined;
   /** Tema do Builder; padrão: o escuro. */
   theme?: WidgetTheme | undefined;
   /** `phone` (padrão) ou `tv`: letra, espaços e foco para o controle remoto. */
@@ -43,6 +49,7 @@ export interface GalaxieNativeContextValue {
   baseUrl: string;
   publishableKey: string | undefined;
   origin: string | undefined;
+  appId: string | undefined;
   fetchImpl: typeof fetch | undefined;
   locale: WidgetLocale;
   market: string | undefined;
@@ -58,6 +65,7 @@ export function GalaxieNativeProvider({
   baseUrl,
   publishableKey,
   origin,
+  appId,
   theme = DEFAULT_THEMES.dark,
   preset = 'phone',
   locale = 'pt-BR',
@@ -71,6 +79,7 @@ export function GalaxieNativeProvider({
       baseUrl: baseUrl.replace(/\/+$/, ''),
       publishableKey: publishableKey || undefined,
       origin: origin || undefined,
+      appId: appId?.trim() || undefined,
       fetchImpl,
       locale: normalizeLocale(locale),
       market,
@@ -78,7 +87,7 @@ export function GalaxieNativeProvider({
       texts: textsFor(locale),
       theme: nativeTheme(theme, preset),
     }),
-    [baseUrl, publishableKey, origin, fetchImpl, locale, market, timeZone, theme, preset],
+    [baseUrl, publishableKey, origin, appId, fetchImpl, locale, market, timeZone, theme, preset],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

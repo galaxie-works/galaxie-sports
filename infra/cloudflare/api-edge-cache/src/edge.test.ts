@@ -113,6 +113,15 @@ describe('cacheKeyUrl', () => {
     expect(page).not.toBe(k);
   });
 
+  it('chave de app (#703): o id do pacote separa as cópias; sem ele, a chave é a de antes', async () => {
+    const pk = { 'x-galaxie-publishable-key': KEY };
+    const plain = await cacheKeyUrl(req('/v1/sports', pk));
+    const tv = await cacheKeyUrl(req('/v1/sports', { ...pk, 'x-galaxie-app-id': 'com.exemplo.tv' }));
+    const other = await cacheKeyUrl(req('/v1/sports', { ...pk, 'x-galaxie-app-id': 'com.outro.app' }));
+    expect(new Set([plain, tv, other]).size).toBe(3);
+    expect(await cacheKeyUrl(req('/v1/sports', { ...pk, 'x-galaxie-app-id': ' com.exemplo.tv ' }))).toBe(tv);
+  });
+
   it('mesma resposta da API → mesma cópia (ordem da query, variações do Accept-Language)', async () => {
     const a = await cacheKeyUrl(req('/v1/competitions?a=1&b=2', base));
     const b = await cacheKeyUrl(

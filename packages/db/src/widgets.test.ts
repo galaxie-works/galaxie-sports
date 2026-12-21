@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   generatePublishableKey,
   hashPublishableKey,
+  isAppAllowed,
   isOriginAllowed,
   isPublishableKey,
   isWidgetKind,
   isLoopbackOrigin,
   normalizeAllowedOrigin,
+  normalizeAppId,
   normalizePrivacyUrl,
   originsOutsideEnv,
   PUBLISHABLE_KEY_PREFIX,
@@ -124,6 +126,38 @@ describe('origens permitidas', () => {
     const allowed = ['https://app.exemplo.com'];
     for (const o of [undefined, null, '', 'null', 'https://app.exemplo.com/caminho', 'file://x'])
       expect(isOriginAllowed(o, allowed), String(o)).toBe(false);
+  });
+});
+
+describe('apps da chave de app (#703)', () => {
+  it('aceita id de pacote do Android e do iOS', () => {
+    for (const id of ['com.clube.app', 'br.com.exemplo.tv_app', 'com.Exemplo.App-TV', ' com.clube.app '])
+      expect(normalizeAppId(id)).toBe(id.trim());
+  });
+
+  it('recusa o que não é id de pacote', () => {
+    for (const id of [
+      '',
+      'app',
+      '.com.clube',
+      'com..clube',
+      'com.clube.',
+      '1com.clube',
+      'com.clube app',
+      'https://clube.com',
+      `com.${'a'.repeat(160)}`,
+    ])
+      expect(normalizeAppId(id)).toBeNull();
+  });
+
+  it('confere exato, diferenciando maiúsculas e sem curinga', () => {
+    const allowed = ['com.clube.app'];
+    expect(isAppAllowed('com.clube.app', allowed)).toBe(true);
+    expect(isAppAllowed(' com.clube.app', allowed)).toBe(true);
+    expect(isAppAllowed('COM.CLUBE.APP', allowed)).toBe(false);
+    expect(isAppAllowed('com.clube.app.debug', allowed)).toBe(false);
+    expect(isAppAllowed(undefined, allowed)).toBe(false);
+    expect(isAppAllowed('com.clube.app', [])).toBe(false);
   });
 });
 

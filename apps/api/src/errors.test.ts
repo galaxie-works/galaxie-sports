@@ -23,6 +23,11 @@ const SAMPLES: Record<keyof typeof problems, ProblemError[]> = {
   marketNotInPlan: [problems.marketNotInPlan('AR')],
   competitionNotInPlan: [problems.competitionNotInPlan('primeira-liga')],
   originNotAllowed: [problems.originNotAllowed('https://example.com'), problems.originNotAllowed(undefined)],
+  appNotAllowed: [
+    problems.appNotAllowed('https://example.com', 'com.example.app'),
+    problems.appNotAllowed(undefined, 'com.example.app'),
+    problems.appNotAllowed(undefined, undefined),
+  ],
   publishableKeyNotAllowed: [problems.publishableKeyNotAllowed()],
   liveKeyRequired: [problems.liveKeyRequired()],
   fanAgeRestricted: [problems.fanAgeRestricted('detail')],

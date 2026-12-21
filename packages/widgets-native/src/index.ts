@@ -23,6 +23,7 @@ export {
   type GalaxieNativeProviderProps,
 } from './provider.js';
 export {
+  APP_ID_HEADER,
   ERROR_RETRY_MS,
   GalaxieNativeError,
   useGalaxieQuery,

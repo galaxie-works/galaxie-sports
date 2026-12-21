@@ -142,6 +142,18 @@ export const problems = {
         ? `The origin ${origin} is not among the key's allowed origins.`
         : 'Request without Origin or Referer: the publishable key only works from an authorized page.',
     ),
+  /** Chave de app (#703): usada de uma página, ou com um id de app fora da lista dela. */
+  appNotAllowed: (origin: string | undefined, appId: string | undefined) =>
+    new ProblemError(
+      403,
+      'ORIGIN_NOT_ALLOWED',
+      'App not allowed for this publishable key',
+      origin
+        ? `This is an app key: it does not work from a web page (${origin}). Use a site key for pages.`
+        : appId?.trim()
+          ? "The app id in x-galaxie-app-id is not among the key's allowed apps."
+          : 'This is an app key: send the app package id in the x-galaxie-app-id header.',
+    ),
   /** Chave secreta de teste numa escrita que muda o que os widgets servem em produção (#2015). */
   liveKeyRequired: (
     detail = 'Test keys use the same data as production, so they cannot change what your live widgets serve. Use the live secret key.',

@@ -14,6 +14,7 @@ import {
   MAX_ORIGINS,
   NAME_MAX,
   parseBrandThemeName,
+  parseAppIds,
   parseOrigins,
   parseTheme,
   parseWidgetInput,
@@ -29,7 +30,9 @@ import {
   createPublishableKey,
   getScreen,
   getWidget,
+  MAX_APPS_PER_KEY,
   normalizeAllowedOrigin,
+  normalizeAppId,
   originsOutsideEnv,
   PublishableKeyLimitError,
   revokePublishableKey,
@@ -133,6 +136,10 @@ export const createKey = withStaffAudit(
   async (input: {
     name: string;
     origins: string;
+    /** `site` (padrão, conferida pelo domínio) ou `app` (#703, conferida pelo id do pacote em `apps`). */
+    kind?: 'site' | 'app';
+    /** Chave de app: ids dos pacotes, um por linha. */
+    apps?: string;
     widgetId: string | null;
     /** Screen a que a chave fica presa (#2539); não vale junto com `widgetId`. */
     screenId?: string | null;
@@ -146,11 +153,21 @@ export const createKey = withStaffAudit(
     if ('error' in r) return { ok: false, error: r.error };
     const name = input.name.trim().replace(/\s+/g, ' ');
     if (!name || name.length > NAME_MAX) return { ok: false, error: t.errors.keyName };
-    const { origins, invalid } = parseOrigins(input.origins ?? '', normalizeAllowedOrigin);
+    const appKey = input.kind === 'app';
+    const { origins, invalid } = appKey
+      ? { origins: [], invalid: [] }
+      : parseOrigins(input.origins ?? '', normalizeAllowedOrigin);
     if (invalid.length) return { ok: false, error: fill(t.errors.origins, { list: invalid.join(', ') }) };
-    if (!origins.length) return { ok: false, error: t.errors.noOrigins };
+    if (!appKey && !origins.length) return { ok: false, error: t.errors.noOrigins };
     if (origins.length > MAX_ORIGINS)
       return { ok: false, error: fill(t.errors.tooManyOrigins, { max: MAX_ORIGINS }) };
+    // chave de app (#703): ids de pacote, sem domínio
+    const apps = appKey ? parseAppIds(input.apps ?? '', normalizeAppId) : { apps: [], invalid: [] };
+    if (apps.invalid.length)
+      return { ok: false, error: fill(t.errors.apps, { list: apps.invalid.join(', ') }) };
+    if (appKey && !apps.apps.length) return { ok: false, error: t.errors.noApps };
+    if (apps.apps.length > MAX_APPS_PER_KEY)
+      return { ok: false, error: fill(t.errors.tooManyApps, { max: MAX_APPS_PER_KEY }) };
     const env: PublishableKeyEnv = input.env === 'test' ? 'test' : 'live';
     if (input.defaultLocale && !isSupportedLocale(input.defaultLocale))
       return { ok: false, error: t.errors.language };
@@ -184,6 +201,7 @@ export const createKey = withStaffAudit(
         tenantId: r.tenant.id,
         name,
         allowedOrigins: origins,
+        allowedApps: apps.apps,
         widgetId,
         screenId,
         env,

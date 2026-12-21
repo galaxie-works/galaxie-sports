@@ -31,6 +31,8 @@ export const EDGE_MAX_SWR_SEC = 60;
 
 export const SECRET_KEY_HEADER = 'x-galaxie-key';
 export const PUBLISHABLE_KEY_HEADER = 'x-galaxie-publishable-key';
+/** Id do pacote do app (#703): a chave de app vale por ele, então ele entra na chave de cache como a origem. */
+export const APP_ID_HEADER = 'x-galaxie-app-id';
 
 /** Locales da API (packages/contracts/src/common.ts; o teste confere a cópia). */
 export const SUPPORTED_LOCALES = [
@@ -253,7 +255,12 @@ export async function cacheKeyUrl(request: Request): Promise<string> {
   const keyHash = await sha256Hex(`${apiKey.kind}:${apiKey.key}`);
   // `Origin` presente ou só `Referer` não dividem cópia: a API só emite `Access-Control-Allow-Origin` com `Origin`.
   const originMode = request.headers.has('origin') ? 'o' : 'r';
-  const originHash = (await sha256Hex(`${originMode}:${pageOrigin(request.headers)}`)).slice(0, 32);
+  // chave de app (#703): o app não manda origem, então o id do pacote separa as cópias (sem ele, a chave fica a mesma
+  // de antes e nenhuma cópia guardada se perde)
+  const appId = request.headers.get(APP_ID_HEADER)?.trim();
+  const originHash = (
+    await sha256Hex(`${originMode}:${pageOrigin(request.headers)}${appId ? `|app:${appId}` : ''}`)
+  ).slice(0, 32);
   const kind = apiKey.kind === 'secret' ? 's' : 'p';
   return `https://${url.hostname.toLowerCase()}/__edge-cache/${kind}-${keyHash}/${locale}/${originHash}${url.pathname}${sortedQuery(url)}`;
 }

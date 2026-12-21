@@ -364,6 +364,106 @@ describe('chave publicável', () => {
     expect((await hit(ORIGIN)).statusCode).toBe(403);
   });
 
+  it('chave de app (#703): vale com o id do pacote, sem origem; recusa página e app fora da lista', async () => {
+    const appKey = await createPublishableKey(db, {
+      tenantId,
+      name: 'App de TV',
+      allowedOrigins: [],
+      allowedApps: ['com.exemplo.tv', 'com.exemplo.celular'],
+    });
+    const hit = (headers: Record<string, string>) =>
+      app.inject({
+        method: 'GET',
+        url: '/v1/sports',
+        remoteAddress: '10.9.1.1',
+        headers: { 'x-galaxie-publishable-key': appKey.key, ...headers },
+      });
+    const ok = await hit({ 'x-galaxie-app-id': 'com.exemplo.tv' });
+    expect(ok.statusCode).toBe(200);
+    // sem página, sem CORS
+    expect(ok.headers['access-control-allow-origin']).toBeUndefined();
+
+    for (const headers of [
+      {},
+      { 'x-galaxie-app-id': 'com.outro.app' },
+      // id de pacote diferencia maiúsculas no Android
+      { 'x-galaxie-app-id': 'COM.EXEMPLO.TV' },
+      // a chave de app não serve a uma página, nem com o id certo
+      { 'x-galaxie-app-id': 'com.exemplo.tv', origin: ORIGIN },
+      { 'x-galaxie-app-id': 'com.exemplo.tv', referer: `${ORIGIN}/jogo` },
+    ]) {
+      const denied = await hit(headers);
+      expect(denied.statusCode, JSON.stringify(headers)).toBe(403);
+      expect(denied.json().code).toBe('ORIGIN_NOT_ALLOWED');
+    }
+    // a chave de site continua exigindo a origem: o id de app não abre a porta
+    const site = await app.inject({
+      method: 'GET',
+      url: '/v1/sports',
+      headers: { 'x-galaxie-publishable-key': pk, 'x-galaxie-app-id': 'com.exemplo.tv' },
+    });
+    expect(site.statusCode).toBe(403);
+  });
+
+  it('chave de app tem limite por minuto mais baixo que a de site (#703)', async () => {
+    const wide = buildServer({
+      db,
+      redis,
+      keyPrefix: `${keyPrefix}wide:`,
+      usage: false,
+      authenticator: { cacheTtlMs: 0 },
+      publishableAuthenticator: { cacheTtlMs: 0, touchIntervalMs: 0 },
+      publishableRateLimitPerMinute: 60,
+    });
+    await wide.ready();
+    try {
+      const appKey = await createPublishableKey(db, {
+        tenantId,
+        name: 'limite do app',
+        allowedOrigins: [],
+        allowedApps: ['com.exemplo.limite'],
+      });
+      const fromApp = await wide.inject({
+        method: 'GET',
+        url: '/v1/sports',
+        headers: { 'x-galaxie-publishable-key': appKey.key, 'x-galaxie-app-id': 'com.exemplo.limite' },
+      });
+      const fromSite = await wide.inject({
+        method: 'GET',
+        url: '/v1/sports',
+        headers: { 'x-galaxie-publishable-key': pk, origin: ORIGIN },
+      });
+      expect(fromApp.headers['x-ratelimit-limit']).toBe('30');
+      expect(fromSite.headers['x-ratelimit-limit']).toBe('60');
+    } finally {
+      await wide.close();
+    }
+  });
+
+  it('chave é de site ou de app, nunca das duas coisas (#703)', async () => {
+    await expect(
+      createPublishableKey(db, {
+        tenantId,
+        name: 'mista',
+        allowedOrigins: [ORIGIN],
+        allowedApps: ['com.exemplo.tv'],
+      }),
+    ).rejects.toThrow(/site .* ou de app/);
+    await expect(
+      createPublishableKey(db, { tenantId, name: 'id ruim', allowedOrigins: [], allowedApps: ['exemplo'] }),
+    ).rejects.toThrow(/Id de app inválido/);
+    await expect(createPublishableKey(db, { tenantId, name: 'vazia', allowedOrigins: [] })).rejects.toThrow(
+      /origem permitida ou um app/,
+    );
+    // e o banco garante o mesmo, mesmo sem passar pela função
+    await expect(
+      db
+        .update(publishableKey)
+        .set({ allowedApps: ['com.exemplo.tv'] })
+        .where(eq(publishableKey.id, pkId)),
+    ).rejects.toThrow();
+  });
+
   it('chave revogada ou inexistente → 401', async () => {
     const tmp = await createPublishableKey(db, { tenantId, name: 'temporária', allowedOrigins: [ORIGIN] });
     expect((await pkGet('/v1/sports', {}, tmp.key)).statusCode).toBe(200);

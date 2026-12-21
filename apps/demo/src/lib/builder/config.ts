@@ -538,6 +538,24 @@ export function parseOrigins(
   return { origins: [...origins], invalid };
 }
 
+/**
+ * Apps de uma chave de app (#703), um por linha (ou separados por vírgula/espaço): o id do pacote no Android ou o bundle
+ * id no iOS. `normalize` é o `normalizeAppId` de `@galaxie/db` (a mesma regra que a API usa para conferir o app).
+ */
+export function parseAppIds(
+  text: string,
+  normalize: (appId: string) => string | null,
+): { apps: string[]; invalid: string[] } {
+  const apps = new Set<string>();
+  const invalid: string[] = [];
+  for (const raw of text.split(/[\s,;]+/).filter(Boolean)) {
+    const value = normalize(raw);
+    if (value) apps.add(value);
+    else invalid.push(raw);
+  }
+  return { apps: [...apps], invalid };
+}
+
 // ─── instalação ──────────────────────────────────────────────────────────────────────────────────
 
 /** Endereço público do registry dos widgets (o domínio da demo). */

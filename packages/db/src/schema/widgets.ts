@@ -231,8 +231,16 @@ export const publishableKey = ops.table(
      * `live` (`gs_pk_live_`, só origens públicas) ou `test` (`gs_pk_test_`, só localhost/127.0.0.1/[::1]).
      */
     env: text('env').$type<'live' | 'test'>().notNull().default('live'),
-    /** Origens aceitas (`https://app.exemplo.com`, `https://*.exemplo.com`). */
+    /** Origens aceitas (`https://app.exemplo.com`, `https://*.exemplo.com`). Vazia na chave de app. */
     allowedOrigins: text('allowed_origins').array().notNull(),
+    /**
+     * Chave de app (#703): ids dos pacotes que podem usá-la (`com.clube.app` no Android, o bundle id no iOS), mandados
+     * no header `x-galaxie-app-id`. Vazia = chave de site, conferida pela origem.
+     */
+    allowedApps: text('allowed_apps')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /**
      * Idioma padrão das respostas desta chave (o site em que ela roda, #1445): vale antes do padrão do tenant quando o
      * pedido não traz `?locale` nem `Accept-Language` compatível. null = o do tenant.
@@ -255,6 +263,11 @@ export const publishableKey = ops.table(
     index('publishable_key_screen_idx').on(t.screenId),
     // presa a um widget ou a uma Screen, nunca aos dois
     check('publishable_key_one_target', sql`${t.widgetId} is null or ${t.screenId} is null`),
+    // chave de site (origens) ou de app (pacotes), nunca as duas coisas (#703)
+    check(
+      'publishable_key_site_or_app',
+      sql`cardinality(${t.allowedApps}) = 0 or cardinality(${t.allowedOrigins}) = 0`,
+    ),
     // #2108
     check(
       'publishable_key_default_locale',

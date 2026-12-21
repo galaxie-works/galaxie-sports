@@ -18,6 +18,8 @@ export interface TenantContext {
   keyPrefix?: string;
   /** `secret` = `x-galaxie-key` (backend); `publishable` = `x-galaxie-publishable-key` (navegador). */
   keyKind: 'secret' | 'publishable';
+  /** Chave publicável de app (#703): conferida pelo id do pacote, com limite por minuto mais baixo. */
+  appKey?: boolean;
   /** Ambiente da chave: `test` tem limite próprio e uso contado à parte (docs/politica-de-chaves.md §1). */
   env: 'live' | 'test';
   /** Chave publicável presa a um widget (null/ausente = qualquer). */

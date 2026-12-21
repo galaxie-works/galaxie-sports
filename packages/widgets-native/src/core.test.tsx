@@ -78,6 +78,25 @@ describe('dados com AppState', () => {
     expect((init.headers as Record<string, string>).origin).toBe('https://app.exemplo.test');
   });
 
+  it('chave de app (#703): manda o id do pacote e nenhuma origem', async () => {
+    const fetch = vi.fn(async () => Response.json({ n: 1 }));
+    const { getByTestId } = render(
+      <GalaxieNativeProvider
+        baseUrl="https://api.exemplo.test"
+        publishableKey="gpk_x"
+        appId=" com.exemplo.tv "
+        fetch={fetch}
+      >
+        <Probe path="/v1/events/abc" />
+      </GalaxieNativeProvider>,
+    );
+    await waitFor(() => expect(getByTestId('probe').textContent).toContain('n=1'));
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    const headers = init.headers as Record<string, string>;
+    expect(headers['x-galaxie-app-id']).toBe('com.exemplo.tv');
+    expect(headers.origin).toBeUndefined();
+  });
+
   it('sem chave (servidor do parceiro) não manda header; erro da API vira status', async () => {
     const fetch = vi.fn(async () => Response.json({ title: 'Not found' }, { status: 404 }));
     const { getByTestId } = render(
