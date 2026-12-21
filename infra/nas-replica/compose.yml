@@ -113,8 +113,14 @@ services:
       - -c
       - log_min_messages=warning
     healthcheck:
-      # durante o basebackup (horas, na primeira subida) fica unhealthy: é esperado, e o dumper espera por conta própria
-      test: ['CMD-SHELL', 'pg_isready -q -h 127.0.0.1 -p 5432']
+      # durante o basebackup (horas, na primeira subida) fica unhealthy: é esperado, e o dumper espera por conta própria.
+      # -U/-d com um papel e um banco que existem: sem eles o pg_isready entra como "root" e a réplica registra um
+      # FATAL a cada 30 s
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -q -h 127.0.0.1 -p 5432 -U ${DUMP_PGUSER:-galaxie_backup} -d ${POSTGRES_DB:-galaxie_sports}',
+        ]
       interval: 30s
       timeout: 5s
       retries: 5
