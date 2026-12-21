@@ -3,10 +3,10 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { PUBLISHABLE_KEY_HEADER, apiLocale, localTimeZone, queryTimeZone } from '@galaxie/widgets/model';
 
+import { useGalaxieNative } from './provider.js';
+
 /** Header do id do pacote do app, conferido pela API na chave de app (#703). */
 export const APP_ID_HEADER = 'x-galaxie-app-id';
-
-import { useGalaxieNative } from './provider.js';
 
 /** Erro da API (status HTTP; 0 = rede). Mesmo formato do `GalaxieWidgetError` do web. */
 export class GalaxieNativeError extends Error {

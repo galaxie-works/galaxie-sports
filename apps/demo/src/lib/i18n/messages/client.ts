@@ -412,7 +412,7 @@ export default defineMessages(
       kindSite: 'Site (conferida pelo domínio)',
       kindApp: 'App de celular ou TV (conferida pelo pacote)',
       kindAppHint:
-        'O app manda o id do pacote no header x-galaxie-app-id. Limite de 30 pedidos por minuto em cada aparelho.',
+        'O app manda o id do pacote no header x-galaxie-app-id. Limite de 30 pedidos por minuto por chave e endereço IP: aparelhos na mesma rede dividem o limite.',
       apps: 'Apps permitidos',
       appsPlaceholder: 'com.operadora.app\ncom.operadora.tv',
       appsHint: 'Um por linha: o id do pacote no Android ou o bundle id no iOS.',
@@ -1730,7 +1730,7 @@ export default defineMessages(
         kindSite: 'Website (checked by domain)',
         kindApp: 'Phone or TV app (checked by package)',
         kindAppHint:
-          'The app sends its package id in the x-galaxie-app-id header. Limited to 30 requests per minute on each device.',
+          'The app sends its package id in the x-galaxie-app-id header. Limited to 30 requests per minute per key and IP address: devices on the same network share the limit.',
         apps: 'Allowed apps',
         appsPlaceholder: 'com.operator.app\ncom.operator.tv',
         appsHint: 'One per line: the Android package name or the iOS bundle id.',
@@ -3055,9 +3055,9 @@ export default defineMessages(
         originsHintTest: 'Uno por línea. Solo localhost, 127.0.0.1 o [::1], en cualquier puerto.',
         kind: 'Uso',
         kindSite: 'Sitio web (se verifica por dominio)',
-        kindApp: 'App de celular o TV (se verifica por paquete)',
+        kindApp: 'App de teléfono o TV (se verifica por paquete)',
         kindAppHint:
-          'La app envía el id del paquete en el header x-galaxie-app-id. Límite de 30 pedidos por minuto en cada dispositivo.',
+          'La app envía el id del paquete en el header x-galaxie-app-id. Límite de 30 solicitudes por minuto por clave y dirección IP: los dispositivos en la misma red comparten el límite.',
         apps: 'Apps permitidas',
         appsPlaceholder: 'com.operadora.app\ncom.operadora.tv',
         appsHint: 'Una por línea: el id del paquete en Android o el bundle id en iOS.',

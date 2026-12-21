@@ -138,7 +138,8 @@ async function tenantKeys(tenantId: string, now: Date): Promise<KeyFact[]> {
       kind: 'publishable',
       env: k.env,
       state: k.revokedAt ? 'revoked' : 'active',
-      origins: k.allowedOrigins,
+      // chave de app (#703): os pacotes no lugar dos domínios
+      origins: k.allowedApps?.length ? k.allowedApps : k.allowedOrigins,
       name: k.name,
     })),
   ];
