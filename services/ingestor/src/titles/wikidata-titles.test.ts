@@ -403,6 +403,19 @@ describe('plano da produção de 21/12 (#2845)', () => {
       expect(ignores(slug), slug).toBe(false);
   });
 
+  it('segunda divisão e torneio de reservas ligados à liga no Wikidata ficam de fora', () => {
+    expect(Object.keys(EDITION_EXCLUSIONS)).toEqual(expect.arrayContaining(['Q16972546', 'Q4618596']));
+    const parsed = parseEditions('Q324867', [
+      row('Q16600574', 'Q7156', { label: '2014–15 La Liga', start: '2014-08-23', end: '2015-05-23' }),
+      row('Q16972546', 'Q8723', {
+        label: '2014–15 Segunda División',
+        start: '2014-08-23',
+        end: '2015-06-07',
+      }),
+    ]);
+    expect(supplementEditions('Q324867', parsed).map((e) => e.qid)).toEqual(['Q16600574']);
+  });
+
   it('Brasileirão de 1964 e 2005 entram curados e a cobertura não para em 1963', () => {
     const years = (EDITION_SUPPLEMENTS.Q206813 ?? []).map((s) => s.year);
     expect(years).toEqual(expect.arrayContaining([1964, 2005]));

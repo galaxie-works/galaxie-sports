@@ -250,6 +250,14 @@ export const EDITION_CORRECTIONS: Readonly<
  * `noEditionYears` da competição, para não virar lacuna). Contar esses títulos seria afirmar o que a federação anulou.
  */
 export const EDITION_EXCLUSIONS: Readonly<Record<string, { note: string; sourceRef: string }>> = {
+  Q16972546: {
+    note: 'Segunda División 2014–15 (Betis) com P3450 apontando para a LaLiga: não é título da primeira divisão',
+    sourceRef: 'https://en.wikipedia.org/wiki/2014%E2%80%9315_Segunda_Divisi%C3%B3n',
+  },
+  Q4618596: {
+    note: 'Torneo de Promoción y Reserva 2010 (Peru): torneio de reservas, não é título da liga',
+    sourceRef: 'https://en.wikipedia.org/wiki/2010_Torneo_de_Promoci%C3%B3n_y_Reserva',
+  },
   Q518566: {
     note: 'Serie A 2004–05: título da Juventus revogado no Calciopoli, não atribuído',
     sourceRef: 'https://en.wikipedia.org/wiki/2004%E2%80%9305_Serie_A',
