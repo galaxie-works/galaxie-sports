@@ -249,7 +249,7 @@ export interface ServerOptions {
   /** Tamanho máximo do corpo das requisições (bytes). Padrão 64 KiB. */
   bodyLimit?: number;
   /** `trustProxy` do Fastify (IP real atrás de proxy/CDN; ver TRUST_PROXY). Padrão false. */
-  trustProxy?: boolean | string | string[];
+  trustProxy?: boolean | string | string[] | ((address: string, hop: number) => boolean);
   /** Headers de segurança (HSTS etc.). */
   security?: SecurityHeadersOptions;
   /** CORS estrito; ausente ou sem origens = nenhum header CORS. */

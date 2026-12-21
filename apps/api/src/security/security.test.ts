@@ -245,11 +245,16 @@ describe('configuração por ambiente', () => {
     });
     expect(hardeningFromEnv({})).toEqual({});
     expect(hardeningFromEnv({ TRUST_PROXY: 'true' }).trustProxy).toBe(true);
-    // #2231: as faixas da Cloudflare entram na lista; com TRUST_PROXY=true (confia em tudo) não muda nada
-    expect(
-      hardeningFromEnv({ TRUST_PROXY: '172.30.50.1', CLOUDFLARE_IPS: '173.245.48.0/20, 2400:cb00::/32' })
-        .trustProxy,
-    ).toEqual(['172.30.50.1', '173.245.48.0/20', '2400:cb00::/32']);
+    // #2231: com as faixas da Cloudflare, confia no gateway e em um salto da Cloudflare, e em nada além
+    const trust = hardeningFromEnv({
+      TRUST_PROXY: '172.30.50.1',
+      CLOUDFLARE_IPS: '173.245.48.0/20, 2400:cb00::/32',
+    }).trustProxy as (a: string, hop: number) => boolean;
+    expect(trust('172.30.50.1', 0)).toBe(true);
+    expect(trust('173.245.48.9', 0)).toBe(false);
+    expect(trust('2400:cb00::5', 1)).toBe(true);
+    expect(trust('203.0.113.1', 1)).toBe(false);
+    expect(trust('173.245.48.9', 2)).toBe(false);
     expect(hardeningFromEnv({ CLOUDFLARE_IPS: '173.245.48.0/20' }).trustProxy).toBeUndefined();
     expect(() => hardeningFromEnv({ API_BODY_LIMIT: 'muito' })).toThrow(/API_BODY_LIMIT/);
   });
@@ -272,6 +277,19 @@ describe('configuração por ambiente', () => {
     expect((await viaCloudflare('198.51.100.1', '162.158.1.1')).statusCode).toBe(401);
     expect((await viaCloudflare('198.51.100.2', '162.158.1.1')).statusCode).toBe(401); // mesmo ponto, outro torcedor
     expect((await viaCloudflare('198.51.100.1', '162.158.9.9')).statusCode).toBe(429); // mesmo torcedor, outro ponto
+    // Worker de outra conta: sai por um endereço da Cloudflare e inventa o resto da cadeia; o balde é o do Worker
+    const viaWorker = (forged: string) =>
+      app.inject({
+        method: 'GET',
+        url: '/v1/sports',
+        remoteAddress: '172.30.50.1',
+        headers: {
+          'x-galaxie-key': generateApiKey('test').key,
+          'x-forwarded-for': `${forged}, 162.158.200.1, 162.158.1.1`,
+        },
+      });
+    expect((await viaWorker('203.0.113.50')).statusCode).toBe(401);
+    expect((await viaWorker('203.0.113.51')).statusCode).toBe(429); // inventar outro IP não abre balde novo
   });
 
   it('TRUST_PROXY=uniquelocal (padrão da stack Portainer): IP do cliente atrás do proxy da rede interna', async () => {

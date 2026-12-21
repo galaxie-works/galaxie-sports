@@ -172,13 +172,10 @@ services:
       - traefik.http.middlewares.gsports-compress.compress.includedcontenttypes=application/json,application/problem+json,text/html,text/css,text/javascript,application/javascript,image/svg+xml,text/plain
       - traefik.http.middlewares.gsports-retry.retry.attempts=2
       - traefik.http.middlewares.gsports-retry.retry.initialinterval=100ms
-      # disjuntor da API (#2282): acima de N pedidos em andamento ao mesmo tempo, a borda responde 429 em vez de afogar
-      # a VPS. Não é cota (a API não limita cliente); ligado por API_MIDDLEWARES
-      - traefik.http.middlewares.gsports-api-inflight.inflightreq.amount=${API_INFLIGHT_MAX:-200}
       - traefik.http.routers.gsports-api.rule=Host(`${API_DOMAIN:?defina API_DOMAIN}`) && !PathPrefix(`/metrics`) && !PathPrefix(`/internal`)
       - traefik.http.routers.gsports-api.entrypoints=websecure
       - traefik.http.routers.gsports-api.tls.certresolver=${API_CERT_RESOLVER:-letsencrypt-dns}
-      - traefik.http.routers.gsports-api.middlewares=${API_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
+      - traefik.http.routers.gsports-api.middlewares=${ORIGIN_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
       - traefik.http.services.gsports-api.loadbalancer.server.port=8080
       # domínio antigo da API (#627): 301 para o novo, mesmo caminho e query, por 12 meses (até 11/2027). Sem
       # LEGACY_API_DOMAIN no .env o router casa um host que não existe e fica inerte.
@@ -555,7 +552,7 @@ services:
       - traefik.http.routers.gsports-api-maintenance.rule=Host(`${API_DOMAIN:?defina API_DOMAIN}`) && !PathPrefix(`/metrics`) && !PathPrefix(`/internal`)
       - traefik.http.routers.gsports-api-maintenance.entrypoints=websecure
       - traefik.http.routers.gsports-api-maintenance.tls.certresolver=${API_CERT_RESOLVER:-letsencrypt-dns}
-      - traefik.http.routers.gsports-api-maintenance.middlewares=${API_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
+      - traefik.http.routers.gsports-api-maintenance.middlewares=${ORIGIN_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
       - traefik.http.routers.gsports-api-maintenance.priority=${MAINTENANCE_PRIORITY:-1}
       - traefik.http.routers.gsports-api-maintenance.service=gsports-maintenance-api
       - traefik.http.services.gsports-maintenance-api.loadbalancer.server.port=8081

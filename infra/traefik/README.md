@@ -31,22 +31,27 @@ escrito pelo próprio cliente e pode ser inventado. A cadeia na produção (#223
 2. **Traefik** (este `compose.yml`): com `forwardedHeaders.trustedIPs=${CLOUDFLARE_IPS}` no `websecure`, ele mantém o
    `X-Forwarded-For` que chega da Cloudflare e só acrescenta o ponto da borda. De qualquer outro endereço ele apaga o
    que veio e grava só quem conectou.
-3. **API**: o `TRUST_PROXY` (gateway da rede) mais as faixas de `CLOUDFLARE_IPS` (`apps/api/src/config.ts`). O
-   `request.ip` é o endereço mais à direita que não é proxy confiável, ou seja, o torcedor.
+3. **API** (`trustOneCloudflareHop` em `apps/api/src/config.ts`): confia no gateway da rede (`TRUST_PROXY`) e em UM
+   salto da Cloudflare (`CLOUDFLARE_IPS`), o ponto da borda. O `request.ip` é o endereço seguinte, o torcedor. Só um
+   salto, porque um Worker de outra conta também sai por um endereço da Cloudflare e inventa o resto da cadeia: com mais
+   saltos confiáveis, o IP inventado viraria o `request.ip`.
 4. **Demo (Next)**: `clientAddress` (`apps/demo/src/lib/cache/request-guard.ts`) faz a mesma conta com
    `DEMO_TRUSTED_PROXIES`, que sem valor próprio vale `CLOUDFLARE_IPS` (#2114, #2518). O limite de tentativas do login
-   lê o `CF-Connecting-IP` primeiro (#2156).
+   lê o `CF-Connecting-IP` primeiro (#2156), que a Cloudflare sobrescreve.
 
-## Só a Cloudflare (#2231, #2267, #2282)
+## Só a Cloudflare (#2231, #2267)
 
 Os hosts que passam pelo proxy da Cloudflare (`api`, `platform` e `smarttv` em galaxiesports.com) só aceitam
 conexão das faixas dela: o middleware `cloudflare-only@file` ([`dynamic.yml`](dynamic.yml)) responde 403 para
 qualquer outro endereço, mesmo com `X-Forwarded-For` inventado (ele olha o endereço da conexão). Quem descobrir o IP da
 VPS não contorna mais o WAF nem o cache.
 
-- **Onde liga:** no `.env` da stack, `ORIGIN_MIDDLEWARES` (site, console, smart TV, manutenção) e `API_MIDDLEWARES` (api,
-  com o disjuntor `gsports-api-inflight`, `API_INFLIGHT_MAX`, padrão 200 pedidos em andamento). Sem as variáveis, os
-  routers seguem com `EDGE_MIDDLEWARES`, como antes.
+- **Onde liga:** `ORIGIN_MIDDLEWARES` no `.env` da stack, lido pelos routers da api, do site, do console, da smart TV e
+  da manutenção. Sem a variável, eles seguem com `EDGE_MIDDLEWARES`, como antes. Ligar ANTES ou junto do deploy que leva
+  o login da demo a ler o `CF-Connecting-IP`: com a origem aberta, quem fala direto com a VPS escreve esse cabeçalho.
+- **Disjuntor (`inFlightReq`, #2282):** fica de fora. O SSE do ao vivo e do chat passa pelo mesmo router e fica aberto
+  por horas; um teto por host travaria a API inteira com poucas centenas de torcedores. Precisa de router próprio para o
+  SSE antes.
 - **O que fica de fora, de propósito:** a comunidade (`*.community`, curinga de segundo nível que o certificado
   gratuito da Cloudflare não cobre), os legados de galaxie.works e os assets (DNS fora da Cloudflare) e a telemetria
   (outra zona). Por isso o firewall do host (`ufw`) continua aberto em 80 e 443: o fechamento é por router.
@@ -56,12 +61,13 @@ VPS não contorna mais o WAF nem o cache.
 ### Aplicar (reinicia a borda: fora de horário de jogo ao vivo)
 
 ```bash
-CF="$(curl -s https://www.cloudflare.com/ips-v4 | paste -sd,),$(curl -s https://www.cloudflare.com/ips-v6 | paste -sd,)"
+V4=$(curl -fsS https://www.cloudflare.com/ips-v4) && V6=$(curl -fsS https://www.cloudflare.com/ips-v6) \
+  && CF="$(echo "$V4" | paste -sd,),$(echo "$V6" | paste -sd,)" && echo "$CF" | tr , '\n' | grep -cvE '^[0-9a-f:.]+/[0-9]+$'   # 0
 cd /docker/traefik && cp -p .env .env.bak-$(date +%Y%m%d) && cp -p docker-compose.yml docker-compose.yml.bak-$(date +%Y%m%d) \
   && cp -p dynamic.yml dynamic.yml.bak-$(date +%Y%m%d)
 echo "CLOUDFLARE_IPS=$CF" >> .env            # e copiar compose.yml e dynamic.yml deste diretório
 docker compose config -q && docker compose up -d traefik
-# a stack, fora de deploy: CLOUDFLARE_IPS, ORIGIN_MIDDLEWARES e API_MIDDLEWARES no .env (env.example) e recriar
+# a stack, fora de deploy: CLOUDFLARE_IPS e ORIGIN_MIDDLEWARES no .env (env.example) e recriar
 # api, site, console e maintenance pelo deploy normal
 ```
 
@@ -76,7 +82,7 @@ docker compose -f /docker/traefik/docker-compose.yml logs --since 10m traefik | 
 
 ### Voltar
 
-Tirar `cloudflare-only@file` de `ORIGIN_MIDDLEWARES` e `API_MIDDLEWARES` (ou apagar as duas) e recriar os serviços. O
+Tirar `cloudflare-only@file` de `ORIGIN_MIDDLEWARES` (ou apagar a variável) e recriar os serviços. O
 `trustedIPs` pode ficar: sem ele o Traefik volta a apagar o `X-Forwarded-For` da Cloudflare, e o IP do torcedor some.
 
 ## Access log (precisa do OK do Wagner: reinicia a borda de todas as stacks)

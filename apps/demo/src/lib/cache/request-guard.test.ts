@@ -31,6 +31,10 @@ describe('isLoopback / clientAddress', () => {
       '198.51.100.4',
     );
     expect(xff('2001:db8::1, 2400:cb00::5', '2400:cb00::/32')).toBe('2001:db8::1');
+    // Worker de outra conta: sai pela Cloudflare e inventa o resto; só um salto da Cloudflare é pulado (#2231)
+    expect(xff('6.6.6.6, 2a06:98c0:3600::103, 173.245.48.10', '173.245.48.0/20, 2a06:98c0::/29')).toBe(
+      '2a06:98c0:3600::103',
+    );
     // chamada local: tudo confiável, fica o primeiro
     expect(xff('::ffff:127.0.0.1')).toBe('::ffff:127.0.0.1');
     expect(clientAddress(new Headers())).toBeNull();
