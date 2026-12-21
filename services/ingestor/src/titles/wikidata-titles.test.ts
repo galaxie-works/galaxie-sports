@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SparqlBinding, SparqlClient } from '../multisport/wikidata/sparql-client.js';
 import {
   coverageOf,
+  EDITION_EXCLUSIONS,
   EDITION_SUPPLEMENTS,
   fetchEditions,
   isSeniorMenName,
@@ -290,7 +291,7 @@ describe('edições curadas que faltam no Wikidata (#2845)', () => {
       winners: ['Q9617'],
       seasonYear: 2025,
       seasonLabel: '2025–26',
-      decidedOn: '2026-05-24',
+      decidedOn: '2026-05-19',
       source: 'curated',
     });
     expect(e!.rejected).toBeUndefined();
@@ -342,5 +343,26 @@ describe('edições curadas que faltam no Wikidata (#2845)', () => {
         expect(Number(s.decidedOn.slice(0, 4)) - s.year, `${competition} ${s.year}`).toBeLessThanOrEqual(1);
       }
     }
+  });
+
+  it('título cassado sai da lista e o ano não vira lacuna', () => {
+    const parsed = parseEditions('Q15804', [
+      row('Q125315770', 'Q2641', { label: '2003–04 Serie A', start: '2003-08-30', end: '2004-05-16' }),
+      row('Q518566', 'Q1422', { label: '2004–05 Serie A', start: '2004-09-11', end: '2005-05-29' }),
+      row('Q999', 'Q2641', { label: '2005–06 Serie A', start: '2005-08-27', end: '2006-05-14' }),
+    ]);
+    const all = supplementEditions('Q15804', parsed);
+    expect(all.map((e) => e.qid)).toEqual(['Q125315770', 'Q999']);
+    expect(EDITION_EXCLUSIONS.Q518566?.sourceRef).toMatch(/^https:\/\//);
+    const serieA = TITLE_COMPETITIONS.find((c) => c.qid === 'Q15804')!;
+    expect(coverageOf(serieA, 'c1', all).completeThrough).toBe(2005);
+  });
+
+  it('outro item do Wikidata com a mesma temporada aceita: a curada não entra (sem contar duas vezes)', () => {
+    const parsed = parseEditions('Q206813', [
+      row('Q888', 'Q80964', { label: '2023 Campeonato Brasileiro Série A', end: '2023-12-06' }),
+    ]);
+    const all = supplementEditions('Q206813', parsed).filter((e) => e.seasonYear === 2023);
+    expect(all.map((e) => [e.qid, e.source])).toEqual([['Q888', 'wikidata']]);
   });
 });

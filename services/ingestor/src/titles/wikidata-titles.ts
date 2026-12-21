@@ -35,7 +35,7 @@ export interface TitleCompetition {
   edition?: RegExp;
 }
 
-/** Competições cobertas: continentais e mundiais de clubes, Brasil e ligas tier 1 da LatAm. */
+/** Competições cobertas: continentais e mundiais de clubes, Brasil, ligas tier 1 da LatAm e as cinco ligas da Europa. */
 export const TITLE_COMPETITIONS: readonly TitleCompetition[] = [
   { qid: 'Q184795', slugs: ['conmebol-libertadores'], label: 'Copa Libertadores' },
   { qid: 'Q60585', slugs: ['conmebol-sudamericana'], label: 'Copa Sudamericana' },
@@ -76,12 +76,22 @@ export const TITLE_COMPETITIONS: readonly TitleCompetition[] = [
   { qid: 'Q764690', slugs: ['liga-mx'], label: 'Liga MX' },
   { qid: 'Q1622667', slugs: ['bolivia-primera-division'], label: 'Primera División (Bolívia)' },
   { qid: 'Q1033339', slugs: ['venezuela-primera-division'], label: 'Primera División (Venezuela)' },
-  // ligas nacionais da Europa nos tiers 1 e 2 (slug ausente no core: a competição é pulada)
+  // ligas nacionais da Europa nos tiers 1 e 2; anos de guerra e títulos cassados não contam como lacuna
   { qid: 'Q9448', slugs: ['premier-league'], label: 'Premier League' },
-  { qid: 'Q324', slugs: ['laliga'], label: 'LaLiga' },
-  { qid: 'Q15804', slugs: ['serie-a-italia'], label: 'Serie A (Itália)' },
+  { qid: 'Q324', slugs: ['laliga'], label: 'LaLiga', noEditionYears: [1936, 1937, 1938] },
+  {
+    qid: 'Q15804',
+    slugs: ['serie-a-italia'],
+    label: 'Serie A (Itália)',
+    noEditionYears: [1915, 1916, 1917, 1918, 1926, 1943, 1944, 2004],
+  },
   { qid: 'Q82595', slugs: ['bundesliga'], label: 'Bundesliga' },
-  { qid: 'Q13394', slugs: ['ligue-1'], label: 'Ligue 1' },
+  {
+    qid: 'Q13394',
+    slugs: ['ligue-1'],
+    label: 'Ligue 1',
+    noEditionYears: [1939, 1940, 1941, 1942, 1943, 1944, 1992],
+  },
 ];
 
 /** Lista oficial de campeões usada nas correções curadas (proveniência gravada em `source_ref`). */
@@ -143,7 +153,45 @@ export const EDITION_CORRECTIONS: Readonly<
     note: 'Wikidata aponta também o time feminino (Arsenal W.F.C.); campeão: Arsenal',
     sourceRef: 'https://en.wikipedia.org/wiki/2025%E2%80%9326_Premier_League',
     seasonLabel: '2025–26',
-    decidedOn: '2026-05-24',
+    // o empate do City em Bournemouth decidiu o título a uma rodada do fim
+    decidedOn: '2026-05-19',
+  },
+  Q123992332: {
+    year: 2024,
+    winner: 'Q15789',
+    note: 'Wikidata aponta o clube e o time masculino do Bayern como dois vencedores; campeão: Bayern',
+    sourceRef: 'https://en.wikipedia.org/wiki/2024%E2%80%9325_Bundesliga',
+    seasonLabel: '2024–25',
+    // última rodada: o título conta a partir do fim da temporada, nunca antes
+    decidedOn: '2025-05-17',
+  },
+  Q133456023: {
+    year: 2025,
+    winner: 'Q483020',
+    note: 'Wikidata aponta também o time feminino (PSG Féminine); campeão: Paris Saint-Germain',
+    sourceRef: 'https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1',
+    seasonLabel: '2025–26',
+    // sem o dia conferido: fim de maio, depois da última rodada
+    decidedOn: '2026-05-31',
+  },
+};
+
+/**
+ * Títulos cassados e não atribuídos que o Wikidata ainda lista como vencidos: a edição sai da lista (o ano vai em
+ * `noEditionYears` da competição, para não virar lacuna). Contar esses títulos seria afirmar o que a federação anulou.
+ */
+export const EDITION_EXCLUSIONS: Readonly<Record<string, { note: string; sourceRef: string }>> = {
+  Q518566: {
+    note: 'Serie A 2004–05: título da Juventus revogado no Calciopoli, não atribuído',
+    sourceRef: 'https://en.wikipedia.org/wiki/2004%E2%80%9305_Serie_A',
+  },
+  Q1675114: {
+    note: 'Divisione Nazionale 1926–27: título do Torino revogado, não atribuído',
+    sourceRef: 'https://en.wikipedia.org/wiki/1926%E2%80%9327_Divisione_Nazionale',
+  },
+  Q1231072: {
+    note: 'Division 1 1992–93: título do Olympique de Marseille cassado, não atribuído',
+    sourceRef: 'https://en.wikipedia.org/wiki/1992%E2%80%9393_French_Division_1',
   },
 };
 
@@ -524,17 +572,21 @@ export const EDITION_SUPPLEMENTS: Readonly<Record<string, readonly EditionSupple
 };
 
 /**
- * Junta as edições curadas de `EDITION_SUPPLEMENTS` às que vieram da consulta. A edição que o Wikidata já traz
+ * Tira os títulos cassados (`EDITION_EXCLUSIONS`) e junta as edições curadas de `EDITION_SUPPLEMENTS` às que vieram
+ * da consulta. A edição que o Wikidata já traz
  * aceita fica como está; a que veio recusada (ex.: dois vencedores) ou não veio é trocada pela curada.
  */
-export function supplementEditions(competitionQid: string, editions: readonly Edition[]): Edition[] {
+export function supplementEditions(competitionQid: string, all: readonly Edition[]): Edition[] {
+  const editions = all.filter((e) => !EDITION_EXCLUSIONS[e.qid]);
   const extra = EDITION_SUPPLEMENTS[competitionQid] ?? [];
-  if (!extra.length) return [...editions];
+  if (!extra.length) return editions;
   const byQid = new Map(editions.map((e) => [e.qid, e]));
   const out = editions.filter((e) => !extra.some((s) => s.qid === e.qid && e.rejected));
   for (const s of extra) {
     const found = byQid.get(s.qid);
     if (found && !found.rejected) continue;
+    // outro item do Wikidata já traz a mesma temporada aceita: vale a fonte, sem contar o título duas vezes
+    if (editions.some((e) => e.qid !== s.qid && !e.rejected && e.seasonYear === s.year)) continue;
     out.push({
       qid: s.qid,
       competitionQid,
