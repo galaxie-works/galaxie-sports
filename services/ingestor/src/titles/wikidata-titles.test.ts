@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { SparqlBinding, SparqlClient } from '../multisport/wikidata/sparql-client.js';
 import {
   coverageOf,
+  EDITION_EXCLUSIONS,
+  EDITION_SUPPLEMENTS,
   fetchEditions,
   isSeniorMenName,
   labelRange,
   normalizeTeamName,
   parseEditions,
   resolveWinners,
+  supplementEditions,
   TITLE_COMPETITIONS,
   type CoreTeam,
   type MappedTeam,
@@ -271,5 +274,104 @@ describe('Paraguai: Apertura e Clausura no mesmo QID', () => {
     // cópias: a recusa marcada num feed não passa para o outro
     by.get(paraguay[0]!)![0]!.rejected = { reason: 'core_disagrees' };
     expect(by.get(paraguay[1]!)![0]!.rejected).toBeUndefined();
+  });
+});
+
+describe('edições curadas que faltam no Wikidata (#2845)', () => {
+  it('Premier League 2025–26: o time feminino como segundo vencedor é corrigido, com a data do título', () => {
+    const [e] = parseEditions('Q9448', [
+      row('Q132674557', 'Q9617', { label: '2025–26 Premier League', start: '2025-08-15', end: '2026-05-24' }),
+      row('Q132674557', 'Q1775265', {
+        label: '2025–26 Premier League',
+        start: '2025-08-15',
+        end: '2026-05-24',
+      }),
+    ]);
+    expect(e).toMatchObject({
+      winners: ['Q9617'],
+      seasonYear: 2025,
+      seasonLabel: '2025–26',
+      decidedOn: '2026-05-19',
+      source: 'curated',
+    });
+    expect(e!.rejected).toBeUndefined();
+  });
+
+  it('edição que não veio na consulta entra curada; a que veio aceita fica como está', () => {
+    const fromWikidata = parseEditions('Q843989', [
+      row('Q71218254', 'Q80964', { label: '2020 Copa do Brasil', start: '2020-02-04', end: '2021-03-07' }),
+      row('Q102424363', 'Q270995', { label: '2021 Copa do Brasil', end: '2021-12-15' }),
+    ]);
+    const all = supplementEditions('Q843989', fromWikidata);
+    expect(all.map((e) => [e.seasonYear, e.source])).toEqual([
+      [2020, 'wikidata'],
+      [2021, 'wikidata'],
+      [2022, 'curated'],
+      [2023, 'curated'],
+      [2024, 'curated'],
+      [2025, 'curated'],
+    ]);
+    const cov = coverageOf({ qid: 'Q843989' }, 'c1', all);
+    expect(cov.completeThrough).toBe(2025);
+  });
+
+  it('edição recusada na fonte é trocada pela curada, guardando o que a fonte dizia', () => {
+    const rejected = parseEditions('Q206813', [
+      row('Q59430870', 'Q17479', { label: '2019 Campeonato Brasileiro Série A', end: '2019-12-08' }),
+      row('Q114834825', 'Q80964', { label: '2023 Campeonato Brasileiro Série A', end: '2023-12-06' }),
+      row('Q114834825', 'Q17479', { label: '2023 Campeonato Brasileiro Série A', end: '2023-12-06' }),
+    ]);
+    expect(rejected.find((e) => e.qid === 'Q114834825')!.rejected?.reason).toBe('several_winners');
+    const [e] = supplementEditions('Q206813', rejected).filter((x) => x.seasonYear === 2023);
+    expect(e).toMatchObject({ winners: ['Q80964'], source: 'curated', decidedOn: '2023-12-06' });
+    expect(e!.rejected).toBeUndefined();
+    expect(e!.claimed).toEqual(['Q17479', 'Q80964']);
+  });
+
+  it('toda edição curada tem QID, data válida, fonte https e no máximo uma por ano', () => {
+    for (const [competition, list] of Object.entries(EDITION_SUPPLEMENTS)) {
+      const years = list.map((s) => s.year);
+      expect(new Set(years).size, competition).toBe(years.length);
+      for (const s of list) {
+        expect(s.qid).toMatch(/^Q\d+$/);
+        expect(s.winner).toMatch(/^Q\d+$/);
+        expect(s.sourceRef).toMatch(/^https:\/\//);
+        expect(s.decidedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        // decidido no ano da edição ou no seguinte (temporada que cruza o ano, calendário adiado)
+        expect(Number(s.decidedOn.slice(0, 4)) - s.year, `${competition} ${s.year}`).toBeGreaterThanOrEqual(
+          0,
+        );
+        expect(Number(s.decidedOn.slice(0, 4)) - s.year, `${competition} ${s.year}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('título cassado sai da lista e o ano não vira lacuna', () => {
+    const parsed = parseEditions('Q15804', [
+      row('Q125315770', 'Q2641', { label: '2003–04 Serie A', start: '2003-08-30', end: '2004-05-16' }),
+      row('Q518566', 'Q1422', { label: '2004–05 Serie A', start: '2004-09-11', end: '2005-05-29' }),
+      row('Q999', 'Q2641', { label: '2005–06 Serie A', start: '2005-08-27', end: '2006-05-14' }),
+    ]);
+    const all = supplementEditions('Q15804', parsed);
+    expect(all.map((e) => e.qid)).toEqual(['Q125315770', 'Q999']);
+    expect(EDITION_EXCLUSIONS.Q518566?.sourceRef).toMatch(/^https:\/\//);
+    const serieA = TITLE_COMPETITIONS.find((c) => c.qid === 'Q15804')!;
+    expect(coverageOf(serieA, 'c1', all).completeThrough).toBe(2005);
+  });
+
+  it('outro item do Wikidata com a mesma temporada aceita: a curada não entra (sem contar duas vezes)', () => {
+    const parsed = parseEditions('Q206813', [
+      row('Q888', 'Q80964', { label: '2023 Campeonato Brasileiro Série A', end: '2023-12-06' }),
+    ]);
+    const all = supplementEditions('Q206813', parsed).filter((e) => e.seasonYear === 2023);
+    expect(all.map((e) => [e.qid, e.source])).toEqual([['Q888', 'wikidata']]);
+  });
+
+  it('consulta sem edições aceitas antes das curadas: as curadas não entram sozinhas', () => {
+    expect(supplementEditions('Q606652', [])).toEqual([]);
+    const onlyRecent = parseEditions('Q606652', [
+      row('Q130396805', 'Q19066', { label: 'Liga1 2025', end: '2025-10-26' }),
+    ]);
+    expect(supplementEditions('Q606652', onlyRecent).map((e) => e.qid)).toEqual(['Q130396805']);
   });
 });
