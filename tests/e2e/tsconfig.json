@@ -4,7 +4,7 @@
     "rootDir": ".",
     "noEmit": true,
     "types": ["node"],
-    // o executor (src/run.ts) roda direto no Node 24, sem compilar: imports relativos com `.ts` e só sintaxe apagável
+    // o executor (src/run.ts) roda direto no Node 26, sem compilar: imports relativos com `.ts` e só sintaxe apagável
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true

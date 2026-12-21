@@ -129,7 +129,7 @@ const toQuery = (q: object): Query =>
     Object.entries(q).map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : (v as Query[string])]),
   );
 
-/** Cliente tipado da API Galaxie Sports (usado pelo demo). Funciona em Node 24 e no browser. */
+/** Cliente tipado da API Galaxie Sports (usado pelo demo). Funciona em Node 26 e no browser. */
 export function createGalaxieClient(options: GalaxieClientOptions) {
   const doFetch = options.fetch ?? globalThis.fetch;
   const base = options.baseUrl.replace(/\/$/, '');

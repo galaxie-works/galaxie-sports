@@ -4,12 +4,13 @@
 # Em runtime: GALAXIE_API_URL (ex.: http://api:8080) e GALAXIE_DEMO_KEY (chave do tenant de demo).
 # O dicionário de emissoras (config/broadcasters, config/broadcast-rights) vai junto: o portal casa a
 # lista de canais do cliente com ele (WTW_CONFIG_DIR).
-ARG NODE_IMAGE=node:24.24.0-alpine
+ARG NODE_IMAGE=node:26.15.1-alpine
 
 # ── build: instala o workspace e compila a demo e as dependências internas (topológico) ──
 FROM ${NODE_IMAGE} AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT=standalone
-RUN corepack enable
+# o Node 25+ não traz mais o corepack: instala a versão fixada antes de ligar
+RUN npm install -g corepack@0.37.0 && corepack enable
 WORKDIR /repo
 # 1) só o lockfile → camada de dependências cacheada enquanto ele não muda
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./

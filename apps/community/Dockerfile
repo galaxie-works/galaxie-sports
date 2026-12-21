@@ -3,12 +3,13 @@
 #   docker build -f apps/community/Dockerfile -t galaxie-sports-community .
 # Em runtime: GALAXIE_API_URL (interna, ex.: http://api:8080), GALAXIE_PUBLIC_API_URL (a do navegador) e
 # GALAXIE_APP_KEY (gs_app_…). Passos em docs/runbooks/app-da-comunidade.md.
-ARG NODE_IMAGE=node:24.24.0-alpine
+ARG NODE_IMAGE=node:26.15.1-alpine
 
 # ── build: instala o workspace e compila o app e as dependências internas (topológico) ──
 FROM ${NODE_IMAGE} AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT=standalone
-RUN corepack enable
+# o Node 25+ não traz mais o corepack: instala a versão fixada antes de ligar
+RUN npm install -g corepack@0.37.0 && corepack enable
 WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile

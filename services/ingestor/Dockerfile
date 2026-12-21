@@ -2,11 +2,12 @@
 # Imagem do ingestor: scheduler que executa os CLIs (quota, bootstrap do catálogo...) em horários fixos.
 # Build a partir da raiz do monorepo:
 #   docker build -f services/ingestor/Dockerfile -t galaxie-sports-ingestor .
-ARG NODE_IMAGE=node:24.24.0-alpine
+ARG NODE_IMAGE=node:26.15.1-alpine
 
 FROM ${NODE_IMAGE} AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
-RUN corepack enable
+# o Node 25+ não traz mais o corepack: instala a versão fixada antes de ligar
+RUN npm install -g corepack@0.37.0 && corepack enable
 WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile

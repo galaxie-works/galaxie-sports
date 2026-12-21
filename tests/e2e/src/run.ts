@@ -10,7 +10,7 @@
  * Por que um executor e não o `globalSetup` do Playwright: os `webServer` sobem antes do `globalSetup`, e a API e a demo
  * precisam do banco já criado e migrado.
  *
- * Roda direto no Node 24 (tipos apagados na carga, sem build): `node src/run.ts`.
+ * Roda direto no Node 26 (tipos apagados na carga, sem build): `node src/run.ts`.
  */
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';

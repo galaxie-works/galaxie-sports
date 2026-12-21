@@ -1,12 +1,13 @@
 # syntax=docker/dockerfile:1.7
 # Imagem da API pública. Build a partir da raiz do monorepo:
 #   docker build -f apps/api/Dockerfile -t galaxie-sports-api .
-ARG NODE_IMAGE=node:24.24.0-alpine
+ARG NODE_IMAGE=node:26.15.1-alpine
 
 # ── build: instala o workspace, compila a API e as dependências internas, isola só o necessário ──
 FROM ${NODE_IMAGE} AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
-RUN corepack enable
+# o Node 25+ não traz mais o corepack: instala a versão fixada antes de ligar
+RUN npm install -g corepack@0.37.0 && corepack enable
 WORKDIR /repo
 # 1) só o lockfile → camada de dependências cacheada enquanto ele não muda
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./

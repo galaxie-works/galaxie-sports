@@ -65,7 +65,7 @@ services:
       disable: true
   # o worker da fila de mentira: no SIGTERM, o "lote" fecha em DRAIN_MS, o /health passa a dizer idle e ele sai
   fila:
-    image: mirror.gcr.io/library/node:24.24.0-alpine
+    image: mirror.gcr.io/library/node:26.15.1-alpine
     command:
       - node
       - -e

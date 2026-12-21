@@ -4,7 +4,7 @@ Guia curto para quem (pessoa ou agente) implementa issues do [backlog](https://g
 
 ## Stack e comandos
 
-- Node.js 24, pnpm 11, TypeScript 6 (estrito, ESM — imports relativos terminam em `.js`), Turborepo.
+- Node.js 26, pnpm 11, TypeScript 6 (estrito, ESM — imports relativos terminam em `.js`), Turborepo.
 - PostgreSQL 17 + Drizzle (`packages/db`), Valkey, RustFS/S3 — `pnpm infra:up` (Postgres na porta **5433**).
 - Qualidade (o CI roda exatamente isto):
 
