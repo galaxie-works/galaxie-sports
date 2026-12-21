@@ -79,6 +79,9 @@ import { Alert, AlertDescription } from '@/components/reui/alert';
 import { Badge } from '@/components/reui/badge';
 import { InstallGuide } from '@/components/cosmos/install-guide';
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from '@/components/reui/frame';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+
+import { TvPreviewStage } from './tv-preview-stage';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -629,6 +632,8 @@ export function WidgetEditor({
   // dados de exemplo no jeito do esporte escolhido (placar com sets no vôlei, tabela por vitórias...)
   const previewSport = searchSport(draft.kind, draft.sport) ?? 'football';
   const sampleFetch = useMemo(() => createPreviewFetch({ sport: previewSport }), [previewSport]);
+  // prévia do modo TV (#697): só a prévia; nada disso é salvo no widget
+  const [previewScreen, setPreviewScreen] = useState<'web' | 'tv'>('web');
   const entityTypes = ENTITY_TYPES[draft.kind];
   const dirty = savedSnapshot !== snapshot(draft);
   const set = <K extends keyof EditorDraft>(key: K, value: EditorDraft[K]) =>
@@ -967,30 +972,72 @@ export function WidgetEditor({
                 </FrameTitle>
                 <FrameDescription>{realData ? e.previewNote : e.previewSample}</FrameDescription>
               </FrameHeader>
-              <div
-                className="rounded-lg border p-4 transition-colors"
-                style={{ background: draft.theme.background, borderColor: draft.theme.border }}
+              <ToggleGroup
+                variant="outline"
+                size="sm"
+                spacing={0}
+                aria-label={e.previewScreen}
+                value={[previewScreen]}
+                onValueChange={(next) => {
+                  const v = next[0];
+                  if (v === 'web' || v === 'tv') setPreviewScreen(v);
+                }}
               >
-                <GalaxieWidgetProvider
-                  key={realData ? 'real' : `exemplo-${previewSport}`}
-                  baseUrl="/api/galaxie"
-                  publishableKey=""
-                  fetch={realData ? proxyFetch : sampleFetch}
-                  theme={draft.theme}
-                  locale={draft.locale}
-                  market={draft.market}
+                <ToggleGroupItem value="web">{e.previewWeb}</ToggleGroupItem>
+                <ToggleGroupItem value="tv">{e.previewTv}</ToggleGroupItem>
+              </ToggleGroup>
+              {previewScreen === 'tv' ? (
+                <>
+                  <TvPreviewStage background={draft.theme.background}>
+                    <GalaxieWidgetProvider
+                      key={`${realData ? 'real' : `exemplo-${previewSport}`}-${previewScreen}`}
+                      baseUrl="/api/galaxie"
+                      publishableKey=""
+                      fetch={realData ? proxyFetch : sampleFetch}
+                      theme={draft.theme}
+                      locale={draft.locale}
+                      market={draft.market}
+                      display={{ screen: 'tv' }}
+                    >
+                      <PreviewWidget
+                        kind={draft.kind}
+                        sport={draft.sport}
+                        entity={draft.entity}
+                        market={draft.market}
+                        standings={draft.standings}
+                        liveList={draft.liveList}
+                        options={draft.options}
+                      />
+                    </GalaxieWidgetProvider>
+                  </TvPreviewStage>
+                  <p className="text-muted-foreground text-xs">{e.previewTvNote}</p>
+                </>
+              ) : (
+                <div
+                  className="rounded-lg border p-4 transition-colors"
+                  style={{ background: draft.theme.background, borderColor: draft.theme.border }}
                 >
-                  <PreviewWidget
-                    kind={draft.kind}
-                    sport={draft.sport}
-                    entity={draft.entity}
+                  <GalaxieWidgetProvider
+                    key={`${realData ? 'real' : `exemplo-${previewSport}`}-${previewScreen}`}
+                    baseUrl="/api/galaxie"
+                    publishableKey=""
+                    fetch={realData ? proxyFetch : sampleFetch}
+                    theme={draft.theme}
+                    locale={draft.locale}
                     market={draft.market}
-                    standings={draft.standings}
-                    liveList={draft.liveList}
-                    options={draft.options}
-                  />
-                </GalaxieWidgetProvider>
-              </div>
+                  >
+                    <PreviewWidget
+                      kind={draft.kind}
+                      sport={draft.sport}
+                      entity={draft.entity}
+                      market={draft.market}
+                      standings={draft.standings}
+                      liveList={draft.liveList}
+                      options={draft.options}
+                    />
+                  </GalaxieWidgetProvider>
+                </div>
+              )}
             </FramePanel>
           </Frame>
 

@@ -768,6 +768,11 @@ export default defineMessages(
         'Dados reais da API, lidos pelo servidor da demo com a chave interna: nenhuma chave vai para o navegador.',
       previewSample:
         'Dados de exemplo do pacote de widgets. Escolha uma entidade padrão para ver dados reais.',
+      previewScreen: 'Tela da prévia',
+      previewWeb: 'Site',
+      previewTv: 'TV',
+      previewTvNote:
+        'Como o widget fica numa TV Full HD (1920 × 1080), com a margem segura e o parâmetro display=tv.',
       save: 'Salvar',
       saveNew: 'Salvar widget',
       saved: 'Widget salvo (versão {n})',
@@ -2077,6 +2082,11 @@ export default defineMessages(
         previewNote:
           'Real API data, read by the demo server with its internal key: no key goes to the browser.',
         previewSample: 'Sample data from the widgets package. Pick a default entity to see real data.',
+        previewScreen: 'Preview screen',
+        previewWeb: 'Website',
+        previewTv: 'TV',
+        previewTvNote:
+          'How the widget looks on a Full HD TV (1920 × 1080), with the safe margin and display=tv.',
         save: 'Save',
         saveNew: 'Save widget',
         saved: 'Widget saved (version {n})',
@@ -3408,6 +3418,11 @@ export default defineMessages(
           'Datos reales de la API, leídos por el servidor de la demo con la clave interna: ninguna clave va al navegador.',
         previewSample:
           'Datos de ejemplo del paquete de widgets. Elige una entidad por defecto para ver datos reales.',
+        previewScreen: 'Pantalla de la vista previa',
+        previewWeb: 'Sitio',
+        previewTv: 'TV',
+        previewTvNote:
+          'Cómo se ve el widget en una TV Full HD (1920 × 1080), con el margen seguro y display=tv.',
         save: 'Guardar',
         saveNew: 'Guardar widget',
         saved: 'Widget guardado (versión {n})',
