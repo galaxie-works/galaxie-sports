@@ -6,9 +6,11 @@ ARG NODE_IMAGE=node:24.24.0-alpine
 
 FROM ${NODE_IMAGE} AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
-RUN corepack enable
 WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+# o pnpm da versão do packageManager, instalado pelo npm: o pnpm 12 traz o binário em dependências opcionais,
+# que o corepack não instala (e o Node 25+ nem traz mais o corepack)
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
 COPY . .
 # --trust-lockfile: a conferência da política de segurança do lockfile pede rede; ela já rodou no fetch acima e no CI

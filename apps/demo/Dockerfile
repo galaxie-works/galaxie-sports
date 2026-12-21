@@ -9,10 +9,12 @@ ARG NODE_IMAGE=node:24.24.0-alpine
 # ── build: instala o workspace e compila a demo e as dependências internas (topológico) ──
 FROM ${NODE_IMAGE} AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT=standalone
-RUN corepack enable
 WORKDIR /repo
 # 1) só o lockfile → camada de dependências cacheada enquanto ele não muda
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+# o pnpm da versão do packageManager, instalado pelo npm: o pnpm 12 traz o binário em dependências opcionais,
+# que o corepack não instala (e o Node 25+ nem traz mais o corepack)
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
 # 2) código-fonte e build; a demo não chama a API no build (nenhuma página depende dela no prerender)
 COPY . .
