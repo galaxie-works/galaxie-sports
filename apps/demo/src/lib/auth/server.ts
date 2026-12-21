@@ -177,8 +177,10 @@ export const auth = betterAuth({
     '/admin/set-user-password',
   ],
   advanced: {
-    // Atrás do Traefik: o IP real do cliente vem no X-Forwarded-For.
-    ipAddress: { ipAddressHeaders: ['x-forwarded-for', 'x-real-ip'] },
+    // Na produção a demo só aceita a Cloudflare (#2231), que grava o IP do torcedor no CF-Connecting-IP e apaga o que o
+    // cliente mandasse nele. O primeiro valor do X-Forwarded-For é escrito pelo próprio cliente (#2156): fica só para
+    // ambientes sem a Cloudflare (dev e NAS).
+    ipAddress: { ipAddressHeaders: ['cf-connecting-ip', 'x-forwarded-for', 'x-real-ip'] },
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {

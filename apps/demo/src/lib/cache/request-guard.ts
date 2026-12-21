@@ -56,9 +56,14 @@ export function clientAddress(headers: Headers, trusted?: BlockList): string | n
     .filter(Boolean);
   if (!chain.length) return null;
   const list = trusted ?? (cachedTrusted ??= trustedProxies());
-  for (let i = chain.length - 1; i >= 0; i--) if (!isTrusted(list, chain[i]!)) return chain[i]!;
+  let i = chain.length - 1;
+  while (i >= 0 && isLoopback(chain[i])) i--;
+  // No máximo UM salto de proxy confiável (o ponto da Cloudflare que o Traefik acrescentou). Um Worker de outra conta
+  // também sai por um endereço da Cloudflare e escreve o X-Forwarded-For que quiser: pular mais de um salto devolveria
+  // o valor inventado por ele (#2231).
+  if (i > 0 && isTrusted(list, chain[i]!)) i--;
   // todos confiáveis (chamada local): o primeiro da cadeia
-  return chain[0]!;
+  return i >= 0 ? chain[i]! : chain[0]!;
 }
 
 /** Só para testes: a lista de proxies a partir de um valor de `DEMO_TRUSTED_PROXIES`. */

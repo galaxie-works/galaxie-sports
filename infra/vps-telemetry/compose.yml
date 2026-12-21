@@ -143,6 +143,8 @@ services:
       COMMUNITY_APP_KEY_HASHES: ${COMMUNITY_APP_KEY_HASHES:-}
       COMMUNITY_APP_IP_ALLOWLIST: ${COMMUNITY_APP_IP_ALLOWLIST:-}
       TRUST_PROXY: ${TRUST_PROXY:?defina TRUST_PROXY (gateway da rede da stack)}
+      # faixas da Cloudflare (#2231): somadas ao TRUST_PROXY, para o request.ip ser o do torcedor e não o da borda
+      CLOUDFLARE_IPS: ${CLOUDFLARE_IPS:-}
       HSTS_MAX_AGE: ${HSTS_MAX_AGE:-31536000}
       # purge por tag na Cloudflare (#1257): sem as duas, o change feed não purga a CDN (a borda vence em 15 min)
       CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
@@ -172,8 +174,8 @@ services:
       - traefik.http.middlewares.gsports-retry.retry.initialinterval=100ms
       - traefik.http.routers.gsports-api.rule=Host(`${API_DOMAIN:?defina API_DOMAIN}`) && !PathPrefix(`/metrics`) && !PathPrefix(`/internal`)
       - traefik.http.routers.gsports-api.entrypoints=websecure
-      - traefik.http.routers.gsports-api.tls.certresolver=${API_CERT_RESOLVER:-letsencrypt}
-      - traefik.http.routers.gsports-api.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-api.tls.certresolver=${API_CERT_RESOLVER:-letsencrypt-dns}
+      - traefik.http.routers.gsports-api.middlewares=${ORIGIN_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
       - traefik.http.services.gsports-api.loadbalancer.server.port=8080
       # domínio antigo da API (#627): 301 para o novo, mesmo caminho e query, por 12 meses (até 11/2027). Sem
       # LEGACY_API_DOMAIN no .env o router casa um host que não existe e fica inerte.
@@ -232,7 +234,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET (openssl rand -hex 32)}
       BETTER_AUTH_URL: https://${DEMO_DOMAIN:?defina DEMO_DOMAIN}
       # proxies confiáveis além do Traefik (ex.: faixas da Cloudflare), para o IP do cliente: infra/traefik/README.md
-      DEMO_TRUSTED_PROXIES: ${DEMO_TRUSTED_PROXIES:-}
+      DEMO_TRUSTED_PROXIES: ${DEMO_TRUSTED_PROXIES:-${CLOUDFLARE_IPS:-}}
       # App de smart TV (#710): o endereço próprio abre direto em /tv; vazio = só pelo caminho /tv do site.
       # SMARTTV_COMPETITION_ID liga o atalho "Campeonato" do menu (id do campeonato na API)
       SMARTTV_DOMAIN: ${SMARTTV_DOMAIN:-}
@@ -293,8 +295,8 @@ services:
       - traefik.http.middlewares.gsports-retry.retry.initialinterval=100ms
       - traefik.http.routers.gsports-site.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`)
       - traefik.http.routers.gsports-site.entrypoints=websecure
-      - traefik.http.routers.gsports-site.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt}
-      - traefik.http.routers.gsports-site.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-site.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt-dns}
+      - traefik.http.routers.gsports-site.middlewares=${ORIGIN_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
       - traefik.http.routers.gsports-site.priority=1000
       - traefik.http.routers.gsports-site.service=gsports-site
       - traefik.http.services.gsports-site.loadbalancer.server.port=3000
@@ -302,8 +304,8 @@ services:
       # router fica inerte
       - traefik.http.routers.gsports-smarttv.rule=Host(`${SMARTTV_DOMAIN:-smarttv.invalid}`)
       - traefik.http.routers.gsports-smarttv.entrypoints=websecure
-      - traefik.http.routers.gsports-smarttv.tls.certresolver=${SMARTTV_CERT_RESOLVER:-letsencrypt}
-      - traefik.http.routers.gsports-smarttv.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-smarttv.tls.certresolver=${SMARTTV_CERT_RESOLVER:-letsencrypt-dns}
+      - traefik.http.routers.gsports-smarttv.middlewares=${ORIGIN_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
       - traefik.http.routers.gsports-smarttv.priority=1000
       - traefik.http.routers.gsports-smarttv.service=gsports-site
       # domínio antigo da plataforma (#627): 301 para o novo, mesmo caminho e query, por 12 meses (até 11/2027). O
@@ -322,8 +324,8 @@ services:
       # manutenção da demo (prioridade 1) cobre o host inteiro
       - traefik.http.routers.gsports-console-maintenance.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`) && PathRegexp(`^/((pt-BR|en|es|es-AR)/)?(ajustes|api/ajustes|api/client|api/cliente|api/settings|client|cliente|settings)(/|$$)`)
       - traefik.http.routers.gsports-console-maintenance.entrypoints=websecure
-      - traefik.http.routers.gsports-console-maintenance.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt}
-      - traefik.http.routers.gsports-console-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-console-maintenance.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt-dns}
+      - traefik.http.routers.gsports-console-maintenance.middlewares=${ORIGIN_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
       - traefik.http.routers.gsports-console-maintenance.priority=1500
       - traefik.http.routers.gsports-console-maintenance.service=gsports-maintenance-site
     logging: *logging
@@ -359,8 +361,8 @@ services:
       - traefik.http.middlewares.gsports-retry.retry.initialinterval=100ms
       - traefik.http.routers.gsports-console.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`) && PathRegexp(`^/((pt-BR|en|es|es-AR)/)?(ajustes|api/ajustes|api/client|api/cliente|api/settings|client|cliente|settings)(/|$$)`)
       - traefik.http.routers.gsports-console.entrypoints=websecure
-      - traefik.http.routers.gsports-console.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt}
-      - traefik.http.routers.gsports-console.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-console.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt-dns}
+      - traefik.http.routers.gsports-console.middlewares=${ORIGIN_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
       - traefik.http.routers.gsports-console.priority=2000
       - traefik.http.routers.gsports-console.service=gsports-console
       - traefik.http.services.gsports-console.loadbalancer.server.port=3000
@@ -535,22 +537,22 @@ services:
       - traefik.http.middlewares.gsports-retry.retry.initialinterval=100ms
       - traefik.http.routers.gsports-demo-maintenance.rule=Host(`${DEMO_DOMAIN:?defina DEMO_DOMAIN}`)
       - traefik.http.routers.gsports-demo-maintenance.entrypoints=websecure
-      - traefik.http.routers.gsports-demo-maintenance.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt}
-      - traefik.http.routers.gsports-demo-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-demo-maintenance.tls.certresolver=${DEMO_CERT_RESOLVER:-letsencrypt-dns}
+      - traefik.http.routers.gsports-demo-maintenance.middlewares=${ORIGIN_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
       - traefik.http.routers.gsports-demo-maintenance.priority=${MAINTENANCE_PRIORITY:-1}
       - traefik.http.routers.gsports-demo-maintenance.service=gsports-maintenance-site
       # app de smart TV (#709): o mesmo aviso de manutenção quando o site está fora; inerte sem SMARTTV_DOMAIN
       - traefik.http.routers.gsports-smarttv-maintenance.rule=Host(`${SMARTTV_DOMAIN:-smarttv.invalid}`)
       - traefik.http.routers.gsports-smarttv-maintenance.entrypoints=websecure
-      - traefik.http.routers.gsports-smarttv-maintenance.tls.certresolver=${SMARTTV_CERT_RESOLVER:-letsencrypt}
-      - traefik.http.routers.gsports-smarttv-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-smarttv-maintenance.tls.certresolver=${SMARTTV_CERT_RESOLVER:-letsencrypt-dns}
+      - traefik.http.routers.gsports-smarttv-maintenance.middlewares=${ORIGIN_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
       - traefik.http.routers.gsports-smarttv-maintenance.priority=${MAINTENANCE_PRIORITY:-1}
       - traefik.http.routers.gsports-smarttv-maintenance.service=gsports-maintenance-site
       - traefik.http.services.gsports-maintenance-site.loadbalancer.server.port=8080
       - traefik.http.routers.gsports-api-maintenance.rule=Host(`${API_DOMAIN:?defina API_DOMAIN}`) && !PathPrefix(`/metrics`) && !PathPrefix(`/internal`)
       - traefik.http.routers.gsports-api-maintenance.entrypoints=websecure
-      - traefik.http.routers.gsports-api-maintenance.tls.certresolver=${API_CERT_RESOLVER:-letsencrypt}
-      - traefik.http.routers.gsports-api-maintenance.middlewares=${EDGE_MIDDLEWARES:-}
+      - traefik.http.routers.gsports-api-maintenance.tls.certresolver=${API_CERT_RESOLVER:-letsencrypt-dns}
+      - traefik.http.routers.gsports-api-maintenance.middlewares=${ORIGIN_MIDDLEWARES:-${EDGE_MIDDLEWARES:-}}
       - traefik.http.routers.gsports-api-maintenance.priority=${MAINTENANCE_PRIORITY:-1}
       - traefik.http.routers.gsports-api-maintenance.service=gsports-maintenance-api
       - traefik.http.services.gsports-maintenance-api.loadbalancer.server.port=8081

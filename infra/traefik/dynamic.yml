@@ -5,3 +5,15 @@ tls:
   options:
     default:
       sniStrict: true
+
+# Só a Cloudflare (#2231, #2267): nos hosts que passam pelo proxy dela, quem chega direto na VPS (sem WAF, sem cache)
+# recebe 403. Usado pelos routers via ORIGIN_MIDDLEWARES no .env da stack. As faixas vêm de
+# CLOUDFLARE_IPS (README › Cloudflare). Hosts fora do proxy (comunidades, legados de galaxie.works, telemetria) não usam.
+http:
+  middlewares:
+    cloudflare-only:
+      ipAllowList:
+        sourceRange:
+{{- range $ip := splitList "," (env "CLOUDFLARE_IPS") }}{{ if trim $ip }}
+          - '{{ trim $ip }}'
+{{- end }}{{- end }}
