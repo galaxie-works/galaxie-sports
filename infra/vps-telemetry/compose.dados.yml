@@ -119,7 +119,7 @@ services:
     logging: *logging
 
   valkey:
-    image: valkey/valkey:8.1.12-alpine
+    image: valkey/valkey:8.1.13-alpine
     security_opt: *no-new-privileges
     restart: unless-stopped
     mem_limit: 256m
@@ -194,7 +194,7 @@ services:
   #   - S3_TASKS_BUCKET (pacotes e relatórios das tarefas, tasks/<id>/): privado, sem política nenhuma (qualquer
   #     política que alguém tenha posto à mão é apagada) e fora do Traefik. Só quem tem a chave do RustFS lê (#587).
   s3-init:
-    image: amazon/aws-cli:2.42.6
+    image: amazon/aws-cli:2.44.3
     security_opt: *no-new-privileges
     depends_on:
       s3:
