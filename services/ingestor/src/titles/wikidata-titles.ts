@@ -33,6 +33,11 @@ export interface TitleCompetition {
    * campeão do Apertura como o do Clausura).
    */
   edition?: RegExp;
+  /**
+   * A competição não decide o título numa final: a fase `final` do core é de outro torneio (copa da liga,
+   * Apertura, repescagem) e não conta como campeão. Sem isso, a final do core recusaria a edição.
+   */
+  ignoreCoreFinals?: boolean;
 }
 
 /** Competições cobertas: continentais e mundiais de clubes, Brasil, ligas tier 1 da LatAm e as cinco ligas da Europa. */
@@ -55,11 +60,14 @@ export const TITLE_COMPETITIONS: readonly TitleCompetition[] = [
     label: 'Primera División (Argentina)',
     // 2019–20 terminou em março de 2020 e a Copa de la Superliga foi abandonada: o ano não teve campeonato
     noEditionYears: [2020],
+    // a final do core é a da Copa de la Liga (2021: Colón), não a do campeonato
+    ignoreCoreFinals: true,
   },
   { qid: 'Q287453', slugs: ['uruguay-primera'], label: 'Primera División (Uruguai)' },
   { qid: 'Q606832', slugs: ['chile-primera-division'], label: 'Primera División (Chile)' },
   { qid: 'Q1033349', slugs: ['colombia-primera-a'], label: 'Primera A (Colômbia)' },
-  { qid: 'Q606652', slugs: ['peru-liga-1'], label: 'Primera División (Peru)' },
+  // a final do core é de um torneio do ano (2017: UTC; 2025: Cusco), não a decisão do campeonato
+  { qid: 'Q606652', slugs: ['peru-liga-1'], label: 'Primera División (Peru)', ignoreCoreFinals: true },
   { qid: 'Q2289847', slugs: ['ecuador-ligapro-serie-a'], label: 'Serie A (Equador)' },
   {
     qid: 'Q954911',
@@ -76,23 +84,35 @@ export const TITLE_COMPETITIONS: readonly TitleCompetition[] = [
   { qid: 'Q764690', slugs: ['liga-mx'], label: 'Liga MX' },
   { qid: 'Q1622667', slugs: ['bolivia-primera-division'], label: 'Primera División (Bolívia)' },
   { qid: 'Q1033339', slugs: ['venezuela-primera-division'], label: 'Primera División (Venezuela)' },
-  // ligas nacionais da Europa nos tiers 1 e 2; anos de guerra e títulos cassados não contam como lacuna
-  { qid: 'Q9448', slugs: ['premier-league'], label: 'Premier League' },
-  { qid: 'Q324', slugs: ['laliga'], label: 'LaLiga', noEditionYears: [1936, 1937, 1938] },
+  // ligas nacionais da Europa nos tiers 1 e 2: pontos corridos, sem final (a do core é repescagem ou supercopa);
+  // anos de guerra e títulos cassados não contam como lacuna
+  { qid: 'Q9448', slugs: ['premier-league'], label: 'Premier League', ignoreCoreFinals: true },
+  {
+    qid: 'Q324867',
+    slugs: ['laliga'],
+    label: 'LaLiga',
+    noEditionYears: [1936, 1937, 1938],
+    ignoreCoreFinals: true,
+  },
   {
     qid: 'Q15804',
     slugs: ['serie-a-italia'],
     label: 'Serie A (Itália)',
     noEditionYears: [1915, 1916, 1917, 1918, 1926, 1943, 1944, 2004],
+    ignoreCoreFinals: true,
   },
-  { qid: 'Q82595', slugs: ['bundesliga'], label: 'Bundesliga' },
+  { qid: 'Q82595', slugs: ['bundesliga'], label: 'Bundesliga', ignoreCoreFinals: true },
   {
     qid: 'Q13394',
     slugs: ['ligue-1'],
     label: 'Ligue 1',
     noEditionYears: [1939, 1940, 1941, 1942, 1943, 1944, 1992],
+    ignoreCoreFinals: true,
   },
 ];
+
+/** Wikipedia em inglês: proveniência das edições curadas (`source_ref`). */
+const WP = 'https://en.wikipedia.org/wiki/';
 
 /** Lista oficial de campeões usada nas correções curadas (proveniência gravada em `source_ref`). */
 const LIBERTADORES_FINALS = 'https://en.wikipedia.org/wiki/List_of_Copa_Libertadores_finals';
@@ -147,6 +167,55 @@ export const EDITION_CORRECTIONS: Readonly<
     note: 'Wikidata rotula a edição como 2016 e aponta o Boca Juniors; campeão de 2018: River Plate',
     sourceRef: LIBERTADORES_FINALS,
   },
+  // LaLiga 2019–20: rótulo "2018–20" e fim em maio (a temporada parou na pandemia e terminou em julho)
+  Q61686471: {
+    year: 2019,
+    winner: 'Q8682',
+    note: 'rótulo e fim da edição errados no Wikidata; campeão: Real Madrid',
+    sourceRef: `${WP}2019%E2%80%9320_La_Liga`,
+    seasonLabel: '2019–20',
+    decidedOn: '2020-07-16',
+  },
+  // Serie A 1900: os participantes listados não incluem o Genoa (final em 22/04/1900)
+  Q221932: {
+    year: 1900,
+    winner: 'Q2074',
+    note: 'vencedor fora dos participantes no Wikidata; campeão: Genoa',
+    sourceRef: `${WP}1900_Italian_Football_Championship`,
+  },
+  // Ligue 1 antes da guerra: edições sem data no Wikidata; sem o dia conferido, o título conta no fim do ano seguinte
+  Q337934: {
+    year: 1933,
+    winner: 'Q940001',
+    note: 'edição sem data no Wikidata; campeão: Sète',
+    sourceRef: `${WP}1933%E2%80%9334_French_Division_1`,
+    seasonLabel: '1933–34',
+    decidedOn: '1934-12-31',
+  },
+  Q616604: {
+    year: 1934,
+    winner: 'Q19512',
+    note: 'edição sem data no Wikidata; campeão: Sochaux',
+    sourceRef: `${WP}1934%E2%80%9335_French_Division_1`,
+    seasonLabel: '1934–35',
+    decidedOn: '1935-12-31',
+  },
+  Q1230781: {
+    year: 1935,
+    winner: 'Q982889',
+    note: 'edição sem data no Wikidata; campeão: Racing Club de Paris',
+    sourceRef: `${WP}1935%E2%80%9336_French_Division_1`,
+    seasonLabel: '1935–36',
+    decidedOn: '1936-12-31',
+  },
+  Q1230782: {
+    year: 1937,
+    winner: 'Q19512',
+    note: 'edição sem data no Wikidata; campeão: Sochaux',
+    sourceRef: `${WP}1937%E2%80%9338_French_Division_1`,
+    seasonLabel: '1937–38',
+    decidedOn: '1938-12-31',
+  },
   Q132674557: {
     year: 2025,
     winner: 'Q9617',
@@ -195,8 +264,7 @@ export const EDITION_EXCLUSIONS: Readonly<Record<string, { note: string; sourceR
   },
 };
 
-/** Listas oficiais e temporadas usadas nas edições curadas abaixo (proveniência em `source_ref`). */
-const WP = 'https://en.wikipedia.org/wiki/';
+/** Lista oficial da Sul-Americana usada nas edições curadas abaixo (proveniência em `source_ref`). */
 const SUDAMERICANA_FINALS = `${WP}List_of_Copa_Sudamericana_finals`;
 const COPA_DO_BRASIL = 'https://pt.wikipedia.org/wiki/Copa_do_Brasil_de_Futebol';
 
@@ -226,6 +294,24 @@ export interface EditionSupplement {
 export const EDITION_SUPPLEMENTS: Readonly<Record<string, readonly EditionSupplement[]>> = {
   // Campeonato Brasileiro Série A
   Q206813: [
+    // Taça Brasil 1964, unificada ao Brasileirão pela CBF; no Wikidata aponta para a Taça Brasil (P3450)
+    {
+      qid: 'Q3981711',
+      year: 1964,
+      label: '1964 Campeonato Brasileiro Série A',
+      winner: 'Q80955',
+      decidedOn: '1964-12-19',
+      sourceRef: 'https://pt.wikipedia.org/wiki/Campeonato_Brasileiro_de_Futebol_de_1964',
+    },
+    // a edição de 2005 tem a competição como "valor desconhecido" no P3450; dia do título não conferido
+    {
+      qid: 'Q2456742',
+      year: 2005,
+      label: '2005 Campeonato Brasileiro Série A',
+      winner: 'Q35933',
+      decidedOn: '2005-12-31',
+      sourceRef: `${WP}2005_Campeonato_Brasileiro_S%C3%A9rie_A`,
+    },
     {
       qid: 'Q73621335',
       year: 2020,
@@ -648,7 +734,8 @@ export function editionsQuery(competitionQid: string): string {
   OPTIONAL { ?ed wdt:P585 ?pit }
   OPTIONAL { ?ed rdfs:label ?label FILTER(LANG(?label) = "en") }
   BIND(EXISTS { ?ed wdt:P1923 ?any } AS ?hasPart)
-  BIND(EXISTS { ?ed wdt:P1923 ?winner } AS ?inPart)
+  # o participante pode ser a temporada do clube (Bundesliga 1963–82): vale a que é parte do vencedor
+  BIND(EXISTS { ?ed wdt:P1923/(wdt:P361|wdt:P5138)? ?winner } AS ?inPart)
 } ORDER BY ?ed ?winner`;
 }
 
