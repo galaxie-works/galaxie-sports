@@ -4,7 +4,8 @@
  * os direitos, avalia as faixas (`assessUsage`) e manda aos Donos e ao Financeiro da organização o aviso de 80%
  * (`usage_warn`), de 100% (`usage_full`) e de excedente (`usage_over`), um de cada por faixa e por mês
  * (`ref = <YYYY-MM>:<faixa>`). Quem salta de nível recebe só o mais alto; os de baixo ficam registrados sem envio
- * (`dueUsageAlerts`).
+ * (`dueUsageAlerts`). A faixa de capacidade é da organização (#1965): soma o uso de todas as marcas, sai uma vez só por
+ * organização e fala em nome dela.
  *
  * Idempotência e falha: as mesmas do ciclo de vida (`lifecycle-notifications.ts`). O registro em
  * `billing.tenant_notification` vem antes do envio; ninguém recebeu = registro apagado e a próxima rodada tenta de novo;
@@ -16,19 +17,22 @@ import {
   assessUsage,
   dueUsageAlerts,
   entitlements,
+  isCapacityKey,
   loadCatalog,
   tierUsage,
   type Catalog,
   type DueUsageAlert,
   type Entitlements,
   type TierUsage,
-  type UsageReading,
+  type TenantUsageReading,
 } from '@galaxie/billing';
 import { fill, MAIL_TEXTS, mailLocale, type MailLocale } from '@galaxie/billing/mail-texts';
 import {
   claimTenantNotification,
+  hasOrganizationNotification,
   markTenantNotificationSent,
   moduleUsageMonthly,
+  organizationUsageReadings,
   releaseTenantNotification,
   tenant,
   tenantNotificationAudience,
@@ -64,7 +68,7 @@ const numberFormat = (locale: MailLocale) => new Intl.NumberFormat(locale === 'e
 /** Monta o aviso de uso para uma pessoa. */
 export function composeUsageMail(
   due: DueUsageAlert,
-  audience: Pick<TenantNotificationAudience, 'tenantName'>,
+  audience: Pick<TenantNotificationAudience, 'tenantName' | 'organizationName'>,
   person: { email: string; name: string | null },
   locale: MailLocale,
   links: MailLinks,
@@ -74,8 +78,11 @@ export function composeUsageMail(
   const text = t[due.kind];
   const n = numberFormat(locale);
   const metrics = t.usageMetrics as Record<string, string>;
+  const organization = isCapacityKey(due.check.key) ? audience.organizationName : null;
   const vars = {
-    brand: audience.tenantName,
+    owner: organization
+      ? fill(t.usageOwner.organization, { name: organization })
+      : fill(t.usageOwner.brand, { name: audience.tenantName }),
     used: n.format(due.check.used),
     limit: due.check.limit === null ? '—' : n.format(due.check.limit),
     overage: n.format(due.check.overage),
@@ -95,11 +102,17 @@ export function composeUsageMail(
 
 export interface UsageAlertDeps {
   /** Marcas com acesso e uso consolidado no mês. */
-  tenants: (db: Database, month: string) => Promise<{ id: string; slug: string }[]>;
-  readings: (db: Database, tenantId: string, month: string) => Promise<UsageReading[]>;
+  tenants: (
+    db: Database,
+    month: string,
+  ) => Promise<{ id: string; slug: string; organizationId: string | null }[]>;
+  /** Uso do mês de todas as marcas da organização desta marca. */
+  readings: (db: Database, tenantId: string, month: string) => Promise<TenantUsageReading[]>;
   entitlements: (db: Database, tenantId: string, now: Date) => Promise<Entitlements | null>;
   catalog: () => Pick<Catalog, 'modules'>;
   audience: (db: Database, tenantId: string, now: Date) => Promise<TenantNotificationAudience | null>;
+  /** Alguma marca da organização já registrou este aviso? */
+  notified: typeof hasOrganizationNotification;
   claim: typeof claimTenantNotification;
   markSent: typeof markTenantNotificationSent;
   release: typeof releaseTenantNotification;
@@ -131,9 +144,15 @@ export async function sendUsageAlerts(
     try {
       const ent = await deps.entitlements(db, t.id, now);
       if (!ent) continue;
-      const due = dueUsageAlerts(assessUsage(ent, await deps.readings(db, t.id, month), usage), month);
+      const due = dueUsageAlerts(assessUsage(ent, await deps.readings(db, t.id, month), usage, t.id), month);
       let audience: TenantNotificationAudience | null | undefined;
       for (const d of due) {
+        if (
+          t.organizationId &&
+          isCapacityKey(d.check.key) &&
+          (await deps.notified(db, { organizationId: t.organizationId, kind: d.kind, ref: d.ref }))
+        )
+          continue;
         const id = await deps.claim(db, { tenantId: t.id, kind: d.kind, ref: d.ref });
         if (!id) continue;
         if (audience === undefined) audience = await deps.audience(db, t.id, now);
@@ -201,7 +220,7 @@ export const pgUsageAlertDeps = (): UsageAlertDeps => {
   return {
     async tenants(db, month) {
       return db
-        .selectDistinct({ id: tenant.id, slug: tenant.slug })
+        .selectDistinct({ id: tenant.id, slug: tenant.slug, organizationId: tenant.organizationId })
         .from(moduleUsageMonthly)
         .innerJoin(tenant, eq(tenant.id, moduleUsageMonthly.tenantId))
         .where(
@@ -209,20 +228,12 @@ export const pgUsageAlertDeps = (): UsageAlertDeps => {
         )
         .orderBy(tenant.slug);
     },
-    async readings(db, tenantId, month) {
-      return db
-        .select({
-          module: moduleUsageMonthly.module,
-          metric: moduleUsageMonthly.metric,
-          value: moduleUsageMonthly.value,
-        })
-        .from(moduleUsageMonthly)
-        .where(and(eq(moduleUsageMonthly.tenantId, tenantId), eq(moduleUsageMonthly.month, `${month}-01`)));
-    },
+    readings: organizationUsageReadings,
     entitlements: (db, tenantId, now) =>
       entitlements({ db, catalog: getCatalog(), now: () => now }, tenantId),
     catalog: getCatalog,
     audience: (db, tenantId, now) => tenantNotificationAudience(db, tenantId, { now }),
+    notified: hasOrganizationNotification,
     claim: claimTenantNotification,
     markSent: markTenantNotificationSent,
     release: releaseTenantNotification,

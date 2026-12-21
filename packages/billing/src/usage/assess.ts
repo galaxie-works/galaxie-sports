@@ -9,6 +9,9 @@ import type { Entitlements } from '../entitlements/resolve.js';
 /** Uma leitura consolidada do mês (`api.module_usage_monthly`). */
 export type UsageReading = { module: ApiModule; metric: ModuleUsageMetric; value: number };
 
+/** Uma leitura com a marca que a produziu (`organizationUsageReadings` do `@galaxie/db`). */
+export type TenantUsageReading = UsageReading & { tenantId: string };
+
 export const USAGE_WARN_RATIO = 0.8;
 
 export type UsageLevel = 'ok' | 'warn' | 'full' | 'over';
@@ -47,21 +50,28 @@ const check = (key: string, used: number, limit: number | null): UsageCheck => (
   overage: limit === null ? 0 : Math.max(0, used - limit),
 });
 
+/** A faixa é da capacidade da organização (e não de um módulo da marca)? */
+export const isCapacityKey = (key: string): boolean => key.startsWith('capacity.');
+
 /**
- * Avalia o mês: as faixas dos módulos que o tenant tem e a faixa de capacidade (visualizações de widget somadas em
- * todos os módulos; pico ao mesmo tempo = maior `peak_connections` de qualquer módulo, uma aproximação enquanto só o
- * chat mede conexões). Em ordem de chave.
+ * Avalia o mês: as faixas dos módulos que a marca tem, com o uso dela, e a faixa de capacidade, que é da organização
+ * (#1965), com o uso de todas as marcas: visualizações de widget somadas; pico ao mesmo tempo = soma do maior
+ * `peak_connections` de cada marca (estimativa por cima: os picos podem não ter sido no mesmo minuto; e só o chat mede
+ * conexões). Em ordem de chave.
  */
 export function assessUsage(
   ent: Pick<Entitlements, 'modules' | 'tiers' | 'capacity'> & Partial<Pick<Entitlements, 'isGalaxie'>>,
-  readings: readonly UsageReading[],
+  /** Uso de todas as marcas da organização. */
+  readings: readonly TenantUsageReading[],
   usage: TierUsage,
+  /** A marca avaliada. */
+  tenantId: string,
 ): UsageCheck[] {
   // o tenant da Galaxie (cliente zero) consome sem cobrança: nada de faixa nem excedente
   if (ent.isGalaxie) return [];
   const value = (module: ApiModule, metric: ModuleUsageMetric) =>
     readings
-      .filter((r) => r.module === module && r.metric === metric)
+      .filter((r) => r.tenantId === tenantId && r.module === module && r.metric === metric)
       .reduce((max, r) => Math.max(max, r.value), 0);
   const out: UsageCheck[] = [];
   for (const [key, limit] of Object.entries(ent.tiers)) {
@@ -70,9 +80,10 @@ export function assessUsage(
     out.push(check(key, value(source.module, source.metric), limit));
   }
   const views = readings.filter((r) => r.metric === 'widget_views').reduce((sum, r) => sum + r.value, 0);
-  const peak = readings
-    .filter((r) => r.metric === 'peak_connections')
-    .reduce((max, r) => Math.max(max, r.value), 0);
+  const peaks = new Map<string, number>();
+  for (const r of readings)
+    if (r.metric === 'peak_connections') peaks.set(r.tenantId, Math.max(peaks.get(r.tenantId) ?? 0, r.value));
+  const peak = [...peaks.values()].reduce((sum, v) => sum + v, 0);
   out.push(check('capacity.viewsPerMonth', views, ent.capacity.viewsPerMonth));
   out.push(check('capacity.peakConcurrent', peak, ent.capacity.peakConcurrent));
   return out.sort((a, b) => a.key.localeCompare(b.key));
