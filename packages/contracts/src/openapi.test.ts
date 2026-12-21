@@ -56,6 +56,7 @@ describe('OpenAPI', () => {
         '/v1/sports/formula-1/legends',
         '/v1/events/{id}/where-to-watch',
         '/v1/widgets/{id}/channel-guide',
+        '/v1/screens/{id}',
         '/v1/platforms',
         '/v1/platforms/{id}/lineup',
         '/v1/account',

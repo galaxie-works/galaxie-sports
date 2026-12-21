@@ -6,7 +6,14 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { recordKeyEvent } from './key-events.js';
-import { publishableKey, screen, screenVersion, type ScreenDocumentJson } from './schema/index.js';
+import { getWidget, getWidgetTheme } from './widgets.js';
+import {
+  publishableKey,
+  screen,
+  screenVersion,
+  type ScreenDocumentJson,
+  type WidgetTheme,
+} from './schema/index.js';
 
 export type { ScreenDocumentJson } from './schema/index.js';
 
@@ -277,6 +284,68 @@ export async function getPublishedScreen(
     .where(and(eq(screen.id, id), isNull(screen.archivedAt)))
     .limit(1);
   return row ? { screen: row.s, version: row.v } : null;
+}
+
+/** O que a configuração pública de uma Screen entrega (`/s/<id>.json` do embed e `GET /v1/screens/{id}`, #2540). */
+export interface PublicScreen {
+  screen: Screen;
+  version: ScreenVersion;
+  /**
+   * Documento publicado, como gravado. A Screen de jogo que abre os jogos (`eventScreenId`, #2545) só fica quando é
+   * do mesmo cliente, de jogo e está no ar; senão sai. Quem entrega confere o formato (`parseScreen`).
+   */
+  document: Record<string, unknown>;
+  /** Tema da marca escolhido na Screen (`brandThemeId`), só do mesmo cliente; null = o padrão. */
+  brandTheme: WidgetTheme | null;
+  /** Tipo de cada widget salvo que a Screen usa (`widget_ref`), só os do mesmo cliente e ainda no ar. */
+  refKinds: Record<string, string>;
+}
+
+/** Ids dos widgets salvos (`widget_ref`) em qualquer nível do documento (colunas e abas incluídas). */
+function refWidgetIds(node: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(node)) for (const n of node) refWidgetIds(n, out);
+  else if (node && typeof node === 'object') {
+    const o = node as Record<string, unknown>;
+    if (o.type === 'widget_ref' && typeof o.widgetId === 'string') out.add(o.widgetId);
+    for (const v of Object.values(o)) if (v && typeof v === 'object') refWidgetIds(v, out);
+  }
+  return out;
+}
+
+/**
+ * A Screen publicada com o que o desenho precisa além do documento (tema da marca e tipos dos widgets salvos), sem nada
+ * do cliente nem do rascunho. null se não existe, está arquivada ou nunca foi publicada.
+ */
+export async function getPublicScreen(db: Database, id: string): Promise<PublicScreen | null> {
+  const published = await getPublishedScreen(db, id);
+  const raw = published?.version.document;
+  if (!published || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const { screen: s, version } = published;
+  let document = raw as Record<string, unknown>;
+
+  if (typeof document.eventScreenId === 'string') {
+    const target = await getPublishedScreen(db, document.eventScreenId);
+    const ok =
+      !!target &&
+      target.screen.tenantId === s.tenantId &&
+      (target.version.document as { context?: unknown } | null)?.context === 'event';
+    if (!ok) {
+      const { eventScreenId: _gone, ...rest } = document;
+      document = rest;
+    }
+  }
+
+  const brand =
+    typeof document.brandThemeId === 'string'
+      ? await getWidgetTheme(db, s.tenantId, document.brandThemeId)
+      : null;
+
+  const refKinds: Record<string, string> = {};
+  const refs = await Promise.all([...refWidgetIds(document.blocks)].map((w) => getWidget(db, w)));
+  for (const ref of refs)
+    if (ref && ref.tenantId === s.tenantId && !ref.archivedAt) refKinds[ref.id] = ref.kind;
+
+  return { screen: s, version, document, brandTheme: brand?.theme ?? null, refKinds };
 }
 
 /** Arquiva (some do painel e sai do ar). false se não havia o que arquivar. */
