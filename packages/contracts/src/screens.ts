@@ -17,12 +17,9 @@ export const PublicScreen = z
       .int()
       .positive()
       .meta({ description: 'Published version number. It goes up on every publish.' }),
-    theme: z
-      .record(z.string(), z.unknown())
-      .nullable()
-      .meta({
-        description: 'Brand theme chosen in the Screen (Builder theme format); null = the default theme.',
-      }),
+    theme: z.record(z.string(), z.unknown()).nullable().meta({
+      description: 'Brand theme chosen in the Screen (Builder theme format); null = the default theme.',
+    }),
     ref_kinds: z.record(z.string(), z.string()).meta({
       description: 'Widget type of each saved widget the Screen uses (`widget_ref` blocks), by widget ID.',
     }),
