@@ -256,7 +256,7 @@ describe('léxico único do espanhol (#2220)', () => {
 });
 
 // Nomes próprios que se escrevem igual em todo idioma (o campeonato chama Brasileirão em inglês e espanhol).
-const PROPER_NAMES = /Brasileirão/g;
+const PROPER_NAMES = /Brasileirão|São Paulo/g;
 
 describe('vereditos do VAR (#641)', () => {
   it.each(LOCALES)('%s traduz todo detail de VAR que a api-sports manda', (locale) => {

@@ -26,6 +26,30 @@ export const COMPANY = {
   url: 'https://galaxie.works',
 } as const;
 
+/**
+ * Empresa e encarregado de dados que os termos e a privacidade citam (#1856). São dados públicos. Enquanto faltar um deles
+ * (`null`), a seção que o usa não aparece: a página nunca vai ao ar com um campo em branco.
+ */
+export const LEGAL: LegalIdentity = {
+  // i18n-ignore-next-line: razão social
+  company: 'Galaxie Works Ltda',
+  // i18n-ignore-next-line: nome de lugar
+  city: 'São Paulo/SP',
+  cnpj: '66.714.071/0001-64',
+  // i18n-ignore-next-line: nome de pessoa
+  dpo: 'Wagner Consani Filho',
+  dpoEmail: 'privacy@galaxie.works',
+};
+
+export interface LegalIdentity {
+  company: string;
+  city: string;
+  cnpj: string | null;
+  /** Nome do encarregado de dados. */
+  dpo: string | null;
+  dpoEmail: string | null;
+}
+
 /** E-mail de contato público (apresentação, termos, privacidade e JSON-LD). */
 export const CONTACT_EMAIL = 'hello@galaxie.works';
 

@@ -40,7 +40,7 @@ export default defineMessages(
       product: 'Galaxie Sports é um produto da Galaxie Works.',
     },
     legal: {
-      updated: 'Atualizado em 25 de outubro de 2026',
+      updated: 'Atualizado em 21 de dezembro de 2026',
       back: 'Voltar para a apresentação',
       terms: {
         title: 'Termos de uso',
@@ -58,11 +58,19 @@ export default defineMessages(
           },
           content: {
             title: 'Conteúdo',
-            body: 'Dados esportivos podem ter atrasos ou erros vindos das fontes. Textos de contexto gerados com apoio de inteligência artificial podem conter imprecisões. Marcas, escudos e nomes de competições pertencem aos seus titulares e aparecem só para identificação.',
+            body: 'Dados esportivos podem ter atrasos ou erros vindos das fontes. Textos de contexto gerados com apoio de inteligência artificial podem conter imprecisões: não os use como fonte única para decisões, nem para apostas. Marcas, escudos e nomes de competições pertencem aos seus titulares e aparecem só para identificação.',
           },
           changes: {
             title: 'Disponibilidade e mudanças',
             body: 'A demonstração pode mudar, ficar fora do ar ou ser encerrada sem aviso. Estes termos podem ser atualizados; a data no topo mostra a versão em vigor.',
+          },
+          law: {
+            title: 'Lei e foro',
+            body: 'Estes termos seguem a lei brasileira. Fica eleito o foro de São Paulo/SP.',
+          },
+          company: {
+            title: 'Empresa responsável',
+            body: 'O Galaxie Sports é oferecido pela {company}, CNPJ {cnpj}, {city}.',
           },
           contact: {
             title: 'Contato',
@@ -78,7 +86,7 @@ export default defineMessages(
         title: 'Termos padrão da API',
         description:
           'Condições padrão de licença da API Galaxie Sports para empresas: uso dos dados, imagens, dados pessoais, limites e responsabilidade.',
-        updated: 'Atualizado em 11 de dezembro de 2026',
+        updated: 'Atualizado em 21 de dezembro de 2026',
         intro:
           'Estes são os termos padrão de licença da API Galaxie Sports, oferecida pela Galaxie Works a empresas de mídia, entretenimento e portais esportivos. Eles mostram como a licença funciona. As condições finais valem pelo contrato assinado com cada cliente, que prevalece sobre este texto.',
         sections: {
@@ -96,7 +104,7 @@ export default defineMessages(
           },
           images: {
             title: 'Imagens',
-            body: 'A API entrega escudos, logos, fotos e logos de canais junto com os dados. Cada imagem informa a origem e a situação de licença. Quando a imagem estiver marcada como licenciada, o cliente pode exibi-la nos próprios produtos, no limite da licença que a Galaxie tem do titular. As demais imagens servem só para identificar o time, a competição, o atleta ou o canal ao lado do dado a que se referem: a Galaxie não concede direito de marca, de imagem nem autoral sobre elas, e o uso fica por conta do cliente. Nenhuma imagem pode ser alterada, usada em publicidade ou em mercadorias, nem sugerir patrocínio, endosso ou vínculo oficial. O cliente pode desligar o envio de imagens para a conta dele.',
+            body: 'A API entrega escudos, logos, fotos e logos de canais junto com os dados. As imagens servem só para identificar o time, a competição, o atleta ou o canal ao lado do dado a que se referem: a Galaxie não concede direito de marca, de imagem nem autoral sobre elas, e o uso fica por conta do cliente. Nenhuma imagem pode ser alterada, usada em publicidade ou em mercadorias, nem sugerir patrocínio, endosso ou vínculo oficial.',
           },
           takedown: {
             title: 'Remoção mediante aviso',
@@ -120,7 +128,7 @@ export default defineMessages(
           },
           liability: {
             title: 'Responsabilidade',
-            body: 'Cada parte responde até o valor pago ou devido nos 12 meses anteriores ao fato, e nenhuma responde por lucros cessantes ou danos indiretos, com o limite e as exceções previstos no contrato. A Galaxie defende o cliente contra alegações de que o software da API, o conteúdo criado por ela ou uma imagem marcada como licenciada violam direitos de terceiros, quando o uso segue o contrato, dentro do limite e nas condições do contrato. O cliente responde pelos próprios produtos, pelas imagens usadas fora destes termos e pelo uso fora do contrato.',
+            body: 'Cada parte responde até o valor pago ou devido nos 12 meses anteriores ao fato, e nenhuma responde por lucros cessantes ou danos indiretos, com o limite e as exceções previstos no contrato. A Galaxie defende o cliente contra alegações de que o software da API ou o conteúdo criado por ela violam direitos de terceiros, quando o uso segue o contrato, dentro do limite e nas condições do contrato. O cliente responde pelos próprios produtos, pelo uso das imagens e pelo uso fora do contrato.',
           },
           ip: {
             title: 'Propriedade intelectual',
@@ -138,6 +146,10 @@ export default defineMessages(
         intro:
           'Esta política explica que dados pessoais o site {site} trata e por quê. Coletamos o mínimo necessário para controlar o acesso por convite.',
         sections: {
+          controller: {
+            title: 'Quem trata os seus dados',
+            body: 'Quem trata os seus dados é a {company}, CNPJ {cnpj}, {city}. Nosso encarregado de dados é {dpo}, no e-mail <dpomail>{dpoEmail}</dpomail>.',
+          },
           collected: {
             title: 'O que coletamos',
             body: 'O e-mail usado no login (e o nome, quando informado no convite), o idioma escolhido, o endereço IP e o navegador de cada sessão, e registros de uso, como data, hora e páginas visitadas.',
@@ -150,9 +162,13 @@ export default defineMessages(
             title: 'Para que usamos',
             body: 'Para enviar o código de acesso, manter a sessão, aplicar o prazo do convite, proteger o serviço contra abuso e melhorar a demonstração.',
           },
+          basis: {
+            title: 'Por que podemos tratar',
+            body: 'Tratamos esses dados para cumprir o contrato de acesso que você aceitou, por legítimo interesse em proteger o serviço e para cumprir a lei.',
+          },
           sharing: {
             title: 'Compartilhamento',
-            body: 'Não vendemos nem alugamos dados pessoais. Eles passam só pelos fornecedores de infraestrutura que operam o serviço (hospedagem e envio de e-mail), para essa finalidade.',
+            body: 'Não vendemos nem alugamos dados pessoais. Eles passam só pelos fornecedores de infraestrutura que operam o serviço (hospedagem e envio de e-mail), para essa finalidade. Quando você usa o assistente de IA, o que você escreve, os arquivos que anexa e o texto da tela aberta vão ao provedor de IA; antes, trocamos e-mail, telefone, CPF e CNPJ da tela por marcadores. Parte do serviço roda em servidores fora do Brasil, com as garantias da LGPD.',
           },
           youtube: {
             title: 'Vídeos do YouTube',
@@ -160,11 +176,11 @@ export default defineMessages(
           },
           retention: {
             title: 'Retenção',
-            body: 'Mantemos os dados enquanto o acesso estiver ativo e pelo tempo necessário para segurança e obrigações legais. Depois, eles são apagados ou anonimizados.',
+            body: 'Mantemos os dados enquanto o acesso estiver ativo e pelo tempo necessário para segurança e obrigações legais. Depois, eles são apagados ou anonimizados. O registro de acesso (IP, data e hora) fica guardado enquanto a conta existir, e por no mínimo 6 meses, como pede o Marco Civil da Internet.',
           },
           rights: {
             title: 'Seus direitos',
-            body: 'Você pode pedir acesso, correção ou exclusão dos seus dados, ou o fim do seu acesso, a qualquer momento, pelo e-mail <email>{email}</email>. Atendemos de acordo com a LGPD e as demais leis de proteção de dados aplicáveis.',
+            body: 'Você pode pedir acesso, correção ou exclusão dos seus dados, ou o fim do seu acesso, a qualquer momento, pelo e-mail <email>{email}</email>. Atendemos de acordo com a LGPD e as demais leis de proteção de dados aplicáveis. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).',
           },
         },
       },
@@ -200,7 +216,7 @@ export default defineMessages(
         product: 'Galaxie Sports is a product of Galaxie Works.',
       },
       legal: {
-        updated: 'Updated on October 25, 2026',
+        updated: 'Updated on December 21, 2026',
         back: 'Back to the overview',
         terms: {
           title: 'Terms of use',
@@ -218,11 +234,19 @@ export default defineMessages(
             },
             content: {
               title: 'Content',
-              body: 'Sports data may contain delays or errors from its sources. Context texts produced with the help of artificial intelligence may contain inaccuracies. Trademarks, crests and competition names belong to their owners and appear for identification only.',
+              body: 'Sports data may contain delays or errors from its sources. Context texts produced with the help of artificial intelligence may contain inaccuracies: do not use them as your only source for decisions, or for betting. Trademarks, crests and competition names belong to their owners and appear for identification only.',
             },
             changes: {
               title: 'Availability and changes',
               body: 'The demo may change, go offline or be discontinued without notice. These terms may be updated; the date at the top shows the version in force.',
+            },
+            law: {
+              title: 'Governing law',
+              body: 'These terms are governed by Brazilian law. The courts of São Paulo, Brazil, have jurisdiction.',
+            },
+            company: {
+              title: 'Company',
+              body: 'Galaxie Sports is provided by {company}, CNPJ {cnpj}, {city}.',
             },
             contact: {
               title: 'Contact',
@@ -238,7 +262,7 @@ export default defineMessages(
           title: 'Standard API terms',
           description:
             'Standard license terms for the Galaxie Sports API for businesses: data use, images, personal data, limits and liability.',
-          updated: 'Updated on December 11, 2026',
+          updated: 'Updated on December 21, 2026',
           intro:
             'These are the standard license terms for the Galaxie Sports API, offered by Galaxie Works to media, entertainment and sports portal companies. They show how the license works. The final terms are set by the contract signed with each customer, which prevails over this text.',
           sections: {
@@ -256,7 +280,7 @@ export default defineMessages(
             },
             images: {
               title: 'Images',
-              body: "The API delivers crests, logos, photos and channel logos together with the data. Each image states its source and license status. For an image marked as licensed, the customer may display it in its own products, within the license Galaxie holds from the rights holder. Other images are only for identifying the team, competition, athlete or channel next to the data they refer to: Galaxie grants no trademark, publicity or copyright rights in them, and their use is at the customer's own risk. No image may be altered, used in advertising or on merchandise, or suggest sponsorship, endorsement or official affiliation. The customer may turn image delivery off for its account.",
+              body: "The API delivers crests, logos, photos and channel logos together with the data. Images are only for identifying the team, competition, athlete or channel next to the data they refer to: Galaxie grants no trademark, publicity or copyright rights in them, and their use is at the customer's own risk. No image may be altered, used in advertising or on merchandise, or suggest sponsorship, endorsement or official affiliation.",
             },
             takedown: {
               title: 'Notice and takedown',
@@ -280,7 +304,7 @@ export default defineMessages(
             },
             liability: {
               title: 'Liability',
-              body: "Each party's liability is capped at the amount paid or due in the 12 months before the event, and neither is liable for lost profits or indirect damages, with the cap and the exceptions set out in the contract. Galaxie defends the customer against claims that the API software, the content it creates or an image marked as licensed infringe third-party rights, when use follows the contract, within the cap and on the terms of the contract. The customer is responsible for its own products, for images used outside these terms and for use outside the contract.",
+              body: "Each party's liability is capped at the amount paid or due in the 12 months before the event, and neither is liable for lost profits or indirect damages, with the cap and the exceptions set out in the contract. Galaxie defends the customer against claims that the API software or the content it creates infringe third-party rights, when use follows the contract, within the cap and on the terms of the contract. The customer is responsible for its own products, for its use of the images and for use outside the contract.",
             },
             ip: {
               title: 'Intellectual property',
@@ -298,6 +322,10 @@ export default defineMessages(
           intro:
             'This policy explains what personal data the {site} website processes and why. We collect the minimum needed to control invitation-only access.',
           sections: {
+            controller: {
+              title: 'Who processes your data',
+              body: 'Your data is processed by {company}, CNPJ {cnpj}, {city}. Our data protection officer is {dpo}, at <dpomail>{dpoEmail}</dpomail>.',
+            },
             collected: {
               title: 'What we collect',
               body: 'The email used to sign in (and the name, when given in the invitation), the chosen language, the IP address and browser of each session, and usage records such as date, time and pages visited.',
@@ -310,9 +338,13 @@ export default defineMessages(
               title: 'How we use it',
               body: 'To send the access code, keep the session, apply the invitation’s expiry, protect the service against abuse and improve the demo.',
             },
+            basis: {
+              title: 'Legal basis',
+              body: 'We process this data to perform the access agreement you accepted, for our legitimate interest in protecting the service, and to comply with the law.',
+            },
             sharing: {
               title: 'Sharing',
-              body: 'We do not sell or rent personal data. It only goes through the infrastructure providers that run the service (hosting and email delivery), for that purpose.',
+              body: 'We do not sell or rent personal data. It only goes through the infrastructure providers that run the service (hosting and email delivery), for that purpose. When you use the AI assistant, what you write, the files you attach and the text of the open screen go to the AI provider; before that, we replace emails, phone numbers and Brazilian tax IDs on the screen with placeholders. Part of the service runs on servers outside Brazil, with the safeguards required by the LGPD.',
             },
             youtube: {
               title: 'YouTube videos',
@@ -320,11 +352,11 @@ export default defineMessages(
             },
             retention: {
               title: 'Retention',
-              body: 'We keep the data while access is active and for as long as needed for security and legal obligations. After that, it is deleted or anonymized.',
+              body: 'We keep the data while access is active and for as long as needed for security and legal obligations. After that, it is deleted or anonymized. The access log (IP address, date and time) is kept while the account exists, and for at least 6 months, as required by Brazil’s Internet Act (Marco Civil da Internet).',
             },
             rights: {
               title: 'Your rights',
-              body: 'You can request access to, correction or deletion of your data, or the end of your access, at any time, by emailing <email>{email}</email>. We handle requests under Brazil’s LGPD and other applicable data protection laws.',
+              body: 'You can request access to, correction or deletion of your data, or the end of your access, at any time, by emailing <email>{email}</email>. We handle requests under Brazil’s LGPD and other applicable data protection laws. You can also file a complaint with Brazil’s data protection authority (ANPD).',
             },
           },
         },
@@ -359,7 +391,7 @@ export default defineMessages(
         product: 'Galaxie Sports es un producto de Galaxie Works.',
       },
       legal: {
-        updated: 'Actualizado el 25 de octubre de 2026',
+        updated: 'Actualizado el 21 de diciembre de 2026',
         back: 'Volver a la presentación',
         terms: {
           title: 'Términos de uso',
@@ -377,11 +409,19 @@ export default defineMessages(
             },
             content: {
               title: 'Contenido',
-              body: 'Los datos deportivos pueden tener demoras o errores de origen. Los textos de contexto generados con apoyo de inteligencia artificial pueden contener imprecisiones. Las marcas, escudos y nombres de competiciones pertenecen a sus titulares y aparecen solo para identificarlos.',
+              body: 'Los datos deportivos pueden tener demoras o errores de origen. Los textos de contexto generados con apoyo de inteligencia artificial pueden contener imprecisiones: no los uses como única fuente para tomar decisiones ni para apostar. Las marcas, escudos y nombres de competiciones pertenecen a sus titulares y aparecen solo para identificarlos.',
             },
             changes: {
               title: 'Disponibilidad y cambios',
               body: 'La demo puede cambiar, quedar fuera de línea o cerrarse sin aviso. Estos términos pueden actualizarse; la fecha de arriba indica la versión vigente.',
+            },
+            law: {
+              title: 'Ley y jurisdicción',
+              body: 'Estos términos se rigen por la ley brasileña. Son competentes los tribunales de São Paulo, Brasil.',
+            },
+            company: {
+              title: 'Empresa responsable',
+              body: 'Galaxie Sports es ofrecido por {company}, CNPJ {cnpj}, {city}.',
             },
             contact: {
               title: 'Contacto',
@@ -397,7 +437,7 @@ export default defineMessages(
           title: 'Términos estándar de la API',
           description:
             'Condiciones estándar de licencia de la API Galaxie Sports para empresas: uso de los datos, imágenes, datos personales, límites y responsabilidad.',
-          updated: 'Actualizado el 11 de diciembre de 2026',
+          updated: 'Actualizado el 21 de diciembre de 2026',
           intro:
             'Estos son los términos estándar de licencia de la API Galaxie Sports, que Galaxie Works ofrece a empresas de medios, entretenimiento y portales deportivos. Muestran cómo funciona la licencia. Las condiciones finales son las del contrato firmado con cada cliente, que prevalece sobre este texto.',
           sections: {
@@ -415,7 +455,7 @@ export default defineMessages(
             },
             images: {
               title: 'Imágenes',
-              body: 'La API entrega escudos, logos, fotos y logos de canales junto con los datos. Cada imagen informa su origen y su situación de licencia. Sobre una imagen marcada como licenciada, el cliente puede mostrarla en sus propios productos, dentro de la licencia que Galaxie tiene del titular. Las demás imágenes sirven solo para identificar al equipo, la competición, el atleta o el canal junto al dato al que se refieren: Galaxie no concede derechos de marca, de imagen ni de autor sobre ellas, y su uso corre por cuenta del cliente. Ninguna imagen puede alterarse, usarse en publicidad o en mercadería, ni sugerir patrocinio, aval o vínculo oficial. El cliente puede desactivar el envío de imágenes para su cuenta.',
+              body: 'La API entrega escudos, logos, fotos y logos de canales junto con los datos. Las imágenes sirven solo para identificar al equipo, la competición, el atleta o el canal junto al dato al que se refieren: Galaxie no concede derechos de marca, de imagen ni de autor sobre ellas, y su uso corre por cuenta del cliente. Ninguna imagen puede alterarse, usarse en publicidad o en mercadería, ni sugerir patrocinio, aval o vínculo oficial.',
             },
             takedown: {
               title: 'Retiro previo aviso',
@@ -439,7 +479,7 @@ export default defineMessages(
             },
             liability: {
               title: 'Responsabilidad',
-              body: 'Cada parte responde hasta el monto pagado o adeudado en los 12 meses anteriores al hecho, y ninguna responde por lucro cesante ni daños indirectos, con el límite y las excepciones previstos en el contrato. Galaxie defiende al cliente frente a reclamos de que el software de la API, el contenido creado por ella o una imagen marcada como licenciada violan derechos de terceros, cuando el uso sigue el contrato, dentro del límite y en las condiciones del contrato. El cliente responde por sus propios productos, por las imágenes usadas fuera de estos términos y por el uso fuera del contrato.',
+              body: 'Cada parte responde hasta el monto pagado o adeudado en los 12 meses anteriores al hecho, y ninguna responde por lucro cesante ni daños indirectos, con el límite y las excepciones previstos en el contrato. Galaxie defiende al cliente frente a reclamos de que el software de la API o el contenido creado por ella violan derechos de terceros, cuando el uso sigue el contrato, dentro del límite y en las condiciones del contrato. El cliente responde por sus propios productos, por el uso de las imágenes y por el uso fuera del contrato.',
             },
             ip: {
               title: 'Propiedad intelectual',
@@ -457,6 +497,10 @@ export default defineMessages(
           intro:
             'Esta política explica qué datos personales trata el sitio {site} y por qué. Recopilamos lo mínimo necesario para controlar el acceso por invitación.',
           sections: {
+            controller: {
+              title: 'Quién trata tus datos',
+              body: 'Tus datos los trata {company}, CNPJ {cnpj}, {city}. Nuestro encargado de datos es {dpo}, en el e-mail <dpomail>{dpoEmail}</dpomail>.',
+            },
             collected: {
               title: 'Qué recopilamos',
               body: 'El e-mail usado para ingresar (y el nombre, si figura en la invitación), el idioma elegido, la dirección IP y el navegador de cada sesión, y registros de uso como fecha, hora y páginas visitadas.',
@@ -469,9 +513,13 @@ export default defineMessages(
               title: 'Para qué los usamos',
               body: 'Para enviar el código de acceso, mantener la sesión, aplicar el vencimiento de la invitación, proteger el servicio contra abusos y mejorar la demo.',
             },
+            basis: {
+              title: 'Por qué podemos tratarlos',
+              body: 'Tratamos estos datos para cumplir el contrato de acceso que aceptaste, por interés legítimo en proteger el servicio y para cumplir la ley.',
+            },
             sharing: {
               title: 'Datos compartidos',
-              body: 'No vendemos ni alquilamos datos personales. Solo pasan por los proveedores de infraestructura que operan el servicio (hosting y envío de e-mails), con esa finalidad.',
+              body: 'No vendemos ni alquilamos datos personales. Solo pasan por los proveedores de infraestructura que operan el servicio (hosting y envío de e-mails), con esa finalidad. Cuando usas el asistente de IA, lo que escribes, los archivos que adjuntas y el texto de la pantalla abierta van al proveedor de IA; antes, reemplazamos los e-mails, teléfonos y documentos fiscales brasileños de la pantalla por marcadores. Parte del servicio funciona en servidores fuera de Brasil, con las garantías de la LGPD.',
             },
             youtube: {
               title: 'Videos de YouTube',
@@ -479,11 +527,11 @@ export default defineMessages(
             },
             retention: {
               title: 'Conservación',
-              body: 'Conservamos los datos mientras el acceso esté activo y el tiempo necesario por seguridad y obligaciones legales. Después, se eliminan o se anonimizan.',
+              body: 'Conservamos los datos mientras el acceso esté activo y el tiempo necesario por seguridad y obligaciones legales. Después, se eliminan o se anonimizan. El registro de acceso (IP, fecha y hora) se conserva mientras exista la cuenta, y durante al menos 6 meses, como exige el Marco Civil de Internet de Brasil.',
             },
             rights: {
               title: 'Tus derechos',
-              body: 'Puedes pedir acceso, corrección o eliminación de tus datos, o el fin de tu acceso, en cualquier momento, escribiendo a <email>{email}</email>. Atendemos los pedidos según la LGPD de Brasil y las demás leyes de protección de datos aplicables.',
+              body: 'Puedes pedir acceso, corrección o eliminación de tus datos, o el fin de tu acceso, en cualquier momento, escribiendo a <email>{email}</email>. Atendemos los pedidos según la LGPD de Brasil y las demás leyes de protección de datos aplicables. También puedes presentar un reclamo ante la autoridad de protección de datos de Brasil (ANPD).',
             },
           },
         },
