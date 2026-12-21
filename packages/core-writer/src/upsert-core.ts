@@ -1561,7 +1561,10 @@ async function upsertEvents(
       stakeFlags: prevBreakdown?.stake_flags ?? [],
     });
     // linha antiga (sem detalhamento) e sem busca de clássico: a importância gravada continua valendo
-    const keepPrev = !derbyLookup && !!prev?.derbyId && !prevBreakdown;
+    const keepPrev =
+      (!derbyLookup && !!prev?.derbyId && !prevBreakdown) ||
+      // resposta sem fase de um jogo que tem fase no core (ao vivo da NBA): a fase fica, e a nota calculada com ela também
+      (!e.stageLabel && !!prev?.stageId);
     const context = {
       sport: batch.sport,
       competitionId,
@@ -1569,7 +1572,7 @@ async function upsertEvents(
       stageId: stageRef?.id ?? null,
       venueId: eventVenueId(e),
       importance: keepPrev && prev ? prev.importance : scored.score,
-      importanceBreakdown: keepPrev ? null : scored.breakdown,
+      importanceBreakdown: keepPrev ? prevBreakdown : scored.breakdown,
       derbyId: derby?.derbyId ?? null,
     };
 

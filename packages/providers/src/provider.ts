@@ -17,6 +17,14 @@ export interface CallOptions {
   jobId?: string;
 }
 
+/** Ao vivo: o que o chamador acompanha, para a fonte que só tem a agenda do dia. */
+export interface LiveQueryOptions extends CallOptions {
+  /** Dias (UTC, AAAA-MM-DD) em que os jogos acompanhados começaram. */
+  dates?: string[];
+  /** Só estes eventos (IDs do provedor) entram no lote. */
+  eventIds?: string[];
+}
+
 export type ProviderErrorKind = FailureReason;
 
 export interface ProviderError {
@@ -33,10 +41,14 @@ export interface ProviderError {
  * - `error`: a fonte falhou ou a chamada foi bloqueada antes de sair (cota, plano).
  * Em `empty` e `error` o chamador mantém o último estado válido (docs/04 §3.1, regra 1).
  */
-export type ProviderResult =
+export type ProviderResult = (
   | { status: 'ok'; batch: NormalizedBatch; fetchedAt: Date; source: 'cache' | 'network' }
   | { status: 'empty'; batch: NormalizedBatch; fetchedAt: Date; source: 'cache' | 'network' }
-  | { status: 'error'; error: ProviderError; fetchedAt: Date };
+  | { status: 'error'; error: ProviderError; fetchedAt: Date }
+) & {
+  /** Chamadas que gastaram cota, quando a consulta pode fazer mais de uma (ausente: uma, se foi à rede). */
+  calls?: number;
+};
 
 export type EventListQuery =
   | { sport: string; competitionId: string; season: number }
@@ -58,7 +70,7 @@ export interface SportsDataProvider {
   /** Partida completa: timeline, escalações, estatísticas, jogadores. */
   getEventDetail(sport: string, eventId: string, options?: CallOptions): Promise<ProviderResult>;
   /** Tudo o que está ao vivo agora (opcionalmente só de algumas competições). */
-  listLive(sport: string, competitionIds?: string[], options?: CallOptions): Promise<ProviderResult>;
+  listLive(sport: string, competitionIds?: string[], options?: LiveQueryOptions): Promise<ProviderResult>;
   /** Times/participantes com estádio. */
   listParticipants(query: ParticipantListQuery, options?: CallOptions): Promise<ProviderResult>;
   /** Elenco atual de um participante. */

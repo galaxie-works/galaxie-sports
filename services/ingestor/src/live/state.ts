@@ -4,7 +4,7 @@
  * o intervalo dinâmico, o orçamento e as janelas do dia. As métricas (`galaxie_live_poll_interval_seconds`)
  * e o `live:run --plan` leem daqui — sem métricas em memória, vale com qualquer número de processos.
  */
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { syncCursor, type Database } from '@galaxie/db';
 import { RECONCILE_CURSOR_ENDPOINT } from './reconcile.js';
 import { windowEnd } from './schedule.js';
@@ -87,6 +87,35 @@ export async function saveLiveState(
       target: [syncCursor.provider, syncCursor.sport, syncCursor.endpoint, syncCursor.key],
       set: { cursor: state, completedAt: now, updatedAt: now },
     });
+}
+
+/**
+ * Fecha as janelas que ficaram no estado dos esportes desligados no painel com o processo fora do ar: sem isso, a janela
+ * da noite abriria sozinha e o `LiveTickGap` dispararia sem ninguém para dar tick. Devolve quantos fechou.
+ */
+export async function closeLiveStates(
+  db: Database,
+  sports: readonly string[],
+  provider = 'api-sports',
+): Promise<number> {
+  if (!sports.length) return 0;
+  const rows = await db
+    .update(syncCursor)
+    .set({
+      cursor: sql`${syncCursor.cursor} || '{"segments": [], "includedEventIds": [], "included": 0, "activeEvents": 0}'::jsonb`,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(syncCursor.provider, provider),
+        inArray(syncCursor.sport, [...sports]),
+        eq(syncCursor.endpoint, LIVE_STATE_ENDPOINT),
+        eq(syncCursor.key, 'state'),
+        sql`jsonb_array_length(coalesce(${syncCursor.cursor} -> 'segments', '[]'::jsonb)) > 0`,
+      ),
+    )
+    .returning({ sport: syncCursor.sport });
+  return rows.length;
 }
 
 /** Último estado gravado pelo processo do ao vivo (`null` = nunca rodou para o esporte). */

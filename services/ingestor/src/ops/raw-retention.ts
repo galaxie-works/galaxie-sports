@@ -17,7 +17,7 @@ import type { Database } from '@galaxie/db';
 export const RAW_LIVE_RETENTION_DAYS = 30;
 
 /** Jobs cujas respostas são do ao vivo (`ops.job_run.job`, gravado como `job-run:<id>` no `job_id` do raw). */
-export const LIVE_JOBS = ['live:run', 'live:reconcile'] as const;
+export const LIVE_JOBS = ['live:run', 'live:sports', 'live:reconcile'] as const;
 
 const SUCCESS = (alias: string) =>
   sql.raw(

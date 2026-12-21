@@ -119,9 +119,15 @@ export interface LiveSchedulerOptions {
   hardCapMin: number;
   /**
    * Menor `live_priority` acompanhada (padrão: medium). Com cota folgada, `low` põe no ao vivo as ligas
-   * menores que o relógio já marca como em andamento — sem isso elas ficam "ao vivo" sem placar.
+   * menores que o relógio já marca como em andamento — sem isso elas ficam "ao vivo" sem placar. `none`: vale só o tier
+   * (os outros esportes, em que uma chamada traz todas as ligas); competição sem tier fica de fora.
    */
-  minPriority: Exclude<LivePriority, 'none'>;
+  minPriority: LivePriority;
+  /**
+   * Uma chamada por dia (UTC) em que os jogos começaram (esportes sem `live=all`): com jogos de dois dias no plano, o
+   * tick conta 2. Padrão: false, uma chamada só.
+   */
+  callPerDate: boolean;
   /**
    * Tiers de competição que o ao vivo acompanha (módulo `live` do painel, MODULES_FOOTBALL): 1, 2 e 3 (= 3 e acima).
    * Tier desligado fica de fora mesmo com prioridade alta ou clássico; competição sem tier não é filtrada.
@@ -139,6 +145,7 @@ export const DEFAULT_LIVE_OPTIONS: LiveSchedulerOptions = {
   graceMs: 10 * MIN,
   hardCapMin: 240,
   minPriority: 'medium',
+  callPerDate: false,
   tiers: [...MODULE_TIERS],
 };
 
@@ -162,6 +169,7 @@ export function isRelevant(
   tiers: readonly number[] = DEFAULT_LIVE_OPTIONS.tiers,
 ): boolean {
   if (c.tier != null && !tiers.includes(moduleTierOf(c.tier))) return false;
+  if (minPriority === 'none') return c.tier != null;
   return PRIORITY_RANK[c.livePriority] >= PRIORITY_RANK[minPriority] || c.derby;
 }
 
@@ -591,7 +599,10 @@ export function planLiveDay(input: PlanInput): LiveDayPlan {
       withDetail.ticks > 0 &&
       (withDetail.windowMinutes * MIN) / withDetail.ticks <= options.featuredMaxIntervalMs;
   }
-  const tickCost = featured ? 2 : 1;
+  const dates = options.callPerDate
+    ? new Set(included.map((i) => i.candidate.startsAt.toISOString().slice(0, 10))).size
+    : 1;
+  const tickCost = Math.max(1, dates) + (featured ? 1 : 0);
 
   // nunca reservar mais do que o útil: com todos os minutos ativos a 15 s, o resto fica para o BOOTSTRAP
   const maxUseful =

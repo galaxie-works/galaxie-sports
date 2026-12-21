@@ -48,7 +48,7 @@ export interface LiveChange {
   incidents: IncidentSnapshot[];
   /** Incidentes que sumiram da timeline (ex.: gol anulado pelo VAR). */
   removedIncidents: number;
-  /** O placar mudou ou entrou um gol na timeline. */
+  /** O placar mudou ou entrou um gol na timeline (só no futebol). */
   goal: boolean;
   /**
    * Um gol foi desfeito: entrou um VAR de gol anulado (do fornecedor ou inferido pela Galaxie quando a fonte apaga o
@@ -79,8 +79,15 @@ function incidentKey(i: IncidentSnapshot): string {
   return `${i.type}|${i.detail ?? ''}|${i.minute ?? ''}|${i.extra ?? ''}|${i.participantId ?? ''}`;
 }
 
-/** Diferenças relevantes; `null` quando nada mudou. */
-export function diffSnapshot(before: EventSnapshot | undefined, after: EventSnapshot): LiveChange | null {
+/**
+ * Diferenças relevantes; `null` quando nada mudou. `goals: false` (fora do futebol): ponto no placar não é gol, senão
+ * cada cesta viraria um aviso de gol; a mudança sai em `kinds: ['score']`.
+ */
+export function diffSnapshot(
+  before: EventSnapshot | undefined,
+  after: EventSnapshot,
+  options: { goals?: boolean } = {},
+): LiveChange | null {
   const kinds: ChangeKind[] = [];
   const prevIncidents = new Map((before?.incidents ?? []).map((i) => [i.sequence, i]));
   const changedIncidents = after.incidents.filter((i) => {
@@ -104,6 +111,7 @@ export function diffSnapshot(before: EventSnapshot | undefined, after: EventSnap
   // gol = o total de gols subiu (0 x 0 ao começar não é gol) ou entrou um gol novo na timeline
   const goals = (s: EventScore | null) => (s?.home ?? 0) + (s?.away ?? 0);
   const goal =
+    options.goals !== false &&
     before != null &&
     (goals(after.score) > goals(before.score) ||
       changedIncidents.some((i) => GOAL_TYPES.has(i.type) && !prevIncidents.has(i.sequence)));
