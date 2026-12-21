@@ -40,7 +40,7 @@ export default defineMessages(
       product: 'Galaxie Sports é um produto da Galaxie Works.',
     },
     legal: {
-      updated: 'Atualizado em 18 de dezembro de 2026',
+      updated: 'Atualizado em 21 de dezembro de 2026',
       back: 'Voltar para a apresentação',
       terms: {
         title: 'Termos de uso',
@@ -86,7 +86,7 @@ export default defineMessages(
         title: 'Termos padrão da API',
         description:
           'Condições padrão de licença da API Galaxie Sports para empresas: uso dos dados, imagens, dados pessoais, limites e responsabilidade.',
-        updated: 'Atualizado em 11 de dezembro de 2026',
+        updated: 'Atualizado em 21 de dezembro de 2026',
         intro:
           'Estes são os termos padrão de licença da API Galaxie Sports, oferecida pela Galaxie Works a empresas de mídia, entretenimento e portais esportivos. Eles mostram como a licença funciona. As condições finais valem pelo contrato assinado com cada cliente, que prevalece sobre este texto.',
         sections: {
@@ -176,7 +176,7 @@ export default defineMessages(
           },
           retention: {
             title: 'Retenção',
-            body: 'Mantemos os dados enquanto o acesso estiver ativo e pelo tempo necessário para segurança e obrigações legais. Depois, eles são apagados ou anonimizados. O registro de acesso (IP, data e hora) fica guardado por 6 meses, como pede o Marco Civil da Internet.',
+            body: 'Mantemos os dados enquanto o acesso estiver ativo e pelo tempo necessário para segurança e obrigações legais. Depois, eles são apagados ou anonimizados. O registro de acesso (IP, data e hora) fica guardado enquanto a conta existir, e por no mínimo 6 meses, como pede o Marco Civil da Internet.',
           },
           rights: {
             title: 'Seus direitos',
@@ -216,7 +216,7 @@ export default defineMessages(
         product: 'Galaxie Sports is a product of Galaxie Works.',
       },
       legal: {
-        updated: 'Updated on December 18, 2026',
+        updated: 'Updated on December 21, 2026',
         back: 'Back to the overview',
         terms: {
           title: 'Terms of use',
@@ -262,7 +262,7 @@ export default defineMessages(
           title: 'Standard API terms',
           description:
             'Standard license terms for the Galaxie Sports API for businesses: data use, images, personal data, limits and liability.',
-          updated: 'Updated on December 11, 2026',
+          updated: 'Updated on December 21, 2026',
           intro:
             'These are the standard license terms for the Galaxie Sports API, offered by Galaxie Works to media, entertainment and sports portal companies. They show how the license works. The final terms are set by the contract signed with each customer, which prevails over this text.',
           sections: {
@@ -352,7 +352,7 @@ export default defineMessages(
             },
             retention: {
               title: 'Retention',
-              body: 'We keep the data while access is active and for as long as needed for security and legal obligations. After that, it is deleted or anonymized. The access log (IP address, date and time) is kept for 6 months, as required by Brazil’s Internet Act (Marco Civil da Internet).',
+              body: 'We keep the data while access is active and for as long as needed for security and legal obligations. After that, it is deleted or anonymized. The access log (IP address, date and time) is kept while the account exists, and for at least 6 months, as required by Brazil’s Internet Act (Marco Civil da Internet).',
             },
             rights: {
               title: 'Your rights',
@@ -391,7 +391,7 @@ export default defineMessages(
         product: 'Galaxie Sports es un producto de Galaxie Works.',
       },
       legal: {
-        updated: 'Actualizado el 18 de diciembre de 2026',
+        updated: 'Actualizado el 21 de diciembre de 2026',
         back: 'Volver a la presentación',
         terms: {
           title: 'Términos de uso',
@@ -437,7 +437,7 @@ export default defineMessages(
           title: 'Términos estándar de la API',
           description:
             'Condiciones estándar de licencia de la API Galaxie Sports para empresas: uso de los datos, imágenes, datos personales, límites y responsabilidad.',
-          updated: 'Actualizado el 11 de diciembre de 2026',
+          updated: 'Actualizado el 21 de diciembre de 2026',
           intro:
             'Estos son los términos estándar de licencia de la API Galaxie Sports, que Galaxie Works ofrece a empresas de medios, entretenimiento y portales deportivos. Muestran cómo funciona la licencia. Las condiciones finales son las del contrato firmado con cada cliente, que prevalece sobre este texto.',
           sections: {
@@ -527,7 +527,7 @@ export default defineMessages(
             },
             retention: {
               title: 'Conservación',
-              body: 'Conservamos los datos mientras el acceso esté activo y el tiempo necesario por seguridad y obligaciones legales. Después, se eliminan o se anonimizan. El registro de acceso (IP, fecha y hora) se conserva durante 6 meses, como exige el Marco Civil de Internet de Brasil.',
+              body: 'Conservamos los datos mientras el acceso esté activo y el tiempo necesario por seguridad y obligaciones legales. Después, se eliminan o se anonimizan. El registro de acceso (IP, fecha y hora) se conserva mientras exista la cuenta, y durante al menos 6 meses, como exige el Marco Civil de Internet de Brasil.',
             },
             rights: {
               title: 'Tus derechos',
