@@ -46,6 +46,7 @@ describe('tabela de tags do torcedor', () => {
       'es-PE',
       'es-UY',
       'es-EC',
+      'es',
       'en',
     ]);
   });

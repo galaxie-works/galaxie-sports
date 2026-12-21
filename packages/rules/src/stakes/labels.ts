@@ -2,7 +2,7 @@ import type { Stake, StakeFamily, StakeSide } from './codes.js';
 import { englishOrdinal, titleOrdinal } from './titles.js';
 
 /**
- * Rótulos fixos (não gerados) dos códigos de stakes, para os 8 mercados da API e para `en` (catálogo fixo,
+ * Rótulos fixos (não gerados) dos códigos de stakes, para os 8 mercados da API, o `es` neutro e `en` (catálogo fixo,
  * tradução humana, sem LLM).
  * Placeholders: `{n}` (número; nas famílias de resultado, posição ou pontos), `{goals}` ("1 gol" / "2 gols"), `{zone}` (nome da zona com artigo),
  * `{ord}` (posição: "2nd" em `en`, o número nos demais), `{nth}` (o título de número n: "tetracampeonato", "11º título"; ver `titleOrdinal`).
@@ -17,6 +17,8 @@ export const STAKE_LOCALES = [
   'es-PE',
   'es-UY',
   'es-EC',
+  // espanhol neutro (tú), sem mercado: o `es` da API (#2881)
+  'es',
   'en',
 ] as const;
 export type StakeLocale = (typeof STAKE_LOCALES)[number];
@@ -410,6 +412,11 @@ export const STAKE_LABELS: Record<StakeLocale, Record<StakeFamily, LabelTemplate
     ...extraTime('al tiempo extra'),
     extra_time_then_penalties: 'Si hay igualdad, tiempo extra y luego penales',
   }),
+  // neutro: "tiempo extra", o termo que se entende em toda a América Latina (alargue é rioplatense)
+  es: variant({
+    ...extraTime('al tiempo extra'),
+    extra_time_then_penalties: 'Si hay igualdad, tiempo extra y luego penales',
+  }),
   en: EN,
 };
 
@@ -507,6 +514,7 @@ export const ZONE_LABELS: Record<StakeLocale, Record<string, string>> = {
   'es-PE': ZONE_ES,
   'es-UY': ZONE_ES,
   'es-EC': ZONE_ES,
+  es: ZONE_ES,
   en: ZONE_EN,
 };
 
