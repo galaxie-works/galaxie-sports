@@ -9,6 +9,12 @@ export {
   type RegistryItem,
   type RegistryItemFile,
 } from './build-registry-item.js';
+export {
+  buildScreenRegistryItem,
+  type BuildScreenRegistryItemInput,
+  type ScreenRegistryContext,
+  type ScreenRegistryItem,
+} from './build-screen-registry-item.js';
 export { CORE_VERSION } from './sources.generated.js';
 // validação das opções da tabela (sem React), para o Builder conferir o que chega do navegador
 export { parseStandingsOptions, type StandingsOptions } from '../core/model.js';
