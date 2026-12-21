@@ -118,7 +118,7 @@ const NOT_SPORT_DATA: [RegExp, string][] = [
   [/^\/v1\/account(\/|$)/, 'conta do próprio tenant'],
   [
     /^\/v1\/(achievements|campaigns|game|rankings|predictions|pickem|trivia|polls)(\/|$)/,
-    'gamificação (módulo próprio); as rotas do torcedor não têm tenant de chave, ver #2499',
+    "gamificação (módulo próprio); o Palpite e o pick'em conferem o esporte pelo cliente do torcedor (#2499)",
   ],
   [/^\/v1\/(chat|communities|community-app|posts|fans)(\/|$)/, 'engajamento (módulos próprios)'],
   [/^\/v1\/(broadcasters|platforms|channel-list)(\/|$)/, 'canais e plataformas, sem esporte'],

@@ -21,6 +21,7 @@ import {
   reviewFraudSignal,
   runMigrations,
   sport,
+  tenant,
   type Database,
 } from '@galaxie/db';
 import { GOAL_CANCELLING_VAR_DETAIL as CONTRACT_VAR_DETAIL } from '@galaxie/contracts';
@@ -1736,6 +1737,33 @@ describe("Pick'em semanal e beisebol (#972)", () => {
     const wednesday = new Date(Date.parse(`${key}T00:00:00Z`) + day).toISOString().slice(0, 10);
     expect((await get(fans[0]!.token, `/v1/pickem/${nfl!.id}?week=${wednesday}`)).statusCode).toBe(400);
     expect((await get(fans[0]!.token, `/v1/pickem/${soccer!.id}`)).statusCode).toBe(404);
+  });
+
+  it("Palpite e pick'em só nos esportes do plano do cliente (#2499)", async () => {
+    await db
+      .insert(sport)
+      .values({ slug: 'baseball', name: { 'pt-BR': 'Beisebol' } })
+      .onConflictDoNothing();
+    const t = await tenantKey('game-plan-sports', ['core_data', 'gamification']);
+    // plano só com beisebol, gravado antes do primeiro pedido do torcedor (o acesso guarda o cliente por 30 s)
+    await db
+      .update(tenant)
+      .set({ sports: ['baseball'] })
+      .where(eq(tenant.id, t.id));
+    const f = await fan(t.key);
+    const futebol = await game();
+    const fora = await open(f.token, futebol);
+    expect(fora.statusCode).toBe(403);
+    expect(fora.json().code).toBe('MODULE_NOT_IN_PLAN');
+    expect((await put(f.token, futebol, [{ kind: 'winner', pick: 'home' }])).statusCode).toBe(403);
+    expect((await open(f.token, await game({ sport: 'baseball' }))).statusCode).toBe(200);
+    const [nfl] = await db
+      .insert(competition)
+      .values({ sport: 'american-football', slug: 'liga-2499', name: 'Liga 2499', type: 'league' })
+      .returning({ id: competition.id });
+    const get = (token: string, url: string) => app.inject({ method: 'GET', url, headers: auth(token) });
+    expect((await get(f.token, `/v1/pickem/${nfl!.id}`)).statusCode).toBe(403);
+    expect((await get(f.token, `/v1/pickem/${nfl!.id}/standings`)).statusCode).toBe(403);
   });
 });
 
