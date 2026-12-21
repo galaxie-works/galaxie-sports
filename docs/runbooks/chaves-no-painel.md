@@ -51,7 +51,7 @@ têm as duas. Sem a `SITE_SETTINGS_KEK`, tudo usa a `SETTINGS_KEK`, como antes.
     where key ~ '^(SMTP_|S3_|COSMOS_|FEEDBACK_GITHUB_TOKEN).*_SEALED$';
    ```
 3. Só então publicar a versão que tira a `SETTINGS_KEK` do site. Antes do passo 2, o site perderia as chaves gravadas no
-   painel e voltaria às do `.env`.
+   painel e voltaria às do `.env`. Na produção, os passos 2 e 3 foram feitos em 21/12/2026.
 
 **Cópia fora da VPS:** a mesma regra das chaves de recuperação. Logo depois do deploy que a gera, uma cópia vai para a
 pasta de chaves de recuperação da empresa, com um `.txt` que diz o que ela é, e dali o dono a leva ao cofre. Só então se
