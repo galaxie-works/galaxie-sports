@@ -5,14 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Portal E2E</title>
     <!--
-      Painel lateral de um "portal" com a Screen do jogo (#2538): o teste troca __DEMO_URL__, __SCREEN_ID__,
-      __EVENT_ID__ e __KEY__ na hora de servir a página (tests/ui/widget.spec.ts).
+      Carrossel "O que passou" de um "portal" e o painel lateral com a Screen do jogo (#2538): o teste troca
+      __DEMO_URL__, __SCREEN_ID__, __EVENT_ID__, __EVENTS__ e __KEY__ na hora de servir a página
+      (tests/ui/widget.spec.ts). Cada card guarda o event_id do jogo; clicar troca o `event-id` da mesma Screen.
     -->
     <style>
       body {
         font-family: Georgia, serif;
         margin: 2rem;
         color: #222;
+      }
+      .carrossel {
+        display: flex;
+        gap: 0.5rem;
+      }
+      .carrossel button[aria-pressed='true'] {
+        outline: 2px solid #222;
       }
       aside {
         max-width: 28rem;
@@ -22,6 +30,7 @@
   <body>
     <h1>Portal E2E</h1>
     <p id="antes">O que passou</p>
+    <div class="carrossel" role="group" aria-label="O que passou"></div>
     <aside>
       <galaxie-screen screen="__SCREEN_ID__" event-id="__EVENT_ID__" key="__KEY__"></galaxie-screen>
     </aside>
@@ -30,6 +39,20 @@
       window.screenEvents = [];
       for (const name of ['galaxie:screen-ready', 'galaxie:screen-tab', 'galaxie:screen-error'])
         document.addEventListener(name, (e) => window.screenEvents.push({ name, detail: e.detail }));
+      const screen = document.querySelector('galaxie-screen');
+      const carrossel = document.querySelector('.carrossel');
+      for (const jogo of __EVENTS__) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.textContent = jogo.label;
+        card.setAttribute('aria-pressed', String(jogo.id === screen.getAttribute('event-id')));
+        card.addEventListener('click', () => {
+          for (const b of carrossel.children) b.setAttribute('aria-pressed', String(b === card));
+          // a plataforma mantém um painel só e troca o jogo a cada clique
+          screen.setAttribute('event-id', jogo.id);
+        });
+        carrossel.append(card);
+      }
     </script>
     <script src="__DEMO_URL__/embed.js" async></script>
   </body>
