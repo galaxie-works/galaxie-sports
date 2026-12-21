@@ -371,3 +371,15 @@ describe('documentação', () => {
     expect(doc).toBe(renderFanTagsMarkdown());
   });
 });
+
+describe('es neutro (#2881)', () => {
+  it('usa a tabela em espanhol, não a inglesa', () => {
+    for (const family of ['needs_win', 'mathematically_relegated'] as StakeFamily[]) {
+      const params = exampleParams(family);
+      const text = fanTagOf(makeStake('home', family, params), ['es', 'es-AR', 'en'])?.text;
+      if (!text) continue;
+      expect(text.es, family).not.toBe(text.en);
+      expect(text.es, family).toBe(text['es-AR']);
+    }
+  });
+});
