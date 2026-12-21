@@ -1569,6 +1569,13 @@
       "when": 1797621432657,
       "tag": "0319_event_local_indice",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1797828971206,
+      "tag": "0320_armazenamento_tabelas_quentes",
+      "breakpoints": true
     }
   ]
 }
