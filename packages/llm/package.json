@@ -25,6 +25,6 @@
     "@galaxie/ai-ledger": "workspace:*",
     "@galaxie/runtime-config": "workspace:*",
     "ajv": "^8.20.0",
-    "openai": "^7.76.0"
+    "openai": "^7.77.0"
   }
 }
