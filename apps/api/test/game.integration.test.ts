@@ -1742,7 +1742,10 @@ describe("Pick'em semanal e beisebol (#972)", () => {
   it("Palpite e pick'em só nos esportes do plano do cliente (#2499)", async () => {
     await db
       .insert(sport)
-      .values({ slug: 'baseball', name: { 'pt-BR': 'Beisebol' } })
+      .values([
+        { slug: 'baseball', name: { 'pt-BR': 'Beisebol' } },
+        { slug: 'american-football', name: { 'pt-BR': 'Futebol americano' } },
+      ])
       .onConflictDoNothing();
     const t = await tenantKey('game-plan-sports', ['core_data', 'gamification']);
     // plano só com beisebol, gravado antes do primeiro pedido do torcedor (o acesso guarda o cliente por 30 s)
