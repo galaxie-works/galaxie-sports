@@ -44,7 +44,7 @@ Os editores com suporte a YAML Language Server podem usar os schemas com `# yaml
 
 ```yaml
 schema_version: 1
-text_locale: pt-BR             # opcional: idioma dos textos livres (identity, mascot, colors, fans); padrão pt-BR; nos países hispânicos a voz do país (es-AR, es-UY, es-MX…)
+text_locale: pt-BR             # opcional: idioma dos textos livres (identity, mascot, colors, fans); padrão pt-BR; nos países hispânicos a voz do país (es-AR, es-UY, es-MX…); nos anglófonos `en` (#2082)
 country: BR                    # ISO 3166-1 alpha-2 (Inglaterra = GB-ENG)
 teams:
   - slug: palmeiras            # kebab-case, único globalmente; prefixe com país se houver ambiguidade (ex.: nacional-uy)
@@ -302,7 +302,7 @@ country: AR
 teams: [...]
 ```
 
-As traduções ficam em um arquivo por locale (`pt-BR`, `es` e `es-AR`, `es-MX`, `es-CO`, `es-CL`, `es-PE`, `es-UY`, `es-EC`, `es-PY`, `es-BO`, `es-VE`):
+As traduções ficam em um arquivo por locale (`pt-BR`, `es`, `en` e `es-AR`, `es-MX`, `es-CO`, `es-CL`, `es-PE`, `es-UY`, `es-EC`, `es-PY`, `es-BO`, `es-VE`). Todo texto livre tem de existir nos três idiomas da plataforma, português, espanhol e inglês (#2082, decisão de 16/12/2026). O `pnpm --filter @galaxie/ai-agents knowledge:translate` traduz o que falta (a mesma lista do `knowledge:i18n --faltando`) para `pt-BR`, `es` e `en`, conferindo os mesmos fatos, os termos proibidos e o idioma de destino, além de injeção e do validador. Desde a decisão de 16/12/2026 (opção A), a tradução que passa nas conferências e cujo original já está `approved` entra `approved` e vai direto ao ar. A reprovada numa conferência, ou de original ainda não aprovado, entra `draft`, com o motivo na `note`, e vai ao painel. Texto com padrão de prompt injection nunca é gravado. O padrão é dry-run; `--gravar` escreve na base; `--locale` e `--limite` restringem a execução:
 
 ```yaml
 schema_version: 1
@@ -325,6 +325,7 @@ derbies:
 ```
 
 - **Clube hispânico fala como o seu país.** O YAML do clube já vem na voz do país (`es-AR`, `es-UY`, `es-CL`…), com os apelidos que a torcida usa, e esse texto vale para todo mercado em espanhol — por isso não existe `es` neutro para ele (erro `i18n-redundant`). Os gritos ficam em `copy_hints.<locale do clube>.cheer` e também servem aos outros mercados em espanhol. Em `football/derbies/south-america.yaml`, que mistura países, cada clássico declara a voz em `text_locale` no próprio item.
+- **Clube de país anglófono fala inglês (#2082).** O curador escreve `identity` em inglês para clubes da Inglaterra, Escócia, EUA e afins (`text_locale: en`). Num arquivo antigo em pt-BR, o time novo declara `text_locale: en` no próprio item, e o validador confere o idioma de cada um.
 - **Campo a campo.** A API escolhe cada campo pela cadeia `es-XX → es → original`; uma variante só precisa trazer o que muda (o `es-AR` acima deixa as cores no `es`).
 - **`es` neutro primeiro.** Todo texto em português ganha a versão `es` (vocabulário pan-hispânico: *afición*, *estadio*, *entrenador*); `es-XX` só quando a palavra muda no país — torcida (*hinchada*, *barra*, *porra*), estádio (*cancha*), o bicho ou objeto de um apelido (*chancho*, *puerco*, *marrano*), gíria (*cargada*, *talla*, *vacilón*). Fato puro (data, fundador, título) fica só no `es`. Gritos em segunda pessoa (voseo, *le voy al*) vão em `copy_hints.<locale>.cheer` do próprio time.
 - **Tradução não cria fato.** Glosas entre parênteses só explicam o apelido; o validador avisa quando a quantidade de fatos ou de curiosidades difere da do original (`i18n-drift`).

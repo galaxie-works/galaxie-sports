@@ -5,6 +5,8 @@ import {
   CONTENT_SECURITY_POLICY,
   HOSTED_PAGE_CSP,
   HOSTED_PAGE_SOURCE,
+  HTML_PAGES_CACHE,
+  HTML_PAGES_SOURCE,
   hostedPageHeaders,
   securityHeaders,
 } from './security-headers';
@@ -55,6 +57,33 @@ describe('cabeçalhos de segurança', () => {
     );
     expect(directives.get('script-src')).toContain('https://static.cloudflareinsights.com');
     expect(directives.get('connect-src')).toEqual(["'self'", 'https://cloudflareinsights.com']);
+  });
+});
+
+describe('cache das páginas HTML (#2293)', () => {
+  const re = new RegExp(`^/${HTML_PAGES_SOURCE.slice('/:path('.length, -1)}$`);
+
+  it('nenhum cache guarda a página, nem o do navegador (igual ao do Next nas páginas por pedido)', () => {
+    expect(HTML_PAGES_CACHE).toEqual({
+      key: 'Cache-Control',
+      value: 'private, no-cache, no-store, max-age=0, must-revalidate',
+    });
+  });
+
+  it('pega as páginas e deixa de fora o que tem cache próprio', () => {
+    for (const p of ['/', '/login', '/en/settings', '/teams/1', '/events', '/w', '/apis'])
+      expect(re.test(p), p).toBe(true);
+    for (const p of [
+      '/api/version',
+      '/_next/static/a.js',
+      '/embed.js',
+      '/brand/x.svg',
+      '/e/1',
+      '/r/1',
+      '/s/1',
+      '/w/1',
+    ])
+      expect(re.test(p), p).toBe(false);
   });
 });
 

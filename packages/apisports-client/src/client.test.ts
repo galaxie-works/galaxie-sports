@@ -327,6 +327,26 @@ describe('ApiSportsClient', () => {
     expect(api.calls.map((u) => u.searchParams.get('page'))).toEqual(['1', '2', '3']);
   });
 
+  it('a paginação para no teto de páginas', async () => {
+    const { client, api } = setup((url) => {
+      const page = Number(url.searchParams.get('page'));
+      return { body: envelope([{ page }], { paging: { current: page, total: 10_000 } }) };
+    });
+    await expect(
+      client.getAllPages(
+        {
+          sport: 'football',
+          endpoint: '/players',
+          params: { team: 1, season: 2024 },
+          priority: 'BOOTSTRAP',
+          maxAgeMs: 0,
+        },
+        3,
+      ),
+    ).rejects.toThrow(/passou de 3 páginas/);
+    expect(api.calls).toHaveLength(3);
+  });
+
   it('respeita o limite por minuto do plano', async () => {
     const { client, clock } = setup(() => ({ body: envelope([]) }), 1000);
     const start = clock.t;

@@ -1,4 +1,4 @@
-import type { Event, EventTimeline, HeadToHead, WhereToWatch } from '@galaxie/contracts';
+import type { Event, EventContextText, EventTimeline, HeadToHead, WhereToWatch } from '@galaxie/contracts';
 import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
 import {
   BadgeInfo,
@@ -46,6 +46,7 @@ import { BrandLogo, WhereToWatchGroups } from '@/components/sport/where-to-watch
 import { ApiCodeButton } from '@/components/docs/api-code-button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { contextSources } from '@/lib/context-sources';
 import { eventContextRequest, eventRequest, h2hRequest, whereToWatchRequest } from '@/lib/galaxie/api';
 import type { SupportedLocale } from '@galaxie/contracts';
 
@@ -266,6 +267,30 @@ function Scoreboard({
         {event.provisional ? <ProvisionalNotice provisional={event.provisional} t={t} /> : null}
       </CardContent>
     </Card>
+  );
+}
+
+/** Fontes do cenário e do resumo: o nome de cada uma e, quando é pública, o link. */
+function ContextSources({ sources, t }: { sources: EventContextText['sources']; t: Dictionary }) {
+  const tx = t.event.context;
+  const list = contextSources(sources);
+  if (!list.length) return null;
+  return (
+    <p className="text-muted-foreground text-xs">
+      {tx.sources}:{' '}
+      {list.map((s, i) => (
+        <span key={s.key}>
+          {i ? ' · ' : null}
+          {tx.source[s.key]}
+          {s.urls.length ? (
+            <>
+              {' '}
+              (<SourceNote template="{source}" date="" urls={s.urls} />)
+            </>
+          ) : null}
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -690,6 +715,7 @@ export async function EventContent({ params, searchParams, source }: PageContent
                       </div>
                       {/* texto gerado no locale pedido à API (sem fallback entre idiomas) */}
                       <p className="leading-relaxed">{c.text}</p>
+                      <ContextSources sources={c.sources} t={t} />
                     </CardContent>
                   </Card>
                 ))}

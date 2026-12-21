@@ -15,6 +15,8 @@ Encrypt limita a 5 por semana por conjunto de domínios.
 | Peça | Onde |
 |---|---|
 | Configuração estática (entrypoints, ACME HTTP-01 e DNS-01, provider Docker, access log) | este `compose.yml`, na VPS em `/docker/traefik` |
+| Opções de TLS (`sniStrict`) | [`dynamic.yml`](dynamic.yml), ao lado do compose na VPS |
+| Acesso ao Docker | serviço `docker-proxy` deste `compose.yml` (abaixo) |
 | Routers e serviços do Galaxie Sports | labels em [`infra/vps-telemetry/compose.yml`](../vps-telemetry/compose.yml) (`gsports-*`) |
 | Compressão (gzip e br) e nova tentativa | middlewares `gsports-compress` e `gsports-retry`, por labels na stack do Galaxie Sports, ligados por `EDGE_MIDDLEWARES` no `.env` dela (abaixo) |
 | Routers das outras stacks | nos composes delas, fora deste repositório (não mexer) |
@@ -62,7 +64,8 @@ volume). Fora de horário de jogo ao vivo.
 ```bash
 cd /docker/traefik
 cp docker-compose.yml docker-compose.yml.bak-$(date +%Y%m%d)
-# copiar infra/traefik/compose.yml do repositório para docker-compose.yml (o .env fica como está)
+# copiar do repositório infra/traefik/compose.yml para docker-compose.yml e infra/traefik/dynamic.yml para dynamic.yml
+# (o .env fica como está; sem o dynamic.yml, o Docker cria uma pasta no lugar dele)
 docker compose config -q && docker compose up -d
 ```
 
@@ -92,12 +95,43 @@ stack do Galaxie Sports ter `COMMUNITY_CERT_RESOLVER=letsencrypt-dns` no `.env`;
 
 1. Cloudflare › My Profile › API Tokens › Create Token › "Edit zone DNS": permissões **Zone › Zone › Read** e **Zone › DNS › Edit** (o lego precisa das duas), recurso só a
    zona `galaxiesports.com`. Guardar o token só no `/docker/traefik/.env` da VPS (`CF_DNS_API_TOKEN=`, chmod 600).
-2. Aplicar como o access log acima (`cp` de backup, copiar este `compose.yml`, `docker compose config -q && docker
+2. Aplicar como o access log acima (`cp` de backup, copiar este `compose.yml` e o `dynamic.yml`, `docker compose config -q && docker
    compose up -d`), fora de horário de jogo.
 3. Conferir: `docker compose exec traefik env | grep -c CF_DNS_API_TOKEN` (1) e, depois do passo da stack
    ([docs/runbooks/app-da-comunidade.md](../../docs/runbooks/app-da-comunidade.md)), `docker compose logs --since 10m
    traefik | grep -i acme` sem erro e o certificado `*.community.galaxiesports.com` no navegador.
 4. Voltar: o `docker-compose.yml.bak-*`, como acima. O `acme-dns.json` pode ficar (só o resolver o lê).
+
+## Acesso ao Docker, `sniStrict` e contêiner restrito (#2241, #2268, #2276, #2304)
+
+O Traefik não monta mais o socket do Docker: lê os contêineres pelo `docker-proxy`, que só responde `GET` em contêineres,
+redes, eventos e versão, e só no `127.0.0.1:2375` da VPS. Roda com a raiz só de leitura, sem ganhar privilégio e com 512 MB
+de limite. Outro processo do host, ou contêiner na rede do host, ainda alcança essa porta e lê o ambiente dos contêineres,
+com as senhas: é menos que o socket, que dava o host inteiro, mas não é segredo protegido. O `dynamic.yml` liga o `sniStrict`: pedido sem domínio, ou com um domínio sem certificado, é recusado no TLS.
+
+Antes de aplicar, todo domínio da VPS precisa ter o certificado dele, inclusive os das outras stacks: com `sniStrict`, o que
+hoje abre com o certificado padrão para de abrir.
+
+```bash
+cd /docker/traefik
+cp docker-compose.yml docker-compose.yml.bak-$(date +%Y%m%d)
+# copiar infra/traefik/compose.yml para docker-compose.yml e infra/traefik/dynamic.yml para dynamic.yml
+docker compose config -q && docker compose up -d
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:2375/containers/json              # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:2375/images/json                  # 403
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:2375/containers/x/stop    # 403
+curl -sk --resolve nao-existe.example:443:127.0.0.1 https://nao-existe.example/; echo $?   # 35: o TLS é recusado
+```
+
+Depois, os domínios de todas as stacks, como em Conferir. Voltar: o `docker-compose.yml.bak-*`, como acima, com
+`docker compose up -d --remove-orphans` para tirar o `docker-proxy`.
+
+## Certificado por DNS-01 nos outros domínios (#2294)
+
+Cada domínio do Galaxie Sports escolhe o resolver no `.env` da stack (`API_CERT_RESOLVER`, `DEMO_CERT_RESOLVER`,
+`ASSETS_CERT_RESOLVER`, `SMARTTV_CERT_RESOLVER`); sem a variável, segue no HTTP-01. O DNS-01 só serve para zona que está na
+Cloudflare e que o `CF_DNS_API_TOKEN` alcança. Troque um domínio por vez, recrie os serviços dele e espere o certificado
+novo aparecer antes do próximo.
 
 ## Compressão (gzip e br)
 
@@ -106,29 +140,56 @@ Testada em 29/10/2026 com o Traefik v3.7.16 numa stack descartável no NAS: JSON
 middlewares vazio deixa o router como está; o mesmo middleware declarado igual em vários contêineres não dá conflito.
 
 O middleware `gsports-compress` é declarado por labels na `api`, no `site`, no `console`, no `s3` e na `maintenance` (igual nos
-quatro: some só se os quatro caírem) e só comprime os tipos de texto da lista (`includedcontenttypes`). Fica fora: SSE,
+cinco: some só se os cinco caírem) e só comprime os tipos de texto da lista (`includedcontenttypes`). Fica fora: SSE,
 imagens já comprimidas e qualquer resposta que já venha com `Content-Encoding` (a demo, o Next.js, já comprime parte; a API
 manda as respostas do cache acima de 1 KB já comprimidas em `br` ou `gzip`, feitas uma vez por cálculo, #1832).
-Os routers `gsports-*` usam `middlewares=${EDGE_MIDDLEWARES:-}`: vazio (o padrão), nada muda.
+Os routers `gsports-*` usam `middlewares=${EDGE_MIDDLEWARES:-}`: vazio, nada muda. O `env.example` já vem com os
+dois ligados (#2238), como na produção.
 
 Ligar (precisa do OK do Wagner; não reinicia o Traefik):
 
 ```bash
 cd /docker/galaxie-sports
 cp .env .env.bak-compress
-echo 'EDGE_MIDDLEWARES=gsports-compress' >> .env
+sed -i '/^EDGE_MIDDLEWARES=/d' .env && echo 'EDGE_MIDDLEWARES=gsports-compress,gsports-retry' >> .env   # uma linha só, com os dois
 docker compose up -d --no-deps api site console maintenance && docker compose -f compose.dados.yml up -d --no-deps s3   # recria os cinco (site, console e API ficam ~30 s na página de manutenção)
 curl -sS -o /dev/null -D - -H 'Accept-Encoding: br, gzip' "https://$API_DOMAIN/v1/sports" -H "x-galaxie-key: $KEY" | grep -i content-encoding   # br
 curl -sS -N -m 5 -o /dev/null -D - -H 'Accept-Encoding: br, gzip' "https://$API_DOMAIN/v1/stream?token=$TOKEN" | grep -ci content-encoding   # 0
 ```
 
-Voltar: tirar a linha do `.env` (ou `cp .env.bak-compress .env`) e os mesmos dois comandos.
+Voltar: `cp .env.bak-compress .env` (ou deixar `EDGE_MIDDLEWARES=` vazio) e os mesmos dois comandos.
 O próximo deploy já usa o `.env` como estiver.
 
 ## Nova tentativa (`gsports-retry`)
 
-Declarado do mesmo jeito (labels iguais nos quatro serviços, o CI confere): até 2 tentativas, a primeira depois de
-100 ms, **só quando a conexão com o contêiner falha** (recusada ou caída antes de qualquer resposta); com resposta,
+Declarado do mesmo jeito (labels iguais nos cinco serviços, o CI confere): até 2 tentativas, a primeira depois de
+100 ms, **só quando a conexão com o contêiner falha** (recusada ou caída antes de o pedido sair); com resposta,
 qualquer status, não tenta de novo. Serve à troca sem página de manutenção do deploy: o contêiner antigo da API ou da
 demo para de aceitar conexão no SIGTERM, antes de o Traefik tirá-lo do balanceamento, e a requisição vai para o novo.
+
+Um POST que já chegou ao serviço não se repete: quando os cabeçalhos do pedido saem, o Traefik desliga a nova tentativa
+(conferido no código da 3.8.0, #2281). Não ligue `retryNonIdempotentMethod` com `status` neste middleware: aí um POST poderia
+duplicar.
+
 Ligar junto com a compressão: `EDGE_MIDDLEWARES=gsports-compress,gsports-retry` (mesmo `up -d` acima).
+
+## Tempos limite
+
+No `compose.yml`, explícitos desde o #2295, com os mesmos valores que o Traefik já usava por padrão:
+
+| Limite | Valor | O quê |
+| --- | --- | --- |
+| `readTimeout` | 60 s | receber o pedido inteiro, com o corpo (upload do brandbook da Cosmos, até 20 MB: pede uns 3 Mbit/s de subida). A API corta antes, em 30 s |
+| `writeTimeout` | sem limite | responder: o SSE do ao vivo e do chat fica aberto por horas, e o assistente da Cosmos, por minutos |
+| `idleTimeout` | 180 s | conexão parada entre um pedido e outro |
+
+Não há `responseHeaderTimeout` no caminho até o serviço. As tarefas da Cosmos só respondem no fim da chamada ao modelo, e um
+limite de 30 s as cortaria no meio.
+
+## Cabeçalhos de segurança e limite de login
+
+Ficam nos aplicativos, e não aqui. API, site, console, smart TV e App da Comunidade mandam HSTS, `nosniff` e a trava de
+iframe (conferido de fora em 20/12/2026); a página hospedada dos widgets abre em iframe de propósito, e um cabeçalho posto pela
+borda em tudo a quebraria. O login limita por IP no Better Auth (3 códigos e 10 tentativas por minuto,
+`apps/demo/src/lib/auth/server.ts`), e cada código aceita 5 tentativas. Com o domínio atrás da Cloudflare, o IP
+que conta é o dela até o `trustedIPs` entrar (acima, #2282): várias pessoas dividem o mesmo limite.

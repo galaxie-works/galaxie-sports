@@ -47,25 +47,29 @@ competitions:
 
 # tamanho da resposta e temperature de cada chamada (#1441), por agente e etapa (`agente.etapa`). Toda etapa do
 # código (AI_CALL_STEPS em packages/ai-ledger/src/policy.ts) precisa estar aqui: faltou, a política é inválida.
+# - tier: modelo da etapa nos agentes (light, standard ou research; o modelo de cada tier é o do painel, por provedor).
+#   Obrigatório em toda etapa, menos nas da Cosmos, que escolhem o modelo por função. Trocar o tier muda custo e
+#   qualidade: decisão do dono, por PR;
 # - max_output_tokens: teto da resposta (inteiro de 1 a 64000); resposta cortada → suba aqui, por PR;
 # - temperature: de 0 a 2; ausente = a do provedor;
 # - max_output_tokens_per_locale (só o contexto): teto por idioma pedido; vale o maior entre ele × idiomas e o piso;
 # - timeout_ms (só a Cosmos): tempo máximo da chamada ao provedor, de 1000 a 600000. O prazo da reserva acompanha
 #   (nunca menor que o tempo máximo + 60 s). Teto de custo (crédito, limites por pessoa) fica no painel, não aqui.
 calls:
-  context.write: { max_output_tokens: 1500, max_output_tokens_per_locale: 300, temperature: 0.3 } # cenário e resumo
-  curator.team: { max_output_tokens: 1500 } # dados do clube com fontes
-  curator.stadium: { max_output_tokens: 600 } # dados do estádio com fontes
-  wtw.allocation: { max_output_tokens: 12000 } # alocação por rodada
-  wtw.rights: { max_output_tokens: 16000 } # direitos por temporada
-  wtw.channel: { max_output_tokens: 16000 } # canal do jogo (várias emissoras por jogo, #1886)
-  lineups.discovery: { max_output_tokens: 8000 } # descoberta das plataformas do país
-  lineups.plan_pages: { max_output_tokens: 2000 } # páginas de planos da plataforma
-  lineups.extract: { max_output_tokens: 16000 } # extração dos planos a partir das páginas (sem busca)
-  lineups.search: { max_output_tokens: 12000 } # catálogo e planos pela busca no site oficial
-  review.decide: { max_output_tokens: 8000, temperature: 0.1 } # revisão das sugestões da base semântica
-  channels.match: { max_output_tokens: 4000, temperature: 0 } # sobras do casamento da lista de canais
-  live.prioritize: { max_output_tokens: 2000, temperature: 0 } # prioridades do ao vivo
+  context.write: { tier: standard, max_output_tokens: 1500, max_output_tokens_per_locale: 300, temperature: 0.3 } # cenário e resumo
+  curator.team: { tier: research, max_output_tokens: 1500 } # dados do clube com fontes
+  curator.stadium: { tier: research, max_output_tokens: 600 } # dados do estádio com fontes
+  curator.translate: { tier: light, max_output_tokens: 1500, temperature: 0.2 } # tradução dos textos livres da base (#2082)
+  wtw.allocation: { tier: research, max_output_tokens: 12000 } # alocação por rodada
+  wtw.rights: { tier: research, max_output_tokens: 16000 } # direitos por temporada
+  wtw.channel: { tier: research, max_output_tokens: 16000 } # canal do jogo (várias emissoras por jogo, #1886)
+  lineups.discovery: { tier: research, max_output_tokens: 8000 } # descoberta das plataformas do país
+  lineups.plan_pages: { tier: research, max_output_tokens: 2000 } # páginas de planos da plataforma
+  lineups.extract: { tier: light, max_output_tokens: 16000 } # extração dos planos a partir das páginas (sem busca)
+  lineups.search: { tier: research, max_output_tokens: 12000 } # catálogo e planos pela busca no site oficial
+  review.decide: { tier: standard, max_output_tokens: 8000, temperature: 0.1 } # revisão das sugestões da base semântica
+  channels.match: { tier: standard, max_output_tokens: 4000, temperature: 0 } # sobras do casamento da lista de canais
+  live.prioritize: { tier: light, max_output_tokens: 2000, temperature: 0 } # prioridades do ao vivo
   # Cosmos (#2071). Sem o arquivo (ou inválido), a Cosmos usa os mesmos valores, escritos no código.
   cosmos.assistant: { max_output_tokens: 1024 } # assistente (resposta em texto, em streaming)
   cosmos.task: { max_output_tokens: 16000, timeout_ms: 45000 } # tarefas: só corta acima do teto de cada função

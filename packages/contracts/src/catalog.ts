@@ -372,6 +372,9 @@ export const Venue = z
         'Former names: curated ones (`confidence: high`) first, then source hints (`low`), each group ' +
         'from most recent to oldest.',
     }),
+    home_teams: z.array(ParticipantRef).meta({
+      description: "Teams that play their home matches here, limited to your plan's sports.",
+    }),
   })
   .meta({ id: 'Venue' });
 export type Venue = z.infer<typeof Venue>;

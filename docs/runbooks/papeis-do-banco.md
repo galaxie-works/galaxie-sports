@@ -46,7 +46,15 @@ O papel não escreve em `semantic`, `enrich`, `api`, `multisport` nem `equestria
 2. No `.env` da stack: `DB_URL_<SERVIÇO>=postgres://galaxie_<serviço>:<senha>@postgres:5432/galaxie_sports` (`API`, `DEMO`, `INGESTOR`, `AGENTS`, `LIVE`, `BACKUP`).
 3. `docker compose run --rm --no-deps migrate </dev/null`: o `migrate` cria o papel que faltar, reaplica a matriz e dá LOGIN com a senha da URL. É por isso que a `DB_URL_<SERVIÇO>` está na lista de envs do `migrate` no compose.
 4. `docker compose up -d --no-deps <serviço>` e acompanhe o log por um ciclo.
-5. Reverso: tire a variável do `.env` e suba o serviço de novo; ele volta para o dono.
+5. Reverso: ponha na variável a URL de antes e suba o serviço de novo. O compose não sobe com a variável vazia (#2230): nenhum serviço cai no dono por esquecimento. Numa emergência, a URL do dono na `DB_URL_<SERVIÇO>` ainda funciona, e só até corrigir a matriz.
+
+## Tempo máximo de consulta
+
+`applyRoles` grava um `statement_timeout` padrão em cada papel (`ROLE_STATEMENT_TIMEOUT_MS`, #2286): 15 s na API, 30 s na demo e no ao vivo, 10 min no ingestor e nos agentes. Ele segura a sessão que não pede o dela, como um `psql` com a URL do serviço. Os serviços pedem o tempo deles na conexão (`DB_TIMEOUTS` em `packages/db/src/client.ts`), e esse vale mais. O `galaxie_backup` não tem limite, porque o dump lê tabelas grandes por minutos. Vale para conexão nova; para uma consulta longa à mão, `set statement_timeout = 0` na sessão.
+
+## Memória por consulta
+
+O servidor dá 8 MB de `work_mem`. O ingestor e os agentes recebem 16 MB pelo papel (`ROLE_WORK_MEM`, #2284), porque os jobs ordenam e agregam mais. O valor vale por operação de cada consulta, e o hash usa o dobro. A API atende muita consulta ao mesmo tempo e fica com o do servidor. O contêiner do Postgres tem 2,5 GB e não usa swap: antes de subir o valor, meça a memória com os jobs ligados.
 
 ## Limite de conexões
 

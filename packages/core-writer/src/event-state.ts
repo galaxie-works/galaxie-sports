@@ -154,6 +154,20 @@ export const CLOCK_PAGE = 500;
  * `starts_at` é da tabela inteira, de jogos encerrados) e lia os 48 mil `scheduled` pelo índice de status para
  * descartar quase todos no filtro, a cada minuto.
  */
+/**
+ * Há evento que o relógio pode mover agora? Uma consulta por índice, feita no processo do scheduler antes de subir o
+ * job `events-clock` (idleCheck, #2039): sem candidato, nenhum processo Node sobe naquele minuto.
+ */
+export async function hasEventClockWork(db: Database, now: Date = new Date()): Promise<boolean> {
+  const horizon = new Date(now.getTime() + STARTING_WINDOW_MS);
+  const [row] = await db
+    .select({ id: event.id })
+    .from(event)
+    .where(and(inArray(event.status, CLOCK_STATUSES), lte(event.startsAt, horizon)))
+    .limit(1);
+  return Boolean(row);
+}
+
 export async function advanceEventClock(
   db: Database,
   now: Date,

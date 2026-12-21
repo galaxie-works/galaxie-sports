@@ -27,7 +27,7 @@ Só alerta `severity: critical` vira push. Cada um tem o rótulo `sinal`, que ap
 | `api` | `WebDown` | O Prometheus não raspa o site ou o console há 5 min (o site caído mostra a página de manutenção, que parece no ar para quem olha só a API; #2247) |
 | `api` (de fora) | Monitores da Better Stack | Site, API ou assets sem resposta para a internet |
 | `api` (SLO) | `SloBurnRateFast` com `slo` `api-disponibilidade` ou `api-latencia` | A API gasta o orçamento de erro rápido demais: 2% dele em 1 h ou 5% em 6 h ([docs/14](../14-slos-e-error-budget.md)) |
-| `api` | `HostMemoryCritical` | Memória real do host acima de 90% por 5 min, sem swap: o próximo passo é o kernel matar processo |
+| `api` | `HostMemoryCritical` | Memória real do host acima de 90% por 5 min, com só 2 GB de swap: o próximo passo é o kernel matar processo |
 | `ao-vivo` | `LiveEventStale` | Jogo do plano do ao vivo (`coverage="poller"`) sem atualização há mais de 2 intervalos do poller, contados no máximo desde o apito. Jogo fora do catálogo ou de esporte sem ao vivo (`coverage="clock"`) não alerta: o relógio o põe em andamento pelo horário e a fonte só confirma na reconciliação ou na agenda D-1 |
 | `ao-vivo` | `LiveTickGap` | Há jogo em andamento (janela do plano aberta) e o último tick do `live-run` (do `live-sports` fora do futebol), de qualquer cópia, passou de 60 s (7 min fora do futebol, que não tem reserva; ou de 2 intervalos do plano, quando o plano espaça mais) por 1 min. Meio-tempo, orçamento do dia e espera depois de erro da fonte não contam. Olha o runner parado, antes de o jogo ficar atrasado: deploy do `live` que não passou o bastão aparece aqui |
 | `ia` | `AiCreditExhausted` | A checagem horária do crédito voltou `fail`: conta sem crédito (402, cota/billing) ou chave recusada (401/403) |
@@ -52,6 +52,14 @@ mesmo SHA no ar o deploy termina em SKIP, então rode o deploy do obs com `FORCE
 está calado: `galaxie_service_paused` no Prometheus.
 O primeiro passo de cada sinal está no [runbook de on-call](on-call.md).
 
+### Alertas abertos há mais de 72 h (#2296)
+
+O painel **Galaxie Sports · SLOs e orçamento de erro** (`galaxie-slo`) termina com a tabela "Alertas abertos há mais de
+72 h": nome, gravidade, há quanto tempo a condição dura e os rótulos que separam um alvo do outro. Alerta que fica
+vermelho por dias esconde o próximo. Para cada linha, resolva a causa, corrija a regra ou, se o serviço está parado por
+ordem do dono, ponha-o em `ALERT_PAUSED_SERVICES`. A tabela vazia é o normal. A contagem zera se o Prometheus for
+recriado sem o volume `promdata`, se ficar mais de 1 h fora do ar ou se os rótulos do alerta mudarem.
+
 ## Resumo diário (e-mail, 08:00 de Brasília)
 
 O resto é `severity: warning` e sai num e-mail só, uma vez por dia, entre 08:00 e 08:15 de Brasília, com o que está
@@ -59,7 +67,9 @@ disparando naquela hora. O que disparou e resolveu de madrugada fica no históri
 
 | Alerta | Quer dizer |
 |---|---|
+| `CpuStealHigh` | O provedor tira mais de 30% da CPU da VPS por 10 min (#2243) |
 | `HostMemoryHigh` | Memória real do host acima de 80% por 10 min |
+| `WebRestarted` | Site ou console começou de novo no mesmo contêiner nas últimas 24 h, quase sempre por falta de memória. Deploy e recriação não contam; `docker restart` e reinício da máquina contam (#2766) |
 | `JobOverdue` | Job sem sucesso há mais de 2 intervalos da agenda efetiva (painel > env > padrão), com piso de 30 min; não conta enquanto há execução em andamento (o `live-run` fica no ar a janela inteira do ao vivo) |
 | `SchedulerHeartbeatStale` | O scheduler do ingestor ou dos agentes não relata em `ops.runtime_env` há 10 min |
 | `JobFailingRepeatedly` | Job com 3 falhas seguidas (saiu do push: o que importa nele já tem sinal próprio) |

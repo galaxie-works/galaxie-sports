@@ -1423,6 +1423,18 @@ export const isSecret = (def: SettingDef) => def.type === 'secret';
 export const isPanelSecret = (def: SettingDef | undefined): def is SettingDef =>
   def?.type === 'secret' && def.panelSecret === true;
 
+/** Segredos da demo que só o portal e os Ajustes usam: o processo do site público não os abre (#2239). */
+export const CONSOLE_ONLY_SECRETS: readonly string[] = ['STRIPE_SECRET_KEY'];
+
+/**
+ * Segredo do painel que o site público lê: é cifrado com a KEK do site (`SITE_SETTINGS_KEK`), para o site não precisar da
+ * `SETTINGS_KEK`, que abre todos os outros (#2239).
+ */
+export function isSiteSecret(key: string): boolean {
+  const def = SETTINGS.find((s) => s.key === key);
+  return isPanelSecret(def) && def.services.includes('demo') && !CONSOLE_ONLY_SECRETS.includes(key);
+}
+
 /**
  * O serviço cujo relato vale para a chave no painel: o primeiro de `def.services` que a relatou (`reported` diz se
  * relatou), ou o primeiro da lista. Com o ao vivo no `ingestor` (SCHEDULER_LIVE=internal) o serviço `live` não relata,

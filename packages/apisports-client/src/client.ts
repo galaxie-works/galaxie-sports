@@ -197,7 +197,7 @@ export class ApiSportsClient {
     let ticket: QuotaTicket;
     for (;;) {
       // cada tentativa toma a vaga; a recusa a devolve antes de esperar (#2053)
-      await limiter.take(req.sport);
+      const slot = await limiter.take(req.sport);
       try {
         ticket = await this.options.governor.acquire({
           api: req.sport,
@@ -210,7 +210,7 @@ export class ApiSportsClient {
       } catch (err) {
         // a reserva foi recusada e a chamada não saiu: a vaga volta para quem vier depois e é tomada de novo só na
         // próxima tentativa (#2053)
-        limiter.giveBack(req.sport);
+        limiter.giveBack(req.sport, slot);
         if (!(err instanceof RequestInFlightError)) throw err;
         // Outro processo está buscando exatamente isto: espera o resultado dele aparecer no raw.
         await this.clock.sleep(IN_FLIGHT_POLL_MS);
@@ -299,7 +299,7 @@ export class ApiSportsClient {
       if (rules.learnFromPlanError(message)) this.options.onPlanChange?.(rules, req.sport);
     }
     if (outcome !== 'ok' || !envelope) {
-      throw new ApiSportsError(outcome, envelope?.errors ?? text.slice(0, 500), hash);
+      throw new ApiSportsError(outcome, envelope?.errors ?? text.slice(0, 500), hash, response.status);
     }
 
     return { envelope, source: 'network', requestHash: hash, fetchedAt, quotaRemaining };
@@ -326,8 +326,11 @@ export class ApiSportsClient {
     }
   }
 
-  /** Percorre todas as páginas (cada página é uma requisição na cota). */
-  async getAllPages<T = unknown>(req: CallRequest): Promise<CallResult<T[]>[]> {
+  /**
+   * Percorre as páginas (cada página é uma requisição na cota), até `maxPages` (padrão 50): um `paging.total`
+   * errado ou enorme não pode gastar a cota do dia num pedido só.
+   */
+  async getAllPages<T = unknown>(req: CallRequest, maxPages = 50): Promise<CallResult<T[]>[]> {
     const pages: CallResult<T[]>[] = [];
     let page = 1;
     for (;;) {
@@ -335,6 +338,10 @@ export class ApiSportsClient {
       pages.push(result);
       const total = result.envelope.paging?.total ?? 1;
       if (page >= total) return pages;
+      if (page >= maxPages)
+        throw new Error(
+          `${req.endpoint}: paginação passou de ${maxPages} páginas (total informado ${total})`,
+        );
       page += 1;
     }
   }

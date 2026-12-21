@@ -9,6 +9,7 @@ import { FirstSessionChecklist } from '@/components/client/first-session-checkli
 import { TenantOverview } from '@/components/client/tenant-overview';
 import { CosmosHelpSlot } from '@/components/cosmos/integration-help-slot';
 import { loadChecklist } from '@/lib/client/checklist';
+import { canManageBilling } from '@/lib/client/permissions';
 import { getI18n, getT } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,7 +27,12 @@ async function Overview() {
         return (
           <div className="flex flex-col gap-4">
             {checklist ? <FirstSessionChecklist checklist={checklist} /> : null}
-            <TenantOverview tenant={ctx.tenant} locale={locale} t={t} />
+            <TenantOverview
+              tenant={ctx.tenant}
+              seesOrganization={canManageBilling(ctx)}
+              locale={locale}
+              t={t}
+            />
             {/* Cosmos (#1007): relatório de uso do mês */}
             <CosmosHelpSlot ctx={ctx} kind="usage" />
           </div>

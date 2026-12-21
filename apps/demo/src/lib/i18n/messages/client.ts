@@ -325,12 +325,12 @@ export default defineMessages(
       tiers: {
         title: 'Faixas do mês',
         description:
-          'Uso do mês contra o que a marca contratou, com a projeção até o fim do mês. Nada sai do ar: o que passar da faixa entra como excedente no fechamento.',
+          'Uso do mês contra o que foi contratado, com a projeção até o fim do mês. Nada sai do ar: o que passar da faixa entra como excedente no fechamento.',
         used: 'Usado',
         projected: 'Projeção do mês',
         overage: 'Excedente',
         overageForecast: '{n} previsto',
-        capacity: 'Capacidade da conta',
+        capacity: 'Capacidade da organização (todas as marcas)',
         levels: { ok: 'Dentro da faixa', warn: 'Acima de 80%', full: 'Na faixa', over: 'Acima da faixa' },
         metrics: {
           widget_views: 'Visualizações de widget',
@@ -1632,12 +1632,12 @@ export default defineMessages(
         tiers: {
           title: 'Monthly tiers',
           description:
-            'This month’s usage against what the brand contracted, with the projection to the end of the month. Nothing goes offline: anything past the tier is billed as overage when the month closes.',
+            'This month’s usage against what was contracted, with the projection to the end of the month. Nothing goes offline: anything past the tier is billed as overage when the month closes.',
           used: 'Used',
           projected: 'Month projection',
           overage: 'Overage',
           overageForecast: '{n} expected',
-          capacity: 'Account capacity',
+          capacity: 'Organization capacity (all brands)',
           levels: { ok: 'Within tier', warn: 'Above 80%', full: 'At the tier', over: 'Above tier' },
           metrics: {
             widget_views: 'Widget views',
@@ -2943,12 +2943,12 @@ export default defineMessages(
         tiers: {
           title: 'Franjas del mes',
           description:
-            'Uso del mes frente a lo que la marca contrató, con la proyección hasta el fin del mes. Nada se apaga: lo que pase de la franja entra como excedente en el cierre.',
+            'Uso del mes frente a lo contratado, con la proyección hasta el fin del mes. Nada se apaga: lo que pase de la franja entra como excedente en el cierre.',
           used: 'Usado',
           projected: 'Proyección del mes',
           overage: 'Excedente',
           overageForecast: '{n} previsto',
-          capacity: 'Capacidad de la cuenta',
+          capacity: 'Capacidad de la organización (todas las marcas)',
           levels: {
             ok: 'Dentro de la franja',
             warn: 'Sobre el 80%',

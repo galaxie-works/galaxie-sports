@@ -87,6 +87,26 @@ export async function hasTenantNotification(db: Executor, key: TenantNotificatio
   return Boolean(row);
 }
 
+/** Alguma marca da organização já tem o registro deste e-mail? (aviso da organização, que sai uma vez só, #1965) */
+export async function hasOrganizationNotification(
+  db: Executor,
+  key: { organizationId: string; kind: TenantNotificationKind; ref: string },
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: tenantNotification.id })
+    .from(tenantNotification)
+    .innerJoin(tenant, eq(tenant.id, tenantNotification.tenantId))
+    .where(
+      and(
+        eq(tenant.organizationId, key.organizationId),
+        eq(tenantNotification.kind, key.kind),
+        eq(tenantNotification.ref, key.ref),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 export interface NotificationRecipient {
   email: string;
   name: string | null;

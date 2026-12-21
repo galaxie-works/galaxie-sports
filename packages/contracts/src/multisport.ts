@@ -80,7 +80,7 @@ export const GamesSummary = z
     season: z.enum(MS_GAMES_SEASONS),
     year: z.number().int(),
     edition: z.number().int().nullable(),
-    name: z.string().meta({ example: 'Jogos Olímpicos Paris 2024' }),
+    name: z.string().meta({ example: 'Jogos Olímpicos de Verão de 2024' }),
     host_city: z.string(),
     host_noc: z.string().nullable(),
     start_date: isoDate,

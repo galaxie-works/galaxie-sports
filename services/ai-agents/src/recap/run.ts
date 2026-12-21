@@ -1,3 +1,4 @@
+import { AGENT_EVENT_CONCURRENCY, forEachLimit } from '../concurrency.js';
 import { and, desc, eq, gte, lte } from 'drizzle-orm';
 import { competition, event, type Database } from '@galaxie/db';
 import { effectiveTiers, tierCondition } from '../common/tiers.js';
@@ -54,6 +55,8 @@ import {
  */
 
 export interface RecapRunOptions {
+  /** Eventos ao mesmo tempo (padrão `AGENT_EVENT_CONCURRENCY`, #2080). */
+  concurrency?: number;
   /** Relógio de parede para a espera depois de erro do LLM (testes; padrão: agora, #2067). */
   wallClock?: () => Date;
   now?: Date;
@@ -134,134 +137,141 @@ export async function runRecapAgent(db: Database, opts: RecapRunOptions): Promis
     if (s && !opts.plan) stamped.push({ eventId, stamp: s.stamp, ...(noFacts ? { noFacts } : {}) });
   };
 
-  for (const { id, priority: queued } of queue) {
-    if (inputs.get(id)?.unchanged) {
-      report.unchanged = (report.unchanged ?? 0) + 1;
-      continue;
-    }
-    const core = await loadEventCore(db, id);
-    if (!core) {
-      report.items.push({
-        eventId: id,
-        label: '?',
-        startsAt: '',
-        action: 'skipped',
-        reason: 'evento não encontrado',
-      });
-      continue;
-    }
-    const item: AgentRunItem = {
-      eventId: id,
-      label: eventMatchLabel(core),
-      startsAt: core.startsAt.toISOString(),
-      action: 'skipped',
-    };
-    report.items.push(item);
-    const competitionRef = core.competition ? { sport: 'football', slug: core.competition.slug } : null;
-    const priority = queued ?? (opts.priorityOf ? opts.priorityOf(competitionRef) : ('p1' as const));
-    item.priority = priority;
-    try {
-      if (core.status !== 'finished') {
-        item.reason = `evento ainda não encerrado (${core.status})`;
-        continue;
+  // eventos em paralelo, com limite (#2080); a checagem de orçamento continua por chamada, dentro de cada um
+  await forEachLimit<{ id: string; priority: AiPriority | undefined }>(
+    queue,
+    opts.concurrency ?? AGENT_EVENT_CONCURRENCY,
+    async ({ id, priority: queued }) => {
+      if (inputs.get(id)?.unchanged) {
+        report.unchanged = (report.unchanged ?? 0) + 1;
+        return;
       }
-      const facts = buildRecapFacts(
-        core,
-        await loadIncidents(db, id),
-        await loadStatistics(db, core),
-        locales,
-        await loadRecapKnockout(db, core),
-        await loadRecapLeague(db, core),
-      );
-      if (!facts) {
-        item.reason = 'evento encerrado sem placar';
-        stamp(id, true);
-        continue;
-      }
-      item.summary = `${facts.final_score.home}-${facts.final_score.away}`;
-      const hashes = localeFactsHashes(facts, RECAP_PROMPT_VERSION);
-      // só os locales cujos fatos mudaram (ou que faltam, como o `en` na chegada do inglês)
-      let pending: readonly AgentLocale[] = locales;
-      if (!opts.force) {
-        const llm = usesLlm(priority) ? opts.llm : null;
-        const previous = await latestFactsHashes(db, id, 'recap', {
-          now,
-          ...(opts.budgetDay ? { budgetDay: opts.budgetDay } : {}),
-          ...(opts.wallClock ? { wall: opts.wallClock() } : {}),
-          // determinístico por orçamento: tenta de novo no mesmo dia se a faixa tiver saldo agora
-          ...(llm?.hasRoom ? { hasRoom: (need) => llm.hasRoom!('context', competitionRef, need) } : {}),
+      const core = await loadEventCore(db, id);
+      if (!core) {
+        report.items.push({
+          eventId: id,
+          label: '?',
+          startsAt: '',
+          action: 'skipped',
+          reason: 'evento não encontrado',
         });
-        pending = locales.filter((l) => !hashes.isFresh(l, previous.get(l)));
-        if (!pending.length) {
-          item.reason = 'fatos inalterados desde a última geração';
-          stamp(id);
-          continue;
-        }
+        return;
       }
-      if (opts.plan) {
-        item.action = 'planned';
-        continue;
-      }
-      const written = await writeLocalizedTexts({
-        locales: pending,
-        system: recapSystemPrompt(),
-        userPrompt: (ls) => recapUserPrompt(facts, ls),
-        factsFor: (l) => recapFactSheet(core, facts, l),
-        fallback: (l) => recapFallback(core, facts, l),
-        surface: 'mobile',
-        minSentences: 1,
-        maxSentences: 4,
-        // só P0 e P1 chamam o LLM; o resto sai com o texto determinístico
-        llm: usesLlm(priority) ? opts.llm : null,
-        purpose: `context:recap:${id}`,
-        tier: 'standard',
-        competition: competitionRef,
-      });
-      // a recusa do orçamento nunca troca o texto do LLM com os mesmos fatos pelo determinístico
-      const texts = written.budgetSkipped
-        ? withoutBudgetDowngrade(written.texts, await latestContents(db, id, 'recap'), hashes.isFresh)
-        : written.texts;
-      if (!texts.length) {
-        item.reason = 'orçamento de IA recusou; fica o texto do LLM com os mesmos fatos';
-        item.budgetSkipped = true;
-        report.budgetSkipped++;
-        continue;
-      }
-      await saveEventContexts(db, {
+      const item: AgentRunItem = {
         eventId: id,
-        kind: 'recap',
-        texts,
-        ...(written.budgetRefusal ? { budgetRefusal: written.budgetRefusal } : {}),
-        factsHash: hashes.hashOf,
-        sources: [
-          { kind: 'core', ref: `core.event:${id}` },
-          { kind: 'core', ref: `core.event_incident:${id}` },
-          ...(facts.statistics ? [{ kind: 'core' as const, ref: `core.football_fixture:${id}` }] : []),
-          // tabela de antes e de depois do jogo, calculadas pelo motor de regras a partir de core.standing
-          ...(facts.league ? [{ kind: 'core' as const, ref: 'core.standing' }] : []),
-        ],
-        run: newRunInfo({
-          llmCalls: written.llmCalls,
-          usage: written.usage,
-          model: written.model,
-          errors: written.errors,
-        }),
-        data: {
-          final_score: facts.final_score,
-          decided_by: facts.decided_by,
-          penalties: facts.penalties,
-          goals: facts.goals,
-          flow: facts.flow ?? null,
-          league: facts.league ?? null,
-        },
-      });
-      countWritten(report, item, written);
-      stamp(id);
-    } catch (err) {
-      item.action = 'error';
-      item.reason = err instanceof Error ? err.message : String(err);
-    }
-  }
+        label: eventMatchLabel(core),
+        startsAt: core.startsAt.toISOString(),
+        action: 'skipped',
+      };
+      report.items.push(item);
+      const competitionRef = core.competition ? { sport: 'football', slug: core.competition.slug } : null;
+      const priority = queued ?? (opts.priorityOf ? opts.priorityOf(competitionRef) : ('p1' as const));
+      item.priority = priority;
+      try {
+        if (core.status !== 'finished') {
+          item.reason = `evento ainda não encerrado (${core.status})`;
+          return;
+        }
+        const facts = buildRecapFacts(
+          core,
+          await loadIncidents(db, id),
+          await loadStatistics(db, core),
+          locales,
+          await loadRecapKnockout(db, core),
+          await loadRecapLeague(db, core),
+        );
+        if (!facts) {
+          item.reason = 'evento encerrado sem placar';
+          stamp(id, true);
+          return;
+        }
+        item.summary = `${facts.final_score.home}-${facts.final_score.away}`;
+        const hashes = localeFactsHashes(facts, RECAP_PROMPT_VERSION);
+        // só os locales cujos fatos mudaram (ou que faltam, como o `en` na chegada do inglês)
+        let pending: readonly AgentLocale[] = locales;
+        if (!opts.force) {
+          const llm = usesLlm(priority) ? opts.llm : null;
+          const previous = await latestFactsHashes(db, id, 'recap', {
+            now,
+            ...(opts.budgetDay ? { budgetDay: opts.budgetDay } : {}),
+            ...(opts.wallClock ? { wall: opts.wallClock() } : {}),
+            // determinístico por orçamento: tenta de novo no mesmo dia se a faixa tiver saldo agora
+            ...(llm?.hasRoom ? { hasRoom: (need) => llm.hasRoom!('context', competitionRef, need) } : {}),
+          });
+          pending = locales.filter((l) => !hashes.isFresh(l, previous.get(l)));
+          if (!pending.length) {
+            item.reason = 'fatos inalterados desde a última geração';
+            stamp(id);
+            return;
+          }
+        }
+        if (opts.plan) {
+          item.action = 'planned';
+          return;
+        }
+        const written = await writeLocalizedTexts({
+          locales: pending,
+          system: recapSystemPrompt(),
+          userPrompt: (ls) => recapUserPrompt(facts, ls),
+          factsFor: (l) => recapFactSheet(core, facts, l),
+          fallback: (l) => recapFallback(core, facts, l),
+          surface: 'mobile',
+          minSentences: 1,
+          maxSentences: 4,
+          // só P0 e P1 chamam o LLM; o resto sai com o texto determinístico
+          llm: usesLlm(priority) ? opts.llm : null,
+          purpose: `context:recap:${id}`,
+          competition: competitionRef,
+        });
+        // a recusa do orçamento nunca troca o texto do LLM com os mesmos fatos pelo determinístico
+        const texts = written.budgetSkipped
+          ? withoutBudgetDowngrade(written.texts, await latestContents(db, id, 'recap'), hashes.isFresh)
+          : written.texts;
+        if (!texts.length) {
+          item.reason = 'orçamento de IA recusou; fica o texto do LLM com os mesmos fatos';
+          item.budgetSkipped = true;
+          report.budgetSkipped++;
+          return;
+        }
+        await saveEventContexts(db, {
+          eventId: id,
+          kind: 'recap',
+          texts,
+          ...(written.budgetRefusal ? { budgetRefusal: written.budgetRefusal } : {}),
+          factsHash: hashes.hashOf,
+          sources: [
+            { kind: 'core', ref: `core.event:${id}` },
+            { kind: 'core', ref: `core.event_incident:${id}` },
+            ...(facts.statistics ? [{ kind: 'core' as const, ref: `core.football_fixture:${id}` }] : []),
+            // tabela de antes e de depois do jogo, calculadas pelo motor de regras a partir de core.standing
+            ...(facts.league ? [{ kind: 'core' as const, ref: 'core.standing' }] : []),
+          ],
+          run: newRunInfo({
+            llmCalls: written.llmCalls,
+            usage: written.usage,
+            model: written.model,
+            errors: written.errors,
+          }),
+          data: {
+            final_score: facts.final_score,
+            decided_by: facts.decided_by,
+            penalties: facts.penalties,
+            goals: facts.goals,
+            flow: facts.flow ?? null,
+            league: facts.league ?? null,
+          },
+        });
+        countWritten(report, item, written);
+        stamp(id);
+      } catch (err) {
+        item.action = 'error';
+        item.reason = err instanceof Error ? err.message : String(err);
+      }
+    },
+  );
+  // a ordem do relatório é a da fila, como antes
+  const order = new Map(queue.map((q, i) => [q.id, i]));
+  report.items.sort((a, b) => (order.get(a.eventId) ?? 0) - (order.get(b.eventId) ?? 0));
   await saveRecapInputStamps(db, stamped, now);
   if (!opts.plan && !opts.eventId) await pruneRecapInputStamps(db, now, maxAgeMs);
   return report;

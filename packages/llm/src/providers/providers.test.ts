@@ -61,6 +61,10 @@ const openAiOk = (text: string, extra: object = {}) => ({
   ...extra,
 });
 
+/** O system enviado em blocos (#2081), como um texto só para as conferências. */
+const systemText = (call: Record<string, unknown>): string =>
+  (call.system as { text: string }[]).map((b) => b.text).join('\n\n');
+
 describe('OpenAiLlmClient (Responses API)', () => {
   it('monta saída estruturada estrita + web_search com allowlist e país do purpose', async () => {
     const sdk = fakeSdk([openAiOk('{"answer":"ok"}')]);
@@ -206,7 +210,13 @@ describe('AnthropicLlmClient (Messages API + ferramenta de saída)', () => {
     expect(out.data).toEqual({ answer: 'ok' });
     expect(out.model).toBe('claude-sonnet-5-5');
     const first = sdk.calls[0]!;
-    expect(first.system).toMatch(
+    // o prompt fixo vai num bloco com cache; as notas da chamada, depois do ponto de cache (#2081)
+    expect((first.system as unknown[])[0]).toEqual({
+      type: 'text',
+      text: 'sistema\n\nextra',
+      cache_control: { type: 'ephemeral' },
+    });
+    expect(systemText(first)).toMatch(
       /^sistema\n\nextra\n\nAo terminar, entregue a resposta final chamando a ferramenta submit_resposta_final/,
     );
     expect(first.tool_choice).toEqual({ type: 'auto' });
@@ -224,7 +234,7 @@ describe('AnthropicLlmClient (Messages API + ferramenta de saída)', () => {
     // 2 buscas + max_uses 3 ≤ 6: continua a mesma conversa, com ferramentas e system idênticos
     expect((sdk.calls[1]!.messages as unknown[]).length).toBe(2); // pergunta + turno pausado
     expect(sdk.calls[1]!.tools).toEqual(first.tools);
-    expect(sdk.calls[1]!.system).toBe(first.system);
+    expect(sdk.calls[1]!.system).toEqual(first.system);
     expect(client.buildTools(req({ maxSearches: 3 }))[0]).toMatchObject({ max_uses: 3 });
     expect(out.citations.map((c) => c.url)).toEqual(['https://conmebol.com/r', 'https://ge.globo.com/x']);
     expect(out.usage).toMatchObject({ inputTokens: 1_200, outputTokens: 130, webSearchCalls: 3 });
@@ -266,7 +276,7 @@ describe('AnthropicLlmClient (Messages API + ferramenta de saída)', () => {
     await c2.generateJson(req({ webSearch: false, temperature: 0 }));
     expect(sdk2.calls[0]!.tool_choice).toEqual({ type: 'auto' });
     expect(sdk2.calls[0]).not.toHaveProperty('temperature');
-    expect(sdk2.calls[0]!.system).toContain('chamando a ferramenta submit_resposta_final');
+    expect(systemText(sdk2.calls[0]!)).toContain('chamando a ferramenta submit_resposta_final');
     expect((sdk2.calls[0]!.tools as unknown[]).length).toBe(1);
   });
 
@@ -319,10 +329,11 @@ describe('AnthropicLlmClient (Messages API + ferramenta de saída)', () => {
       // 4 + 2 > 5: a entrega vai numa conversa nova, sem a busca, com texto, fontes e trechos citados
       expect(toolNames(sdk.calls[2]!)).toEqual(['submit_resposta_final']);
       const delivery = lastContent(sdk.calls[2]!);
-      expect(delivery).toContain('## Resultado da pesquisa\nGlobo tem os direitos.');
+      expect(delivery).toContain('## Resultado da pesquisa\nO que está entre <resultado_web>');
+      expect(delivery).toContain('<resultado_web>\nGlobo tem os direitos.\n</resultado_web>');
       expect(delivery).toContain('- https://conmebol.com/s1 (s1)');
       expect(delivery).toContain('- https://ge.globo.com/x (t)\n   - "Globo exibe"');
-      expect(sdk.calls[2]!.system).toContain('sem fonte, não entra');
+      expect(systemText(sdk.calls[2]!)).toContain('sem fonte, não entra');
       expect(out.usage).toMatchObject({ webSearchCalls: 4 });
     });
 
@@ -399,7 +410,7 @@ describe('AnthropicLlmClient (Messages API + ferramenta de saída)', () => {
       expect(sdk.calls).toHaveLength(2);
       expect(sdk.calls[1]!.tools).toEqual(sdk.calls[0]!.tools); // busca com max_uses 2 de novo
       expect(lastContent(sdk.calls[1]!)).toContain('## Entrega anterior recusada');
-      expect(sdk.calls[1]!.system).toBe(sdk.calls[0]!.system);
+      expect(sdk.calls[1]!.system).toEqual(sdk.calls[0]!.system);
     });
 
     it('conversa de entrega sem fontes não exige fonte e mantém os exemplos do assistente', async () => {
@@ -427,7 +438,7 @@ describe('AnthropicLlmClient (Messages API + ferramenta de saída)', () => {
         'user',
       ]);
       expect(lastContent(delivery)).toContain('## Fontes encontradas\n(nenhuma)');
-      expect(delivery.system).not.toContain('sem fonte, não entra');
+      expect(systemText(delivery)).not.toContain('sem fonte, não entra');
     });
 
     it('falha antes de qualquer busca: a nova tentativa ainda tem o teto inteiro', async () => {

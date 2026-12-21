@@ -8,6 +8,7 @@ import {
   aiSpendUsd,
   changeFeedConsumers,
   dbSizes,
+  replicationSlots,
   exploreSummaryAge,
   recentVarDetails,
   jobStats,
@@ -24,6 +25,7 @@ import {
   type EndpointFreshnessRow,
   type ChangeFeedConsumerRow,
   type DbSizeData,
+  type ReplicationSlotRow,
   type JobStatsRow,
   type LedgerCountRow,
   type LiveRow,
@@ -145,6 +147,8 @@ export const DB_COLLECTOR_TTL_MS = {
   live: 25_000,
   /** Tamanho do banco e das tabelas: muda devagar (alertas de 24 h e de tendência de 12 h). */
   db_size: 600_000,
+  /** Slots de replicação (WAL retido): alertas de 15 min ou mais. */
+  replication: 60_000,
   /** Atraso dos consumidores do change feed: alerta acima de 10 min. */
   change_feed: 60_000,
   /** Configuração efetiva, sinais de vida (relato a cada 30 s, alerta com 10 min) e crédito da IA (checagem horária). */
@@ -373,6 +377,12 @@ export function createMetrics(options: MetricsOptions = {}): GalaxieMetrics {
     onError,
   );
   const sizes = new CollectorGroup<DbSizeData>('db_size', () => dbSizes(db), ttl('db_size'), onError);
+  const replication = new CollectorGroup<ReplicationSlotRow[]>(
+    'replication',
+    () => replicationSlots(db),
+    ttl('replication'),
+    onError,
+  );
   const changeFeed = new CollectorGroup<ChangeFeedConsumerRow[]>(
     'change_feed',
     () => changeFeedConsumers(db),
@@ -423,6 +433,7 @@ export function createMetrics(options: MetricsOptions = {}): GalaxieMetrics {
     freshness,
     endpointFreshness,
     live,
+    replication,
     changeFeed,
     webhooks,
     ops,
@@ -573,6 +584,48 @@ export function createMetrics(options: MetricsOptions = {}): GalaxieMetrics {
     ['table'],
     (g, d) => {
       for (const r of d.tables) g.set({ table: r.table }, r.bytes);
+    },
+  );
+
+  // ── slots de replicação (#2248): o slot da réplica do NAS pode segurar WAL por horas antes de o recibo do dump atrasar
+  dbGauge(
+    registry,
+    replication,
+    'galaxie_db_replication_slot_retained_bytes',
+    'WAL retido pelo slot de replicação (pg_current_wal_lsn - restart_lsn, bytes)',
+    ['slot'],
+    (g, rows) => {
+      for (const r of rows) g.set({ slot: r.slot }, r.retainedBytes);
+    },
+  );
+  dbGauge(
+    registry,
+    replication,
+    'galaxie_db_replication_slot_safe_bytes',
+    'Folga do slot até o max_slot_wal_keep_size (safe_wal_size, bytes); sem série quando não há teto',
+    ['slot'],
+    (g, rows) => {
+      for (const r of rows) if (r.safeBytes !== null) g.set({ slot: r.slot }, r.safeBytes);
+    },
+  );
+  dbGauge(
+    registry,
+    replication,
+    'galaxie_db_replication_slot_info',
+    'Estado do slot de replicação: 1 por slot, com o wal_status',
+    ['slot', 'wal_status'],
+    (g, rows) => {
+      for (const r of rows) g.set({ slot: r.slot, wal_status: r.walStatus }, 1);
+    },
+  );
+  dbGauge(
+    registry,
+    replication,
+    'galaxie_db_replication_slot_active',
+    'Slot de replicação com conexão (1) ou sem (0)',
+    ['slot'],
+    (g, rows) => {
+      for (const r of rows) g.set({ slot: r.slot }, r.active ? 1 : 0);
     },
   );
 

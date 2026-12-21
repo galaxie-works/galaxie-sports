@@ -655,7 +655,6 @@ export class LineupResearcher {
     try {
       const res = await this.call(out, 'search', () =>
         this.deps.llm.generateJson<LineupDiscoveryOutput>({
-          tier: 'research',
           system: lineupSystemPrompt(),
           messages: [
             {
@@ -802,7 +801,6 @@ export class LineupResearcher {
     );
     const res = await this.call(out, 'search', () =>
       this.deps.llm.generateJson<LineupPlanPagesOutput>({
-        tier: 'research',
         system: lineupSystemPrompt(),
         messages: [
           {
@@ -967,7 +965,6 @@ export class LineupResearcher {
         );
       const res = await this.call(out, 'extract', () =>
         llm.generateJson<LineupPageExtractOutput>({
-          tier: 'light',
           system: pageExtractSystemPrompt(),
           messages: [
             {
@@ -1121,7 +1118,6 @@ export class LineupResearcher {
     const ask = <T>(content: string, schema: Record<string, unknown>, schemaName: string, purpose: string) =>
       this.call(out, 'search', () =>
         llm.generateJson<T>({
-          tier: 'research',
           system: lineupSystemPrompt(),
           messages: [{ role: 'user', content }],
           schema,

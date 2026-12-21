@@ -137,14 +137,29 @@ describe('rotateGroups', () => {
     expect(picked.map((p) => p.params.id)).toEqual(['1']);
   });
 
-  it('o que falhou 3 vezes sem concluir sai da fila e não ocupa o orçamento', async () => {
+  it('o que falhou 3 vezes fica 1 dia fora da fila e não ocupa o orçamento', async () => {
+    const cursors = new InMemoryCursorStore();
+    const a = [cand(1), cand(2), cand(3)];
+    const before = new Date(now.getTime() - 12 * 3_600_000);
+    for (let i = 0; i < 3; i++) await cursors.fail(a[0]!.item.cursors, 'erro do fornecedor', before);
+    const picked = await rotateGroups([{ name: 'a', candidates: a }], cursors, now, 2);
+    expect(picked.map((p) => p.params.id)).toEqual(['2', '3']);
+  });
+
+  it('passada a espera, o que falhou volta, mas no fim da fila', async () => {
     const cursors = new InMemoryCursorStore();
     const a = [cand(1), cand(2), cand(3)];
     const before = new Date(now.getTime() - 2 * DAY);
     for (let i = 0; i < 3; i++) await cursors.fail(a[0]!.item.cursors, 'erro do fornecedor', before);
-    await cursors.fail(a[1]!.item.cursors, 'erro do fornecedor', before); // 1 falha: ainda tenta
-    const picked = await rotateGroups([{ name: 'a', candidates: a }], cursors, now, 2);
-    expect(picked.map((p) => p.params.id)).toEqual(['2', '3']);
+    await cursors.fail(a[1]!.item.cursors, 'erro do fornecedor', before); // 1 falha: tenta, depois dos sem erro
+    expect(
+      (await rotateGroups([{ name: 'a', candidates: a }], cursors, now, 3)).map((p) => p.params.id),
+    ).toEqual(['3', '1', '2']);
+    // a 4ª falha empurra a espera para 3 dias
+    await cursors.fail(a[0]!.item.cursors, 'erro do fornecedor', before);
+    expect(
+      (await rotateGroups([{ name: 'a', candidates: a }], cursors, now, 3)).map((p) => p.params.id),
+    ).toEqual(['3', '2']);
   });
 
   it('o erro de hoje também conta no orçamento (reexecutar no mesmo dia não gasta de novo)', async () => {
@@ -201,12 +216,12 @@ describe('rotateGroups', () => {
       item: plannedRequest('por-jogo', 'basketball', '/x', { ids: '10-11' }, { cursors: refs }),
       periodDays: 1,
     };
-    for (let i = 0; i < 3; i++) await cursors.fail([refs[0]!], 'erro', new Date(now.getTime() - 2 * DAY));
+    for (let i = 0; i < 3; i++) await cursors.fail([refs[0]!], 'erro', new Date(now.getTime() - DAY / 2));
     const picked = await rotateGroups([{ name: 'a', candidates: [batch] }], cursors, now, 5);
     expect(picked.map((p) => p.params.ids)).toEqual(['11']);
     expect(picked[0]!.cursors.map((c) => c.key)).toEqual(['id=11']);
     // todos esgotados: o lote sai inteiro
-    for (let i = 0; i < 3; i++) await cursors.fail([refs[1]!], 'erro', new Date(now.getTime() - 2 * DAY));
+    for (let i = 0; i < 3; i++) await cursors.fail([refs[1]!], 'erro', new Date(now.getTime() - DAY / 2));
     expect(await rotateGroups([{ name: 'a', candidates: [batch] }], cursors, now, 5)).toEqual([]);
   });
 

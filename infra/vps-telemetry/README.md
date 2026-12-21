@@ -29,13 +29,13 @@ Domínios (registro A → IP da VPS): `DEMO_DOMAIN` (demo), `API_DOMAIN` (API p�
 - Não tocar nas outras stacks em `/docker/` (nada de editar, parar, `down` ou `pull` nelas).
 - Proibido: `docker system prune`, `docker volume prune`, `docker network prune`, mexer no `ufw`, publicar portas.
 - Segredos só no `.env` da VPS (`chmod 600`), gerados lá com `openssl rand -hex 32`; nunca impressos.
-- Os internos (`FAN_TOKEN_SECRET`, `STREAM_TOKEN_SECRET`, `BETTER_AUTH_SECRET`, `SETTINGS_KEK`, `WEBHOOK_SIGNING_SECRET`, `GUARDIAN_CONTACT_KEY`) o deploy gera sozinho
+- Os internos (`FAN_TOKEN_SECRET`, `STREAM_TOKEN_SECRET`, `BETTER_AUTH_SECRET`, `SETTINGS_KEK`, `SITE_SETTINGS_KEK`, `WEBHOOK_SIGNING_SECRET`, `GUARDIAN_CONTACT_KEY`) o deploy gera sozinho
   quando estão vazios ou com o valor de exemplo (`ensure-secrets.sh`); o que já existe nunca muda. O `BETTER_AUTH_SECRET` também
   assina os links dos anexos das sugestões e as referências `u_`/`t_` das issues: gerado no lugar do valor de exemplo,
   isso tudo muda junto com as sessões. `METRICS_TOKEN` só avisa, porque o Prometheus só lê o novo quando o obs sobe de
   novo. Chaves de fornecedor seguem à mão. A `WEBHOOK_SIGNING_SECRET` nova também gera aviso de guardar cópia; perdida, o deploy gera outra e cada cliente rotaciona o segredo do webhook no portal (docs/runbooks/webhooks.md). Linha com `export`, espaços em volta do `=` ou `:` no
   lugar do `=` faz o script parar sem gerar nada.
-- **`SETTINGS_KEK` nunca pode ser trocada nem perdida.** Ela abre as chaves gravadas em Ajustes → Credenciais
+- **`SETTINGS_KEK` e `SITE_SETTINGS_KEK` nunca podem ser trocadas nem perdidas.** Elas abrem as chaves gravadas em Ajustes → Credenciais
   (api-sports, provedores de IA, Stripe etc.; runbook `docs/runbooks/chaves-no-painel.md`, que chega com o #1089). Quando o deploy
   gera uma nova, a saída avisa: guarde uma cópia fora da VPS (cofre de senhas). Se ela for
   perdida ou apagada, o deploy gera outra; se for trocada à mão por outro valor, vale o novo. Nos dois casos as chaves
@@ -79,17 +79,19 @@ antes do `up`, e nada vem do registry fora do deploy.
 
 **`lineup-render`** (navegador headless do perfil `render`, [`infra/lineup-render`](../lineup-render/Dockerfile)): a
 imagem oficial do Playwright com o pacote npm já instalado (sem `npx` na partida). A tag é a **versão do Playwright**
-(`…-lineup-render:1.64.0`), não o SHA, e o serviço usa `pull_policy: missing`. O `deploy.sh` a constrói **na VPS**
+(`…-lineup-render:1.65.2`), não o SHA, e o serviço usa `pull_policy: missing`. O `deploy.sh` a constrói **na VPS**
 quando a pasta muda (a base tem ~2 GB e a VPS já a tem; vai só a pasta), no fim do deploy, depois do smoke, em até
 `LR_BUILD_MIN` minutos (padrão 15) e só se couber no teto. Falha ali não para o deploy: o `WARN` diz se o perfil
 `render` segue com a imagem anterior ou se **não sobe** (sem imagem anterior; a VPS não tem credencial do GHCR) e traz
 o comando para construir à mão. O `docker.yml` também a publica no GHCR quando a pasta muda, e o deploy pelo Actions
-(`deploy-gh.sh`) baixa essa imagem na VPS, no fim do deploy, quando a VPS ainda não tem esta versão da pasta. Subir a versão é mudar
+(`deploy-gh.sh`) baixa essa imagem na VPS, no fim do deploy, quando a VPS ainda não tem esta versão da pasta. Com
+`LINEUP_RENDER=off` no `.env` (perfil `render` fora de uso), nenhum dos dois traz a imagem (#2700); `LINEUP_RENDER=on` a
+traz de volta no próximo deploy. Subir a versão é mudar
 juntos o `FROM` do Dockerfile (tag e digest), o `package.json`/`package-lock.json` da pasta, o `playwright-core` do
 `services/ai-agents` e a tag no `compose.yml` (o CI confere com `infra/lineup-render/versions.mjs`; o Dependabot ignora
 o `playwright-core`). Reconstruir a mesma tag deixa a imagem anterior órfã (`<none>`); não há limpeza automática (e
 `docker system prune` é proibido aqui): remova com `docker image rm <id>`. Fallback, sem a imagem própria: no
-`compose.yml`, `image: mcr.microsoft.com/playwright:v1.64.0-noble` com `command: ['npx', '-y', 'playwright@1.64.0',
+`compose.yml`, `image: mcr.microsoft.com/playwright:v1.65.2-noble` com `command: ['npx', '-y', 'playwright@1.65.2',
 'run-server', '--port', '3000', '--host', '0.0.0.0']` e `working_dir: /home/pwuser`, o resto igual.
 
 ## Atualizar (rotina: toda publicação passa por aqui)
@@ -161,7 +163,8 @@ lista:
    do pós-deploy continua valendo. O `worker` da fila troca do mesmo jeito, logo depois do ingestor: o antigo **drena**
    antes de sair (`docker stop -t 75`, com o `/health` acompanhado até dizer `idle`), e o novo retoma a tarefa devolvida
    do checkpoint ([tarefas › O worker](../../docs/runbooks/tarefas.md#o-worker)).
-3. O deploy guarda só os 10 backups mais novos de `compose.yml` e `.env`.
+3. O deploy guarda só a cópia anterior do `.env` e de cada compose. Das cópias apagadas ficam as tags, sem segredo, em
+   `.tags.bak-*` (as 50 mais novas, [`prune-backups.sh`](prune-backups.sh), #2300).
 
 A troca sem erro nenhum na borda depende de `EDGE_MIDDLEWARES` ter o `gsports-retry` ([infra/traefik](../traefik/README.md)).
 No log do Actions: `candidato healthy`, o resultado do smoke do candidato e `ok  <serviço> trocado sem manutenção`. Um SHA
@@ -247,7 +250,7 @@ de `app/`:
 | Serviço | Atende | Responde 404 a | Na partida | `mem_limit` |
 | --- | --- | --- | --- | --- |
 | `site` | público, demo (explorador), `/docs`, `/example`, `/embed.js`, `/e/*`, `/r/*` (registry), `/api/related`, `/api/internal/revalidate` | `/client` (com o Builder), `/settings`, `/api/client`, `/api/settings` | banco do login, seguidor do change feed | 512m (heap 320) |
-| `console` | `/client`, `/client/builder`, `/settings`, `/api/client`, `/api/settings` | o resto | banco do login (sem o change feed: o cache do explorador é do site) | 384m (heap 224) |
+| `console` | `/client`, `/client/builder`, `/settings`, `/api/client`, `/api/settings` | o resto | banco do login (sem o change feed: o cache do explorador é do site) | 512m (heap 288) |
 | os dois | `/login`, `/api/auth`, `/api/version` (com `service: site\|console`), `/api/galaxie` (o proxy da API; a pré-visualização do Builder usa), `/api/activity`, `/robots.txt` (healthcheck da imagem), ícones, `/_next` | | | |
 
 **Traefik, no mesmo host.** `gsports-console` casa `Host(DEMO_DOMAIN) && PathRegexp(^/(ajustes|api/ajustes|api/cliente|cliente)(/|$))`
@@ -308,7 +311,7 @@ não toca no `live`, e recriar o ingestor não corta o placar.
   por job do scheduler: a liderança é a trava. Saiu (erro, SIGTERM, queda do banco), o scheduler sobe de novo em 1 s
   (atraso que dobra a cada saída rápida, até 60 s). `SCHEDULE_LIVE_RUN=off` desliga; outro cron não muda nada.
 - **`live-sports`, `live-reconcile` e `events-clock`** seguem no cron, com a trava por job: um por vez em todo o banco.
-- **Banco**: `DATABASE_URL` é o `DB_URL_LIVE` (papel `galaxie_live`; sem ele, o dono, como os outros) e os processos usam o
+- **Banco**: `DATABASE_URL` é o `DB_URL_LIVE` (papel `galaxie_live`) e os processos usam o
   perfil de tempos `live` (30 s de consulta, 10 s de trava). Antes de pôr o `DB_URL_LIVE` no `.env`, os papéis têm de
   estar ligados (`DB_ROLES=on`, [Papéis do banco](#papéis-do-banco)).
 - **Memória**: 448m por cópia ([Memória dos jobs](#memória-dos-jobs)).
@@ -466,30 +469,29 @@ Um serviço por vez. Cada passo é um `up -d` de um serviço só, e o resto cont
 
 1. **Backup e senhas.** Antes de tudo, `cp .env .env.bak-pre-papeis`. Depois gere uma senha por papel:
    `for s in API DEMO INGESTOR AGENTS LIVE BACKUP; do echo "$s $(openssl rand -hex 32)"; done`.
-2. **Papéis sem trocar ninguém.** No `.env`, ponha `DB_ROLES=on` e rode:
-   `docker compose run --rm --no-deps migrate </dev/null`.
-   - O log tem de dizer `Papéis do banco aplicados: galaxie_api, …`.
-   - Nenhum serviço muda: as URLs ainda não existem.
+2. **Papéis e URLs, sem trocar ninguém.** No `.env`, ponha `DB_ROLES=on` e as seis `DB_URL_<SERVIÇO>` de uma vez (formato em
+   `env.example`; faltando uma, o compose não sobe, #2230) e rode: `docker compose run --rm --no-deps migrate </dev/null`.
+   - O log tem de dizer `Papéis do banco aplicados: galaxie_api, …`. O `migrate` também dá o LOGIN a cada papel.
+   - Nenhum serviço muda até ser recriado. Não publique um deploy no meio da troca: ele recriaria os que faltam.
    - Na mesma execução, o `demo_auth` e as tabelas dele passam a ser do `galaxie_demo`. A demo, ainda com o dono,
      continua funcionando (o superusuário pode tudo).
-3. **Agents primeiro, o serviço de menor impacto.** Acrescente
-   `DB_URL_AGENTS=postgres://galaxie_agents:<senha>@postgres:5432/galaxie_sports` ao `.env`, depois rode
-   `docker compose run --rm --no-deps migrate </dev/null` (dá o LOGIN) e `docker compose up -d --no-deps agents`.
-   Acompanhe `docker compose logs -f agents` por um ciclo de jobs (10 min).
+3. **Agents primeiro, o serviço de menor impacto:** `docker compose up -d --no-deps agents`. Acompanhe
+   `docker compose logs -f agents` por um ciclo de jobs (10 min).
    - Erro `permission denied for …` (código 42501): volte (passo 7) e anote a tabela, que falta na matriz.
-4. **Ingestor, depois a API e por último a demo.** Para cada um, repita o passo 3 com `DB_URL_INGESTOR`, `DB_URL_API` e
-   `DB_URL_DEMO` e o `up -d --no-deps` do serviço.
+4. **Ingestor e live, depois a API e por último a demo**, com `docker compose up -d --no-deps` e os serviços de cada vez:
+   `ingestor worker`, `live`, `api webhooks` e `site console`. Nomeie só os que estavam no ar: o `up -d` sobe também o
+   serviço nomeado que estava parado.
    - Ingestor: espere um `live-run` e o `normalize`.
    - API: rode `curl -s https://api.sports.galaxie.works/health/db` e confira o `/metrics` pelo Prometheus.
    - Demo: entre no painel, aprove um item na revisão e confira Ajustes → Sistema. Na subida, a demo roda as migrações
      do Better Auth no `demo_auth`, como dona.
-5. **Backup.** Acrescente `DB_URL_BACKUP=…`, rode o `migrate` e depois `docker compose -f compose.dados.yml up -d --no-deps backup`. Para
+5. **Backup.** `docker compose -f compose.dados.yml up -d --no-deps backup`. Para
    conferir, rode `docker compose -f compose.dados.yml exec backup sh -c '. /usr/local/lib/galaxie-backup/lib.sh; psql -Atc "select current_user"'`
    (tem de dar `galaxie_backup`), depois `docker compose -f compose.dados.yml exec backup backup.sh` e
    `docker compose -f compose.dados.yml exec backup restore-drill.sh`.
 6. **Smoke.** `docker compose exec -T site node - < smoke.mjs` e o mesmo no `console` (ou o próximo deploy).
-7. **Reverso, a qualquer momento.** Tire a `DB_URL_<SERVIÇO>` do `.env` e rode `docker compose up -d --no-deps <serviço>`:
-   ele volta para o dono. `DB_ROLES=off` só para de reaplicar; os papéis continuam no banco, inofensivos sem as URLs.
+7. **Reverso, a qualquer momento.** Ponha na `DB_URL_<SERVIÇO>` a URL anterior (na primeira troca, a do dono) e rode `docker compose up -d --no-deps <serviço>`.
+   As seis são obrigatórias: sem uma delas o compose não sobe (#2230). `DB_ROLES=off` só para de reaplicar; os papéis continuam no banco, inofensivos sem as URLs.
 
 ### Depois de restaurar um dump
 
@@ -527,7 +529,7 @@ mensais no NAS), a cópia do NAS (stack `galaxie-sports-backup-nas`) e o ensaio 
   `backup` para o volume dele, em `/backups/pre-migrate/<db>_pre-migrate_<data>_<antigo>-<novo>.dump` (fora da
   rotação dos diários), com o `.sha256` ao lado, conferido com `pg_restore --list`, guardando os 3 mais novos
   (`PRE_MIGRATE_KEEP`). Com `BACKUP_AGE_RECIPIENTS`, sai cifrado como os diários (`.dump.age`, conferido com a chave
-  do ensaio) e nada em claro fica no volume. Sem espaço (menos da metade do tamanho do banco livre) ou com o `pg_dump` falhando, o deploy
+  do ensaio) e nada em claro fica no volume; sem ela, o deploy para (`BACKUP_REQUIRE_AGE`). Sem espaço (menos da metade do tamanho do banco livre) ou com o `pg_dump` falhando, o deploy
   para sem ter tocado em nada; `SKIP_PRE_MIGRATE_DUMP=1` publica sem ele. Migration nova não tem rollback automático:
   voltar é parar API e ingestor, `docker compose -f compose.dados.yml exec backup restore.sh --yes pre-migrate/<arquivo>` (o deploy que
   falhou imprime o comando) e subir a versão anterior.
@@ -621,7 +623,7 @@ heap (geração nova e o próprio Node):
 | `worker` (384m, `cpus: 0.2`) | worker 64 + `WORKER_TASK_SLOTS` 1 × (heap do filho `WORKER_TASK_HEAP_MB` 160 + 64) | 288 MB (96 de folga) |
 | `agents` (448m, `cpus: 0.4`) | scheduler 64 + `AGENTS_MAX_JOBS` 3 × 128, + 4 × 64 | 704 MB se todos enchessem o heap; pico medido 314 |
 | `api` e `site` (512m) | heap 320 + geração nova 3 × 16 + ~50 | ~420 MB |
-| `console` (320m) | heap 224 (`command` do compose) + geração nova 3 × 16 + ~50; sem o cache do explorador e sem o seguidor do change feed | ~322 MB |
+| `console` (512m) | heap 288 (`command` do compose) + ~130 fora do heap (medido em 18/12: 354 de RSS com heap de 224); sem o cache do explorador e sem o seguidor do change feed | ~420 MB |
 | `community` (320m) | heap 192 (`command` do compose) + geração nova 3 × 16 + ~50; o App da Comunidade (#1780), só páginas e proxy da API | ~290 MB |
 
 O ao vivo saiu do ingestor para o `live` (#535) e o trabalho longo (espelho de assets, carga histórica, acervo,
@@ -645,25 +647,27 @@ Postgres, Grafana e backup têm limite abaixo de pico × 1,5, e o RustFS, que é
 
 | Serviço | Pico | Limite | Observação |
 | --- | --- | --- | --- |
-| `postgres` | 1423 | 2560m | ~768 presos (`shared_buffers` 512 + conexões); o resto é cache (subiu de 1280m em 13/11, com o banco em ~18 GB) |
+| `postgres` | 1423 | 2560m | ~768 presos medidos com `shared_buffers` 512; agora 768 (#2284), então ~1 GB; o resto é cache (subiu de 1280m em 13/11, com o banco em ~18 GB) |
 | `s3` | 973 | 1344m | 924 presos com limite de 1 g; OOM em 29/10 |
 | `valkey` | 39 | 256m | `maxmemory` 160 + fork do AOF |
 | `backup` | 255 | 160m | a leitura de 255 é cache do dump; em uso, ~80 |
 | `api` | 262 | 512m | heap 320; 503 de RSS em 30/10; ~0,4 MiB por stream SSE (conta) |
 | `site` | 386 | 512m | heap 320 |
-| `console` | 193 | 320m | heap 224 |
+| `console` | ~317 | 512m | heap 288; com as telas todas já abertas, ~200 ficam ocupados pelo código delas, sem crescer com o tempo (medido em 20/12, #2766); 354 de RSS em 18/12 |
 | `webhooks` | 71 | 192m | heap 128; sem entrega real sob carga |
 | `maintenance` | 35 | 64m | |
 | `live` × 2 | 237 | 448m cada | sem rodada cheia de fim de semana |
 | `ingestor` | 331 | 512m | `cpus: 0.4` |
 | `worker` | 172 | 384m | `cpus: 0.2`; sem carga Ultra |
 | `agents` | 314 | 448m | `cpus: 0.4`; só os jobs de IA do horário |
-| `prometheus` | 168 | 192m | |
-| `grafana` | 482 | 288m | 215 presos; o resto é cache |
+| `prometheus` | 168 | 256m | 163 do processo em 35 dias (#2263) |
+| `grafana` | 482 | 384m | 215 presos; o resto é cache |
 | `node-exporter` | 16 | 64m | |
 
-Soma dos 17 contêineres: **7424 MiB**. Com a reserva de 512 para o que roda sem limite na mesma máquina (`traefik` 323, `openobserve`
-176, `coturn` e `signaling` 7): **7936 de 7940**. Fora dessa conta, só por minutos: os candidatos do deploy (1344 de limite, 565 medidos)
+Soma dos limites dos 17 contêineres: **9056 MiB**; com o `community` (320), 9376. Com a reserva de 512 para o que roda fora da
+stack na mesma máquina (uso medido: `traefik` 323, `openobserve` 176, `coturn` e `signaling` 7; o limite de cada um fica no compose dele, #2279):
+**9888, acima dos 7940 da máquina**. Os limites são teto de
+cada um, não reserva: o que cabe é o uso real (abaixo). Fora dessa conta, só por minutos: os candidatos do deploy (1536 de limite, 565 medidos)
 e o `lineup-render` (1024, perfil `render`). A 2ª cópia da API somaria 512 de limite e ~260 reais.
 
 O pico real do host, no pior caso medido (jobs em par, SSE e HTTP juntos), foi **4110 MiB (52 %)**. Quem manda é a CPU: em repouso, média de

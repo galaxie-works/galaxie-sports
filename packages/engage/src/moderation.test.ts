@@ -13,6 +13,15 @@ import {
 
 const lists = compileLists(DEFAULT_MODERATION_LISTS);
 const chat = (text: string, locale = 'pt-BR') => screen(text, { kind: 'chat_message', locale }, lists);
+/** Melhor de três, em ms: disputa de CPU no runner estoura uma medida; código lento estoura as três. */
+const bestMs = (run: () => void) =>
+  Math.min(
+    ...[1, 2, 3].map(() => {
+      const t0 = performance.now();
+      run();
+      return performance.now() - t0;
+    }),
+  );
 
 describe('screen: abuso (some só para os outros)', () => {
   it.each([
@@ -319,19 +328,35 @@ describe('screen: drible da revisão (#1101)', () => {
     expect(chat(text).action).toBe('block');
   });
 
-  it('texto enorme sai rápido como longo demais', () => {
-    const t0 = performance.now();
-    const r = screen('a.'.repeat(25_000), { kind: 'chat_message' }, lists);
-    expect(r.reasons).toEqual(['too_long']);
-    expect(performance.now() - t0).toBeLessThan(50);
+  // Os dois comparam tempos da mesma máquina, sem teto em ms: a velocidade do runner não decide o resultado (#2833).
+  it('texto enorme sai como longo demais sem passar pelos detectores', () => {
+    const huge = () => screen('a.'.repeat(25_000), { kind: 'chat_message' }, lists);
+    expect(huge().reasons).toEqual(['too_long']);
+    // um quinto do mesmo texto, em mensagens do tamanho máximo, passa por tudo: umas 20 vezes mais caro
+    const inParts = () => {
+      for (let i = 0; i < 20; i++) screen('a.'.repeat(250), { kind: 'chat_message' }, lists);
+    };
+    expect(bestMs(huge)).toBeLessThan(bestMs(inParts));
   });
 
-  it('5.000 caracteres adversariais no mural em menos de 200 ms', () => {
-    const t0 = performance.now();
-    screen('a.'.repeat(2_500), { kind: 'wall_post' }, lists);
-    screen('a@'.repeat(2_500), { kind: 'wall_post' }, lists);
-    screen('1 '.repeat(2_500), { kind: 'wall_post' }, lists);
-    expect(performance.now() - t0).toBeLessThan(200);
+  // `a.a.a…` é o texto que as regex antigas de link e de e-mail deixavam quadrático. O runner do CI oscila o bastante
+  // para estragar uma comparação inteira: o ruído passa na repetição, a regex lenta reprova em todas.
+  it('texto adversarial 4 vezes maior no mural não custa 16 vezes mais', { retry: 5 }, () => {
+    const run = (chars: number) => {
+      const text = 'a.'.repeat(chars / 2);
+      const t0 = performance.now();
+      for (let i = 0; i < 5; i++) screen(text, { kind: 'wall_post' }, lists);
+      return performance.now() - t0;
+    };
+    // tamanhos intercalados: a disputa de CPU pega os dois
+    let short = Infinity;
+    let long = Infinity;
+    for (let round = 0; round < 10; round++) {
+      short = Math.min(short, run(1_250));
+      long = Math.min(long, run(5_000));
+    }
+    // linear fica perto de 4; regex quadrática, perto de 16
+    expect(long / short).toBeLessThan(9);
   });
 });
 

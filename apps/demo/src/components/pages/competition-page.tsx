@@ -1,6 +1,7 @@
 import type { Event } from '@galaxie/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 
 import { EmptyState } from '@/components/app-shell/empty-state';
 import { LoadingStatus } from '@/components/app-shell/loading-status';
@@ -8,9 +9,11 @@ import { PageHeader } from '@/components/app-shell/page-header';
 import { AvatarInfoSkeleton, TableCardSkeleton } from '@/components/app-shell/skeletons';
 import { Badge } from '@/components/reui/badge';
 import { CountryFlag } from '@/components/sport/country-flag';
+import { CompetitionStakes, hasStakes } from '@/components/sport/competition-stakes';
 import { Crest } from '@/components/sport/crest';
 import { EventCard } from '@/components/sport/event-card';
 import { FilterChip } from '@/components/sport/filter-chip';
+import { KnockoutBracket } from '@/components/sport/knockout-bracket';
 import { SeasonSelect } from '@/components/sport/season-select';
 import { ScrollRow } from '@/components/sport/scroll-row';
 import { ChampionshipTable, championshipOrder } from '@/components/sport/race';
@@ -21,7 +24,9 @@ import { UrlTabs } from '@/components/sport/url-tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
+  bracketRequest,
   COMPETITION_EVENTS_MAX,
+  competitionContextRequest,
   competitionEventsRequest,
   competitionRequest,
   standingsRequest,
@@ -77,7 +82,7 @@ function defaultRound(rounds: Round[]) {
 }
 
 /** Valores das abas: os mesmos na URL (`?tab=`), no `UrlTabs` e nos `TabsTrigger`/`TabsContent` (#1645). */
-const TAB = { standings: 'standings', matches: 'matches' } as const;
+const TAB = { standings: 'standings', bracket: 'bracket', matches: 'matches' } as const;
 type CompetitionTab = (typeof TAB)[keyof typeof TAB];
 
 /** Aba na URL (`?tab=matches`): o link do jogo de volta para a competição abre direto nos jogos. */
@@ -90,6 +95,17 @@ const TAB_PARAM = 'tab';
 export interface CompetitionMount {
   basePath: string;
   title: string;
+}
+
+/** Bloco a mais da página: se a leitura falhar, ele some e o resto continua. Fora do `'use cache'`: a falha não fica guardada. */
+async function optional<T>(name: string, read: Promise<T>): Promise<T | null> {
+  try {
+    return await read;
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error(`[competição] sem ${name}`, err);
+    return null;
+  }
 }
 
 export async function CompetitionContent({
@@ -126,13 +142,22 @@ export async function CompetitionContent({
     available[0];
   const window = windows.find((w) => w.year === selected?.year);
 
-  const [standings, events] =
+  // a F1 tem os campeonatos no lugar da tabela: sem mata-mata nem "o que está em jogo"
+  const hasKnockout = competition.sport !== 'formula-1';
+  const [standings, events, knockout, stakes] =
     selected && window
       ? await Promise.all([
           selected.hasStandings ? source.getStandings(competition.id, selected.year, content) : null,
           source.getCompetitionEvents(competition.id, window.start, window.end, content),
+          hasKnockout
+            ? optional('chaveamento', source.getBracket(competition.id, selected.year, content))
+            : null,
+          // o que está em jogo é da temporada em andamento
+          hasKnockout && selected.year === competition.current_season?.year
+            ? optional('contexto', source.getCompetitionContext(competition.id, selected.year, content))
+            : null,
         ])
-      : [null, [] as Event[]];
+      : [null, [] as Event[], null, null];
 
   const rounds = groupByRound(events, tc.matches);
   const round = rounds.find((r) => r.name === query.round) ?? defaultRound(rounds);
@@ -146,8 +171,11 @@ export async function CompetitionContent({
   ).filter((g) => g.rows.length > 0);
   const base = mount?.basePath ?? `/competitions/${competition.slug}`;
   const seasonQuery = selected ? `season=${selected.year}` : '';
-  const tab: CompetitionTab =
-    query[TAB_PARAM] === TAB.matches || !groups.length ? TAB.matches : TAB.standings;
+  const bracket = knockout?.rounds.some((r) => r.ties.length > 0) ? knockout : null;
+  // sem aba na URL: a tabela; sem tabela (copa), o chaveamento; sem os dois, os jogos
+  const asked = query[TAB_PARAM];
+  const fallback = groups.length ? TAB.standings : bracket ? TAB.bracket : TAB.matches;
+  const tab: CompetitionTab = asked === TAB.matches || (asked === TAB.bracket && bracket) ? asked : fallback;
   const sport = sportParent(competition.sport, t);
   const country = competition.country ? countryHref(competition.country.code) : null;
 
@@ -287,106 +315,129 @@ export async function CompetitionContent({
                 }
               />
             ) : (
-              <UrlTabs key={selected?.year} param={TAB_PARAM} value={tab}>
-                <TabsList>
-                  <TabsTrigger value={TAB.standings} disabled={!groups.length}>
-                    {tc.standings}
-                  </TabsTrigger>
-                  {/* F1: a aba das sessões se chama "Corridas" (a URL segue `?tab=matches`) */}
-                  <TabsTrigger value={TAB.matches}>{sessions ? tc.races : tc.matches}</TabsTrigger>
-                </TabsList>
+              <>
+                {stakes && selected && hasStakes(stakes) ? (
+                  <Section
+                    title={tc.stakes.title}
+                    description={tc.stakes.description}
+                    api={competitionContextRequest(competition.id, selected.year, locale, content)}
+                  >
+                    <CompetitionStakes context={stakes} />
+                  </Section>
+                ) : null}
+                <UrlTabs key={selected?.year} param={TAB_PARAM} value={tab}>
+                  <TabsList>
+                    <TabsTrigger value={TAB.standings} disabled={!groups.length}>
+                      {tc.standings}
+                    </TabsTrigger>
+                    {bracket ? <TabsTrigger value={TAB.bracket}>{tc.bracket}</TabsTrigger> : null}
+                    {/* F1: a aba das sessões se chama "Corridas" (a URL segue `?tab=matches`) */}
+                    <TabsTrigger value={TAB.matches}>{sessions ? tc.races : tc.matches}</TabsTrigger>
+                  </TabsList>
 
-                <TabsContent
-                  value={TAB.standings}
-                  // fase de grupos: dois grupos por linha só em telas bem largas, onde cada tabela cabe inteira (as colunas têm largura fixa, iguais em
-                  // todos os grupos); tabela única ocupa a largura toda
-                  className={cn(
-                    'grid grid-cols-1 gap-6 pt-4',
-                    groups.length > 1 && !championship && 'min-[1900px]:grid-cols-2',
-                  )}
-                >
-                  {groups.map((g) => (
-                    <Section
-                      key={g.name ?? 'geral'}
-                      title={
-                        championship && g.name
-                          ? (t.race.championship[g.name] ?? g.name)
-                          : // nome da API: o do regulamento ("Apertura · Zona A") ou o reservado ("Tabela anual")
-                            (g.display_name ?? (groups.length > 1 && g.name ? g.name : tc.standings))
-                      }
-                      api={
-                        selected
-                          ? standingsRequest(competition.id, selected.year, locale, content)
-                          : undefined
-                      }
-                    >
-                      {championship ? (
-                        <ChampionshipTable group={g} />
-                      ) : (
-                        <StandingsTable rows={g.rows} sport={competition.sport} />
-                      )}
-                    </Section>
-                  ))}
-                </TabsContent>
+                  <TabsContent
+                    value={TAB.standings}
+                    // fase de grupos: dois grupos por linha só em telas bem largas, onde cada tabela cabe inteira (as colunas têm largura fixa, iguais em
+                    // todos os grupos); tabela única ocupa a largura toda
+                    className={cn(
+                      'grid grid-cols-1 gap-6 pt-4',
+                      groups.length > 1 && !championship && 'min-[1900px]:grid-cols-2',
+                    )}
+                  >
+                    {groups.map((g) => (
+                      <Section
+                        key={g.name ?? 'geral'}
+                        title={
+                          championship && g.name
+                            ? (t.race.championship[g.name] ?? g.name)
+                            : // nome da API: o do regulamento ("Apertura · Zona A") ou o reservado ("Tabela anual")
+                              (g.display_name ?? (groups.length > 1 && g.name ? g.name : tc.standings))
+                        }
+                        api={
+                          selected
+                            ? standingsRequest(competition.id, selected.year, locale, content)
+                            : undefined
+                        }
+                      >
+                        {championship ? (
+                          <ChampionshipTable group={g} />
+                        ) : (
+                          <StandingsTable rows={g.rows} sport={competition.sport} />
+                        )}
+                      </Section>
+                    ))}
+                  </TabsContent>
 
-                <TabsContent value={TAB.matches} className="flex flex-col gap-4 pt-4">
-                  {events.length >= COMPETITION_EVENTS_MAX ? (
-                    <p className="text-muted-foreground text-xs" role="status">
-                      {fill(tc.eventsCapped, {
-                        count: numberFormat(locale).format(COMPETITION_EVENTS_MAX),
-                      })}
-                    </p>
+                  {bracket && selected ? (
+                    <TabsContent value={TAB.bracket} className="pt-4">
+                      <Section
+                        title={tc.bracket}
+                        api={bracketRequest(competition.id, selected.year, locale, content)}
+                      >
+                        <KnockoutBracket bracket={bracket} />
+                      </Section>
+                    </TabsContent>
                   ) : null}
-                  {rounds.length > 1 ? (
-                    // a largura dos chips (45 cards de MMA, 24 GPs) não alarga a página: a fileira rola, sem barra nativa
-                    <ScrollRow
-                      className="gap-2 py-0.5"
-                      label={tc.rounds}
-                      previous={t.common.scrollPrevious}
-                      next={t.common.scrollNext}
-                    >
-                      {rounds.map((r) => (
-                        <FilterChip
-                          key={r.name}
-                          href={`${base}?${seasonQuery}&${TAB_PARAM}=matches&round=${encodeURIComponent(r.name)}`}
-                          active={r.name === round?.name}
-                        >
-                          {r.name}
-                        </FilterChip>
-                      ))}
-                    </ScrollRow>
-                  ) : null}
-                  {round ? (
-                    <Section
-                      title={round.name}
-                      description={plural(
-                        locale,
-                        round.events.length,
-                        sessions ? t.race.sessions : tc.matchCount,
-                      )}
-                      api={
-                        window
-                          ? competitionEventsRequest(
-                              competition.id,
-                              window.start,
-                              window.end,
-                              locale,
-                              content,
-                            )
-                          : undefined
-                      }
-                    >
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                        {round.events.map((e) => (
-                          <EventCard key={e.id} event={e} showCompetition={false} />
+
+                  <TabsContent value={TAB.matches} className="flex flex-col gap-4 pt-4">
+                    {events.length >= COMPETITION_EVENTS_MAX ? (
+                      <p className="text-muted-foreground text-xs" role="status">
+                        {fill(tc.eventsCapped, {
+                          count: numberFormat(locale).format(COMPETITION_EVENTS_MAX),
+                        })}
+                      </p>
+                    ) : null}
+                    {rounds.length > 1 ? (
+                      // a largura dos chips (45 cards de MMA, 24 GPs) não alarga a página: a fileira rola, sem barra nativa
+                      <ScrollRow
+                        className="gap-2 py-0.5"
+                        label={tc.rounds}
+                        previous={t.common.scrollPrevious}
+                        next={t.common.scrollNext}
+                      >
+                        {rounds.map((r) => (
+                          <FilterChip
+                            key={r.name}
+                            href={`${base}?${seasonQuery}&${TAB_PARAM}=matches&round=${encodeURIComponent(r.name)}`}
+                            active={r.name === round?.name}
+                          >
+                            {r.name}
+                          </FilterChip>
                         ))}
-                      </div>
-                    </Section>
-                  ) : (
-                    <EmptyState title={tc.noMatches} />
-                  )}
-                </TabsContent>
-              </UrlTabs>
+                      </ScrollRow>
+                    ) : null}
+                    {round ? (
+                      <Section
+                        title={round.name}
+                        description={plural(
+                          locale,
+                          round.events.length,
+                          sessions ? t.race.sessions : tc.matchCount,
+                        )}
+                        api={
+                          window
+                            ? competitionEventsRequest(
+                                competition.id,
+                                window.start,
+                                window.end,
+                                locale,
+                                content,
+                              )
+                            : undefined
+                        }
+                      >
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                          {round.events.map((e) => (
+                            <EventCard key={e.id} event={e} showCompetition={false} />
+                          ))}
+                        </div>
+                      </Section>
+                    ) : (
+                      <EmptyState title={tc.noMatches} />
+                    )}
+                  </TabsContent>
+                </UrlTabs>
+              </>
             )}
           </>
         )}

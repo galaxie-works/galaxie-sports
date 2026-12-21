@@ -2,7 +2,7 @@
 // O mesmo `WidgetTheme` do Builder e do embed, convertido nos números e cores que o StyleSheet do React Native usa.
 // O preset `tv` aumenta letra, espaços e escudos para a leitura a três metros (interface de 10 pés).
 
-import { readableOn, type WidgetTheme } from '@galaxie/widgets/model';
+import { liveColorFor, readableOn, warnColorFor, type WidgetTheme } from '@galaxie/widgets/model';
 
 /** Onde o widget roda: celular (e tablet) ou TV (Android TV, Fire TV, Apple TV). */
 export type NativePreset = 'phone' | 'tv';
@@ -24,6 +24,8 @@ export interface NativeTheme {
     mutedForeground: string;
     border: string;
     live: string;
+    /** Aviso (adiado, suspenso…) com 4,5:1 sobre o fundo e o cartão, como o `--gs-warn` do web (#2190). */
+    warn: string;
     /** Borda do item com foco do controle remoto. */
     focus: string;
   };
@@ -67,7 +69,8 @@ export function nativeTheme(theme: WidgetTheme, preset: NativePreset = 'phone'):
       foreground: theme.foreground,
       mutedForeground: theme.mutedForeground,
       border: theme.border,
-      live: theme.mode === 'dark' ? '#ff6b6b' : '#e5383b',
+      live: liveColorFor(theme.background, theme.surface, theme.mode),
+      warn: warnColorFor(theme.background, theme.surface, theme.mode),
       focus: theme.primary,
     },
     radius: px(radius),

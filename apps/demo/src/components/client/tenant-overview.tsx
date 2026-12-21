@@ -40,10 +40,13 @@ function List({ values, all }: { values: string[]; all: string }) {
 /** Visão geral do tenant: plano, módulos, esportes, mercados, limites e o uso consolidado. */
 export async function TenantOverview({
   tenant,
+  seesOrganization,
   locale,
   t,
 }: {
   tenant: TenantInfo;
+  /** Responde pela cobrança da organização: vê a capacidade somada de todas as marcas. */
+  seesOrganization: boolean;
   locale: Locale;
   t: Dictionary;
 }) {
@@ -51,7 +54,7 @@ export async function TenantOverview({
     getTenantUsage(tenant.id, 30),
     getEngageModules(tenant),
     // falha da leitura das faixas não derruba a visão geral: o painel some
-    getTierUsage(tenant.id).catch(() => null),
+    getTierUsage(tenant.id, { seesOrganization }).catch(() => null),
     getFormatters(tenant.organizationCountry),
   ]);
   // a cota e os dias do gráfico seguem o dia UTC, como a API conta (#2160): a tela diz a hora local da virada

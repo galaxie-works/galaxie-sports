@@ -7,7 +7,7 @@
 # `docker buildx imagetools inspect mcr.microsoft.com/playwright:v<versão>-noble`; o job lineup-render avisa se a
 # tag passou a apontar para outro digest.
 #   docker build -t galaxie-sports-lineup-render infra/lineup-render
-FROM mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
 WORKDIR /opt/playwright-server
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
