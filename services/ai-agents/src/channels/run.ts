@@ -142,10 +142,10 @@ export async function runChannelLists(opts: ChannelListRunOptions): Promise<Chan
       const note = [
         plan.batches.length ? `prompt ${CHANNEL_MATCH_PROMPT_VERSION}` : null,
         violations.length
-          ? `${violations.length} violação(ões) do validador: ${violations.slice(0, 3).join('; ')}`
+          ? `${violations.length} validator violation(s): ${violations.slice(0, 3).join('; ')}`
           : null,
-        omitted ? `${omitted} canal(is) acima do limite por direito ficaram de fora` : null,
-        deferred ? `${deferred} pedido(s) para a próxima rodada` : null,
+        omitted ? `${omitted} channel(s) over the per-right limit left out` : null,
+        deferred ? `${deferred} request(s) left for the next round` : null,
       ]
         .filter(Boolean)
         .join(' · ');
@@ -180,7 +180,7 @@ export async function runChannelLists(opts: ChannelListRunOptions): Promise<Chan
         revision: row.revision,
         proposed: merged(),
         aiStatus: 'failed',
-        aiNote: `IA indisponível: ${message.slice(0, 300)}`,
+        aiNote: `AI unavailable: ${message.slice(0, 300)}`,
       });
       outcomes.push({
         tenantId: row.tenantId,

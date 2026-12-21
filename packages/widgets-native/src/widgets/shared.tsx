@@ -26,8 +26,8 @@ export function Tag({ children }: { children: string }) {
   );
 }
 
-/** Cores de V/E/D (as mesmas da tabela e do web). */
-export const RESULT_COLORS = { W: '#16a34a', L: '#dc2626' } as const;
+/** Cores de V e D com texto branco em contraste AA, as mesmas do web (`--gs-win`, `--gs-loss`, #2190). */
+export const RESULT_COLORS = { W: '#15803d', L: '#c62828' } as const;
 
 /** Selo de resultado (V, E ou D no idioma), com a cor do web. */
 export function ResultBadge({ result }: { result: 'W' | 'D' | 'L' }) {
@@ -42,7 +42,11 @@ export function ResultBadge({ result }: { result: 'W' | 'D' | 'L' }) {
         backgroundColor: result === 'D' ? theme.colors.mutedForeground : RESULT_COLORS[result],
       }}
     >
-      <T tone="small" style={{ color: '#ffffff', fontWeight: '700' }}>
+      {/* empate: a cor do fundo sobre o muted, como no web; vitória e derrota: branco */}
+      <T
+        tone="small"
+        style={{ color: result === 'D' ? theme.colors.background : '#ffffff', fontWeight: '700' }}
+      >
         {texts.schedule.result[result]}
       </T>
     </View>

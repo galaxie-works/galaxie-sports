@@ -17,6 +17,7 @@ import {
   renderSections,
   rewritePrList,
   previousVersions,
+  reasonNote,
   servicesSection,
   titleOf,
   versionsMarker,
@@ -302,6 +303,17 @@ describe('titleOf', () => {
 });
 
 // CLI ponta a ponta: repositório descartável com origin local e um gh falso que só registra as chamadas
+describe('reasonNote', () => {
+  it('mostra o portão pulado só quando há motivo', () => {
+    assert.equal(
+      reasonNote('sem dump: backup de hoje cobre'),
+      '**Portão pulado:** sem dump: backup de hoje cobre',
+    );
+    assert.equal(reasonNote(''), undefined);
+    assert.equal(reasonNote(undefined), undefined);
+  });
+});
+
 describe('servicesSection', () => {
   const versions =
     'api=in-apiabcdefghi demo=in-demoabcdefg ingestor=in-ingabcdefgh lineup-render=in-lrabcdefghi';

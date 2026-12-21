@@ -29,6 +29,7 @@
     "context:run": "node --env-file-if-exists=../../.env dist/cli/context-run.js",
     "recap:run": "node --env-file-if-exists=../../.env dist/cli/recap-run.js",
     "curator:run": "node --env-file-if-exists=../../.env dist/cli/curator-run.js",
+    "knowledge:translate": "node --env-file-if-exists=../../.env dist/cli/knowledge-translate.js",
     "eval:report": "node --env-file-if-exists=../../.env dist/cli/eval-report.js",
     "wtw:run": "node --env-file-if-exists=../../.env dist/cli/wtw-run.js",
     "wtw:audit": "node --env-file-if-exists=../../.env dist/cli/wtw-audit.js",
@@ -64,7 +65,7 @@
     "croner": "^11.1.0",
     "drizzle-orm": "^0.45.4",
     "openai": "^7.76.0",
-    "playwright-core": "1.64.0",
+    "playwright-core": "1.65.2",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

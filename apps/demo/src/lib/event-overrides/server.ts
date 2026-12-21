@@ -17,7 +17,7 @@ import {
 export const CORRECTIONS_LIMIT = 200;
 export const EVENT_SEARCH_LIMIT = 30;
 
-type EventCols = {
+export type EventCols = {
   event_id: string;
   home: string | null;
   away: string | null;
@@ -29,9 +29,9 @@ type EventCols = {
 };
 
 /** Mandante, visitante, competição e o ID do fornecedor do jogo `e`. */
-const EVENT_SELECT = `e.id::text as event_id, e.starts_at, e.status::text as status, e.score,
+export const EVENT_SELECT = `e.id::text as event_id, e.starts_at, e.status::text as status, e.score,
       h.name as home, a.name as away, c.name as competition, pm.provider_id`;
-const EVENT_JOINS = `left join core.competition c on c.id = e.competition_id
+export const EVENT_JOINS = `left join core.competition c on c.id = e.competition_id
       left join lateral (select p.name from core.event_participant ep join core.participant p on p.id = ep.participant_id
                           where ep.event_id = e.id and ep.side = 'home' limit 1) h on true
       left join lateral (select p.name from core.event_participant ep join core.participant p on p.id = ep.participant_id
@@ -40,7 +40,7 @@ const EVENT_JOINS = `left join core.competition c on c.id = e.competition_id
                           where m.entity_type = 'event' and m.entity_id = e.id
                           order by (m.provider = 'api-sports') desc limit 1) pm on true`;
 
-const toEvent = (r: EventCols): CorrectionEvent => ({
+export const toEvent = (r: EventCols): CorrectionEvent => ({
   id: r.event_id,
   home: r.home,
   away: r.away,

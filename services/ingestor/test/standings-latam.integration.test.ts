@@ -19,6 +19,7 @@ import {
   standing,
   type Database,
 } from '@galaxie/db';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -68,11 +69,16 @@ async function world(slug: string, year: number, teams: readonly string[]): Prom
     .returning();
   const ids = new Map<string, string>();
   const names = new Map<string, string>();
-  for (const name of teams) {
-    const [p] = await db.insert(participant).values({ sport: 'football', kind: 'club', name }).returning();
-    ids.set(name, p!.id);
-    names.set(p!.id, name);
-  }
+  // empate total é desfeito pelo id do time (`lots`, em packages/rules), e o uuid v7 do banco sai em qualquer ordem no mesmo
+  // milissegundo: aqui o id segue a ordem da lista (#2830)
+  const ordered = teams.map(() => randomUUID()).sort();
+  await db
+    .insert(participant)
+    .values(teams.map((name, i) => ({ id: ordered[i]!, sport: 'football', kind: 'club' as const, name })));
+  teams.forEach((name, i) => {
+    ids.set(name, ordered[i]!);
+    names.set(ordered[i]!, name);
+  });
   const stages = new Map<string, string>();
   let day = 0;
   return {

@@ -10,6 +10,7 @@ import {
   CHANNEL_MATCH_KINDS,
   matchBase,
   type ChannelMatchKind,
+  type ChannelNoteCode,
   type ChannelRight,
   type RightMatch,
 } from './types.js';
@@ -155,7 +156,8 @@ export function channelMatchSchema(batch: AiBatch): Record<string, unknown> {
             casamento: { type: 'string', enum: [...CHANNEL_MATCH_KINDS] },
             nota_auditoria: {
               type: ['string', 'null'],
-              description: 'Só para generic_feed ou name_mismatch (até 200 caracteres); senão, null.',
+              description:
+                'Só para generic_feed ou name_mismatch (até 200 caracteres), sempre em inglês; senão, null.',
             },
           },
         },
@@ -188,7 +190,7 @@ export const CHANNEL_MATCH_SYSTEM = [
   "   - 'name_mismatch': Quando houver correspondência de marca, mas o sufixo ou tipo de grade sugerir divergência (ex: Matriz dita TV Aberta e a lista possui canal com sufixo 'SPORTS').",
   "3. VALIDAÇÃO DE JANELA (STREAMING VS LINEAR): Se o direito for exclusivo de streaming nativo, canais lineares de TV por assinatura tradicionais não devem ser computados como casamento exato. Se não houver o canal de streaming na lista, marque como 'not_in_list'.",
   "4. VOD NÃO É TRANSMISSÃO AO VIVO: canal marcado como VOD nunca casa com um direito; use 'not_in_list'.",
-  '5. PROIBIÇÃO DE ESCRITA LIVRE: Você está terminantemente proibido de gerar textos para plataformas ou planos. Utilize apenas os índices fornecidos na matriz de entrada e os Enums do Schema. nota_auditoria só para generic_feed ou name_mismatch.',
+  '5. PROIBIÇÃO DE ESCRITA LIVRE: Você está terminantemente proibido de gerar textos para plataformas ou planos. Utilize apenas os índices fornecidos na matriz de entrada e os Enums do Schema. nota_auditoria só para generic_feed ou name_mismatch, escrita em inglês.',
 ].join('\n');
 
 /** Mensagem do usuário no molde validado: direitos numerados (país, plataforma e acesso do dicionário) e canais indexados. */
@@ -221,12 +223,12 @@ export function validateAiMatches(
   const items = Array.isArray((output as ChannelMatchOutput | null)?.transmissores)
     ? (output as ChannelMatchOutput).transmissores
     : [];
-  if (!items.length) violations.push('saída sem a lista "transmissores"');
+  if (!items.length) violations.push('output without the "transmissores" list');
   const byRight = new Map<number, ChannelMatchOutput['transmissores']>();
   for (const it of items) {
     const i = it?.direito_idx;
     if (!Number.isInteger(i) || i < 0 || i >= batch.rights.length) {
-      violations.push(`direito_idx fora da lista: ${JSON.stringify(i)}`);
+      violations.push(`direito_idx out of the list: ${JSON.stringify(i)}`);
       continue;
     }
     byRight.set(i, [...(byRight.get(i) ?? []), it]);
@@ -235,36 +237,39 @@ export function validateAiMatches(
 
   const matches = batch.rights.map((r, i): RightMatch => {
     const fail = (why: string): RightMatch => {
-      violations.push(`direito ${i} (${r.country} ${r.broadcasterId}): ${why}`);
+      violations.push(`right ${i} (${r.country} ${r.broadcasterId}): ${why}`);
       return {
         ...matchBase(r),
         match: 'not_in_list',
         channels: [],
         origin: 'ai',
-        note: `Validador: ${why}.`,
+        note: `Validator: ${why}.`,
+        noteCode: 'validator_rejected',
+        noteParams: { reason: why },
       };
     };
     const got = byRight.get(i) ?? [];
-    if (got.length !== 1) return fail(got.length ? `voltou ${got.length} vezes` : 'não voltou');
+    if (got.length !== 1) return fail(got.length ? `returned ${got.length} times` : 'not returned');
     const it = got[0]!;
     if (!(CHANNEL_MATCH_KINDS as readonly string[]).includes(it.casamento))
-      return fail(`casamento fora do enum (${JSON.stringify(it.casamento).slice(0, 40)})`);
+      return fail(`casamento outside the enum (${JSON.stringify(it.casamento).slice(0, 40)})`);
     if (it.casamento === 'not_in_list') {
       if (it.canal_cliente_idx !== null && it.canal_cliente_idx !== undefined)
-        return fail('not_in_list com canal');
+        return fail('not_in_list with a channel');
       return { ...matchBase(r), match: it.casamento, channels: [], origin: 'ai', note: null };
     }
     const idx = it.canal_cliente_idx;
     const ch = typeof idx === 'number' ? channels.get(idx) : undefined;
-    if (!ch) return fail(`canal_cliente_idx fora da lista (${JSON.stringify(idx)})`);
-    if (ch.facts.vod) return fail(`canal ${idx} é VOD, não é transmissão ao vivo`);
+    if (!ch) return fail(`canal_cliente_idx out of the list (${JSON.stringify(idx)})`);
+    if (ch.facts.vod) return fail(`channel ${idx} is VOD, not a live broadcast`);
     if (ch.country !== null && ch.country !== r.country && it.casamento !== 'generic_feed')
-      return fail(`canal ${idx} é de ${ch.country}: só casaria como generic_feed`);
+      return fail(`channel ${idx} is from ${ch.country}: it would only match as generic_feed`);
     if (r.access === 'streaming' && it.casamento === 'exact')
-      return fail(`direito só de streaming não casa exato com o canal linear ${idx}`);
+      return fail(`a streaming-only right does not match the linear channel ${idx} exactly`);
     const other =
       dict.resolve(r.country, ch.facts) ?? (ch.country ? dict.resolve(ch.country, ch.facts) : null);
-    if (other && other !== r.broadcasterId) return fail(`canal ${idx} é de outra emissora (${other})`);
+    if (other && other !== r.broadcasterId)
+      return fail(`channel ${idx} belongs to another broadcaster (${other})`);
     // nota só em generic_feed e name_mismatch (como no schema validado); na divergência, obrigatória
     const given =
       typeof it.nota_auditoria === 'string' && it.nota_auditoria.trim()
@@ -272,11 +277,19 @@ export function validateAiMatches(
         : null;
     const note =
       it.casamento === 'name_mismatch'
-        ? (given ?? 'Nome divergente (IA).')
+        ? (given ?? 'Different name (AI).')
         : it.casamento === 'generic_feed'
           ? given
           : null;
-    return { ...matchBase(r), match: it.casamento, channels: [idx!], origin: 'ai', note };
+    const noteCode: ChannelNoteCode | null = note === null ? null : given ? 'ai_note' : 'ai_name_mismatch';
+    return {
+      ...matchBase(r),
+      match: it.casamento,
+      channels: [idx!],
+      origin: 'ai',
+      note,
+      ...(noteCode ? { noteCode } : {}),
+    };
   });
   return { matches, violations };
 }

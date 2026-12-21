@@ -1819,7 +1819,7 @@ export function useGalaxieQuery<T>(
     ...params,
   };
   for (const [k, v] of Object.entries(all)) if (v !== undefined && v !== '') query.set(k, String(v));
-  const url = path ? `${baseUrl}${path}${query.size ? `?${query}` : ''}` : null;
+  const url = path ? `${baseUrl}${path}${query.toString() ? `?${query}` : ''}` : null;
 
   const [state, setState] = useState<Omit<GalaxieQueryState<T>, 'retry'>>({
     data: null,
@@ -1933,7 +1933,10 @@ export function useGalaxieQuery<T>(
   }, [inactive]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { ...state, retry };
+  // a URL acabou de aparecer (consulta que esperava outra) e o efeito ainda não rodou: já é carregando, e não "sem
+  // dados". Sem isso o widget mostra o vazio por um instante e a Screen esconde a aba dele
+  const loading = state.loading || (url !== null && state.data === null && state.error === null);
+  return { ...state, loading, retry };
 }
 
 /** Formatadores de data, hora e número no idioma do widget (datas no fuso do navegador). */

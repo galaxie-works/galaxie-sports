@@ -909,6 +909,7 @@ const channelMatch = {
   ],
   origin: 'code' as const,
   note: null,
+  note_code: null,
 };
 const shopEntity = {
   entity: { kind: 'participant' as const, id: ID.palmeiras },

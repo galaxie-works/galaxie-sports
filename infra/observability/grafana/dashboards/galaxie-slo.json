@@ -780,15 +780,15 @@
                   {
                     "type": "value",
                     "options": {
-                      "1": {
-                        "text": "líder",
-                        "color": "green",
-                        "index": 0
-                      },
                       "0": {
                         "text": "reserva",
                         "color": "text",
                         "index": 1
+                      },
+                      "1": {
+                        "text": "líder",
+                        "color": "green",
+                        "index": 0
                       }
                     }
                   }
@@ -857,7 +857,7 @@
       "id": 110,
       "type": "table",
       "title": "Versão no ar por serviço",
-      "description": "Hash da entrada da imagem (tag in-<hash>) que cada serviço roda e há quanto tempo o processo está no ar. O SHA do deploy está nas notas de versão (tag deploy-AAAA-MM-DD.N), ao lado destes hashes. A demo não é raspada: GET /api/version.",
+      "description": "Hash da entrada da imagem (tag in-<hash>) que cada serviço roda e há quanto tempo o processo está no ar. O SHA do deploy está nas notas de versão (tag deploy-AAAA-MM-DD.N), ao lado destes hashes. O mesmo hash sai em GET /api/version.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -947,10 +947,10 @@
       ]
     },
     {
-      "id": 111,
+      "id": 117,
       "type": "timeseries",
       "title": "Memória por serviço (RSS)",
-      "description": "Memória residente de cada processo Node, por serviço. O site e o console (a mesma imagem da demo, APP_ROLE) têm mem_limit próprio: site 512 MB, console 384 MB (infra/vps-telemetry/README.md › Memória dos jobs). Um vazamento no console aparece só na linha dele.",
+      "description": "Memória residente de cada processo Node, por serviço. O site e o console (a mesma imagem da demo, APP_ROLE) têm mem_limit próprio: site 512 MB, console 512 MB (infra/vps-telemetry/README.md › Memória dos jobs). Um vazamento no console aparece só na linha dele.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -959,7 +959,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 35
+        "y": 45
       },
       "fieldConfig": {
         "defaults": {
@@ -995,10 +995,10 @@
       ]
     },
     {
-      "id": 112,
+      "id": 118,
       "type": "timeseries",
       "title": "Heap do V8 em uso por serviço",
-      "description": "Heap em uso de cada processo Node. Teto do heap: site 320 MB, console 224 MB, API 320 MB (--max-old-space-size).",
+      "description": "Heap em uso de cada processo Node. Teto do heap: site 320 MB, console 288 MB, API 320 MB (--max-old-space-size).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1007,7 +1007,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 35
+        "y": 45
       },
       "fieldConfig": {
         "defaults": {
@@ -1064,7 +1064,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 45
+        "y": 53
       },
       "fieldConfig": {
         "defaults": {
@@ -1107,7 +1107,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 45
+        "y": 53
       },
       "fieldConfig": {
         "defaults": {
@@ -1125,6 +1125,99 @@
           },
           "expr": "histogram_quantile(0.95, sum by (store, le) (rate(galaxie_shop_connector_duration_seconds_bucket[5m])))",
           "legendFormat": "{{store}}"
+        }
+      ]
+    },
+    {
+      "id": 119,
+      "type": "row",
+      "title": "Alertas",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 61
+      },
+      "panels": []
+    },
+    {
+      "id": 120,
+      "type": "table",
+      "title": "Alertas abertos há mais de 72 h",
+      "description": "Alerta que dispara há mais de 3 dias sem parar: resolva a causa, corrija a regra ou pause o serviço em ALERT_PAUSED_SERVICES. Vazio é o normal.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 62
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nenhum"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Aberto há"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Aberto há",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(time() - ALERTS_FOR_STATE) > 72 * 3600 and ignoring (alertstate) ALERTS{alertstate=\"firing\"}",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "alertname": 0,
+              "severity": 1,
+              "Value": 2
+            },
+            "renameByName": {
+              "alertname": "Alerta",
+              "severity": "Gravidade",
+              "Value": "Aberto há"
+            }
+          }
         }
       ]
     }

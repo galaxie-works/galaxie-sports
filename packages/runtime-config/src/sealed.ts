@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 
-import type { RuntimeService } from './registry.js';
+import { isSiteSecret, type RuntimeService } from './registry.js';
 import type { EnvReportEntry, SealedSecretOpener } from './resolve.js';
 import { envReport, sealedKey } from './resolve.js';
 
@@ -14,6 +14,8 @@ import { envReport, sealedKey } from './resolve.js';
  *
  * - **Várias KEKs** (`nova,antiga`): cifra com a primeira e abre com qualquer uma, para trocar a KEK sem janela
  *   (recifra tudo com a nova e depois tira a antiga; docs/runbooks/chaves-no-painel.md).
+ * - **KEK do site** (`SITE_SETTINGS_KEK`, #2239): cifra só os segredos que o site público lê (`isSiteSecret`), para ele não
+ *   precisar da `SETTINGS_KEK`, que abre os outros. Sem ela, esses também usam a `SETTINGS_KEK`.
  * - **Sem KEK, KEK curta ou trocada**: `open` devolve `null` e quem lê fica com o .env; `seal` recusa.
  * - **Legado**: o token das sugestões gravado antes deste cofre (`enc:v1:`, cifrado com a KEK dos webhooks,
  *   `WEBHOOK_SIGNING_SECRET`) continua abrindo, só para a chave dele, até ser recifrado.
@@ -21,6 +23,8 @@ import { envReport, sealedKey } from './resolve.js';
 
 /** Variável com a KEK dos segredos do painel; várias separadas por vírgula (a primeira cifra). */
 export const SETTINGS_KEK_ENV = 'SETTINGS_KEK';
+/** KEK dos segredos que o site público lê (#2239); o mesmo formato da `SETTINGS_KEK`. */
+export const SITE_SETTINGS_KEK_ENV = 'SITE_SETTINGS_KEK';
 /** KEK dos webhooks: só abre o token das sugestões gravado antes deste cofre. */
 const LEGACY_KEK_ENV = 'WEBHOOK_SIGNING_SECRET';
 const LEGACY_KEY = 'FEEDBACK_GITHUB_TOKEN';
@@ -92,14 +96,21 @@ export type SealedState = 'ok' | 'no-kek' | 'unreadable';
 
 export class SettingsSecretBox implements SealedSecretOpener {
   private readonly keks: Kek[];
+  private readonly site: Kek[];
   private readonly legacy: Kek[];
-  /** `SETTINGS_KEK` definida, mas alguma das chaves é curta demais (ignorada). */
+  /** `SETTINGS_KEK` (ou a do site) definida, mas alguma das chaves é curta demais (ignorada). */
   readonly invalid: boolean;
 
-  constructor(rawKeys: readonly string[], options: { legacyKeys?: readonly string[] } = {}) {
-    const valid = rawKeys.filter((k) => k.length >= MIN_SETTINGS_KEK_LENGTH);
-    this.invalid = valid.length !== rawKeys.length;
-    this.keks = valid.map((k) => derive(k, 'galaxie-sports/runtime-setting/v1'));
+  constructor(
+    rawKeys: readonly string[],
+    options: { legacyKeys?: readonly string[]; siteKeys?: readonly string[] } = {},
+  ) {
+    const siteKeys = options.siteKeys ?? [];
+    const long = (k: string) => k.length >= MIN_SETTINGS_KEK_LENGTH;
+    this.invalid = ![...rawKeys, ...siteKeys].every(long);
+    const toKek = (k: string) => derive(k, 'galaxie-sports/runtime-setting/v1');
+    this.keks = rawKeys.filter(long).map(toKek);
+    this.site = siteKeys.filter(long).map(toKek);
     this.legacy = (options.legacyKeys ?? [])
       .filter((k) => k.length >= MIN_SETTINGS_KEK_LENGTH)
       .map((k) => derive(k, 'galaxie-sports/webhook-secret/v1'));
@@ -109,22 +120,33 @@ export class SettingsSecretBox implements SealedSecretOpener {
   static fromEnv(env: Readonly<Record<string, string | undefined>> = process.env): SettingsSecretBox {
     return new SettingsSecretBox(splitKeys(env[SETTINGS_KEK_ENV]), {
       legacyKeys: splitKeys(env[LEGACY_KEK_ENV]),
+      siteKeys: splitKeys(env[SITE_SETTINGS_KEK_ENV]),
     });
   }
 
   /** Há KEK para cifrar (e abrir) segredos do painel. */
   get configured(): boolean {
-    return this.keks.length > 0;
+    return this.keks.length + this.site.length > 0;
   }
 
-  /** Ids (8 hex, públicos: só a impressão da chave derivada) das KEKs válidas; a primeira é a que cifra. */
+  /** Há KEK para cifrar esta chave: com só a KEK do site, as outras não podem ser gravadas. */
+  canSeal(key: string): boolean {
+    return this.sealer(key) !== undefined;
+  }
+
+  /** A KEK que cifra a chave `key`: a do site para o que ele lê, a `SETTINGS_KEK` para o resto. */
+  private sealer(key: string): Kek | undefined {
+    return (isSiteSecret(key) ? this.site[0] : undefined) ?? this.keks[0];
+  }
+
+  /** Ids (8 hex, públicos: só a impressão da chave derivada) das KEKs válidas, as do site no fim. */
   get kids(): string[] {
-    return this.keks.map((k) => k.id);
+    return [...this.keks, ...this.site].map((k) => k.id);
   }
 
   /** Cifra o segredo da chave `key` (ex.: `APISPORTS_KEY`) com a KEK atual; o resultado vai na linha `<key>_SEALED`. */
   seal(key: string, value: string): string {
-    const kek = this.keks[0];
+    const kek = this.sealer(key);
     if (!kek)
       throw new SettingsSecretError(
         `${SETTINGS_KEK_ENV} não definida (ou curta demais): o segredo não pode ser gravado sem cifra.`,
@@ -138,7 +160,13 @@ export class SettingsSecretBox implements SealedSecretOpener {
 
   /** Abre a linha cifrada da chave `key`; `null` se não abrir (sem KEK, KEK trocada, dado alterado ou texto puro). */
   open(key: string, stored: string): string | null {
-    if (stored.startsWith(PREFIX)) return decrypt(this.keks, stored.slice(PREFIX.length), aad(key));
+    if (stored.startsWith(PREFIX))
+      // a KEK do site só vale para o que é dele: quem a tiver não forja uma linha que os outros serviços aceitem
+      return decrypt(
+        isSiteSecret(key) ? [...this.keks, ...this.site] : this.keks,
+        stored.slice(PREFIX.length),
+        aad(key),
+      );
     if (key === LEGACY_KEY && stored.startsWith(LEGACY_PREFIX))
       return decrypt(this.legacy, stored.slice(LEGACY_PREFIX.length), legacyAad(key));
     return null;
@@ -146,13 +174,14 @@ export class SettingsSecretBox implements SealedSecretOpener {
 
   state(key: string, stored: string): SealedState {
     if (this.open(key, stored) !== null) return 'ok';
-    return this.configured ? 'unreadable' : 'no-kek';
+    return this.canSeal(key) ? 'unreadable' : 'no-kek';
   }
 
   /** Abre, mas não com a KEK atual (legado ou KEK antiga): recifrar com a atual. */
   needsReseal(key: string, stored: string): boolean {
-    if (!this.configured || this.open(key, stored) === null) return false;
-    return !stored.startsWith(`${PREFIX}${this.keks[0]!.id}:`);
+    const kek = this.sealer(key);
+    if (!kek || this.open(key, stored) === null) return false;
+    return !stored.startsWith(`${PREFIX}${kek.id}:`);
   }
 }
 
@@ -162,7 +191,7 @@ let cached: { raw: string; box: SettingsSecretBox } | undefined;
 export function settingsSecretBox(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): SettingsSecretBox {
-  const raw = `${env[SETTINGS_KEK_ENV] ?? ''}\n${env[LEGACY_KEK_ENV] ?? ''}`;
+  const raw = [SETTINGS_KEK_ENV, LEGACY_KEK_ENV, SITE_SETTINGS_KEK_ENV].map((k) => env[k] ?? '').join('\n');
   if (cached?.raw !== raw) cached = { raw, box: SettingsSecretBox.fromEnv(env) };
   return cached.box;
 }

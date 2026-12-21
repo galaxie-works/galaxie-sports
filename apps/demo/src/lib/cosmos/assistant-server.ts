@@ -170,6 +170,8 @@ export function parseAssistantRequest(body: unknown): AssistantRequest | null {
 
 export interface PreparedQuestion {
   prompt: ReturnType<typeof buildPrompt>;
+  /** Histórico verificado mais a pergunta: entra na assinatura da resposta (#2074). */
+  conversation: ChatTurn[];
   credits: number;
   settings: CosmosSettings;
   /** Provedor e modelo da função no catálogo (#1088). */
@@ -251,6 +253,7 @@ export async function prepareQuestion(
   });
   return {
     prompt,
+    conversation: [...history, { role: 'user', text: req.question }],
     credits,
     settings,
     provider: fn.provider,

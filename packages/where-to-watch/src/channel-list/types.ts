@@ -72,6 +72,20 @@ export interface ChannelRight {
   access: RightAccess;
 }
 
+/**
+ * Código da nota de auditoria (#2042): o portal traduz pelo código; `note` é o texto em inglês, para a API e
+ * para quem não traduz.
+ */
+export const CHANNEL_NOTE_CODES = [
+  'client_fixed',
+  'client_no_channel',
+  'suffix_mismatch',
+  'validator_rejected',
+  'ai_name_mismatch',
+  'ai_note',
+] as const;
+export type ChannelNoteCode = (typeof CHANNEL_NOTE_CODES)[number];
+
 /** Resultado de um direito: o tipo de casamento e os canais da lista (índices). */
 export interface RightMatch {
   country: WtwCountry;
@@ -83,8 +97,12 @@ export interface RightMatch {
   /** Índices dos canais do cliente (vazio em `not_in_list`). */
   channels: number[];
   origin: ChannelMatchOrigin;
-  /** Nota de auditoria (divergência de nome, violação do validador, correção do cliente). */
+  /** Nota de auditoria em inglês (divergência de nome, violação do validador, correção do cliente). */
   note: string | null;
+  /** Código da nota, para traduzir (#2042); `ai_note` é o texto livre da IA, sem tradução. */
+  noteCode?: ChannelNoteCode | null;
+  /** Valores que a tradução da nota usa (sufixos, nome, motivo). */
+  noteParams?: Record<string, string> | null;
 }
 
 /** Campos do direito que o resultado carrega. */

@@ -563,6 +563,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
         // limite diário do painel do responsável (#1111): minutos com atividade, no Valkey
         usage: options.redis ? new RedisDailyUsage(options.redis, prefix) : new MemoryDailyUsage(),
         onUsageError: (err) => app.log.warn({ err }, 'uso do dia do torcedor indisponível'),
+        // o mesmo relógio das rotas: o teste que fixa a hora não vê o minuto virar no meio
+        ...(options.now ? { now: () => options.now!().getTime() } : {}),
       })
     : null;
   // Chat ao vivo (#964): lotes de 1 s pelo Valkey e faixa de conexões (D6)

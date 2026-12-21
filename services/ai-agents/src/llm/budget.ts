@@ -15,9 +15,11 @@
  * versão do prompt (`channels@v1` → `channels`), é a chave do limite por agente (opcional) e das métricas.
  *
  * O limite é "macio" entre processos (a checagem lê o ledger; duas execuções simultâneas podem
- * ultrapassar por no máximo uma chamada cada) — suficiente para conter custo descontrolado.
+ * ultrapassar por no máximo uma chamada em voo cada) — suficiente para conter custo descontrolado. Dentro do
+ * processo, as chamadas simultâneas (Cenário e Resumo rodam até `AGENT_EVENT_CONCURRENCY` eventos ao mesmo tempo,
+ * #2080) contam umas às outras: `TokenBudget.hold` segura a estimativa até o uso ser gravado.
  */
-import { agentOf, type TokenBudget } from '@galaxie/ai-ledger';
+import { agentOf, type BudgetHold, type TokenBudget } from '@galaxie/ai-ledger';
 import { BudgetExceededError, LlmError } from './errors.js';
 import { estimateRequestTokens, estimateRequestUsd, type UsageWithSearches } from '@galaxie/llm';
 import type { BudgetNeed, LlmClient, LlmJsonRequest, LlmResult, LlmTier } from './types.js';
@@ -97,18 +99,42 @@ export class BudgetedLlmClient implements LlmClient {
     const estimateUsd = estimateRequestUsd(req, req.model ?? this.modelOf(req.tier), this.providerName);
     // faixa da política de execução (#357): manual, a da prioridade da competição ou a fixa do agente
     const band = this.budget.bandOfCall(agent, original.competition);
-    const limits = await this.budget.reserve(agent, estimate, estimateUsd, band);
+    const hold = await this.budget.hold(agent, estimate, estimateUsd, band);
+    const actual = { tokens: 0, usd: 0 };
+    try {
+      return await this.callHeld<T>(req, { agent, cap, estimate, estimateUsd, band, hold, actual });
+    } finally {
+      // só depois de o uso (ou o erro) ir para o ledger: até lá a reserva segura o saldo das chamadas simultâneas
+      hold.release(actual);
+    }
+  }
+
+  private async callHeld<T>(
+    req: LlmJsonRequest,
+    held: {
+      agent: string;
+      cap: number | null;
+      estimate: number;
+      estimateUsd: number;
+      band: ReturnType<TokenBudget['bandOfCall']>;
+      hold: BudgetHold;
+      /** Preenchido com o uso real, para as chamadas que seguem em voo. */
+      actual: { tokens: number; usd: number };
+    },
+  ): Promise<LlmResult<T>> {
+    const { agent, cap, estimate, estimateUsd, band, hold, actual } = held;
     // a reserva cobre uma tentativa: o provedor confere de novo antes de cada retentativa/continuação
     const call: LlmJsonRequest = {
       ...req,
-      budgetCheck: (spent, next) =>
-        this.budget.checkPartial(limits, spent, next?.tokens ?? estimate, next?.usd ?? estimateUsd),
+      budgetCheck: (spent, next) => hold.next(spent, next?.tokens ?? estimate, next?.usd ?? estimateUsd),
     };
     let result: LlmResult<T>;
     try {
       result = await this.inner.generateJson<T>(call);
     } catch (err) {
       const partial = (err as { usage?: UsageWithSearches }).usage;
+      actual.tokens = (partial?.inputTokens ?? 0) + (partial?.outputTokens ?? 0);
+      actual.usd = partial?.costUsd ?? 0;
       // o banco falhar ao gravar o uso não pode esconder o erro do LLM, que é a causa real (#2075)
       await this.budget
         .record({
@@ -135,6 +161,8 @@ export class BudgetedLlmClient implements LlmClient {
       throw err instanceof LlmError ? err : new LlmError(String(err), 'provider', false, { cause: err });
     }
     const usage = result.usage as UsageWithSearches;
+    actual.tokens = usage.inputTokens + usage.outputTokens;
+    actual.usd = usage.costUsd ?? 0;
     const searches = usage.webSearchCalls ?? 0;
     const searchCap = req.maxSearches ?? cap;
     // fica no ledger (web_searches): o painel conta as chamadas acima do teto

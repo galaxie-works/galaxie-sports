@@ -103,6 +103,10 @@
       "types": "./dist/schema/index.d.ts",
       "default": "./dist/schema/index.js"
     },
+    "./event-context-review": {
+      "types": "./dist/event-context-review.d.ts",
+      "default": "./dist/event-context-review.js"
+    },
     "./engage-modules": {
       "types": "./dist/engage-modules.d.ts",
       "default": "./dist/engage-modules.js"

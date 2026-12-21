@@ -1,4 +1,10 @@
-import { FREE_PLAN, PlanRules, PRO_PLAN, RequestInFlightError } from '@galaxie/apisports-client';
+import {
+  ApiSportsError,
+  FREE_PLAN,
+  PlanRules,
+  PRO_PLAN,
+  RequestInFlightError,
+} from '@galaxie/apisports-client';
 import { describe, expect, it, vi } from 'vitest';
 import { harness } from '../../testing/fake-api.js';
 import {
@@ -210,6 +216,36 @@ describe('runJob', () => {
     expect(r).toMatchObject({ status: 'partial', stoppedBy: 'provider', callsSpent: 1 });
     expect(r.totals.pending).toBe(3);
     expect(h.cursors.rows.size).toBe(0);
+  });
+
+  it('timeout e HTTP 5xx não contam tentativa no cursor: a próxima execução tenta de novo', async () => {
+    const h = harness();
+    await h.dayWithoutLive();
+    const items = () => teams(1);
+    for (let i = 0; i < 4; i++) {
+      vi.spyOn(h.deps.client, 'get').mockRejectedValueOnce(
+        i % 2
+          ? new ApiSportsError('http_error', 'HTTP 503', 'h'.repeat(64), 503)
+          : new ApiSportsError('timeout', 'passageiro', 'h'.repeat(64)),
+      );
+      const r = await runJob(spec(items), h.deps);
+      expect(r.totals.failed).toBe(1);
+    }
+    expect(h.cursors.rows.size).toBe(0);
+    expect((await planJob(spec(items), h.deps)).totals).toMatchObject({ failed: 0, network: 1 });
+  });
+
+  it('http_error com resposta 200 ou 4xx (erro do pedido) conta tentativa', async () => {
+    const h = harness();
+    await h.dayWithoutLive();
+    vi.spyOn(h.deps.client, 'get').mockRejectedValueOnce(
+      new ApiSportsError('http_error', { season: 'inválida' }, 'h'.repeat(64), 200),
+    );
+    await runJob(
+      spec(() => teams(1)),
+      h.deps,
+    );
+    expect(h.cursors.rows.size).toBe(1);
   });
 
   it('afterRun com degraded: termina partial (normalize), sem pendentes, e soma as estatísticas', async () => {
