@@ -3,7 +3,7 @@ import type { EventStats } from '@galaxie/contracts';
 import { Crest } from '@/components/sport/crest';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionary';
-import { statRows, type StatRow } from '@/lib/match-stats';
+import { statRows, statText, type StatRow } from '@/lib/match-stats';
 import { contrastText } from '@/lib/team-colors';
 import { cn } from '@/lib/utils';
 import { numberFormat } from '@/lib/i18n/format';
@@ -54,18 +54,21 @@ function Value({
  */
 export function MatchStats({
   stats,
+  sport,
   colors,
   locale,
   t,
 }: {
   stats: EventStats;
+  /** Esporte do jogo (regra do valor que falta em `statRows`). */
+  sport: string;
   /** Cor de cada time [mandante, visitante] (`versusColors`). */
   colors: [string, string];
   locale: Locale;
   t: Dictionary;
 }) {
   const tx = t.event.stats;
-  const rows = statRows(stats);
+  const rows = statRows(stats, sport);
   if (!rows.length) return null;
   const home = stats.teams.find((x) => x.team.side === 'home') ?? stats.teams[0]!;
   const away = stats.teams.find((x) => x.team.side === 'away') ?? stats.teams[1]!;
@@ -100,9 +103,19 @@ export function MatchStats({
           {column.map((row) => (
             <div key={row.code} className="flex flex-col gap-1.5 py-1.5">
               <div className="grid grid-cols-[4.5rem_1fr_4.5rem] items-center">
-                <Value row={row} side="home" color={homeColor} format={nf.format} />
+                <Value
+                  row={row}
+                  side="home"
+                  color={homeColor}
+                  format={(v) => statText(row.code, v, nf.format)}
+                />
                 <span className="text-center text-sm">{tx.labels[row.code] ?? row.label}</span>
-                <Value row={row} side="away" color={awayColor} format={nf.format} />
+                <Value
+                  row={row}
+                  side="away"
+                  color={awayColor}
+                  format={(v) => statText(row.code, v, nf.format)}
+                />
               </div>
               {row.share != null ? (
                 <div className="mx-4 flex h-1 gap-0.5 overflow-hidden rounded-full opacity-70" aria-hidden>

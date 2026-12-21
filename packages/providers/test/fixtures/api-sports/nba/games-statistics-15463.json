@@ -1,0 +1,88 @@
+{
+  "get": "games/statistics",
+  "parameters": {
+    "id": "15463"
+  },
+  "errors": [],
+  "results": 2,
+  "response": [
+    {
+      "team": {
+        "id": 25,
+        "name": "Oklahoma City Thunder",
+        "nickname": "Thunder",
+        "code": "OKC",
+        "logo": "https://upload.wikimedia.org/wikipedia/en/5/5d/Oklahoma_City_Thunder.svg"
+      },
+      "statistics": [
+        {
+          "fastBreakPoints": null,
+          "pointsInPaint": null,
+          "biggestLead": null,
+          "secondChancePoints": null,
+          "pointsOffTurnovers": null,
+          "longestRun": null,
+          "points": 103,
+          "fgm": 35,
+          "fga": 87,
+          "fgp": "40.2",
+          "ftm": 22,
+          "fta": 31,
+          "ftp": "71.0",
+          "tpm": 11,
+          "tpa": 40,
+          "tpp": "27.5",
+          "offReb": 13,
+          "defReb": 27,
+          "totReb": 40,
+          "assists": 20,
+          "pFouls": 23,
+          "steals": 14,
+          "turnovers": 8,
+          "blocks": 8,
+          "plusMinus": "12",
+          "min": "240:00"
+        }
+      ]
+    },
+    {
+      "team": {
+        "id": 15,
+        "name": "Indiana Pacers",
+        "nickname": "Pacers",
+        "code": "IND",
+        "logo": "https://upload.wikimedia.org/wikipedia/en/1/1b/Indiana_Pacers.svg"
+      },
+      "statistics": [
+        {
+          "fastBreakPoints": null,
+          "pointsInPaint": null,
+          "biggestLead": null,
+          "secondChancePoints": null,
+          "pointsOffTurnovers": null,
+          "longestRun": null,
+          "points": 91,
+          "fgm": 29,
+          "fga": 70,
+          "fgp": "71.0",
+          "ftm": 22,
+          "fta": 29,
+          "ftp": "75.9",
+          "tpm": 11,
+          "tpa": 28,
+          "tpp": "39.3",
+          "offReb": 12,
+          "defReb": 33,
+          "totReb": 45,
+          "assists": 17,
+          "pFouls": 24,
+          "steals": 6,
+          "turnovers": 23,
+          "blocks": 4,
+          "plusMinus": "-12",
+          "min": "240:00"
+        }
+      ]
+    }
+  ]
+}

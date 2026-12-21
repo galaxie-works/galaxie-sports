@@ -258,6 +258,8 @@ export async function loadPersonOverview(
     teamId: string;
     lines: Line[];
     provider: SummedNumbers | null;
+    /** Totais por código (outros esportes). */
+    statistics?: Record<string, number>;
   };
   const groups = new Map<string, Group>();
   const group = (y: number, label: string, competitionId: string, teamId: string) => {
@@ -269,12 +271,19 @@ export async function loadPersonOverview(
   for (const l of lines)
     if (l.year !== null && l.competition_id && l.teamId)
       group(l.year, l.season_label ?? String(l.year), l.competition_id, l.teamId).lines.push(l);
-  for (const r of providerRows)
-    group(r.year, r.label, r.competitionId, r.participantId).provider = providerNumbers(r);
+  for (const r of providerRows) {
+    const g = group(r.year, r.label, r.competitionId, r.participantId);
+    g.provider = providerNumbers(r);
+    if (r.statistics) g.statistics = r.statistics;
+  }
   const merged = [...groups.values()]
     .map((g) => ({
       g,
-      pick: pickNumbers(g.provider, g.lines.length ? sumNumbers(g.lines.map((l) => l.n)) : null),
+      pick: pickNumbers(
+        g.provider,
+        g.lines.length ? sumNumbers(g.lines.map((l) => l.n)) : null,
+        !!g.statistics,
+      ),
     }))
     .filter((x): x is { g: Group; pick: NonNullable<ReturnType<typeof pickNumbers>> } => x.pick !== null);
 
@@ -325,6 +334,7 @@ export async function loadPersonOverview(
       season: { year: g.year, label: g.label },
       team: team.ref,
       source: pick.source,
+      ...(g.statistics ? { statistics: g.statistics } : {}),
     });
   }
   stats.sort(

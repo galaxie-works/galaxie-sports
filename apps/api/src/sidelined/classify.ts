@@ -131,6 +131,17 @@ export function sidelinedReasonLabel(reason: string | null | undefined, locale: 
   return CATEGORY_LABEL[sidelinedCategory(reason)][l];
 }
 
+/**
+ * Motivo no futebol americano: "Knee - Limited Practice on Wednesday. …" e "I.L. - Hand" → a parte do corpo como
+ * lesão ("Knee injury"); o resto ("Personal", "Illness") fica como veio, sem a frase da rodada.
+ */
+export function bodyPartReason(description: string | null | undefined): string | null {
+  const parts = (description ?? '').split(' - ').map((s) => s.trim());
+  const part = (/^(i\.?l\.?|i\.?r\.?|nfi|pup)$/i.test(parts[0] ?? '') ? parts[1] : parts[0]) || null;
+  if (!part || /^undisclosed$/i.test(part)) return null;
+  return INJURY.test(plain(part)) && !/injur|concussion/i.test(part) ? `${part} injury` : part;
+}
+
 /** Dias que um afastamento sem fim previsto continua valendo depois do início (evita lesão antiga sem baixa). */
 export const OPEN_ENDED_DAYS = 120;
 

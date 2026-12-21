@@ -1,0 +1,230 @@
+{
+  "get": "games/events",
+  "parameters": {
+    "id": "13466"
+  },
+  "errors": [],
+  "results": 11,
+  "response": [
+    {
+      "quarter": "First",
+      "minute": "6:15",
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "player": {
+        "id": 830,
+        "name": "Jalen Hurts",
+        "image": "https://media.api-sports.io/american-football/players/830.png"
+      },
+      "type": "TD",
+      "comment": "Jalen Hurts 1 Yd Rush (Jake Elliott Kick)",
+      "score": {
+        "home": 7,
+        "away": 0
+      }
+    },
+    {
+      "quarter": "Second",
+      "minute": "8:38",
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "player": {
+        "id": 893,
+        "name": "Darius Slay",
+        "image": "https://media.api-sports.io/american-football/players/893.png"
+      },
+      "type": "FG",
+      "comment": "Jake Elliott 48 Yd Field Goal",
+      "score": {
+        "home": 10,
+        "away": 0
+      }
+    },
+    {
+      "quarter": "Second",
+      "minute": "7:03",
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "player": {
+        "id": 17856,
+        "name": "Cooper DeJean",
+        "image": "https://media.api-sports.io/american-football/players/17856.png"
+      },
+      "type": "TD",
+      "comment": "Cooper DeJean 38 Yd Interception Return (Jake Elliott Kick)",
+      "score": {
+        "home": 17,
+        "away": 0
+      }
+    },
+    {
+      "quarter": "Second",
+      "minute": "1:35",
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "player": {
+        "id": 838,
+        "name": "A.J. Brown",
+        "image": "https://media.api-sports.io/american-football/players/838.png"
+      },
+      "type": "TD",
+      "comment": "A.J. Brown 12 Yd pass from Jalen Hurts (Jake Elliott Kick)",
+      "score": {
+        "home": 24,
+        "away": 0
+      }
+    },
+    {
+      "quarter": "Third",
+      "minute": "5:18",
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "player": {
+        "id": 893,
+        "name": "Darius Slay",
+        "image": "https://media.api-sports.io/american-football/players/893.png"
+      },
+      "type": "FG",
+      "comment": "Jake Elliott 29 Yd Field Goal",
+      "score": {
+        "home": 27,
+        "away": 0
+      }
+    },
+    {
+      "quarter": "Third",
+      "minute": "2:40",
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "player": {
+        "id": 842,
+        "name": "DeVonta Smith",
+        "image": "https://media.api-sports.io/american-football/players/842.png"
+      },
+      "type": "TD",
+      "comment": "DeVonta Smith 46 Yd pass from Jalen Hurts (Jake Elliott Kick)",
+      "score": {
+        "home": 34,
+        "away": 0
+      }
+    },
+    {
+      "quarter": "Third",
+      "minute": "0:34",
+      "team": {
+        "id": 17,
+        "name": "Kansas City Chiefs",
+        "logo": "https://media.api-sports.io/american-football/teams/17.png"
+      },
+      "player": {
+        "id": 24401,
+        "name": "Xavier Worthy",
+        "image": "https://media.api-sports.io/american-football/players/24401.png"
+      },
+      "type": "TD",
+      "comment": "Xavier Worthy 24 Yd pass from Patrick Mahomes (Two-Point Pass Conversion Failed)",
+      "score": {
+        "home": 34,
+        "away": 6
+      }
+    },
+    {
+      "quarter": "Fourth",
+      "minute": "9:51",
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "player": {
+        "id": 893,
+        "name": "Darius Slay",
+        "image": "https://media.api-sports.io/american-football/players/893.png"
+      },
+      "type": "FG",
+      "comment": "Jake Elliott 48 Yd Field Goal",
+      "score": {
+        "home": 37,
+        "away": 6
+      }
+    },
+    {
+      "quarter": "Fourth",
+      "minute": "8:01",
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "player": {
+        "id": 893,
+        "name": "Darius Slay",
+        "image": "https://media.api-sports.io/american-football/players/893.png"
+      },
+      "type": "FG",
+      "comment": "Jake Elliott 50 Yd Field Goal",
+      "score": {
+        "home": 40,
+        "away": 6
+      }
+    },
+    {
+      "quarter": "Fourth",
+      "minute": "2:54",
+      "team": {
+        "id": 17,
+        "name": "Kansas City Chiefs",
+        "logo": "https://media.api-sports.io/american-football/teams/17.png"
+      },
+      "player": {
+        "id": 766,
+        "name": "DeAndre Hopkins",
+        "image": "https://media.api-sports.io/american-football/players/766.png"
+      },
+      "type": "TD",
+      "comment": "DeAndre Hopkins 7 Yd pass from Patrick Mahomes (Patrick Mahomes Pass to Justin Watson for Two-Point Conversion)",
+      "score": {
+        "home": 40,
+        "away": 14
+      }
+    },
+    {
+      "quarter": "Fourth",
+      "minute": "1:48",
+      "team": {
+        "id": 17,
+        "name": "Kansas City Chiefs",
+        "logo": "https://media.api-sports.io/american-football/teams/17.png"
+      },
+      "player": {
+        "id": 24401,
+        "name": "Xavier Worthy",
+        "image": "https://media.api-sports.io/american-football/players/24401.png"
+      },
+      "type": "TD",
+      "comment": "Xavier Worthy 50 Yd pass from Patrick Mahomes (Patrick Mahomes Pass to DeAndre Hopkins for Two-Point Conversion)",
+      "score": {
+        "home": 40,
+        "away": 22
+      }
+    }
+  ]
+}

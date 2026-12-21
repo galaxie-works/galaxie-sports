@@ -1,0 +1,826 @@
+{
+  "get": "games",
+  "parameters": {
+    "id": "451176"
+  },
+  "errors": [],
+  "results": 24,
+  "response": [
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 884,
+        "name": "Williams Jalen"
+      },
+      "type": "starters",
+      "minutes": "38:13",
+      "field_goals": {
+        "total": 5,
+        "attempts": 13,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 2,
+        "attempts": 7,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 4,
+        "attempts": 6,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 4
+      },
+      "assists": 4,
+      "points": 20
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 873,
+        "name": "Holmgren Chet"
+      },
+      "type": "starters",
+      "minutes": "31:17",
+      "field_goals": {
+        "total": 5,
+        "attempts": 6,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 1,
+        "attempts": 2,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 5,
+        "attempts": 8,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 8
+      },
+      "assists": 0,
+      "points": 18
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 868,
+        "name": "Hartenstein Isaiah"
+      },
+      "type": "starters",
+      "minutes": "18:13",
+      "field_goals": {
+        "total": 3,
+        "attempts": 4,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 1,
+        "attempts": 3,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 9
+      },
+      "assists": 4,
+      "points": 7
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 878,
+        "name": "Gilgeous-Alexander Shai"
+      },
+      "type": "starters",
+      "minutes": "40:11",
+      "field_goals": {
+        "total": 6,
+        "attempts": 15,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 2,
+        "attempts": 12,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 11,
+        "attempts": 12,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 5
+      },
+      "assists": 12,
+      "points": 29
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 876,
+        "name": "Dort Luguentz"
+      },
+      "type": "starters",
+      "minutes": "35:13",
+      "field_goals": {
+        "total": 1,
+        "attempts": 1,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 2,
+        "attempts": 9,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 1,
+        "attempts": 2,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 7
+      },
+      "assists": 0,
+      "points": 9
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 570,
+        "name": "Caruso Alex"
+      },
+      "type": "bench",
+      "minutes": "32:25",
+      "field_goals": {
+        "total": 2,
+        "attempts": 5,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 2,
+        "attempts": 5,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 3
+      },
+      "assists": 0,
+      "points": 10
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 881,
+        "name": "Wallace Cason"
+      },
+      "type": "bench",
+      "minutes": "26:03",
+      "field_goals": {
+        "total": 2,
+        "attempts": 3,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 2,
+        "attempts": 3,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 2
+      },
+      "assists": 0,
+      "points": 10
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 888,
+        "name": "Williams Kenrich"
+      },
+      "type": "bench",
+      "minutes": "04:37",
+      "field_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 1,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 1
+      },
+      "assists": 0,
+      "points": 0
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 883,
+        "name": "Wiggins Aaron"
+      },
+      "type": "bench",
+      "minutes": "12:12",
+      "field_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 1,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 1
+      },
+      "assists": 0,
+      "points": 0
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 885,
+        "name": "Dieng Ousmane"
+      },
+      "type": "bench",
+      "minutes": "00:32",
+      "field_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 0
+      },
+      "assists": 0,
+      "points": 0
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 51385,
+        "name": "D. Jones"
+      },
+      "type": "bench",
+      "minutes": "00:32",
+      "field_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 0
+      },
+      "assists": 0,
+      "points": 0
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "player": {
+        "id": 26565,
+        "name": "A. Mitchell"
+      },
+      "type": "bench",
+      "minutes": "00:32",
+      "field_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 0
+      },
+      "assists": 0,
+      "points": 0
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 711,
+        "name": "Nesmith Aaron"
+      },
+      "type": "starters",
+      "minutes": "30:27",
+      "field_goals": {
+        "total": 0,
+        "attempts": 2,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 1,
+        "attempts": 3,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 6
+      },
+      "assists": 1,
+      "points": 3
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 712,
+        "name": "Siakam Pascal"
+      },
+      "type": "starters",
+      "minutes": "36:55",
+      "field_goals": {
+        "total": 3,
+        "attempts": 8,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 2,
+        "attempts": 5,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 4,
+        "attempts": 7,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 4
+      },
+      "assists": 2,
+      "points": 16
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 699,
+        "name": "Turner Myles"
+      },
+      "type": "starters",
+      "minutes": "23:49",
+      "field_goals": {
+        "total": 1,
+        "attempts": 1,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 1,
+        "attempts": 3,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 1,
+        "attempts": 4,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 4
+      },
+      "assists": 1,
+      "points": 6
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 700,
+        "name": "Haliburton Tyrese"
+      },
+      "type": "starters",
+      "minutes": "07:05",
+      "field_goals": {
+        "total": 0,
+        "attempts": 1,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 3,
+        "attempts": 4,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 0
+      },
+      "assists": 0,
+      "points": 9
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 702,
+        "name": "Nembhard Andrew"
+      },
+      "type": "starters",
+      "minutes": "36:41",
+      "field_goals": {
+        "total": 2,
+        "attempts": 7,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 2,
+        "attempts": 3,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 5,
+        "attempts": 6,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 5
+      },
+      "assists": 6,
+      "points": 15
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 709,
+        "name": "Mathurin Bennedict"
+      },
+      "type": "bench",
+      "minutes": "33:23",
+      "field_goals": {
+        "total": 4,
+        "attempts": 9,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 2,
+        "attempts": 5,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 10,
+        "attempts": 10,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 13
+      },
+      "assists": 3,
+      "points": 24
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 713,
+        "name": "Toppin Obi"
+      },
+      "type": "bench",
+      "minutes": "20:33",
+      "field_goals": {
+        "total": 0,
+        "attempts": 1,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 3,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 2
+      },
+      "assists": 1,
+      "points": 0
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 703,
+        "name": "Sheppard Ben"
+      },
+      "type": "bench",
+      "minutes": "16:13",
+      "field_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 1,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 4
+      },
+      "assists": 0,
+      "points": 0
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 701,
+        "name": "McConnell Timothy John"
+      },
+      "type": "bench",
+      "minutes": "28:06",
+      "field_goals": {
+        "total": 8,
+        "attempts": 13,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 6
+      },
+      "assists": 3,
+      "points": 16
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 29987,
+        "name": "T. Bradley"
+      },
+      "type": "bench",
+      "minutes": "05:12",
+      "field_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 2,
+        "attempts": 2,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 1
+      },
+      "assists": 0,
+      "points": 2
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 781,
+        "name": "Bryant Thomas"
+      },
+      "type": "bench",
+      "minutes": "01:04",
+      "field_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 1,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 0
+      },
+      "assists": 0,
+      "points": 0
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "player": {
+        "id": 51431,
+        "name": "J. Furphy"
+      },
+      "type": "bench",
+      "minutes": "00:32",
+      "field_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "threepoint_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "freethrows_goals": {
+        "total": 0,
+        "attempts": 0,
+        "percentage": null
+      },
+      "rebounds": {
+        "total": 0
+      },
+      "assists": 0,
+      "points": 0
+    }
+  ]
+}

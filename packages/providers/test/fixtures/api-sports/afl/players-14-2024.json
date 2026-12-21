@@ -1,0 +1,155 @@
+{
+  "get": "players",
+  "parameters": {
+    "team": "14",
+    "season": "2024"
+  },
+  "errors": [],
+  "results": 36,
+  "response": [
+    {
+      "id": 505,
+      "name": "Luke Parker"
+    },
+    {
+      "id": 658,
+      "name": "Harry Cunningham"
+    },
+    {
+      "id": 694,
+      "name": "Taylor Adams"
+    },
+    {
+      "id": 843,
+      "name": "Joel Hamling"
+    },
+    {
+      "id": 1051,
+      "name": "Jake Lloyd"
+    },
+    {
+      "id": 1052,
+      "name": "Dane Rampe"
+    },
+    {
+      "id": 1053,
+      "name": "Isaac Heeney"
+    },
+    {
+      "id": 1054,
+      "name": "Lewis Melican"
+    },
+    {
+      "id": 1056,
+      "name": "Tom Papley"
+    },
+    {
+      "id": 1058,
+      "name": "Aaron Francis"
+    },
+    {
+      "id": 1059,
+      "name": "Oliver Florent"
+    },
+    {
+      "id": 1060,
+      "name": "Robbie Fox"
+    },
+    {
+      "id": 1061,
+      "name": "Will Hayward"
+    },
+    {
+      "id": 1062,
+      "name": "Tom McCartin"
+    },
+    {
+      "id": 1063,
+      "name": "Joel Amartey"
+    },
+    {
+      "id": 1064,
+      "name": "Nick Blakey"
+    },
+    {
+      "id": 1065,
+      "name": "James Rowbottom"
+    },
+    {
+      "id": 1066,
+      "name": "Samuel Wicks"
+    },
+    {
+      "id": 1067,
+      "name": "Hayden McLean"
+    },
+    {
+      "id": 1069,
+      "name": "Chad Warner"
+    },
+    {
+      "id": 1070,
+      "name": "Braeden Campbell"
+    },
+    {
+      "id": 1071,
+      "name": "Errol Gulden"
+    },
+    {
+      "id": 1072,
+      "name": "Logan McDonald"
+    },
+    {
+      "id": 1073,
+      "name": "Matty Roberts"
+    },
+    {
+      "id": 1250,
+      "name": "Brodie Grundy"
+    },
+    {
+      "id": 1541,
+      "name": "Justin McInerney"
+    },
+    {
+      "id": 1551,
+      "name": "Peter Ladhams"
+    },
+    {
+      "id": 1622,
+      "name": "James Jordon"
+    },
+    {
+      "id": 1666,
+      "name": "Angus Sheldrick"
+    },
+    {
+      "id": 1716,
+      "name": "Corey Warner"
+    },
+    {
+      "id": 1744,
+      "name": "Caleb Mitchell"
+    },
+    {
+      "id": 1768,
+      "name": "Jacob Konstanty"
+    },
+    {
+      "id": 1782,
+      "name": "Caiden Cleary"
+    },
+    {
+      "id": 1831,
+      "name": "Lachlan McAndrew"
+    },
+    {
+      "id": 1848,
+      "name": "Callum Mills"
+    },
+    {
+      "id": 1853,
+      "name": "Sam Reid"
+    }
+  ]
+}

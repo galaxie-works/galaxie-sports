@@ -403,12 +403,37 @@ export function venueFormerNames(v: {
 /** Rótulos de um item do Wikidata nos idiomas da base (só os que existem). */
 export type WikidataLabels = Partial<Record<'pt' | 'es' | 'en', string>>;
 
+/** Vitórias, derrotas e empates do lutador; null = o fornecedor não informa. */
+export interface FighterRecord {
+  wins: number | null;
+  losses: number | null;
+  draws: number | null;
+  ko_wins: number | null;
+  ko_losses: number | null;
+  submission_wins: number | null;
+  submission_losses: number | null;
+}
+
+export interface FighterFacts {
+  nickname?: string;
+  gender?: string;
+  height_cm?: number;
+  weight_kg?: number;
+  reach_cm?: number;
+  stance?: string;
+  category?: string;
+  gym?: string;
+  record?: FighterRecord;
+}
+
 /**
  * Fatos da biografia do piloto de F1, cada bloco com a fonte: a família vem do F1DB (`driver_family_relationship`:
  * `relation` é o que o parente é do piloto, `PARENT` = pai ou mãe); o resto, do Wikidata, só com o QID casado de
  * forma estrita (mesma data de nascimento e o id do piloto ou o nome).
  */
 export interface ParticipantBioFacts {
+  /** Lutador de MMA: ficha e cartel do fornecedor (#2734). */
+  fighter?: FighterFacts;
   family?: { relation: string; f1db_id: string; name: string; gender: 'male' | 'female' | null }[];
   wikidata?: {
     qid: string;

@@ -767,6 +767,10 @@ export interface GsTimelineIncident {
   scoring_team?: GsTimelineTeam | null | undefined;
   /** Assistência (na substituição, quem entra: prefira `player_in`). */
   assist?: GsTimelinePerson | null | undefined;
+  /** Todas as assistências, quando há mais de uma (hóquei). */
+  assists?: GsTimelinePerson[] | undefined;
+  /** Período fora do futebol (`q1`, `p2`): o minuto conta dentro dele. */
+  game_period?: string | null | undefined;
   player_in?: GsTimelinePerson | null | undefined;
   player_out?: GsTimelinePerson | null | undefined;
   /** Texto do fornecedor ("Yellow Card", "Goal cancelled"…). */
@@ -2811,6 +2815,11 @@ export interface WidgetTexts {
       | 'var'
       | 'shootout_scored'
       | 'shootout_missed'
+      | 'touchdown'
+      | 'field_goal'
+      | 'safety'
+      | 'behind'
+      | 'penalty'
       | 'other',
       string
     >;
@@ -3907,6 +3916,11 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         var: 'VAR',
         shootout_scored: 'Pênalti convertido',
         shootout_missed: 'Pênalti perdido',
+        touchdown: 'Touchdown',
+        field_goal: 'Field goal',
+        safety: 'Safety',
+        behind: 'Behind',
+        penalty: 'Penalidade',
         other: 'Lance',
       },
       markers: {
@@ -4952,6 +4966,11 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         var: 'VAR',
         shootout_scored: 'Penal convertido',
         shootout_missed: 'Penal errado',
+        touchdown: 'Touchdown',
+        field_goal: 'Gol de campo',
+        safety: 'Safety',
+        behind: 'Behind',
+        penalty: 'Penalización',
         other: 'Jugada',
       },
       markers: {
@@ -5988,6 +6007,11 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         var: 'VAR',
         shootout_scored: 'Penalty scored',
         shootout_missed: 'Penalty missed',
+        touchdown: 'Touchdown',
+        field_goal: 'Field goal',
+        safety: 'Safety',
+        behind: 'Behind',
+        penalty: 'Penalty',
         other: 'Incident',
       },
       markers: {
@@ -7057,6 +7081,11 @@ const TEXTS: Record<WidgetLocale, WidgetTexts> = {
         var: 'VAR',
         shootout_scored: 'Tir au but réussi',
         shootout_missed: 'Tir au but raté',
+        touchdown: 'Touchdown',
+        field_goal: 'Field goal',
+        safety: 'Safety',
+        behind: 'Behind',
+        penalty: 'Pénalité',
         other: 'Incident',
       },
       markers: {

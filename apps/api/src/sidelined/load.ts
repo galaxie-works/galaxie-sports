@@ -11,6 +11,7 @@ import {
   personSidelined,
   providerMap,
   roster,
+  season,
   type Database,
 } from '@galaxie/db';
 import { teamLogoId } from '../assets/custom-logos.js';
@@ -18,6 +19,7 @@ import { problems } from '../errors.js';
 import { loadTeamNames, type TeamNameOptions } from '../teams/display-name.js';
 import { assetUrl } from '../util.js';
 import {
+  bodyPartReason,
   isActiveOn,
   mergeSidelined,
   sidelinedCategory,
@@ -90,6 +92,7 @@ async function mapIds(
   db: Database,
   entityType: 'participant' | 'person',
   providerIds: string[],
+  sport = 'football',
 ): Promise<Map<string, string>> {
   if (!providerIds.length) return new Map();
   const rows = await db
@@ -98,7 +101,7 @@ async function mapIds(
     .where(
       and(
         eq(providerMap.provider, PROVIDER),
-        eq(providerMap.sport, 'football'),
+        eq(providerMap.sport, sport),
         eq(providerMap.entityType, entityType),
         inArray(providerMap.providerId, [...new Set(providerIds)]),
       ),
@@ -106,14 +109,14 @@ async function mapIds(
   return new Map(rows.map((r) => [r.providerId, r.entityId]));
 }
 
-async function providerIdOf(db: Database, entityId: string): Promise<string | null> {
+async function providerIdOf(db: Database, entityId: string, sport = 'football'): Promise<string | null> {
   const [row] = await db
     .select({ providerId: providerMap.providerId })
     .from(providerMap)
     .where(
       and(
         eq(providerMap.provider, PROVIDER),
-        eq(providerMap.sport, 'football'),
+        eq(providerMap.sport, sport),
         eq(providerMap.entityType, 'participant'),
         eq(providerMap.entityId, entityId),
       ),
@@ -323,6 +326,87 @@ async function build(c: SidelinedContext, teamIds: string[], injuries: ApiInjury
   return new Map([...byTeam].map(([t, lists]) => [t, mergeSidelined(lists)]));
 }
 
+/** Item de `injuries?team=` do futebol americano. */
+interface TeamInjury {
+  player?: { id?: number | null; name?: string | null; image?: string | null };
+  status?: string | null;
+  description?: string | null;
+}
+
+/** A lista do time no futebol americano muda a cada rodada: com mais de uma semana, não vale. */
+const TEAM_INJURIES_FRESH_DAYS = 8;
+
+/**
+ * Lista atual de lesões do time (#2726): a última resposta de `injuries?team=`, inteira, porque a ausência do jogador
+ * é o sinal de que ele voltou. null = sem lista recente (desconhecido); vazia = ninguém fora.
+ */
+async function teamInjuries(
+  c: SidelinedContext,
+  sport: string,
+  teamId: string,
+): Promise<SidelinedPlayer[] | null> {
+  const pid = await providerIdOf(c.db, teamId, sport);
+  if (!pid) return null;
+  const since = new Date(c.now.getTime() - TEAM_INJURIES_FRESH_DAYS * 86_400_000).toISOString();
+  const [row] = await c.db.execute<{ items: TeamInjury[] }>(sql`
+    select r.body->'response' as items
+      from raw.api_response r
+     where r.provider = ${PROVIDER} and r.sport = ${sport} and r.endpoint = '/injuries'
+       and r.params->>'team' = ${pid}
+       and r.status_code between 200 and 299
+       and (r.errors is null or r.errors in ('[]'::jsonb, '{}'::jsonb))
+       and jsonb_typeof(r.body->'response') = 'array'
+       and coalesce(r.last_seen_at, r.fetched_at) >= ${since}::timestamptz
+     order by coalesce(r.last_seen_at, r.fetched_at) desc
+     limit 1`);
+  if (!row) return null;
+  const items = row.items.filter((i) => i.player?.id != null || i.player?.name);
+  const personByPid = await mapIds(
+    c.db,
+    'person',
+    items.map((i) => String(i.player?.id ?? '')).filter(Boolean),
+    sport,
+  );
+  const ids = [...new Set(personByPid.values())];
+  const info = await peopleInfo(c, ids);
+  // elenco mais recente do time: o futebol americano só tem elenco por temporada
+  const shirts = ids.length
+    ? await c.db
+        .select({ personId: roster.personId, number: roster.number, position: roster.position })
+        .from(roster)
+        .leftJoin(season, eq(season.id, roster.seasonId))
+        .where(and(eq(roster.participantId, teamId), inArray(roster.personId, ids)))
+        .orderBy(sql`${season.year} asc nulls last`)
+    : [];
+  const shirt = new Map(shirts.map((r) => [r.personId, r]));
+  return mergeSidelined([
+    items.map((i): SidelinedPlayer => {
+      const personId = personByPid.get(String(i.player?.id ?? '')) ?? null;
+      const p = personId ? info.get(personId) : undefined;
+      const r = personId ? shirt.get(personId) : undefined;
+      const reason = bodyPartReason(i.description);
+      return {
+        person: {
+          id: personId,
+          name: p?.name ?? i.player?.name ?? '',
+          photo: p?.photo ?? i.player?.image ?? null,
+        },
+        position: r?.position ?? null,
+        number: r?.number ?? null,
+        status: sidelinedStatus(i.status),
+        category: sidelinedCategory(reason),
+        reason,
+        reason_label: sidelinedReasonLabel(reason, c.names.locale),
+        // a data do fornecedor é a da notícia, não a da lesão
+        since: null,
+        until: null,
+        source: 'match',
+      };
+    }),
+    [],
+  ]);
+}
+
 /** `GET /v1/events/{id}/sidelined`. */
 export async function loadEventSidelined(
   c: SidelinedContext,
@@ -344,6 +428,22 @@ export async function loadEventSidelined(
     logo: refs.get(s.id)?.logo ?? null,
     side: s.side === 'home' || s.side === 'away' ? s.side : null,
   });
+  if (head.sport === 'american-football') {
+    // a lista do fornecedor é só a de agora: não diz quem estava fora num jogo já começado nem num distante
+    const days = (head.startsAt.getTime() - c.now.getTime()) / 86_400_000;
+    const lists = await Promise.all(
+      teams.map((s) => (days > 0 && days <= NEXT_EVENT_DAYS ? teamInjuries(c, head.sport, s.id) : null)),
+    );
+    return {
+      event_id: head.id,
+      available: lists.some((l) => l !== null),
+      teams: teams.map((s, i) => ({
+        team: teamRef(s),
+        available: lists[i] != null,
+        players: lists[i] ?? [],
+      })),
+    };
+  }
   if (!sportHas(head.sport, 'sidelined'))
     return {
       event_id: head.id,
@@ -405,6 +505,24 @@ export async function loadTeamSidelined(
     as_of: today,
     sport: team.sport,
   };
+  if (team.sport === 'american-football') {
+    const list = await teamInjuries(c, team.sport, team.id);
+    const [next] = await c.db
+      .select({ id: event.id })
+      .from(eventParticipant)
+      .innerJoin(event, eq(event.id, eventParticipant.eventId))
+      .where(
+        and(
+          eq(eventParticipant.participantId, team.id),
+          gte(event.startsAt, c.now),
+          lte(event.startsAt, new Date(c.now.getTime() + NEXT_EVENT_DAYS * 86_400_000)),
+          eq(event.status, 'scheduled'),
+        ),
+      )
+      .orderBy(event.startsAt)
+      .limit(1);
+    return { ...base, available: list !== null, next_event_id: next?.id ?? null, players: list ?? [] };
+  }
   if (!sportHas(team.sport, 'sidelined'))
     return { ...base, available: false, next_event_id: null, players: [] };
 

@@ -1,0 +1,250 @@
+{
+  "get": "injuries",
+  "parameters": {
+    "team": "12"
+  },
+  "errors": [],
+  "results": 16,
+  "response": [
+    {
+      "player": {
+        "id": 14179,
+        "name": "Jihaad Campbell",
+        "image": "https://media.api-sports.io/american-football/players/14179.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-12-15",
+      "status": "Questionable",
+      "description": "Knee - Limited Practice on Wednesday. Questionable for Week 15 vs. Seattle"
+    },
+    {
+      "player": {
+        "id": 846,
+        "name": "Dallas Goedert",
+        "image": "https://media.api-sports.io/american-football/players/846.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-12-15",
+      "status": "Questionable",
+      "description": "Shoulder - Limited Practice on Wednesday. Questionable for Week 15 vs. Seattle"
+    },
+    {
+      "player": {
+        "id": 18252,
+        "name": "Drew Kendall",
+        "image": "https://media.api-sports.io/american-football/players/18252.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-12-15",
+      "status": "Questionable",
+      "description": "Knee - Did Not Practice on Wednesday. Questionable for Week 15 vs. Seattle"
+    },
+    {
+      "player": {
+        "id": 33981,
+        "name": "Jalyx Hunt",
+        "image": "https://media.api-sports.io/american-football/players/33981.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-12-15",
+      "status": "I.L.",
+      "description": "I.L. - Hand"
+    },
+    {
+      "player": {
+        "id": 45389,
+        "name": "Darius Cooper",
+        "image": "https://media.api-sports.io/american-football/players/45389.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-12-15",
+      "status": "Questionable",
+      "description": "Knee - Did Not Practice on Wednesday. Questionable for Week 15 vs. Seattle"
+    },
+    {
+      "player": {
+        "id": 14531,
+        "name": "Jalen Carter",
+        "image": "https://media.api-sports.io/american-football/players/14531.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-12-15",
+      "status": "Questionable",
+      "description": "Neck - Limited Practice on Wednesday. Questionable for Week 15 vs. Seattle"
+    },
+    {
+      "player": {
+        "id": 1887,
+        "name": "Jonathan Greenard",
+        "image": "https://media.api-sports.io/american-football/players/1887.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-12-15",
+      "status": "I.L.",
+      "description": "I.L. - Ankle"
+    },
+    {
+      "player": {
+        "id": 14571,
+        "name": "Kelee Ringo",
+        "image": "https://media.api-sports.io/american-football/players/14571.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-12-14",
+      "status": "Questionable",
+      "description": "Hamstring - Did Not Practice on Wednesday. Questionable for Week 15 vs. Seattle"
+    },
+    {
+      "player": {
+        "id": 26075,
+        "name": "Jeremiah Trotter Jr.",
+        "image": "https://media.api-sports.io/american-football/players/26075.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-12-14",
+      "status": "Questionable",
+      "description": "Concussion - Limited Practice on Wednesday. Questionable for Week 15 vs. Seattle"
+    },
+    {
+      "player": {
+        "id": 198,
+        "name": "Jonathan Jones",
+        "image": "https://media.api-sports.io/american-football/players/198.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-12-14",
+      "status": "Questionable",
+      "description": "Ankle - Limited Practice on Wednesday. Questionable for Week 15 vs. Seattle"
+    },
+    {
+      "player": {
+        "id": 1974,
+        "name": "Zack Baun",
+        "image": "https://media.api-sports.io/american-football/players/1974.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-11-21",
+      "status": "I.L.",
+      "description": "I.L. - Back"
+    },
+    {
+      "player": {
+        "id": 18877,
+        "name": "Dontayvion Wicks",
+        "image": "https://media.api-sports.io/american-football/players/18877.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-11-21",
+      "status": "I.L.",
+      "description": "I.L. - Ankle"
+    },
+    {
+      "player": {
+        "id": 861,
+        "name": "Lane Johnson",
+        "image": "https://media.api-sports.io/american-football/players/861.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-10-26",
+      "status": "Sidelined",
+      "description": "Personal - Out for Week 15 vs. Seattle"
+    },
+    {
+      "player": {
+        "id": 830,
+        "name": "Jalen Hurts",
+        "image": "https://media.api-sports.io/american-football/players/830.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-10-19",
+      "status": "I.L.",
+      "description": "I.L. - Calf"
+    },
+    {
+      "player": {
+        "id": 17961,
+        "name": "Tucker Large",
+        "image": "https://media.api-sports.io/american-football/players/17961.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-10-02",
+      "status": "NFI",
+      "description": "Undisclosed - NFI-R for Week 15 vs. Seattle"
+    },
+    {
+      "player": {
+        "id": 7533,
+        "name": "Johnny Wilson",
+        "image": "https://media.api-sports.io/american-football/players/7533.png"
+      },
+      "team": {
+        "id": 12,
+        "name": "Philadelphia Eagles",
+        "logo": "https://media.api-sports.io/american-football/teams/12.png"
+      },
+      "date": "2026-10-02",
+      "status": "I.L.",
+      "description": "I.L. - Knee"
+    }
+  ]
+}

@@ -47,25 +47,38 @@ export function isOtherSport(value: string): value is OtherSportSlug {
  * - `sidelined`: desfalques (lesões e suspensões);
  * - `fixture_detail`: detalhe da partida guardado no core (escalações, eventos, estatísticas) e o espelho reconstruído;
  * - `people`: técnicos, elencos por temporada e transferências;
- * - `titles`: títulos dos times (Wikidata).
+ * - `titles`: títulos dos times (Wikidata);
+ * - `match_statistics`: estatística por jogo do time ou do jogador (`/stats`);
+ * - `lineups`: titulares e banco (`/lineups`);
+ * - `match_events`: lances do jogo (`/timeline`).
  *
- * Hoje a api-sports só dá esses dados no futebol. Ligar em outro esporte é mudar o yaml e esta cópia, e escrever o
- * leitor do dado daquele esporte (as consultas de hoje leem as tabelas e o raw do futebol).
+ * `fixture_detail` é o formato do futebol (`core.football_fixture`). Nos outros esportes as três últimas vêm de
+ * `core.sport_event_detail` (#2704), e só entram onde o fornecedor tem o dado. Ligar em outro esporte é mudar o yaml
+ * e esta cópia, e escrever o leitor do dado daquele esporte. A capacidade diz que sabemos ler, não que foi coletado.
  */
-export const SPORT_CAPABILITIES = ['rules', 'sidelined', 'fixture_detail', 'people', 'titles'] as const;
+export const SPORT_CAPABILITIES = [
+  'rules',
+  'sidelined',
+  'fixture_detail',
+  'people',
+  'titles',
+  'match_statistics',
+  'lineups',
+  'match_events',
+] as const;
 export type SportCapability = (typeof SPORT_CAPABILITIES)[number];
 
 export const SPORT_CAPABILITIES_BY_SPORT: Readonly<Record<SportSlug, readonly SportCapability[]>> = {
   football: SPORT_CAPABILITIES,
-  afl: [],
+  afl: ['match_statistics', 'match_events'],
   baseball: [],
-  basketball: [],
+  basketball: ['match_statistics', 'lineups'],
   'formula-1': [],
   handball: [],
-  hockey: [],
-  mma: [],
-  nba: [],
-  'american-football': [],
+  hockey: ['match_events'],
+  mma: ['match_statistics'],
+  nba: ['match_statistics', 'lineups'],
+  'american-football': ['sidelined', 'match_statistics', 'match_events'],
   rugby: [],
   volleyball: [],
 };

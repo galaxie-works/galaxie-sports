@@ -1063,11 +1063,11 @@ describe('elenco da NBA v2', () => {
     );
   });
 
-  it('sem time ou temporada nos parâmetros não grava nada; o despacho só aceita /players na NBA', () => {
+  it('sem time ou temporada nos parâmetros não grava nada; esporte sem elenco no fornecedor não é aceito', () => {
     expect(normalizeNbaPlayers([player(1, { jersey: 1, pos: 'C' })], FETCHED, {}).persons).toEqual([]);
     expect(
       normalizeSportEnvelope('nba', '/players', { response: [] }, FETCHED, { team: '1', season: '2024' }),
     ).toMatchObject({ items: 0 });
-    expect(normalizeSportEnvelope('basketball', '/players', { response: [] }, FETCHED)).toBeNull();
+    expect(normalizeSportEnvelope('hockey', '/players', { response: [] }, FETCHED)).toBeNull();
   });
 });

@@ -1,0 +1,91 @@
+{
+  "get": "teams",
+  "parameters": {
+    "league": "1",
+    "season": "2024",
+    "team": "5"
+  },
+  "errors": [],
+  "results": 5,
+  "response": {
+    "country": {
+      "id": 1,
+      "name": "USA",
+      "code": "US",
+      "flag": "https://media.api-sports.io/flags/us.svg"
+    },
+    "league": {
+      "id": 1,
+      "name": "MLB",
+      "type": "League",
+      "logo": "https://media.api-sports.io/baseball/leagues/1.png",
+      "season": 2024
+    },
+    "team": {
+      "id": 5,
+      "name": "Boston Red Sox",
+      "logo": "https://media.api-sports.io/baseball/teams/5.png"
+    },
+    "games": {
+      "played": {
+        "home": 97,
+        "away": 99,
+        "all": 196
+      },
+      "wins": {
+        "home": {
+          "total": 51,
+          "percentage": "0.526"
+        },
+        "away": {
+          "total": 49,
+          "percentage": "0.495"
+        },
+        "all": {
+          "total": 100,
+          "percentage": "0.510"
+        }
+      },
+      "loses": {
+        "home": {
+          "total": 45,
+          "percentage": "0.464"
+        },
+        "away": {
+          "total": 48,
+          "percentage": "0.485"
+        },
+        "all": {
+          "total": 93,
+          "percentage": "0.474"
+        }
+      }
+    },
+    "points": {
+      "for": {
+        "total": {
+          "home": 457,
+          "away": 445,
+          "all": 902
+        },
+        "average": {
+          "home": "4.7",
+          "away": "4.5",
+          "all": "4.6"
+        }
+      },
+      "against": {
+        "total": {
+          "home": 461,
+          "away": 416,
+          "all": 877
+        },
+        "average": {
+          "home": "4.8",
+          "away": "4.2",
+          "all": "4.5"
+        }
+      }
+    }
+  }
+}

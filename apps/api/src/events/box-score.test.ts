@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOX_SCORE_SPORTS, boxScoreLineupsAvailable, boxScoreTeamStatistics } from './detail.js';
+import { boxScoreLineupsAvailable, boxScoreTeamStatistics, gameTeamStatistics } from './detail.js';
 
 const player = (stats: Record<string, number>) => ({
   player: { id: 1, name: 'X' },
@@ -10,8 +10,24 @@ const player = (stats: Record<string, number>) => ({
 });
 
 describe('box score no /stats (#2705)', () => {
-  it('só a NBA lê o box score por enquanto', () => {
-    expect([...BOX_SCORE_SPORTS]).toEqual(['nba']);
+  it('a linha do fornecedor vale; o que ela não traz vem da soma dos jogadores', () => {
+    const s = gameTeamStatistics(
+      { steals: 14, rebounds_total: 40 },
+      [player({ points: 20, steals: 2 })],
+      'es',
+    );
+    const by = Object.fromEntries(s.map((x) => [x.code, x]));
+    expect(by.steals).toMatchObject({ numeric: 14, source: 'provider', label: 'Robos' });
+    expect(by.points).toMatchObject({ numeric: 20, source: 'derived' });
+    expect(s).toHaveLength(3);
+  });
+
+  it('sem soma de jogadores (futebol americano, AFL, MMA), só a linha do fornecedor', () => {
+    const s = gameTeamStatistics({ first_downs: 21, possession_time: 2218 }, [], 'pt-BR');
+    expect(s.map((x) => [x.code, x.numeric, x.label])).toEqual([
+      ['first_downs', 21, 'First downs'],
+      ['possession_time', 2218, 'Tempo de posse'],
+    ]);
   });
 
   it('escalação só sai com os titulares dos dois times', () => {

@@ -171,13 +171,14 @@ export function Lineups({
         {shown.map((l) => {
           const subs = showSubstitutes && l.substitutes.length > 0;
           const coach = showCoach && l.coach ? l.coach : null;
+          const labels = positionLabels(l, t);
           // no campo os titulares já estão desenhados: embaixo ficam só reservas e técnico
           if (pitch && !subs && !coach) return null;
           return (
             <div key={l.team.id ?? l.team.side ?? l.team.name} className="gs-lu-team">
               <TeamHeading lineup={l} formation={!pitch} />
-              {pitch ? null : <PlayerList title={t.starters} players={l.start_xi} texts={t} />}
-              {subs ? <PlayerList title={t.substitutes} players={l.substitutes} texts={t} /> : null}
+              {pitch ? null : <PlayerList title={t.starters} players={l.start_xi} labels={labels} />}
+              {subs ? <PlayerList title={t.substitutes} players={l.substitutes} labels={labels} /> : null}
               {coach ? (
                 <div className="gs-lu-coach">
                   <Crest decorative src={coach.photo} name={coach.name} size="sm" />
@@ -227,6 +228,17 @@ const GRID_RE = /^(\d+):(\d+)$/;
 function hasGrid(lineup: GsTeamLineup): boolean {
   return lineup.start_xi.filter((p) => GRID_RE.test(p.grid ?? '')).length >= 10;
 }
+
+const NO_LABELS: Readonly<Record<string, string>> = {};
+
+/**
+ * Siglas de posição traduzidas só no futebol: no basquete `G` é armador e `F` é ala, não goleiro e atacante. Lá vale a
+ * sigla como veio. O basquete tem cinco titulares, sem formação nem posição no campo.
+ */
+export const positionLabels = (lineup: GsTeamLineup, texts: LineupTexts): Readonly<Record<string, string>> =>
+  lineup.start_xi.length > 5 || lineup.formation || lineup.start_xi.some((p) => p.grid)
+    ? texts.positions
+    : NO_LABELS;
 
 /** Fileiras do campo a partir do `grid` "linha:coluna" (goleiro na linha 1). */
 export function pitchRows(players: readonly GsLineupPlayer[]): GsLineupPlayer[][] {
@@ -368,11 +380,11 @@ function TeamHeading({ lineup, formation = true }: { lineup: GsTeamLineup; forma
 function PlayerList({
   title,
   players,
-  texts,
+  labels,
 }: {
   title: string;
   players: GsLineupPlayer[];
-  texts: LineupTexts;
+  labels: Readonly<Record<string, string>>;
 }) {
   return (
     <div className="gs-group">
@@ -382,9 +394,7 @@ function PlayerList({
           <li key={`${p.person.id ?? p.person.name}-${p.number}`} className="gs-lu-player">
             <span className="gs-lu-num">{p.number ?? ''}</span>
             <span className="gs-truncate">{p.person.name}</span>
-            {p.position ? (
-              <span className="gs-lu-pos">{texts.positions[p.position] ?? p.position}</span>
-            ) : null}
+            {p.position ? <span className="gs-lu-pos">{labels[p.position] ?? p.position}</span> : null}
           </li>
         ))}
       </ul>

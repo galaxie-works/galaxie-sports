@@ -1,0 +1,64 @@
+{
+  "get": "fights/statistics/fighters",
+  "parameters": {
+    "id": "1749"
+  },
+  "errors": [],
+  "results": 2,
+  "response": [
+    {
+      "fight": {
+        "id": 1749
+      },
+      "fighter": {
+        "id": 2543
+      },
+      "strikes": {
+        "total": {
+          "head": 111,
+          "body": 16,
+          "legs": 20
+        },
+        "power": {
+          "head": 60,
+          "body": 9,
+          "legs": 17
+        },
+        "takedowns": {
+          "attempt": 4,
+          "landed": 2
+        },
+        "submissions": 0,
+        "control_time": "3:23",
+        "knockdowns": 0
+      }
+    },
+    {
+      "fight": {
+        "id": 1749
+      },
+      "fighter": {
+        "id": 769
+      },
+      "strikes": {
+        "total": {
+          "head": 156,
+          "body": 10,
+          "legs": 17
+        },
+        "power": {
+          "head": 57,
+          "body": 8,
+          "legs": 14
+        },
+        "takedowns": {
+          "attempt": 1,
+          "landed": 0
+        },
+        "submissions": 0,
+        "control_time": "1:15",
+        "knockdowns": 0
+      }
+    }
+  ]
+}

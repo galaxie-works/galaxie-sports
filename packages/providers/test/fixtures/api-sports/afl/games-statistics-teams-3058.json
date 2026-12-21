@@ -1,0 +1,69 @@
+{
+  "get": "games/statistics/teams",
+  "parameters": {
+    "id": "3058"
+  },
+  "errors": [],
+  "results": 1,
+  "response": [
+    {
+      "game": {
+        "id": 3058
+      },
+      "teams": [
+        {
+          "team": {
+            "id": 2
+          },
+          "statistics": {
+            "disposals": {
+              "disposals": 385,
+              "kicks": 270,
+              "handballs": 115,
+              "free_kicks": 16
+            },
+            "stoppages": {
+              "hitouts": 20,
+              "clearances": 33
+            },
+            "marks": 158,
+            "scoring": {
+              "goals": 18,
+              "assists": 15,
+              "behinds": 9
+            },
+            "defence": {
+              "tackles": 64
+            }
+          }
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "statistics": {
+            "disposals": {
+              "disposals": 305,
+              "kicks": 195,
+              "handballs": 110,
+              "free_kicks": 13
+            },
+            "stoppages": {
+              "hitouts": 42,
+              "clearances": 34
+            },
+            "marks": 88,
+            "scoring": {
+              "goals": 9,
+              "assists": 7,
+              "behinds": 5
+            },
+            "defence": {
+              "tackles": 45
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

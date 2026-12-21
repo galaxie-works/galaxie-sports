@@ -1,0 +1,122 @@
+{
+  "get": "games",
+  "parameters": {
+    "game": "398024"
+  },
+  "errors": [],
+  "results": 8,
+  "response": [
+    {
+      "game_id": 398024,
+      "period": "P1",
+      "minute": "04",
+      "team": {
+        "id": 684,
+        "name": "Florida Panthers",
+        "logo": "https://media.api-sports.io/hockey/teams/684.png"
+      },
+      "players": ["S. Reinhart"],
+      "assists": [],
+      "comment": null,
+      "type": "goal"
+    },
+    {
+      "game_id": 398024,
+      "period": "P1",
+      "minute": "09",
+      "team": {
+        "id": 684,
+        "name": "Florida Panthers",
+        "logo": "https://media.api-sports.io/hockey/teams/684.png"
+      },
+      "players": ["S. Bennett"],
+      "assists": [],
+      "comment": "Roughing",
+      "type": "penalty"
+    },
+    {
+      "game_id": 398024,
+      "period": "P1",
+      "minute": "09",
+      "team": {
+        "id": 683,
+        "name": "Edmonton Oilers",
+        "logo": "https://media.api-sports.io/hockey/teams/683.png"
+      },
+      "players": ["E. Kane"],
+      "assists": [],
+      "comment": "Slashing",
+      "type": "penalty"
+    },
+    {
+      "game_id": 398024,
+      "period": "P1",
+      "minute": "19",
+      "team": {
+        "id": 684,
+        "name": "Florida Panthers",
+        "logo": "https://media.api-sports.io/hockey/teams/684.png"
+      },
+      "players": ["M. Tkachuk"],
+      "assists": ["E. Luostarinen", "A. Lundell"],
+      "comment": null,
+      "type": "goal"
+    },
+    {
+      "game_id": 398024,
+      "period": "P2",
+      "minute": "17",
+      "team": {
+        "id": 684,
+        "name": "Florida Panthers",
+        "logo": "https://media.api-sports.io/hockey/teams/684.png"
+      },
+      "players": ["S. Reinhart"],
+      "assists": ["A. Barkov", "C. Verhaeghe"],
+      "comment": null,
+      "type": "goal"
+    },
+    {
+      "game_id": 398024,
+      "period": "P3",
+      "minute": "13",
+      "team": {
+        "id": 684,
+        "name": "Florida Panthers",
+        "logo": "https://media.api-sports.io/hockey/teams/684.png"
+      },
+      "players": ["S. Reinhart"],
+      "assists": ["A. Barkov", "C. Verhaeghe"],
+      "comment": "Empty net",
+      "type": "goal"
+    },
+    {
+      "game_id": 398024,
+      "period": "P3",
+      "minute": "14",
+      "team": {
+        "id": 684,
+        "name": "Florida Panthers",
+        "logo": "https://media.api-sports.io/hockey/teams/684.png"
+      },
+      "players": ["S. Reinhart"],
+      "assists": ["C. Verhaeghe", "A. Ekblad"],
+      "comment": "Empty net",
+      "type": "goal"
+    },
+    {
+      "game_id": 398024,
+      "period": "P3",
+      "minute": "15",
+      "team": {
+        "id": 683,
+        "name": "Edmonton Oilers",
+        "logo": "https://media.api-sports.io/hockey/teams/683.png"
+      },
+      "players": ["V. Podkolzin"],
+      "assists": ["J. Walman", "L. Draisaitl"],
+      "comment": null,
+      "type": "goal"
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import { parseEmbedConfig } from './embed/element.js';
 import { PREVIEW_IDS, createPreviewFetch } from './fixtures.js';
 import { WIDGET_OPTIONS, optionProps, parseWidgetOptions } from './options.js';
 import { buildRegistryItem } from './registry/index.js';
-import { Lineups, pitchRows, shortName } from './widgets/lineups.js';
+import { Lineups, pitchRows, positionLabels, shortName } from './widgets/lineups.js';
 
 afterEach(cleanup);
 
@@ -226,5 +226,27 @@ describe('Escalações no Builder, no embed e no registry', () => {
     expect(widget?.content).toContain('export function Lineups(');
     expect(widget?.content).toContain(PREVIEW_IDS.liveEvent);
     expect(widget?.content).toContain('"home"');
+  });
+});
+
+describe('posição fora do futebol (#2713)', () => {
+  it('no basquete G e F ficam como vieram; no futebol viram GOL e ATA', () => {
+    const lineup = (starters: number) => ({
+      team: { id: null, name: null, side: null, logo: null },
+      formation: null,
+      coach: null,
+      start_xi: Array.from({ length: starters }, () => ({
+        person: { id: null, name: 'X', photo: null },
+        number: null,
+        position: 'G',
+        grid: null,
+      })),
+      substitutes: [],
+    });
+    const texts = { positions: { G: 'GOL' } } as unknown as Parameters<typeof positionLabels>[1];
+    expect(positionLabels(lineup(5), texts).G).toBeUndefined();
+    expect(positionLabels(lineup(11), texts).G).toBe('GOL');
+    // futebol com a escalação incompleta: a formação diz que é futebol
+    expect(positionLabels({ ...lineup(4), formation: '4-3-3' }, texts).G).toBe('GOL');
   });
 });

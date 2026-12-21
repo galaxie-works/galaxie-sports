@@ -74,7 +74,10 @@ export function timelineItems(t: EventTimeline): Item[] {
     items.push({
       type: 'incident',
       key: `i${i.sequence}`,
-      sort: [PERIOD_RANK[i.clock.period ?? 'first_half'], i.minute ?? 0, i.extra ?? 0, 0, i.sequence],
+      // fora do futebol o minuto recomeça a cada período: vale a ordem do fornecedor
+      sort: i.game_period
+        ? [1, 0, 0, 0, i.sequence]
+        : [PERIOD_RANK[i.clock.period ?? 'first_half'], i.minute ?? 0, i.extra ?? 0, 0, i.sequence],
       incident: i,
     });
   }
@@ -303,6 +306,9 @@ function IncidentRow({ i, f }: { i: TimelineIncident; f: Formatters }) {
             <Badge variant="destructive-light" radius="full" size="sm">
               {tl.flags.disallowed}
             </Badge>
+          ) : null}
+          {i.game_period && i.detail ? (
+            <span className="text-muted-foreground text-xs">{i.detail}</span>
           ) : null}
           {reason ? <span className="text-muted-foreground text-xs">{reason}</span> : null}
           {crest ? (

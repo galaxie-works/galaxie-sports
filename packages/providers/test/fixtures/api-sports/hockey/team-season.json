@@ -1,0 +1,91 @@
+{
+  "get": "teams",
+  "parameters": {
+    "league": "57",
+    "season": "2024",
+    "team": "683"
+  },
+  "errors": [],
+  "results": 5,
+  "response": {
+    "country": {
+      "id": 31,
+      "name": "USA",
+      "code": "US",
+      "flag": "https://media.api-sports.io/flags/us.svg"
+    },
+    "league": {
+      "id": 57,
+      "name": "NHL",
+      "type": "League",
+      "logo": "https://media.api-sports.io/hockey/leagues/57.png",
+      "season": 2024
+    },
+    "team": {
+      "id": 683,
+      "name": "Edmonton Oilers",
+      "logo": "https://media.api-sports.io/hockey/teams/683.png"
+    },
+    "games": {
+      "played": {
+        "home": 55,
+        "away": 57,
+        "all": 112
+      },
+      "wins": {
+        "home": {
+          "total": 35,
+          "percentage": "0.636"
+        },
+        "away": {
+          "total": 30,
+          "percentage": "0.526"
+        },
+        "all": {
+          "total": 65,
+          "percentage": "0.580"
+        }
+      },
+      "loses": {
+        "home": {
+          "total": 20,
+          "percentage": "0.364"
+        },
+        "away": {
+          "total": 27,
+          "percentage": "0.474"
+        },
+        "all": {
+          "total": 47,
+          "percentage": "0.420"
+        }
+      }
+    },
+    "goals": {
+      "for": {
+        "total": {
+          "home": 191,
+          "away": 169,
+          "all": 360
+        },
+        "average": {
+          "home": "3.5",
+          "away": "3.0",
+          "all": "3.2"
+        }
+      },
+      "against": {
+        "total": {
+          "home": 165,
+          "away": 180,
+          "all": 345
+        },
+        "average": {
+          "home": "3.0",
+          "away": "3.2",
+          "all": "3.1"
+        }
+      }
+    }
+  }
+}

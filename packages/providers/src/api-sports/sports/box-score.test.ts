@@ -135,7 +135,7 @@ describe('box score da NBA (players/statistics?game=)', () => {
       team: '11',
       season: '2025',
     });
-    expect(out).toBeNull();
+    expect(out!.batch.eventSupplements).toEqual([]);
   });
 
   it('outro esporte no mesmo caminho não gera box score', () => {

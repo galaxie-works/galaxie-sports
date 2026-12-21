@@ -112,6 +112,8 @@ export interface NormalizedParticipant {
   birthCountryName?: string | null;
   birthCountryCode?: string | null;
   number?: number | null;
+  /** Lutador de MMA: só as partes que o endpoint trouxe (`fighters` ou `fighters/records`), somadas no core. */
+  fighter?: Record<string, unknown> | null;
   /**
    * `true` quando a entidade só aparece como referência (time numa partida, jogador numa escalação):
    * preenche lacunas, mas não sobrescreve dados vindos do endpoint próprio da entidade.
@@ -252,7 +254,7 @@ export interface NormalizedPersonSeasonStat {
   saves: number | null;
   yellowCards: number | null;
   redCards: number | null;
-  /** O bloco `statistics[]` inteiro do fornecedor. */
+  /** O bloco `statistics[]` inteiro do fornecedor; fora do futebol, `{statistics: {código: número}}`. */
   stats: Record<string, unknown>;
 }
 
@@ -342,6 +344,13 @@ export interface TeamSeasonStatsDetail {
   /** Formações usadas, da mais usada para a menos. */
   formations: { formation: string; played: number }[];
   cards: { yellow_by_minute: MinuteRangeCount[]; red_by_minute: MinuteRangeCount[] };
+  /** Outros esportes: total e média por jogo de cada código de estatística do time (NBA e AFL, #2704). */
+  totals?: Record<string, TeamSeasonTotal>;
+}
+
+export interface TeamSeasonTotal {
+  total: number;
+  average: number | null;
 }
 
 /** Estatísticas de um time numa temporada de competição (teams/statistics). */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SidelinedPlayer } from '@galaxie/contracts';
 import {
+  bodyPartReason,
   isActiveOn,
   mergeSidelined,
   sidelinedCategory,
@@ -114,5 +115,28 @@ describe('mergeSidelined', () => {
       ],
     ]);
     expect(merged.map((p) => p.person.name)).toEqual(['Álvaro', 'Éder', 'Caio', 'Bia', 'Duda']);
+  });
+});
+
+describe('motivo no futebol americano (#2726)', () => {
+  it.each([
+    ['Knee - Limited Practice on Wednesday. Questionable for Week 15 vs. Seattle', 'Knee injury', 'injury'],
+    ['I.L. - Hand', 'Hand injury', 'injury'],
+    ['Concussion - Limited Practice on Wednesday.', 'Concussion', 'injury'],
+    ['Personal - Out for Week 15 vs. Seattle', 'Personal', 'other'],
+    ['Undisclosed - NFI-R for Week 15 vs. Seattle', null, 'other'],
+    [null, null, 'other'],
+  ] as const)('%s', (description, reason, category) => {
+    expect(bodyPartReason(description)).toBe(reason);
+    expect(sidelinedCategory(reason)).toBe(category);
+  });
+
+  it('I.L. e afastado ficam fora; questionable é dúvida', () => {
+    expect(['I.L.', 'Sidelined', 'NFI', 'Questionable'].map(sidelinedStatus)).toEqual([
+      'out',
+      'out',
+      'out',
+      'doubtful',
+    ]);
   });
 });

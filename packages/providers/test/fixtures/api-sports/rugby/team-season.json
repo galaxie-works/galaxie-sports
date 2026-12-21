@@ -1,0 +1,105 @@
+{
+  "get": "teams",
+  "parameters": {
+    "league": "16",
+    "season": "2024",
+    "team": "98"
+  },
+  "errors": [],
+  "results": 5,
+  "response": {
+    "country": {
+      "id": 7,
+      "name": "France",
+      "code": "FR",
+      "flag": "https://media.api-sports.io/flags/fr.svg"
+    },
+    "league": {
+      "id": 16,
+      "name": "Top 14",
+      "type": "League",
+      "logo": "https://media.api-sports.io/rugby/leagues/16.png",
+      "season": 2024
+    },
+    "team": {
+      "id": 98,
+      "name": "Castres Olympique",
+      "logo": "https://media.api-sports.io/rugby/teams/98.png"
+    },
+    "games": {
+      "played": {
+        "home": 13,
+        "away": 14,
+        "all": 27
+      },
+      "wins": {
+        "home": {
+          "total": 12,
+          "percentage": "92.31"
+        },
+        "away": {
+          "total": 1,
+          "percentage": "7.14"
+        },
+        "all": {
+          "total": 13,
+          "percentage": "48.15"
+        }
+      },
+      "draws": {
+        "home": {
+          "total": 0,
+          "percentage": "0.00"
+        },
+        "away": {
+          "total": 2,
+          "percentage": "14.29"
+        },
+        "all": {
+          "total": 2,
+          "percentage": "7.41"
+        }
+      },
+      "loses": {
+        "home": {
+          "total": 1,
+          "percentage": "7.69"
+        },
+        "away": {
+          "total": 11,
+          "percentage": "78.57"
+        },
+        "all": {
+          "total": 12,
+          "percentage": "44.44"
+        }
+      }
+    },
+    "goals": {
+      "for": {
+        "total": {
+          "home": 363,
+          "away": 286,
+          "all": 649
+        },
+        "average": {
+          "home": "27.9",
+          "away": "20.4",
+          "all": "24.0"
+        }
+      },
+      "against": {
+        "total": {
+          "home": 254,
+          "away": 456,
+          "all": 710
+        },
+        "average": {
+          "home": "19.5",
+          "away": "32.6",
+          "all": "26.3"
+        }
+      }
+    }
+  }
+}

@@ -343,6 +343,11 @@ export async function personSeasonRows(db: Database, personId: string) {
       yellowCards: personSeasonStat.yellowCards,
       redCards: personSeasonStat.redCards,
       rating: personSeasonStat.rating,
+      // fora do futebol, os totais por código; no futebol o bloco é o do fornecedor e não sai daqui
+      statistics: sql<Record<
+        string,
+        number
+      > | null>`case when jsonb_typeof(${personSeasonStat.stats}->'statistics') = 'object' then ${personSeasonStat.stats}->'statistics' end`,
     })
     .from(personSeasonStat)
     .innerJoin(season, eq(season.id, personSeasonStat.seasonId))

@@ -1,0 +1,76 @@
+{
+  "get": "games",
+  "parameters": {
+    "id": "451176"
+  },
+  "errors": [],
+  "results": 2,
+  "response": [
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 152
+      },
+      "field_goals": {
+        "total": 35,
+        "attempts": 87,
+        "percentage": 40
+      },
+      "threepoint_goals": {
+        "total": 11,
+        "attempts": 40,
+        "percentage": 27
+      },
+      "freethrows_goals": {
+        "total": 22,
+        "attempts": 31,
+        "percentage": 71
+      },
+      "rebounds": {
+        "total": 40,
+        "offence": 13,
+        "defense": 27
+      },
+      "assists": 20,
+      "steals": 14,
+      "blocks": 8,
+      "turnovers": 7,
+      "personal_fouls": 23
+    },
+    {
+      "game": {
+        "id": 451176
+      },
+      "team": {
+        "id": 143
+      },
+      "field_goals": {
+        "total": 28,
+        "attempts": 70,
+        "percentage": 41
+      },
+      "threepoint_goals": {
+        "total": 11,
+        "attempts": 28,
+        "percentage": 39
+      },
+      "freethrows_goals": {
+        "total": 22,
+        "attempts": 29,
+        "percentage": 75
+      },
+      "rebounds": {
+        "total": 45,
+        "offence": 12,
+        "defense": 33
+      },
+      "assists": 17,
+      "steals": 6,
+      "blocks": 4,
+      "turnovers": 21,
+      "personal_fouls": 24
+    }
+  ]
+}

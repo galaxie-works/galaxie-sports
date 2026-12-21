@@ -20,6 +20,8 @@ import {
   normalizeSportEnvelope,
   seasonTeamsFromGames,
   SPORT_SUPPLEMENT_ENDPOINTS,
+  seasonYear,
+  type SeasonRef,
   type ApiSportsOtherSport,
   type EnvelopeLike,
   type NormalizedBatch,
@@ -262,12 +264,44 @@ export async function normalizeSportFromRaw(
         envelope,
         observedAt,
         params,
-        endpoint === '/standings' ? await standingsContext(db, sport, params) : {},
+        endpoint === '/standings'
+          ? await standingsContext(db, sport, params)
+          : TEAM_SEASON_ENDPOINTS.has(endpoint)
+            ? { teamSeason: await teamSeasonOf(db, sport, params) }
+            : {},
       ),
     NORMALIZABLE_SPORT_ENDPOINTS[sport],
     options,
-    (endpoint) => (SPORT_SUPPLEMENT_ENDPOINTS.has(endpoint) ? 1 : 0),
+    (endpoint) => (SPORT_SUPPLEMENT_ENDPOINTS.has(endpoint) || TEAM_SEASON_ENDPOINTS.has(endpoint) ? 1 : 0),
   );
+}
+
+/** Respostas por time e temporada que não dizem a liga. */
+const TEAM_SEASON_ENDPOINTS: ReadonlySet<string> = new Set(['/players', '/players/statistics']);
+
+/** Competição em que o time mais jogou no ano pedido (`players?team&season`), pelos jogos já no core. */
+export async function teamSeasonOf(
+  db: Database,
+  sport: string,
+  params: Record<string, string>,
+): Promise<SeasonRef | null> {
+  const year = seasonYear(params.season);
+  if (!params.team || year == null) return null;
+  const rows = await db.execute<{ competition_pid: string }>(sql`
+    select c.provider_id as competition_pid
+      from core.provider_map t
+      join core.event_participant ep on ep.participant_id = t.entity_id
+      join core.event e on e.id = ep.event_id
+      join core.season s on s.id = e.season_id and s.year = ${year}
+      join core.provider_map c on c.entity_type = 'competition' and c.entity_id = s.competition_id
+                              and c.provider = t.provider and c.sport = t.sport
+     where t.provider = 'api-sports' and t.sport = ${sport}
+       and t.entity_type = 'participant' and t.provider_id = ${params.team}
+     group by c.provider_id
+     order by count(*) desc, c.provider_id
+     limit 1`);
+  const pid = [...rows][0]?.competition_pid;
+  return pid ? { competitionId: pid, year } : null;
 }
 
 /**

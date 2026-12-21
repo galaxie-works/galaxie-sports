@@ -1,0 +1,468 @@
+{
+  "get": "games/events",
+  "parameters": {
+    "id": "3058"
+  },
+  "errors": [],
+  "results": 1,
+  "response": [
+    {
+      "game": {
+        "id": 3058
+      },
+      "events": [
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 868
+          },
+          "period": 1,
+          "minute": 2,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 867
+          },
+          "period": 1,
+          "minute": 6,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 1065
+          },
+          "period": 1,
+          "minute": 10,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 1061
+          },
+          "period": 1,
+          "minute": 10,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 1056
+          },
+          "period": 1,
+          "minute": 12,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 886
+          },
+          "period": 1,
+          "minute": 16,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 886
+          },
+          "period": 1,
+          "minute": 17,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 867
+          },
+          "period": 1,
+          "minute": 22,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 875
+          },
+          "period": 1,
+          "minute": 23,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 1065
+          },
+          "period": 1,
+          "minute": 27,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 868
+          },
+          "period": 1,
+          "minute": 29,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 1069
+          },
+          "period": 2,
+          "minute": 2,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 886
+          },
+          "period": 2,
+          "minute": 6,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 1060
+          },
+          "period": 2,
+          "minute": 8,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 1769
+          },
+          "period": 2,
+          "minute": 12,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 882
+          },
+          "period": 2,
+          "minute": 13,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 867
+          },
+          "period": 2,
+          "minute": 16,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 873
+          },
+          "period": 2,
+          "minute": 18,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 876
+          },
+          "period": 2,
+          "minute": 22,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 872
+          },
+          "period": 2,
+          "minute": 24,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 873
+          },
+          "period": 2,
+          "minute": 26,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 1067
+          },
+          "period": 2,
+          "minute": 27,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 1769
+          },
+          "period": 2,
+          "minute": 29,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 868
+          },
+          "period": 3,
+          "minute": 5,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 873
+          },
+          "period": 3,
+          "minute": 9,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 867
+          },
+          "period": 3,
+          "minute": 10,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 1053
+          },
+          "period": 3,
+          "minute": 13,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 1709
+          },
+          "period": 3,
+          "minute": 15,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 879
+          },
+          "period": 3,
+          "minute": 22,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 867
+          },
+          "period": 3,
+          "minute": 23,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 1769
+          },
+          "period": 3,
+          "minute": 26,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 873
+          },
+          "period": 3,
+          "minute": 29,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 1064
+          },
+          "period": 4,
+          "minute": 2,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 873
+          },
+          "period": 4,
+          "minute": 7,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 505
+          },
+          "period": 4,
+          "minute": 12,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 1069
+          },
+          "period": 4,
+          "minute": 13,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 886
+          },
+          "period": 4,
+          "minute": 18,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 1056
+          },
+          "period": 4,
+          "minute": 19,
+          "type": "behind"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 505
+          },
+          "period": 4,
+          "minute": 23,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 14
+          },
+          "player": {
+            "id": 505
+          },
+          "period": 4,
+          "minute": 26,
+          "type": "goal"
+        },
+        {
+          "team": {
+            "id": 2
+          },
+          "player": {
+            "id": 867
+          },
+          "period": 4,
+          "minute": 27,
+          "type": "goal"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "get": "players",
+  "parameters": {
+    "team": "152",
+    "season": "2024-2025"
+  },
+  "errors": [],
+  "results": 20,
+  "response": [
+    {
+      "id": 27156,
+      "name": "A. Ducas",
+      "number": null,
+      "country": null,
+      "position": null,
+      "age": null
+    },
+    {
+      "id": 50027,
+      "name": "A. Flagler",
+      "number": null,
+      "country": null,
+      "position": null,
+      "age": null
+    },
+    {
+      "id": 26565,
+      "name": "A. Mitchell",
+      "number": null,
+      "country": null,
+      "position": null,
+      "age": null
+    },
+    {
+      "id": 51462,
+      "name": "A. Reese",
+      "number": null,
+      "country": null,
+      "position": null,
+      "age": null
+    },
+    {
+      "id": 51463,
+      "name": "B. Carlson",
+      "number": null,
+      "country": null,
+      "position": null,
+      "age": null
+    },
+    {
+      "id": 51386,
+      "name": "C. Ryan",
+      "number": null,
+      "country": null,
+      "position": null,
+      "age": null
+    },
+    {
+      "id": 570,
+      "name": "Caruso Alex",
+      "number": "6",
+      "country": "USA",
+      "position": "Guard",
+      "age": 30
+    },
+    {
+      "id": 51385,
+      "name": "D. Jones",
+      "number": null,
+      "country": null,
+      "position": null,
+      "age": null
+    },
+    {
+      "id": 885,
+      "name": "Dieng Ousmane",
+      "number": "13",
+      "country": "France",
+      "position": "Forward",
+      "age": 20
+    },
+    {
+      "id": 876,
+      "name": "Dort Luguentz",
+      "number": "5",
+      "country": "Canada",
+      "position": "Guard",
+      "age": 24
+    },
+    {
+      "id": 878,
+      "name": "Gilgeous-Alexander Shai",
+      "number": "2",
+      "country": "Canada",
+      "position": "Guard",
+      "age": 25
+    },
+    {
+      "id": 868,
+      "name": "Hartenstein Isaiah",
+      "number": "55",
+      "country": "Germany",
+      "position": "Forward",
+      "age": 25
+    },
+    {
+      "id": 873,
+      "name": "Holmgren Chet",
+      "number": "7",
+      "country": "USA",
+      "position": "Center",
+      "age": 21
+    },
+    {
+      "id": 879,
+      "name": "Joe Isaiah",
+      "number": "11",
+      "country": "USA",
+      "position": "Guard",
+      "age": 24
+    },
+    {
+      "id": 51400,
+      "name": "M. Leons",
+      "number": null,
+      "country": null,
+      "position": null,
+      "age": null
+    },
+    {
+      "id": 881,
+      "name": "Wallace Cason",
+      "number": "22",
+      "country": "USA",
+      "position": "Guard",
+      "age": 20
+    },
+    {
+      "id": 883,
+      "name": "Wiggins Aaron",
+      "number": "21",
+      "country": "USA",
+      "position": "Guard",
+      "age": 25
+    },
+    {
+      "id": 884,
+      "name": "Williams Jalen",
+      "number": "8",
+      "country": "USA",
+      "position": "Guard",
+      "age": 22
+    },
+    {
+      "id": 887,
+      "name": "Williams Jaylin",
+      "number": "6",
+      "country": "USA",
+      "position": "Forward",
+      "age": 21
+    },
+    {
+      "id": 888,
+      "name": "Williams Kenrich",
+      "number": "34",
+      "country": "USA",
+      "position": "Forward",
+      "age": 29
+    }
+  ]
+}

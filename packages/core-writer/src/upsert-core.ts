@@ -55,6 +55,7 @@ import { createDerbyLookup } from '@galaxie/knowledge';
 import { DETACHED_WHEN_MISSING_KINDS, MISSING_ASSET } from './placeholder-logos.js';
 import { competitionSlugBase, uniqueCompetitionSlug } from './competition-slug.js';
 import { slugify } from './slug.js';
+import { mergeSupplementDetail } from './supplement-detail.js';
 import { upsertTeamSeasonStats } from './team-season-stats.js';
 import { logger } from './logger.js';
 import { matchProvisional, PROVISIONAL_MATCH_MS, type ProvisionalCandidate } from './match.js';
@@ -618,6 +619,20 @@ export async function upsertBatchInTx(
     [...participantIds.created].map((pid) => ({ providerId: pid, entityId: participantIds.ids.get(pid)! })),
   );
   stats.participants = participantMerged.length;
+  // ficha e cartel do lutador chegam em respostas separadas: cada uma soma as suas chaves em bio_facts.fighter
+  for (const p of batch.participants) {
+    const entityId = participantIds.ids.get(p.id);
+    if (!p.fighter || !entityId) continue;
+    const current = sql`coalesce(${participant.bioFacts}->'fighter', '{}'::jsonb)`;
+    const next = sql`${current} || ${JSON.stringify(p.fighter)}::jsonb`;
+    await tx
+      .update(participant)
+      .set({
+        bioFacts: sql`coalesce(${participant.bioFacts}, '{}'::jsonb) || jsonb_build_object('fighter', ${next})`,
+        updatedAt: sql`now()`,
+      })
+      .where(and(eq(participant.id, entityId), sql`${next} is distinct from ${current}`));
+  }
   const participantId = (pid: string | null) => (pid ? (participantIds.ids.get(pid) ?? null) : null);
 
   // ─ pessoas ─
@@ -890,16 +905,20 @@ export async function upsertBatchInTx(
   await upsertSupplements(tx, batch, scope, stats, participantId);
 
   // ─ elencos ─
-  // time citado só pelo elenco (NBA v2: players?team&season não repete o time): vem do provider_map
-  const rosterTeams = await resolveIds(
+  // time citado só pelo elenco ou pela temporada (NBA v2: players?team&season não repete o time): provider_map
+  const citedTeams = await resolveIds(
     tx,
     scope,
     'participant',
-    batch.rosters.map((r) => r.participantId).filter((pid) => !participantIds.ids.has(pid)),
+    [...batch.rosters, ...batch.personSeasonStats, ...batch.teamSeasonStats]
+      .map((r) => r.participantId)
+      .filter((pid) => !participantIds.ids.has(pid)),
   );
+  const knownTeam = (pid: string | null) =>
+    participantId(pid) ?? (pid ? (citedTeams.get(pid) ?? null) : null);
   const rosterRows = dedupeBy(
     batch.rosters.flatMap((r) => {
-      const pid = participantId(r.participantId) ?? rosterTeams.get(r.participantId) ?? null;
+      const pid = knownTeam(r.participantId);
       const person = personId(r.personId);
       if (!pid || !person) return [];
       const sid = r.season ? seasonId(r.season) : null;
@@ -1022,8 +1041,8 @@ export async function upsertBatchInTx(
   }
   stats.standings = freshRows.length;
 
-  await upsertPersonProfiles(tx, batch, scope, stats, { personId, participantId, seasonId });
-  stats.teamSeasonStats = await upsertTeamSeasonStats(tx, batch, { participantId, seasonId });
+  await upsertPersonProfiles(tx, batch, scope, stats, { personId, participantId: knownTeam, seasonId });
+  stats.teamSeasonStats = await upsertTeamSeasonStats(tx, batch, { participantId: knownTeam, seasonId });
 
   return stats;
 }
@@ -1776,7 +1795,8 @@ async function upsertSportMirrors(
 /**
  * Complementos (F1 `rankings/races`/`startinggrid`, MMA `fights/results`): não passam pela máquina de
  * estados. Participantes são mesclados — `result` somado ao existente, `position` nula não apaga a
- * conhecida, nada é removido — e o detalhe é somado ao espelho, salvo se o já gravado for mais novo.
+ * conhecida, nada é removido — e cada parte do detalhe é somada ao espelho, salvo se a mesma parte já gravada for
+ * mais nova (supplement-detail.ts).
  */
 async function upsertSupplements(
   tx: Tx,
@@ -1821,6 +1841,20 @@ async function upsertSupplements(
   }
 
   const sd = sportEventDetail;
+  const known = [...new Set(eventIds.values())];
+  // trava as linhas: a soma é feita aqui, e outro lote pode estar somando outra parte do mesmo jogo
+  const stored = new Map(
+    known.length
+      ? (
+          await tx
+            .select({ eventId: sd.eventId, detail: sd.detail, at: sd.detailFetchedAt })
+            .from(sd)
+            .where(inArray(sd.eventId, known))
+            .orderBy(sd.eventId)
+            .for('update')
+        ).map((r) => [r.eventId, r])
+      : [],
+  );
   for (const s of supplements) {
     const eventId = eventIds.get(s.eventId);
     if (!eventId) {
@@ -1828,19 +1862,20 @@ async function upsertSupplements(
       continue;
     }
     stats.supplements.applied += 1;
-    if (!s.detail) continue;
-    const next = sql`case
-      when ${sd.detailFetchedAt} is not null and ${batch.observedAt.toISOString()}::timestamptz < ${sd.detailFetchedAt} then ${sd.detail}
-      else coalesce(${sd.detail}, '{}'::jsonb) || ${JSON.stringify(s.detail)}::jsonb end`;
-    const fetchedAt = sql`greatest(${sd.detailFetchedAt}, ${batch.observedAt.toISOString()}::timestamptz)`;
+    const row = stored.get(eventId);
+    if (!s.detail || !row) continue;
+    const detail = mergeSupplementDetail(
+      row.detail as Record<string, unknown> | null,
+      row.at,
+      s.detail,
+      batch.observedAt,
+    );
+    if (!detail || isDeepStrictEqual(detail, row.detail)) continue;
+    const at = row.at && row.at > batch.observedAt ? row.at : batch.observedAt;
     await tx
       .update(sd)
-      .set({ detail: next, detailFetchedAt: fetchedAt, updatedAt: sql`now()` })
-      .where(
-        and(
-          eq(sd.eventId, eventId),
-          sql`(${sd.detail}, ${sd.detailFetchedAt}) is distinct from (${next}, ${fetchedAt})`,
-        ),
-      );
+      .set({ detail, detailFetchedAt: at, updatedAt: sql`now()` })
+      .where(eq(sd.eventId, eventId));
+    stored.set(eventId, { eventId, detail, at });
   }
 }
