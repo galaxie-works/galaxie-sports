@@ -9,7 +9,7 @@ const MODULE = { module: 'core_data' } as const;
 
 /** Screens publicadas lidas do banco, memoizadas por 60 s (como a configuração pública `/s/<id>.json`). */
 class ScreenMemo {
-  private readonly memo = new Map<string, { value: LoadedScreen | null; expiresAt: number }>();
+  private readonly memo = new Map<string, { value: LoadedScreen; expiresAt: number }>();
   constructor(private readonly now: () => number) {}
 
   async get(db: Database, id: string): Promise<LoadedScreen | null> {
@@ -17,7 +17,9 @@ class ScreenMemo {
     if (hit && hit.expiresAt > this.now()) return hit.value;
     const value = await getPublicScreen(db, id);
     if (this.memo.size > 10_000) this.memo.clear();
-    this.memo.set(id, { value, expiresAt: this.now() + 60_000 });
+    // "não existe" não fica guardado: a Screen publicada logo depois aparece no pedido seguinte
+    if (value) this.memo.set(id, { value, expiresAt: this.now() + 60_000 });
+    else this.memo.delete(id);
     return value;
   }
 }

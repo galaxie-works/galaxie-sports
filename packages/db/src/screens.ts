@@ -6,7 +6,7 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from './client.js';
 import { recordKeyEvent } from './key-events.js';
-import { getWidget, getWidgetTheme } from './widgets.js';
+import { getWidget, getWidgetTheme, isWidgetKind } from './widgets.js';
 import {
   publishableKey,
   screen,
@@ -286,7 +286,10 @@ export async function getPublishedScreen(
   return row ? { screen: row.s, version: row.v } : null;
 }
 
-/** O que a configuração pública de uma Screen entrega (`/s/<id>.json` do embed e `GET /v1/screens/{id}`, #2540). */
+/**
+ * O que `GET /v1/screens/{id}` entrega (#2540): as mesmas regras da configuração pública `/s/<id>.json` do embed
+ * (`apps/demo/src/app/s/[id]/route.ts`), que ainda monta a dela; mudou uma, mude a outra.
+ */
 export interface PublicScreen {
   screen: Screen;
   version: ScreenVersion;
@@ -343,7 +346,8 @@ export async function getPublicScreen(db: Database, id: string): Promise<PublicS
   const refKinds: Record<string, string> = {};
   const refs = await Promise.all([...refWidgetIds(document.blocks)].map((w) => getWidget(db, w)));
   for (const ref of refs)
-    if (ref && ref.tenantId === s.tenantId && !ref.archivedAt) refKinds[ref.id] = ref.kind;
+    if (ref && ref.tenantId === s.tenantId && !ref.archivedAt && isWidgetKind(ref.kind))
+      refKinds[ref.id] = ref.kind;
 
   return { screen: s, version, document, brandTheme: brand?.theme ?? null, refKinds };
 }

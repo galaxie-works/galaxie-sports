@@ -12,9 +12,12 @@ import {
   publishScreen,
   runMigrations,
   saveScreenDraft,
+  saveWidget,
+  saveWidgetTheme,
   sport,
   type Database,
   type ScreenDocumentJson,
+  type WidgetTheme,
 } from '@galaxie/db';
 import { upsertTenant } from '../src/auth/admin.js';
 import { buildServer } from '../src/server.js';
@@ -53,6 +56,20 @@ const doc = (
   blocks: [{ id: 'b1', type: 'widget', kind: context === 'event' ? 'match_card' : 'standings' }],
   ...extra,
 });
+
+const theme: WidgetTheme = {
+  primary: '#0a84ff',
+  background: '#ffffff',
+  surface: '#f5f5f7',
+  foreground: '#111111',
+  mutedForeground: '#6b7280',
+  border: '#e5e7eb',
+  radius: 12,
+  fontFamily: 'Inter, sans-serif',
+  density: 'compact',
+  mode: 'light',
+};
+const config = { theme, locale: 'pt-BR', market: 'BR', defaults: { sport: 'football' } };
 
 const get = (url: string, key: string) =>
   app.inject({ method: 'GET', url, headers: { 'x-galaxie-publishable-key': key, origin: ORIGIN } });
@@ -166,5 +183,56 @@ describe('GET /v1/screens/{id} (#2540)', () => {
     expect((await get(`/v1/screens/${list}`, key)).statusCode).toBe(200);
     expect((await get(`/v1/screens/${event}`, key)).statusCode).toBe(200);
     expect((await get(`/v1/screens/${other}`, key)).statusCode).toBe(404);
+  });
+  it('tema da marca e widget salvo de outro cliente ficam fora; os do mesmo cliente entram', async () => {
+    const themeA = (await saveWidgetTheme(db, { tenantId: tenantA, name: 'Marca A', theme, createdBy: 'u1' }))
+      .theme;
+    const themeB = (await saveWidgetTheme(db, { tenantId: tenantB, name: 'Marca B', theme, createdBy: 'u1' }))
+      .theme;
+    const widgetA = await saveWidget(db, {
+      tenantId: tenantA,
+      kind: 'standings',
+      name: 'A',
+      config,
+      createdBy: 'u1',
+    });
+    const widgetB = await saveWidget(db, {
+      tenantId: tenantB,
+      kind: 'standings',
+      name: 'B',
+      config,
+      createdBy: 'u1',
+    });
+    const blocks: ScreenDocumentJson['blocks'] = [
+      { id: 'r1', type: 'widget_ref', widgetId: widgetA.id },
+      { id: 'r2', type: 'widget_ref', widgetId: widgetB.id },
+    ];
+    const own = await published(tenantA, doc('competition', { brandThemeId: themeA.id, blocks }));
+    const foreign = await published(tenantA, doc('competition', { brandThemeId: themeB.id, blocks }));
+
+    const ownBody = (await get(`/v1/screens/${own}`, pkA)).json();
+    expect(ownBody.theme).toMatchObject({ primary: '#0a84ff' });
+    expect(ownBody.ref_kinds).toEqual({ [widgetA.id]: 'standings' });
+    const foreignBody = (await get(`/v1/screens/${foreign}`, pkA)).json();
+    expect(foreignBody.theme).toBeNull();
+    expect(foreignBody.ref_kinds).toEqual({ [widgetA.id]: 'standings' });
+  });
+
+  it('chave presa a um widget não lê Screen nenhuma', async () => {
+    const id = await published(tenantA, doc('event'));
+    const widget = await saveWidget(db, {
+      tenantId: tenantA,
+      kind: 'match_card',
+      name: 'Card',
+      config,
+      createdBy: 'u1',
+    });
+    const { key } = await createPublishableKey(db, {
+      tenantId: tenantA,
+      name: 'Presa ao widget',
+      allowedOrigins: [ORIGIN],
+      widgetId: widget.id,
+    });
+    expect((await get(`/v1/screens/${id}`, key)).statusCode).toBe(404);
   });
 });

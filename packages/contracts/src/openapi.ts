@@ -616,7 +616,9 @@ export function openApiPaths(): ZodOpenApiPathsObject {
         description:
           'The published version of a Screen of your own account (several widgets on one screen, with columns and ' +
           'tabs), for native apps that draw it with their own components. Same content as the HTML embed reads. ' +
-          'Accepts the publishable key; a key tied to a widget, or to another Screen, gets 404 (a key tied to a ' +
+          'From the app, use a publishable app key (`x-galaxie-app-id` header with the app package) or call it from ' +
+          'your backend with the secret key; a site publishable key only works from its allowed origins. ' +
+          'A key tied to a widget, or to another Screen, gets 404 (a key tied to a ' +
           'Screen also reaches the match Screen it opens). Archived or never published: 404.',
       },
     },
