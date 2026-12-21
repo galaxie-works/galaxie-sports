@@ -210,7 +210,7 @@ galaxie-sports/
 
 ## Como rodar
 
-Pré-requisitos: **Node.js 24**, **pnpm 11**, **Docker** (Desktop ou Engine).
+Pré-requisitos: **Node.js 24**, **pnpm 12**, **Docker** (Desktop ou Engine).
 
 ```bash
 cp .env.example .env            # preencha APISPORTS_KEY, ANTHROPIC_API_KEY...
