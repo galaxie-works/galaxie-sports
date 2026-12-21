@@ -95,6 +95,7 @@ struct GalaxieWidget: UIViewRepresentable {
     }
 
     func updateUIView(_ view: GalaxieWidgetView, context: Context) {
+        if view.widgetId != widgetId { view.show(widgetId: widgetId) }
         view.onHeightChange = onHeightChange
         view.onLoadError = onLoadError
         view.onAction = { action in

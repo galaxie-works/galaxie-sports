@@ -106,4 +106,14 @@ final class GalaxieWidgetViewTests: XCTestCase {
         }
         XCTAssertNil(weakView, "o script message handler não pode segurar a view")
     }
+
+    func testPortaPadraoExplicitaContaComoAMesmaOrigem() {
+        XCTAssertEqual(GalaxieWidgetView.port(nil, scheme: "https"), 443)
+        XCTAssertEqual(GalaxieWidgetView.port(0, scheme: "https"), 443)
+        XCTAssertEqual(GalaxieWidgetView.port(443, scheme: "https"), 443)
+        XCTAssertEqual(GalaxieWidgetView.port(3500, scheme: "http"), 3500)
+        let view = GalaxieWidgetView(baseURL: URL(string: "https://plataforma.exemplo.test:443")!, key: "gs_pk_test_x")
+        XCTAssertTrue(view.isGalaxie(URL(string: "https://plataforma.exemplo.test/w/1")))
+        XCTAssertFalse(view.isGalaxie(URL(string: "https://plataforma.exemplo.test:8443/w/1")))
+    }
 }

@@ -22,6 +22,11 @@ final class GalaxieWidgetView: UIView {
 
     /// Altura do conteúdo em pontos, da ação `resized` (a mesma unidade das constraints).
     private(set) var contentHeight: CGFloat = 0
+    /// Widget aberto agora (o `updateUIView` troca a página quando ele muda).
+    private(set) var widgetId: String?
+    /// Recargas seguidas depois de o sistema matar a página; passou do teto, vira erro em vez de laço.
+    private var crashReloads = 0
+    private static let maxCrashReloads = 3
 
     let webView: WKWebView
     private let baseURL: URL
@@ -73,13 +78,22 @@ final class GalaxieWidgetView: UIView {
     }
 
     func show(widgetId: String) {
+        self.widgetId = widgetId
+        crashReloads = 0
         webView.load(URLRequest(url: url(for: widgetId)))
+    }
+
+    /// Porta efetiva: a padrão do esquema quando a URL não diz (o `securityOrigin` usa 0 para a padrão).
+    static func port(_ port: Int?, scheme: String?) -> Int {
+        if let port, port != 0 { return port }
+        switch scheme { case "https": return 443; case "http": return 80; default: return 0 }
     }
 
     /// Mesma origem da plataforma: esquema, host e porta.
     func isGalaxie(_ url: URL?) -> Bool {
         guard let url else { return false }
-        return url.scheme == baseURL.scheme && url.host == baseURL.host && url.port == baseURL.port
+        return url.scheme == baseURL.scheme && url.host == baseURL.host
+            && Self.port(url.port, scheme: url.scheme) == Self.port(baseURL.port, scheme: baseURL.scheme)
     }
 
     /// Ação vinda da página. Só a do quadro principal e da origem da plataforma conta: o handler fica visível para
@@ -88,7 +102,8 @@ final class GalaxieWidgetView: UIView {
         guard message.frameInfo.isMainFrame else { return }
         let origin = message.frameInfo.securityOrigin
         guard origin.protocol == baseURL.scheme, origin.host == baseURL.host,
-              origin.port == (baseURL.port ?? 0) else { return }
+              Self.port(origin.port, scheme: origin.protocol) == Self.port(baseURL.port, scheme: baseURL.scheme)
+        else { return }
         handle(body: message.body)
     }
 
@@ -153,6 +168,8 @@ extension GalaxieWidgetView: WKNavigationDelegate {
 
     // o sistema matou o processo da página (pouca memória): abrir de novo
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard crashReloads < Self.maxCrashReloads else { onLoadError?(); return }
+        crashReloads += 1
         webView.reload()
     }
 }
