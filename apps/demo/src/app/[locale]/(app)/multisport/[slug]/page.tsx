@@ -122,6 +122,21 @@ async function Schedule({ slug, filters }: { slug: string; filters: ScheduleFilt
   const sportMissing = filters.sport && !sports.some((s) => s.code === filters.sport);
   const nocMissing = filters.noc && !nocs.some((n) => n.code === filters.noc);
   const filtered = Boolean(filters.sport || filters.noc || filters.medal_only);
+  // edição sem agenda carregada: filtro não ajuda, e "com esses filtros" engana
+  if (page && !page.data.length && !filtered && !filters.cursor) {
+    return (
+      <Section
+        title={ts.title}
+        description={ts.description}
+        icon={<CalendarDays className="size-4" />}
+        api={scheduleRequest(slug, locale, filters)}
+      >
+        <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-3 text-sm">
+          {ts.noSchedule}
+        </p>
+      </Section>
+    );
+  }
   return (
     <Section
       title={ts.title}

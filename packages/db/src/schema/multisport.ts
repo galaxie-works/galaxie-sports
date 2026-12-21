@@ -482,6 +482,45 @@ export const gamesCompetition = multisport.table(
 export const MEDAL_SOURCE_LICENSES = { wikidata: 'CC0-1.0' } as const;
 
 /**
+ * Nome da cidade-sede em cada idioma, quando difere do nome em inglês gravado em `games.host_city`.
+ * Cidade sem entrada aqui tem o mesmo nome nos três idiomas (Lima, Toronto, Los Angeles...).
+ */
+export const HOST_CITY_I18N: Readonly<Record<string, { 'pt-BR'?: string; es?: string }>> = {
+  Amsterdam: { 'pt-BR': 'Amsterdã', es: 'Ámsterdam' },
+  Antwerp: { 'pt-BR': 'Antuérpia', es: 'Amberes' },
+  Athens: { 'pt-BR': 'Atenas', es: 'Atenas' },
+  Beijing: { 'pt-BR': 'Pequim', es: 'Pekín' },
+  Berlin: { 'pt-BR': 'Berlim', es: 'Berlín' },
+  'French Alps': { 'pt-BR': 'Alpes Franceses', es: 'Alpes franceses' },
+  Havana: { es: 'La Habana' },
+  Helsinki: { 'pt-BR': 'Helsinque' },
+  London: { 'pt-BR': 'Londres', es: 'Londres' },
+  'Mexico City': { 'pt-BR': 'Cidade do México', es: 'Ciudad de México' },
+  'Milano Cortina': { 'pt-BR': 'Milão-Cortina', es: 'Milán-Cortina' },
+  Moscow: { 'pt-BR': 'Moscou', es: 'Moscú' },
+  Munich: { 'pt-BR': 'Munique', es: 'Múnich' },
+  Paris: { es: 'París' },
+  'Rio de Janeiro': { es: 'Río de Janeiro' },
+  Rome: { 'pt-BR': 'Roma', es: 'Roma' },
+  Seoul: { 'pt-BR': 'Seul', es: 'Seúl' },
+  'St. Louis': { 'pt-BR': 'Saint Louis', es: 'San Luis' },
+  'St. Moritz': { 'pt-BR': 'Saint-Moritz', es: 'Saint Moritz' },
+  Stockholm: { 'pt-BR': 'Estocolmo', es: 'Estocolmo' },
+  Sydney: { es: 'Sídney' },
+  Tokyo: { 'pt-BR': 'Tóquio', es: 'Tokio' },
+  Turin: { 'pt-BR': 'Turim', es: 'Turín' },
+};
+
+/** Cidade-sede no idioma pedido (pt-*, es-* ou outro → nome gravado). */
+export function hostCityName(city: string, locale: string): string {
+  const names = HOST_CITY_I18N[city];
+  if (!names) return city;
+  if (locale.startsWith('pt')) return names['pt-BR'] ?? city;
+  if (locale.startsWith('es')) return names.es ?? city;
+  return city;
+}
+
+/**
  * Prioridade de ordenação regional padrão para a América Latina. Espelho de `latam` em
  * config/geo/confederations.yaml (o db é camada base e não lê o geo); o teste do packages/geo reprova se divergir.
  */

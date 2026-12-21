@@ -1224,6 +1224,24 @@ export const TEAM_STATISTIC_CODES = [
   'yellow_cards',
   'red_cards',
   'saves',
+  // basquete (box score somado dos jogadores, #2705)
+  'points',
+  'field_goals_made',
+  'field_goals_attempted',
+  'field_goal_pct',
+  'three_pointers_made',
+  'three_pointers_attempted',
+  'three_point_pct',
+  'free_throws_made',
+  'free_throws_attempted',
+  'free_throw_pct',
+  'rebounds_offensive',
+  'rebounds_defensive',
+  'rebounds_total',
+  'assists',
+  'steals',
+  'blocks',
+  'turnovers',
 ] as const;
 export type TeamStatisticCode = (typeof TEAM_STATISTIC_CODES)[number];
 

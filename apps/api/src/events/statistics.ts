@@ -31,6 +31,59 @@ export const TEAM_STATISTIC_LABELS: Record<TeamStatisticCode, Tri> = {
   yellow_cards: { 'pt-BR': 'Cartões amarelos', es: 'Tarjetas amarillas', en: 'Yellow cards' },
   red_cards: { 'pt-BR': 'Cartões vermelhos', es: 'Tarjetas rojas', en: 'Red cards' },
   saves: { 'pt-BR': 'Defesas', es: 'Atajadas', en: 'Saves' },
+  points: { 'pt-BR': 'Pontos', es: 'Puntos', en: 'Points' },
+  field_goals_made: {
+    'pt-BR': 'Arremessos convertidos',
+    es: 'Tiros de campo anotados',
+    en: 'Field goals made',
+  },
+  field_goals_attempted: {
+    'pt-BR': 'Arremessos tentados',
+    es: 'Tiros de campo intentados',
+    en: 'Field goals attempted',
+  },
+  field_goal_pct: {
+    'pt-BR': 'Aproveitamento nos arremessos',
+    es: 'Porcentaje de tiros de campo',
+    en: 'Field goal %',
+  },
+  three_pointers_made: {
+    'pt-BR': 'Bolas de 3 convertidas',
+    es: 'Triples anotados',
+    en: 'Three-pointers made',
+  },
+  three_pointers_attempted: {
+    'pt-BR': 'Bolas de 3 tentadas',
+    es: 'Triples intentados',
+    en: 'Three-pointers attempted',
+  },
+  three_point_pct: {
+    'pt-BR': 'Aproveitamento nas bolas de 3',
+    es: 'Porcentaje de triples',
+    en: 'Three-point %',
+  },
+  free_throws_made: {
+    'pt-BR': 'Lances livres convertidos',
+    es: 'Tiros libres anotados',
+    en: 'Free throws made',
+  },
+  free_throws_attempted: {
+    'pt-BR': 'Lances livres tentados',
+    es: 'Tiros libres intentados',
+    en: 'Free throws attempted',
+  },
+  free_throw_pct: {
+    'pt-BR': 'Aproveitamento nos lances livres',
+    es: 'Porcentaje de tiros libres',
+    en: 'Free throw %',
+  },
+  rebounds_offensive: { 'pt-BR': 'Rebotes ofensivos', es: 'Rebotes ofensivos', en: 'Offensive rebounds' },
+  rebounds_defensive: { 'pt-BR': 'Rebotes defensivos', es: 'Rebotes defensivos', en: 'Defensive rebounds' },
+  rebounds_total: { 'pt-BR': 'Rebotes', es: 'Rebotes', en: 'Rebounds' },
+  assists: { 'pt-BR': 'Assistências', es: 'Asistencias', en: 'Assists' },
+  steals: { 'pt-BR': 'Roubos de bola', es: 'Robos', en: 'Steals' },
+  blocks: { 'pt-BR': 'Tocos', es: 'Tapones', en: 'Blocks' },
+  turnovers: { 'pt-BR': 'Erros (turnovers)', es: 'Pérdidas', en: 'Turnovers' },
 };
 
 /** Estatísticas de um time: `type`/`value` crus + código estável, rótulo no locale, número e origem. */
