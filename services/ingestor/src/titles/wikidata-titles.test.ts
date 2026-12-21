@@ -317,10 +317,11 @@ describe('edições curadas que faltam no Wikidata (#2845)', () => {
 
   it('edição recusada na fonte é trocada pela curada, guardando o que a fonte dizia', () => {
     const rejected = parseEditions('Q206813', [
+      row('Q59430870', 'Q17479', { label: '2019 Campeonato Brasileiro Série A', end: '2019-12-08' }),
       row('Q114834825', 'Q80964', { label: '2023 Campeonato Brasileiro Série A', end: '2023-12-06' }),
       row('Q114834825', 'Q17479', { label: '2023 Campeonato Brasileiro Série A', end: '2023-12-06' }),
     ]);
-    expect(rejected[0]!.rejected?.reason).toBe('several_winners');
+    expect(rejected.find((e) => e.qid === 'Q114834825')!.rejected?.reason).toBe('several_winners');
     const [e] = supplementEditions('Q206813', rejected).filter((x) => x.seasonYear === 2023);
     expect(e).toMatchObject({ winners: ['Q80964'], source: 'curated', decidedOn: '2023-12-06' });
     expect(e!.rejected).toBeUndefined();
@@ -364,5 +365,13 @@ describe('edições curadas que faltam no Wikidata (#2845)', () => {
     ]);
     const all = supplementEditions('Q206813', parsed).filter((e) => e.seasonYear === 2023);
     expect(all.map((e) => [e.qid, e.source])).toEqual([['Q888', 'wikidata']]);
+  });
+
+  it('consulta sem edições aceitas antes das curadas: as curadas não entram sozinhas', () => {
+    expect(supplementEditions('Q606652', [])).toEqual([]);
+    const onlyRecent = parseEditions('Q606652', [
+      row('Q130396805', 'Q19066', { label: 'Liga1 2025', end: '2025-10-26' }),
+    ]);
+    expect(supplementEditions('Q606652', onlyRecent).map((e) => e.qid)).toEqual(['Q130396805']);
   });
 });

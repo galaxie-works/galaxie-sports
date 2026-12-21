@@ -580,6 +580,11 @@ export function supplementEditions(competitionQid: string, all: readonly Edition
   const editions = all.filter((e) => !EDITION_EXCLUSIONS[e.qid]);
   const extra = EDITION_SUPPLEMENTS[competitionQid] ?? [];
   if (!extra.length) return editions;
+  // as curadas só completam o fim de uma lista que veio da fonte: sem edição aceita antes da primeira curada (consulta
+  // vazia, fonte fora do ar), elas sozinhas pareceriam a história inteira e virariam a contagem de títulos dos times
+  const firstCurated = Math.min(...extra.map((s) => s.year));
+  if (!editions.some((e) => !e.rejected && e.seasonYear !== null && e.seasonYear < firstCurated))
+    return editions;
   const byQid = new Map(editions.map((e) => [e.qid, e]));
   const out = editions.filter((e) => !extra.some((s) => s.qid === e.qid && e.rejected));
   for (const s of extra) {
