@@ -87,6 +87,35 @@ describe('PublishableAuthenticator', () => {
     expect(calls.touch).toEqual(['pk-1']);
   });
 
+  it('chave de app (#703): confere o id do pacote, recusa página, e o contexto sai marcado', async () => {
+    const { key } = generatePublishableKey();
+    const denied: string[] = [];
+    const { s } = store({ [key]: record({ allowedOrigins: [], allowedApps: ['com.exemplo.tv'] }) });
+    const auth = new PublishableAuthenticator(s, { onDenied: (d) => denied.push(d.detail) });
+    const ctx = await auth.authenticate(key, undefined, {}, 'com.exemplo.tv');
+    expect(ctx).toMatchObject({ keyKind: 'publishable', appKey: true });
+    expect(await code(auth.authenticate(key, undefined, {}, 'com.outro.app'))).toBe('403 ORIGIN_NOT_ALLOWED');
+    expect(await code(auth.authenticate(key, undefined, {}))).toBe('403 ORIGIN_NOT_ALLOWED');
+    expect(await code(auth.authenticate(key, 'https://app.exemplo.test', {}, 'com.exemplo.tv'))).toBe(
+      '403 ORIGIN_NOT_ALLOWED',
+    );
+    expect(denied).toEqual([
+      'app com.outro.app',
+      'app (no app id)',
+      'app key used from https://app.exemplo.test',
+    ]);
+  });
+
+  it('chave de site não vira chave de app com o header', async () => {
+    const { key } = generatePublishableKey();
+    const { s } = store({ [key]: record() });
+    const auth = new PublishableAuthenticator(s);
+    expect(await code(auth.authenticate(key, undefined, {}, 'com.exemplo.tv'))).toBe(
+      '403 ORIGIN_NOT_ALLOWED',
+    );
+    expect((await auth.authenticate(key, 'https://app.exemplo.test')).appKey).toBeUndefined();
+  });
+
   it('chave presa a widget fica só com os módulos do tipo', async () => {
     const { key } = generatePublishableKey();
     const { s } = store({ [key]: record({ widgetId: 'w-1', widgetKind: 'standings' }) });

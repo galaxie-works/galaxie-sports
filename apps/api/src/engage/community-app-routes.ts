@@ -126,14 +126,16 @@ export async function communityAppRoutes(app: FastifyInstance, deps: CommunityAp
           ? 'Unknown or revoked publishable key of this client.'
           : verified.widgetId || verified.screenId
             ? 'Use a site publishable key, not one bound to a widget or a Screen.'
-            : verified.env !== 'live' && !local
-              ? 'Use a live publishable key.'
-              : !isOriginAllowed(
-                    local ? origin.replace('https://', 'http://') : origin,
-                    verified.allowedOrigins,
-                  )
-                ? `Add ${origin} to the allowed origins of this publishable key.`
-                : null;
+            : verified.allowedApps?.length
+              ? 'Use a site publishable key, not an app key.'
+              : verified.env !== 'live' && !local
+                ? 'Use a live publishable key.'
+                : !isOriginAllowed(
+                      local ? origin.replace('https://', 'http://') : origin,
+                      verified.allowedOrigins,
+                    )
+                  ? `Add ${origin} to the allowed origins of this publishable key.`
+                  : null;
       if (problem) throw problems.invalidParams([{ path: 'publishable_key', message: problem }], problem);
     }
     if (body.shop_widget_id !== null) {

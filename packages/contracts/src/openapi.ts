@@ -784,7 +784,9 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): ReturnType<t
           type: 'apiKey',
           in: 'header',
           name: 'x-galaxie-publishable-key',
-          description: 'Publishable key (gs_pk_live_...): read access to /v1 from the allowed origins.',
+          description:
+            'Publishable key (gs_pk_live_...): read access to /v1 from the allowed origins. An app key is checked ' +
+            'by the app package id sent in the x-galaxie-app-id header instead of the origin.',
         },
         galaxieFanToken: {
           type: 'http',

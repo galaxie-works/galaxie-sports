@@ -83,6 +83,7 @@ import {
   withEntitlements,
 } from './auth/authenticator.js';
 import {
+  APP_ID_HEADER,
   assertPublishableRoute,
   PgPublishableStore,
   PublishableAuthenticator,
@@ -322,6 +323,8 @@ export interface ServerOptions {
 /** Limite fixo da chave secreta de teste, por rota (docs/politica-de-chaves.md §1). */
 export /** Sinais de visualização do widget por chave publicável × IP por minuto (#1138). */
 const BEACON_RATE_LIMIT_PER_MINUTE = 6;
+/** Chave de app (#703): metade do da chave de site, por chave × IP (um app aberto faz poucos pedidos por minuto). */
+const APP_KEY_RATE_LIMIT_PER_MINUTE = 30;
 const TEST_KEY_RATE_LIMIT_PER_MINUTE = 60;
 
 /** Rota no contador de uso: as de chave de teste ganham o prefixo `test:` (contadas à parte). */
@@ -662,7 +665,9 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     } else if (pk) {
       assertPublishableRoute(request);
       if (!publishable) throw problems.degraded('Authentication unavailable: database not configured.');
-      authenticate = () => publishable.authenticate(pk, origin, { ip: request.ip });
+      const appHeader = request.headers[APP_ID_HEADER];
+      const appId = typeof appHeader === 'string' ? appHeader : undefined;
+      authenticate = () => publishable.authenticate(pk, origin, { ip: request.ip }, appId);
     } else {
       if (!authenticator) throw problems.degraded('Authentication unavailable: database not configured.');
       authenticate = (maxAgeMs?: number) =>
@@ -760,7 +765,13 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
           Math.min(BEACON_RATE_LIMIT_PER_MINUTE, tenant.rateLimitPerMinute),
         ]
       : tenant.keyKind === 'publishable'
-        ? [`pk:${tenant.keyId}:${request.ip}`, Math.min(publishableLimit, tenant.rateLimitPerMinute)]
+        ? [
+            `pk:${tenant.keyId}:${request.ip}`,
+            Math.min(
+              tenant.appKey ? Math.min(APP_KEY_RATE_LIMIT_PER_MINUTE, publishableLimit) : publishableLimit,
+              tenant.rateLimitPerMinute,
+            ),
+          ]
         : tenant.env === 'test'
           ? [
               `test:${tenant.tenantId}:${route}`,

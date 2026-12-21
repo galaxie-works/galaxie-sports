@@ -1,0 +1,2 @@
+ALTER TABLE "ops"."publishable_key" ADD COLUMN "allowed_apps" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "ops"."publishable_key" ADD CONSTRAINT "publishable_key_site_or_app" CHECK (cardinality("ops"."publishable_key"."allowed_apps") = 0 or cardinality("ops"."publishable_key"."allowed_origins") = 0);

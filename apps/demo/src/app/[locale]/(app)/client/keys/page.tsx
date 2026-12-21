@@ -49,6 +49,7 @@ async function Keys() {
                 env: k.env,
                 prefix: k.prefix,
                 allowedOrigins: k.allowedOrigins,
+                allowedApps: k.allowedApps,
                 widgetId: k.widgetId,
                 screenId: k.screenId,
                 defaultLocale: k.defaultLocale,

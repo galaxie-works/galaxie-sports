@@ -5,6 +5,9 @@ import { PUBLISHABLE_KEY_HEADER, apiLocale, localTimeZone, queryTimeZone } from 
 
 import { useGalaxieNative } from './provider.js';
 
+/** Header do id do pacote do app, conferido pela API na chave de app (#703). */
+export const APP_ID_HEADER = 'x-galaxie-app-id';
+
 /** Erro da API (status HTTP; 0 = rede). Mesmo formato do `GalaxieWidgetError` do web. */
 export class GalaxieNativeError extends Error {
   constructor(
@@ -41,7 +44,7 @@ export function useGalaxieQuery<T>(
   params: QueryParams = {},
   refreshMs?: (data: T) => number | null,
 ): GalaxieNativeQueryState<T> {
-  const { baseUrl, publishableKey, origin, fetchImpl, locale, market, timeZone } = useGalaxieNative();
+  const { baseUrl, publishableKey, origin, appId, fetchImpl, locale, market, timeZone } = useGalaxieNative();
   const query = new URLSearchParams();
   const all: QueryParams = {
     locale: apiLocale(locale, market),
@@ -73,7 +76,7 @@ export function useGalaxieQuery<T>(
       return;
     }
     // outra chave (ou origem) com a mesma URL é outra resposta: os dados da chave anterior não ficam na tela
-    const identity = `${url}|${publishableKey ?? ''}|${origin ?? ''}`;
+    const identity = `${url}|${publishableKey ?? ''}|${origin ?? ''}|${appId ?? ''}`;
     if (lastUrl.current !== identity) {
       lastUrl.current = identity;
       hasData.current = false;
@@ -106,6 +109,8 @@ export function useGalaxieQuery<T>(
                 [PUBLISHABLE_KEY_HEADER]: publishableKey,
                 // sem página no app: a origem cadastrada na chave vai no header (no navegador, ele mesmo manda)
                 ...(origin ? { origin } : {}),
+                // chave de app (#703): o id do pacote no lugar da origem
+                ...(appId ? { [APP_ID_HEADER]: appId } : {}),
               }
             : { accept: 'application/json' },
           signal: controller.signal,
@@ -146,7 +151,7 @@ export function useGalaxieQuery<T>(
       controller?.abort();
       sub.remove();
     };
-  }, [url, publishableKey, origin, fetchImpl, attempt]);
+  }, [url, publishableKey, origin, appId, fetchImpl, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   // a URL acabou de aparecer e o efeito ainda não rodou: já é carregando, e não "sem dados" (igual ao pacote web)

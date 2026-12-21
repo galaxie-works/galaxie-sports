@@ -1,4 +1,4 @@
-import { normalizeAllowedOrigin } from '@galaxie/db';
+import { normalizeAllowedOrigin, normalizeAppId } from '@galaxie/db';
 import { DEFAULT_THEMES, WIDGET_CATALOG } from '@galaxie/widgets';
 import { buildRegistryItem } from '@galaxie/widgets/registry';
 import { describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import {
   WIDGET_KINDS,
   embedSnippet,
   installCommand,
+  parseAppIds,
   parseOrigins,
   parseRegistryParam,
   parseBrandThemeName,
@@ -251,6 +252,17 @@ describe('domínios da chave publicável', () => {
     );
     expect(r.origins).toEqual(['https://app.exemplo.com', 'https://*.exemplo.com', 'http://localhost:3000']);
     expect(r.invalid).toEqual(['ftp://x.com', 'https://x.com/p']);
+  });
+});
+
+describe('apps da chave de app (#703)', () => {
+  it('um por linha ou separados por vírgula, sem repetir, e separa o que não é id de pacote', () => {
+    const r = parseAppIds(
+      'com.exemplo.app\ncom.exemplo.tv, com.exemplo.app exemplo https://x.com',
+      normalizeAppId,
+    );
+    expect(r.apps).toEqual(['com.exemplo.app', 'com.exemplo.tv']);
+    expect(r.invalid).toEqual(['exemplo', 'https://x.com']);
   });
 });
 

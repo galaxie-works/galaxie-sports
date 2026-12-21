@@ -55,6 +55,8 @@ export interface KeyRow {
   env: 'live' | 'test';
   prefix: string;
   allowedOrigins: string[];
+  /** Chave de app (#703): ids dos pacotes; vazia = chave de site. */
+  allowedApps?: string[];
   widgetId: string | null;
   /** Screen a que a chave está presa (#2539). */
   screenId?: string | null;
@@ -223,6 +225,8 @@ function CreateKeyDialog({ widgets, screens }: { widgets: Target[]; screens: Tar
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [origins, setOrigins] = useState('');
+  const [kind, setKind] = useState<'site' | 'app'>('site');
+  const [apps, setApps] = useState('');
   const [widgetId, setWidgetId] = useState(ANY);
   const [env, setEnv] = useState<'live' | 'test'>('live');
   const [language, setLanguage] = useState<string | null>(null);
@@ -241,10 +245,16 @@ function CreateKeyDialog({ widgets, screens }: { widgets: Target[]; screens: Tar
     { value: 'live', label: k.envLive },
     { value: 'test', label: k.envTest },
   ];
+  const kindItems = [
+    { value: 'site', label: k.kindSite },
+    { value: 'app', label: k.kindApp },
+  ];
 
   function reset() {
     setName('');
     setOrigins('');
+    setKind('site');
+    setApps('');
     setWidgetId(ANY);
     setEnv('live');
     setLanguage(null);
@@ -259,6 +269,8 @@ function CreateKeyDialog({ widgets, screens }: { widgets: Target[]; screens: Tar
       const res = await createKey({
         name,
         origins,
+        kind,
+        apps,
         env,
         widgetId: widgetId === ANY || widgetId.startsWith(SCREEN_PREFIX) ? null : widgetId,
         screenId: widgetId.startsWith(SCREEN_PREFIX) ? widgetId.slice(SCREEN_PREFIX.length) : null,
@@ -282,7 +294,7 @@ function CreateKeyDialog({ widgets, screens }: { widgets: Target[]; screens: Tar
         <Plus />
         {k.create}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{key ? k.createdTitle : k.createTitle}</DialogTitle>
           <DialogDescription>{k.createDescription}</DialogDescription>
@@ -343,19 +355,56 @@ function CreateKeyDialog({ widgets, screens }: { widgets: Target[]; screens: Tar
                 <FieldDescription>{env === 'test' ? k.envTestHint : k.envLiveHint}</FieldDescription>
               </Field>
               <Field>
-                <FieldLabel htmlFor="key-origins">{k.origins}</FieldLabel>
-                <Textarea
-                  id="key-origins"
-                  required
-                  rows={4}
-                  spellCheck={false}
-                  className="font-mono text-xs"
-                  placeholder={env === 'test' ? k.originsPlaceholderTest : k.originsPlaceholder}
-                  value={origins}
-                  onChange={(e) => setOrigins(e.target.value)}
-                />
-                <FieldDescription>{env === 'test' ? k.originsHintTest : k.originsHint}</FieldDescription>
+                <FieldLabel htmlFor="key-kind">{k.kind}</FieldLabel>
+                <Select
+                  items={kindItems}
+                  value={kind}
+                  onValueChange={(v) => setKind(v === 'app' ? 'app' : 'site')}
+                >
+                  <SelectTrigger id="key-kind" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {kindItems.map((i) => (
+                      <SelectItem key={i.value} value={i.value}>
+                        {i.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {kind === 'app' ? <FieldDescription>{k.kindAppHint}</FieldDescription> : null}
               </Field>
+              {kind === 'app' ? (
+                <Field>
+                  <FieldLabel htmlFor="key-apps">{k.apps}</FieldLabel>
+                  <Textarea
+                    id="key-apps"
+                    required
+                    rows={3}
+                    spellCheck={false}
+                    className="font-mono text-xs"
+                    placeholder={k.appsPlaceholder}
+                    value={apps}
+                    onChange={(e) => setApps(e.target.value)}
+                  />
+                  <FieldDescription>{k.appsHint}</FieldDescription>
+                </Field>
+              ) : (
+                <Field>
+                  <FieldLabel htmlFor="key-origins">{k.origins}</FieldLabel>
+                  <Textarea
+                    id="key-origins"
+                    required
+                    rows={4}
+                    spellCheck={false}
+                    className="font-mono text-xs"
+                    placeholder={env === 'test' ? k.originsPlaceholderTest : k.originsPlaceholder}
+                    value={origins}
+                    onChange={(e) => setOrigins(e.target.value)}
+                  />
+                  <FieldDescription>{env === 'test' ? k.originsHintTest : k.originsHint}</FieldDescription>
+                </Field>
+              )}
               <Field>
                 <FieldLabel htmlFor="key-widget">{k.widget}</FieldLabel>
                 <Select items={items} value={widgetId} onValueChange={(v) => setWidgetId(String(v ?? ANY))}>
@@ -529,7 +578,7 @@ export function KeysPanel({
                   </TableCell>
                   <TableCell>
                     <div className="flex max-w-72 flex-wrap gap-1">
-                      {row.allowedOrigins.map((o) => (
+                      {[...row.allowedOrigins, ...(row.allowedApps ?? [])].map((o) => (
                         <Badge key={o} variant="outline" className="font-mono text-[11px]">
                           {o}
                         </Badge>

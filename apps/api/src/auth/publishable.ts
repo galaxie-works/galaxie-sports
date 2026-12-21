@@ -1,6 +1,7 @@
 import type { FastifyContextConfig, FastifyRequest } from 'fastify';
 import {
   hashPublishableKey,
+  isAppAllowed,
   isOriginAllowed,
   isPublishableKey,
   listActivePublishableOrigins,
@@ -24,6 +25,8 @@ import { ipBucket, type AuthThrottle } from './throttle.js';
 
 /** Header da chave publicável (a que vai no código do navegador). */
 export const PUBLISHABLE_KEY_HEADER = 'x-galaxie-publishable-key';
+/** Header com o id do pacote do app (#703): a chave de app confere este id, não a origem. */
+export const APP_ID_HEADER = 'x-galaxie-app-id';
 
 /** Fonte das chaves publicáveis (Postgres em produção; memória nos testes unitários). */
 export interface PublishableStore {
@@ -102,11 +105,15 @@ export class PublishableAuthenticator {
   /**
    * Contexto do tenant para uma chave publicável usada a partir de `origin`. Chave inválida ou
    * revogada → 401 `INVALID_KEY`; origem fora da lista (ou ausente) → 403 `ORIGIN_NOT_ALLOWED`.
+   *
+   * Chave de app (#703): vale o `appId` (header `x-galaxie-app-id`), que precisa estar na lista da chave. Pedido com
+   * origem de página é recusado: a chave de app não serve a sites. As duas recusas usam o mesmo 403 da origem.
    */
   async authenticate(
     rawKey: string,
     origin: string | undefined,
     attempt: AuthAttempt = {},
+    appId?: string | undefined,
   ): Promise<TenantContext> {
     if (!isPublishableKey(rawKey)) throw problems.invalidKey('Invalid publishable key format.');
     const now = this.now();
@@ -137,7 +144,23 @@ export class PublishableAuthenticator {
       }
       throw stateProblem;
     }
-    if (!isOriginAllowed(origin, key.allowedOrigins)) {
+    const appKey = (key.allowedApps?.length ?? 0) > 0;
+    if (appKey) {
+      const fromPage = !!origin;
+      if (fromPage || !isAppAllowed(appId, key.allowedApps ?? [])) {
+        try {
+          this.options.onDenied?.({
+            tenantId: key.tenant.id,
+            reason: 'origin_not_allowed',
+            keyPrefix: key.prefix ?? '',
+            detail: fromPage ? `app key used from ${originDetail(origin)}` : `app ${appDetail(appId)}`,
+          });
+        } catch {
+          // diagnóstico nunca derruba a autenticação
+        }
+        throw problems.appNotAllowed(fromPage ? origin : undefined, appId);
+      }
+    } else if (!isOriginAllowed(origin, key.allowedOrigins)) {
       try {
         this.options.onDenied?.({
           tenantId: key.tenant.id,
@@ -168,6 +191,7 @@ export class PublishableAuthenticator {
       // só para o diagnóstico (#1007): o token do SSE e as rotas de torcedor exigem keyKind 'secret'
       ...(key.prefix ? { keyPrefix: key.prefix } : {}),
       keyKind: 'publishable',
+      ...(appKey ? { appKey: true } : {}),
       env: key.env,
       widgetId: key.widgetId,
       ...(key.screenId ? { screenId: key.screenId, screenWidgetIds: key.screenWidgetIds ?? [] } : {}),
@@ -213,6 +237,13 @@ export class PublishableAuthenticator {
     this.lastTouch.set(keyId, now.getTime());
     this.store.touch(keyId, now).catch(() => {});
   }
+}
+
+/** Id de app recusado para o diagnóstico: só o formato de pacote, curto; o resto vira marcador (o header vem de fora). */
+export function appDetail(appId: string | undefined): string {
+  if (!appId?.trim()) return '(no app id)';
+  const id = appId.trim();
+  return /^[A-Za-z0-9._-]{1,155}$/.test(id) ? id : '(invalid app id)';
 }
 
 /** Origem recusada no formato de origem (esquema, host, porta), ou um marcador: o header vem de fora. */

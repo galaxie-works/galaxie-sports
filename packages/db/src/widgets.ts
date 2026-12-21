@@ -568,10 +568,30 @@ export function isOriginAllowed(origin: string | null | undefined, allowed: read
   return false;
 }
 
+/** Máximo de apps numa chave de app (#703): o mesmo app em Android, iOS e TV cabe com folga. */
+export const MAX_APPS_PER_KEY = 10;
+/** Id de pacote: nome reverso de domínio, com ao menos um ponto (`com.clube.app`); Android e iOS cabem aqui. */
+const APP_ID_RE = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_][A-Za-z0-9_-]*)+$/;
+
+/** Id de app normalizado (só sem os espaços: o Android diferencia maiúsculas); inválido → null. */
+export function normalizeAppId(appId: string): string | null {
+  const id = appId.trim();
+  return id.length <= 155 && APP_ID_RE.test(id) ? id : null;
+}
+
+/** O id que o app mandou está na lista da chave? Comparação exata, sem curinga. */
+export function isAppAllowed(appId: string | null | undefined, allowed: readonly string[]): boolean {
+  const id = appId ? normalizeAppId(appId) : null;
+  return !!id && allowed.includes(id);
+}
+
 export interface CreatePublishableKeyInput {
   tenantId: string;
   name: string;
+  /** Chave de site: as origens das páginas. Vazia (ou ausente) quando a chave é de app. */
   allowedOrigins: string[];
+  /** Chave de app (#703): os ids dos pacotes (`com.clube.app`). Não vale junto com `allowedOrigins`. */
+  allowedApps?: string[];
   /** Restringe a chave a um widget do mesmo tenant. */
   widgetId?: string | null;
   /** Restringe a chave a uma Screen do mesmo tenant (#2539); não vale junto com `widgetId`. */
@@ -609,8 +629,18 @@ export async function createPublishableKey(
     if (!n) throw new Error(`Origem inválida: "${o}" (use https://app.exemplo.com ou https://*.exemplo.com)`);
     if (!origins.includes(n)) origins.push(n);
   }
-  if (!origins.length) throw new Error('Informe ao menos uma origem permitida.');
+  const apps: string[] = [];
+  for (const a of input.allowedApps ?? []) {
+    const n = normalizeAppId(a);
+    if (!n) throw new Error(`Id de app inválido: "${a}" (use o id do pacote, como com.clube.app)`);
+    if (!apps.includes(n)) apps.push(n);
+  }
+  if (origins.length && apps.length)
+    throw new Error('A chave é de site (origens) ou de app (pacotes), não das duas coisas.');
+  if (!origins.length && !apps.length) throw new Error('Informe ao menos uma origem permitida ou um app.');
+  if (apps.length > MAX_APPS_PER_KEY) throw new Error(`Uma chave aceita até ${MAX_APPS_PER_KEY} apps.`);
   const env = input.env ?? 'live';
+  // chave de app: o app não tem origem, então o ambiente só separa as chaves (teste não serve à produção)
   const outside = originsOutsideEnv(env, origins);
   if (outside.length)
     throw new Error(
@@ -652,6 +682,7 @@ export async function createPublishableKey(
         prefix: generated.prefix,
         keyHash: generated.keyHash,
         allowedOrigins: origins,
+        allowedApps: apps,
         widgetId: input.widgetId ?? null,
         screenId: input.screenId ?? null,
         defaultLocale: input.defaultLocale ?? null,
@@ -667,6 +698,7 @@ export async function createPublishableKey(
       detail: {
         env,
         name,
+        ...(apps.length ? { apps } : {}),
         ...(input.widgetId ? { widgetId: input.widgetId } : {}),
         ...(input.screenId ? { screenId: input.screenId } : {}),
       },
@@ -682,6 +714,8 @@ export interface PublishableKeySummary {
   env: PublishableKeyEnv;
   prefix: string;
   allowedOrigins: string[];
+  /** Chave de app (#703): os ids dos pacotes; vazia = chave de site. */
+  allowedApps: string[];
   widgetId: string | null;
   /** Screen a que a chave está presa (#2539); null = nenhuma. */
   screenId: string | null;
@@ -698,6 +732,7 @@ const summaryColumns = {
   env: publishableKey.env,
   prefix: publishableKey.prefix,
   allowedOrigins: publishableKey.allowedOrigins,
+  allowedApps: publishableKey.allowedApps,
   widgetId: publishableKey.widgetId,
   screenId: publishableKey.screenId,
   defaultLocale: publishableKey.defaultLocale,
@@ -851,6 +886,8 @@ export interface VerifiedPublishableKey {
     defaultLocale?: string | null;
   };
   allowedOrigins: string[];
+  /** Chave de app (#703): ids dos pacotes aceitos no header `x-galaxie-app-id`; vazia ou ausente = chave de site. */
+  allowedApps?: string[];
   /** Idioma padrão desta chave (o site dela, #1445); vale antes do do tenant. null = o do tenant. */
   defaultLocale?: string | null;
   /** Widget a que a chave está presa (null = qualquer). */
@@ -902,6 +939,7 @@ export async function verifyPublishableKey(
       env: publishableKey.env,
       revokedAt: publishableKey.revokedAt,
       allowedOrigins: publishableKey.allowedOrigins,
+      allowedApps: publishableKey.allowedApps,
       keyLocale: publishableKey.defaultLocale,
       widgetId: publishableKey.widgetId,
       screenId: publishableKey.screenId,
@@ -992,6 +1030,7 @@ export async function verifyPublishableKey(
       defaultLocale: row.tenant.defaultLocale,
     },
     allowedOrigins: row.allowedOrigins,
+    allowedApps: row.allowedApps,
     defaultLocale: row.keyLocale,
     widgetId: row.widgetId,
     widgetKind: row.widgetId ? (row.widgetKind ?? null) : null,
