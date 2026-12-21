@@ -374,7 +374,12 @@ describe('documentação', () => {
 
 describe('es neutro (#2881)', () => {
   it('usa a tabela em espanhol, não a inglesa', () => {
-    for (const family of ['needs_win', 'in_title_race', 'mathematically_relegated', 'qualifies_for_zone'] as StakeFamily[]) {
+    for (const family of [
+      'needs_win',
+      'in_title_race',
+      'mathematically_relegated',
+      'qualifies_for_zone',
+    ] as StakeFamily[]) {
       const params = exampleParams(family);
       const text = fanTagOf(makeStake('home', family, params), ['es', 'es-AR', 'en'])?.text;
       if (!text) continue;
