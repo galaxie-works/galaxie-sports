@@ -80,7 +80,8 @@ describe('stack de dev do NAS (infra/nas-dev/compose.yml)', () => {
   it('nenhum job do ingestor está agendado por padrão (inclusive o ao vivo)', () => {
     const env = defaultEnv('ingestor');
     expect(scheduleFromEnv(env, DEFAULT_JOBS).map((j) => j.name)).toEqual([]);
-    for (const job of ['live-run', 'live-reconcile', 'events-clock']) expect(env[envKey(job)]).toBe('off');
+    for (const job of ['live-run', 'live-sports', 'live-reconcile', 'events-clock'])
+      expect(env[envKey(job)]).toBe('off');
   });
 
   // a agenda dos agentes (nenhum job ligado por padrão e uma SCHEDULE_ por job) é conferida em

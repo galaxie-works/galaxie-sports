@@ -140,6 +140,7 @@ export {
   type MirrorPeriod,
 } from './mirror.js';
 export {
+  LIVE_GAME_APIS,
   AGENT_MAX_TIER,
   DAILY_CAPS,
   DAILY_CAP_KEYS,

@@ -305,12 +305,29 @@ function sportModules(api: string): ModuleDef[] {
   ];
   return [
     { ...fixed('agenda', ['sync-daily'], seasonList), steps: ['outros-esportes'] },
+    ...(LIVE_GAME_APIS.includes(api) ? [job('live', ['live-sports'], ['/games'], tiersUpTo(0))] : []),
     ...groups.filter(([, list]) => list.length).map(([id, list]) => mirror(api, id, list)),
     // cenário e resumo de IA (#1489), sem os vídeos do `ai-content` do futebol (#1390): tier 1 ligado por decisão do
     // Wagner (19/11); o gerador destes esportes vem na #1490 e na #1491
     job('ai-context', ['recap-run', 'context-run'], [], tiersUpTo(1), { ai: true }),
   ];
 }
+
+/**
+ * Esportes com placar ao vivo por `/games` (job `live-sports`, #2744 a #2752). Nasce desligado em todos os tiers: ligar
+ * gasta a cota do esporte (uma chamada a cada ~15 s enquanto houver jogo). F1 e MMA não têm.
+ */
+export const LIVE_GAME_APIS: readonly string[] = [
+  'afl',
+  'american-football',
+  'baseball',
+  'basketball',
+  'handball',
+  'hockey',
+  'nba',
+  'rugby',
+  'volleyball',
+];
 
 /** Módulos de cada API, na ordem do painel. */
 export const MODULE_CATALOG: Readonly<Record<string, readonly ModuleDef[]>> = Object.fromEntries(

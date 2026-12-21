@@ -557,7 +557,7 @@ services:
     logging: *logging
 
   # Ao vivo (#535): a mesma imagem do ingestor com o scheduler no perfil `live`, só com a faixa do ao vivo
-  # (live-run, live-reconcile, events-clock). Um deploy que não muda a imagem do ingestor não toca nele, e a troca do
+  # (live-run, live-sports, live-reconcile, events-clock). Um deploy que não muda a imagem do ingestor não toca nele, e a troca do
   # ingestor não corta mais o placar. O live-run fica no ar com líder e reserva (LIVE_LEADER=on, trava `live:leader`
   # no Postgres); morreu, o scheduler sobe de novo. Duas cópias sempre (#537): uma lidera, a outra assume em ~1 s se a
   # líder cair. O deploy troca uma cópia por vez, a líder primeiro (rolling-swap.sh), antes de ingestor e agents.
@@ -571,7 +571,7 @@ services:
     deploy:
       replicas: ${LIVE_REPLICAS:-2}
     # por cópia: pico medido 237 com 79 jogos em andamento ou começando (#533), × 1,5 = 355; 448 por não ter medido rodada cheia de fim de
-    # semana. A soma dos heaps (576 MB) não cabe e não acontece junto: README › Memória dos jobs
+    # semana. A soma dos heaps (768 MB com o live-sports, que só sobe com esporte ligado no painel) não cabe e não acontece junto: README › Memória dos jobs
     mem_limit: 448m
     environment:
       <<: *node-env
@@ -587,6 +587,7 @@ services:
       # (README › Ao vivo). Abaixo do stop_grace_period
       SCHEDULER_STOP_WAIT_SECONDS: '70'
       SCHEDULE_LIVE_RUN: ${SCHEDULE_LIVE_RUN:-*/5 * * * *}
+      SCHEDULE_LIVE_SPORTS: ${SCHEDULE_LIVE_SPORTS:-*/5 * * * *}
       SCHEDULE_LIVE_RECONCILE: ${SCHEDULE_LIVE_RECONCILE:-*/10 * * * *}
       SCHEDULE_EVENTS_CLOCK: ${SCHEDULE_EVENTS_CLOCK:-* * * * *}
       LIVE_FEATURED: ${LIVE_FEATURED:-off}
@@ -641,7 +642,7 @@ services:
       # Bucket privado dos pacotes e relatórios das tarefas (tasks/<id>/, #587): o `assets:acervo --pacote` avulso
       # (docker compose run ingestor) lê de lá; sem leitura anônima, fora do Traefik (compose.dados.yml › s3-init)
       S3_TASKS_BUCKET: ${S3_TASKS_BUCKET:-galaxie-sports-tasks}
-      # live-run, live-reconcile e events-clock rodam no serviço `live`
+      # live-run, live-sports, live-reconcile e events-clock rodam no serviço `live`
       SCHEDULER_LIVE: external
       SCHEDULE_SYNC_DAILY: ${SCHEDULE_SYNC_DAILY:-5 0 * * *}
       SCHEDULE_SYNC_MIRROR: ${SCHEDULE_SYNC_MIRROR:-0 8 * * *}

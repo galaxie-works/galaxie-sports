@@ -16,6 +16,7 @@ import {
   runtimeWeight,
   windowEnd,
   type UsageLike,
+  liveOptions,
 } from './schedule.js';
 import type { LiveCandidate } from './types.js';
 
@@ -291,6 +292,24 @@ describe('plano do dia', () => {
       kind: 'done',
       reason: 'no_windows',
     });
+  });
+
+  it('uma chamada por data: com jogos da véspera e de hoje no plano, o tick custa 2 e os ticks caem pela metade', () => {
+    const base = {
+      sport: 'football',
+      now: at('2026-10-22T00:30:00Z'),
+      candidates: [
+        cand('ontem', '2026-10-21T23:30:00Z', { status: 'live' }),
+        cand('hoje', '2026-10-22T00:30:00Z', { status: 'live' }),
+      ],
+      usage: FREE,
+    };
+    const one = planLiveDay(base);
+    const two = planLiveDay({ ...base, options: liveOptions({ callPerDate: true }) });
+    expect(one.budget.tickCost).toBe(1);
+    expect(two.budget.tickCost).toBe(2);
+    expect(two.budget.ticksLeft).toBe(Math.floor(one.budget.ticksLeft / 2));
+    expect(two.budget.liveTotal).toBeLessThanOrEqual(one.budget.liveTotal);
   });
 
   it('um jogo prioritário no free: ~3 min de intervalo médio (135 min ÷ 44 ticks)', () => {

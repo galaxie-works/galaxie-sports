@@ -28,7 +28,7 @@ A lista completa, com o que cada um faz, está na tabela "Como rodar" do [README
 | Cota e raw | `quota`, `raw:import`, `raw:compactar-historico`, `snapshot:export`, `snapshot:import`, `data:retention`, `change-feed:prune` |
 | Bootstrap e sync (api-sports) | `bootstrap:catalog`, `bootstrap:seasons`, `bootstrap:details`, `bootstrap:people`, `bootstrap:perfis`, `bootstrap:sports`, `sync:daily`, `mma`, `fixture-people` |
 | Normalização raw → core | `normalize:football`, `normalize:sports`, `names:derive`, `standings:recompute`, `standings:limpar-grupo-vazio`, `stages:backfill-en`, `pessoas:separar-tecnicos` |
-| Evento e ao vivo | `events:clock`, `events:importance`, `live:run`, `live:reconcile`, `live:simulate`, `postgame:close`, `provisional:sync` |
+| Evento e ao vivo | `events:clock`, `events:importance`, `live:run`, `live:sports`, `live:reconcile`, `live:simulate`, `postgame:close`, `provisional:sync` |
 | Assets e imagens | `assets:mirror`, `assets:palette`, `assets:acervo`, `assets:commons*`, `assets:competition-logos`, `assets:official-logos`, `assets:platform-logos`, `assets:fotos-wikidata` |
 | Fontes abertas | `multisport:seed`, `multisport:wikidata`, `multisport:qa`, `titulos:wikidata`, `pessoas:wikidata-por-time`, `canais:wikidata`, `f1db:import`, `f1:biografia`, `equestrian:import`, `geo:seed` |
 | Qualidade | `quality:run` (confere a API publicada; `QUALITY_API_URL` + `QUALITY_API_KEY`) |
@@ -51,7 +51,7 @@ motor [`@galaxie/scheduler`](../../packages/scheduler/README.md), o mesmo dos ag
 | Perfil | Jobs | Onde |
 | --- | --- | --- |
 | `ingestor` (padrão) | todos; com `SCHEDULER_LIVE=external`, menos a faixa do ao vivo (`live: true`) | serviço `ingestor` (na VPS, `external`) |
-| `live` | só `live-run`, `live-reconcile` e `events-clock` | serviço `live` (#535) |
+| `live` | só `live-run`, `live-sports`, `live-reconcile` e `events-clock` | serviço `live` (#535) |
 
 `SCHEDULER_LIVE` (padrão `internal`) existe para o dev e a volta de versão continuarem com um contêiner só: no NAS o ao vivo
 roda no ingestor, como antes. No perfil `live`:
@@ -60,7 +60,7 @@ roda no ingestor, como antes. No perfil `live`:
   fica no ar: sem cron, o scheduler o sobe na partida e de novo quando ele sai (`keepAlive`, 1 s, dobrando a cada saída
   rápida até 60 s). Ele não usa a trava por job do scheduler, que deixaria a reserva sempre de fora; usa uma trava por
   cópia (`live-run@<contêiner>`), que só serve para a outra cópia saber, na partida, se a execução `running` é órfã;
-- `live-reconcile` e `events-clock` seguem no cron, com a trava por job;
+- `live-sports`, `live-reconcile` e `events-clock` seguem no cron, com a trava por job;
 - os processos usam o perfil de tempos `live` do banco (`contextFromEnv` lê o `SCHEDULER_PROFILE`), e o scheduler relata
   ao painel como `live`.
 
@@ -94,7 +94,29 @@ candidata: na VPS são duas (#537), uma líder e uma reserva. Runbook: [Ao vivo:
   Postgres. O que só existia na memória e muda a decisão de chamar (último tick, backoff, intervalo visto, tentativas de
   confirmar o resultado) é o bastão, em `ops.sync_cursor` (endpoint `live:scheduler`, chave `handoff`), gravado a cada
   tick. Se a líder morre com a chamada no ar, a nova pode repeti-la; a resposta de até 10 s no raw evita gastar cota.
-- **Fora da eleição**: `live-reconcile` e `events-clock` continuam como cron, cada um com a trava por job.
+- **Fora da eleição**: `live-sports`, `live-reconcile` e `events-clock` continuam como cron, cada um com a trava por job.
+
+### Ao vivo fora do futebol (`live:sports`)
+
+NBA, futebol americano, basquete, hóquei, beisebol, AFL, handebol, rúgbi e vôlei (#2744 a #2752), um laço por esporte no
+mesmo processo: cada um com o plano, a cota e o intervalo dele, e o erro de um não derruba os outros.
+
+- **Nasce desligado.** Liga no módulo `live` de cada esporte, por tier (Ajustes → Dados → Módulos por esporte,
+  `MODULES_<ESPORTE>`); o processo relê o painel a cada minuto. Sem esporte ligado, sai sem chamar o fornecedor (só
+  fecha no banco as janelas que um esporte desligado deixou).
+- **Quem entra**: todo jogo dos tiers ligados. A `live_priority` não vale aqui: uma chamada traz todas as ligas do
+  esporte, e liga a mais não custa cota.
+- **De onde vem**: `games?live=all` na NBA e no futebol americano; nos outros, `games?date=` do dia em que os jogos
+  acompanhados começaram (UTC), porque o jogo que atravessa a meia-noite fica na lista da véspera. Com jogo dos dois
+  dias ao mesmo tempo são 2 chamadas por tick. As duas saem juntas, o plano conta o custo, e a
+  falha de uma mantém o último placar dos dois dias naquele tick. Só os jogos acompanhados são gravados no core.
+- **Até 6 h de jogo**: enquanto a fonte der o jogo em andamento (no futebol, 4 h).
+- **Fase da NBA**: o ao vivo não mexe nela; a final da NBA Cup só se reconhece na agenda inteira.
+- **Sem sinal de gol**: ponto no placar sai no change feed como `score`, nunca como `goal`.
+- **Sem reserva**: uma cópia por vez (trava do job). Se ela cair, o cron sobe outra em até 5 min (o `LiveTickGap` só alerta
+  depois de 7 min, e o SLO do ao vivo conta só o futebol). Sai sozinha a cada 18 h.
+- **Antes de ligar**: a resposta por data guarda o dia inteiro no raw a cada mudança (30 dias, como todo o ao vivo), e o
+  processo tem heap de 128 MB no contêiner `live`. Meça disco e memória com um esporte antes de ligar os outros.
 
 Para ver quem é a líder:
 

@@ -23,7 +23,7 @@ as migrations no Postgres do dev. As variáveis estão em
 | `espelho` (produção → dev, semanal) | Sempre ligado: `crond` que roda o espelho toda segunda às 06:30 UTC (`ESPELHO_CRON`); a partida não espelha | Ver [Espelho semanal produção → dev](#espelho-semanal-produção--dev) |
 | `ingestor` (scheduler, ao vivo) | **Não sobe**: está no perfil `workers` do compose | `COMPOSE_PROFILES=workers` no ambiente da stack |
 | `agents` (agentes de IA) | **Não sobe**: perfil `workers` | idem |
-| Cada job do ingestor e dos agentes | `SCHEDULE_<JOB>=off` (inclusive `live-run`, `live-reconcile` e `events-clock`) | `SCHEDULE_<JOB>=<cron de 5 campos, UTC>`, ou "Rodar agora" no painel |
+| Cada job do ingestor e dos agentes | `SCHEDULE_<JOB>=off` (inclusive `live-run`, `live-sports`, `live-reconcile` e `events-clock`) | `SCHEDULE_<JOB>=<cron de 5 campos, UTC>`, ou "Rodar agora" no painel |
 | IA (OpenAI, Anthropic, Gemini) | `AI_STATUS=off`, sem chave | `AI_STATUS=on` **e** a chave do provedor |
 | YouTube | `YOUTUBE_SEARCH=off`, sem chave | `YOUTUBE_SEARCH=on` **e** `YOUTUBE_API_KEY` |
 | api-sports | Sem `APISPORTS_KEY` (modo offline) | `APISPORTS_KEY` (ver abaixo) |
@@ -61,7 +61,7 @@ do código.
 | Governor, reserva | fatia do dia que só o ao vivo usa | `QUOTA_LIVE_RESERVE_PERCENT` | fixo pelo código: ≥ 70 %, vale para tudo | 25 % |
 | Governor, ritmo | chamadas por minuto | `APISPORTS_PER_MINUTE` | 10 | o do plano |
 | Fechamento pós-jogo | chamadas por esporte e dia | `POSTGAME_MAX_CALLS_DAY` | 10 | 40 |
-| Ao vivo (`live-run`, `live-reconcile`) | chamadas LIVE | `SCHEDULE_LIVE_RUN`, `SCHEDULE_LIVE_RECONCILE`, `LIVE_*` | `off`; sem chave nem roda | `*/5` e `*/10` |
+| Ao vivo (`live-run`, `live-sports`, `live-reconcile`) | chamadas LIVE | `SCHEDULE_LIVE_RUN`, `SCHEDULE_LIVE_SPORTS`, `SCHEDULE_LIVE_RECONCILE`, `LIVE_*` | `off`; sem chave nem roda | `*/5` e `*/10` |
 | YouTube, busca (`related-run`) | consultas `search.list` por dia | `YOUTUBE_SEARCH_DAILY_QUOTA` | 5 (e `YOUTUBE_SEARCH=off`) | 100 |
 | YouTube, geral (uploads, vídeos, canais) | unidades por dia | `YOUTUBE_DAILY_QUOTA` | 200 (e `YOUTUBE_SEARCH=off`) | 10 000 |
 | IA, soma de todos os agentes | tokens por dia | `AI_DAILY_TOKEN_BUDGET` | 100 000 | 1 000 000 |
