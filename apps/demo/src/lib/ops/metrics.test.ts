@@ -6,6 +6,7 @@ describe('/metrics da demo', () => {
   const sample = {
     service: 'console',
     imageHash: 'in-abc',
+    container: 'abc123',
     startedAtMs: 1_700_000_000_500,
     memory: { rss: 300, heapTotal: 200, heapUsed: 150, external: 20, arrayBuffers: 10 },
   };
@@ -16,7 +17,7 @@ describe('/metrics da demo', () => {
 
   it('memória e início do processo', () => {
     const text = renderMetrics(sample);
-    expect(text).toContain('process_start_time_seconds 1700000000.5\n');
+    expect(text).toContain('process_start_time_seconds{container="abc123"} 1700000000.5\n');
     expect(text).toContain('process_resident_memory_bytes 300\n');
     expect(text).toContain('nodejs_heap_size_used_bytes 150\n');
     expect(text).toContain('# TYPE nodejs_heap_size_total_bytes gauge\n');

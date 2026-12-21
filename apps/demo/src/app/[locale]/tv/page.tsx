@@ -7,6 +7,7 @@ import { WTW_MARKET_CODES } from '@galaxie/runtime-config';
 
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getLocale } from '@/lib/i18n/server';
+import { marketAudiences } from '@/lib/smarttv/audience';
 
 export const metadata: Metadata = { title: 'Smart TV', robots: { index: false, follow: false } };
 
@@ -32,6 +33,7 @@ async function Content({ searchParams }: { searchParams: PageProps<'/[locale]/tv
       locale={locale}
       texts={getDictionary(locale).smarttv}
       markets={WTW_MARKET_CODES}
+      audiences={marketAudiences(WTW_MARKET_CODES)}
       featuredCompetition={process.env.SMARTTV_COMPETITION_ID || null}
       preview={preview === '1'}
     />

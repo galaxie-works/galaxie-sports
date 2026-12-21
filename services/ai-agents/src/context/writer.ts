@@ -8,7 +8,7 @@ import {
   type Violation,
 } from '../guardrails/index.js';
 import { BudgetExceededError } from '../llm/errors.js';
-import type { BudgetNeed, LlmClient, LlmJsonRequest, LlmMessage, LlmTier, LlmUsage } from '../llm/types.js';
+import type { BudgetNeed, LlmClient, LlmJsonRequest, LlmMessage, LlmUsage } from '../llm/types.js';
 import { callOptions } from '../llm/call-options.js';
 
 /**
@@ -36,7 +36,6 @@ export interface LocalizedWriteRequest {
   llm: LlmClient | null;
   /** Identifica a tarefa no orçamento de tokens e nos logs (ex.: "context:scenario:<id>"). */
   purpose: string;
-  tier?: LlmTier;
   maxOutputTokens?: number;
   /** Competição do evento: a faixa de orçamento da chamada sai da prioridade dela (#357). */
   competition?: LlmJsonRequest['competition'];
@@ -178,13 +177,12 @@ export async function writeLocalizedTexts(req: LocalizedWriteRequest): Promise<L
     for (const l of pending) attempts.set(l, (attempts.get(l) ?? 0) + 1);
     try {
       const res = await req.llm.generateJson<unknown>({
-        tier: req.tier ?? 'standard',
         system: req.system,
         messages,
         schema: outputSchema(pending, req.minSentences, req.maxSentences),
         schemaName: 'localized_texts',
         purpose: `${req.purpose}:attempt${attempt}`,
-        // piso e teto por idioma em config/ai-policy.yaml (calls.context.write)
+        // modelo, piso e teto por idioma em config/ai-policy.yaml (calls.context.write)
         ...callOptions('context.write', pending.length),
         ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}),
         ...(req.competition ? { competition: req.competition } : {}),

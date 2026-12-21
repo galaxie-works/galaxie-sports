@@ -60,21 +60,27 @@ export interface ResolveIdNote extends ProposalBase {
 
 export type CuratorProposal = AddTeamProposal | UpdateStadiumProposal | ResolveIdNote;
 
-/** Locale do texto da entrada: espanhol para países hispânicos, português para o resto (padrão da base). */
+/**
+ * Locale do texto da entrada: espanhol para países hispânicos, inglês para os anglófonos (#2082) e português para o
+ * resto (padrão da base).
+ */
 export function entryLocale(countryCode: string | null): string {
   const locale = countryLocale(countryCode);
+  if (locale === 'en') return 'en';
   return locale?.startsWith('es-') ? locale : 'pt-BR';
 }
 
 /**
  * `text_locale` do arquivo de times do país: a variante do próprio país quando a base a conhece (es-AR,
- * es-PY…), `es` nos demais hispânicos, pt-BR no resto. O texto do clube sai na voz do país (docs/06 §3.3).
+ * es-PY…), `es` nos demais hispânicos, `en` nos anglófonos (#2082), pt-BR no resto. O texto do clube sai na voz do país (docs/06 §3.3).
  */
 export function entryTextLocale(countryCode: string | null): TextLocale {
   const cc = (countryCode ?? '').toUpperCase();
   const own = `es-${cc}`;
   if ((TEXT_LOCALES as readonly string[]).includes(own)) return own as TextLocale;
-  return countryLanguage(cc) === 'es' ? 'es' : 'pt-BR';
+  const lang = countryLanguage(cc);
+  if (lang === 'en') return 'en';
+  return lang === 'es' ? 'es' : 'pt-BR';
 }
 
 export function teamsFileFor(countryCode: string): string {
@@ -231,13 +237,14 @@ export async function proposeNewTeam(
   const textLocale = entryTextLocale(gap.countryCode);
   const language = locale.startsWith('pt')
     ? 'português (pt-BR)'
-    : textLocale === 'es'
-      ? 'espanhol'
-      : `espanhol como se fala no país do clube (${textLocale}), chamando o clube pelos apelidos que a própria torcida usa`;
+    : textLocale === 'en'
+      ? 'inglês, como se escreve no país do clube'
+      : textLocale === 'es'
+        ? 'espanhol'
+        : `espanhol como se fala no país do clube (${textLocale}), chamando o clube pelos apelidos que a própria torcida usa`;
   let res;
   try {
     res = await llm.generateJson<Record<string, unknown>>({
-      tier: 'research',
       webSearch: true,
       system: curatorSystem(),
       messages: [
@@ -341,7 +348,6 @@ export async function proposeStadiumUpdate(
   let res;
   try {
     res = await llm.generateJson<Record<string, unknown>>({
-      tier: 'research',
       webSearch: true,
       system: curatorSystem(),
       messages: [

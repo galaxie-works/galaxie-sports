@@ -15,6 +15,9 @@ export default defineMessages(
     sportCompetitionsNote: 'A página repete a chamada com tier=2 e segue o next_cursor até o fim.',
     competition: 'Detalhe da competição (aceita UUID ou slug), com apelidos e temporadas.',
     standings: 'Tabela ou grupos da temporada (o ano ou `current`).',
+    bracket: 'Chaveamento do mata-mata da temporada: confrontos, agregado, pênaltis e quem avançou.',
+    competitionContext:
+      'O que está em jogo na competição: líder, zonas da tabela, mata-mata e os próximos jogos decisivos.',
     competitionEvents: 'Jogos da competição na janela da temporada, paginados por cursor.',
     competitionEventsNote:
       'A página segue o next_cursor (envie ?cursor=<next_cursor>) até juntar a temporada inteira.',
@@ -52,6 +55,7 @@ export default defineMessages(
       'Perfil do jogador: time atual, números por competição, carreira, transferências e últimos jogos.',
     personOverviewSeason: 'Perfil do jogador com os números e os jogos da temporada {season}.',
     venue: 'Estádio, circuito ou arena: cidade, capacidade, piso e foto.',
+    venueEvents: 'Jogos no local, dos últimos 120 dias aos próximos 120.',
     derby:
       'Clássico com história, histórico geral curado (com fonte e data) e o recorte calculado dos jogos da nossa base.',
     requiresModule: 'Exige o módulo {module}.',
@@ -75,6 +79,9 @@ export default defineMessages(
       sportCompetitionsNote: 'The page repeats the call with tier=2 and follows next_cursor to the end.',
       competition: 'Competition detail (accepts a UUID or slug), with nicknames and seasons.',
       standings: 'Standings or groups for the season (the year or `current`).',
+      bracket: 'Knockout bracket of the season: ties, aggregate, penalties and who went through.',
+      competitionContext:
+        'What is at stake in the competition: leader, table zones, knockout ties and the next decisive matches.',
       competitionEvents: "The competition's matches within the season window, paginated by cursor.",
       competitionEventsNote:
         'The page follows next_cursor (send ?cursor=<next_cursor>) until it has the whole season.',
@@ -112,6 +119,7 @@ export default defineMessages(
         'Player profile: current team, numbers by competition, career, transfers and latest matches.',
       personOverviewSeason: 'Player profile with the numbers and matches of the {season} season.',
       venue: 'Stadium, circuit or arena: city, capacity, surface and photo.',
+      venueEvents: 'Matches at the venue, from the last 120 days to the next 120.',
       derby:
         'Derby with its history, a curated all-time record (with source and date) and the record computed from the matches in our database.',
       requiresModule: 'Requires the {module} module.',
@@ -134,6 +142,9 @@ export default defineMessages(
       sportCompetitionsNote: 'La página repite la llamada con tier=2 y sigue el next_cursor hasta el final.',
       competition: 'Detalle de la competición (acepta UUID o slug), con apodos y temporadas.',
       standings: 'Tabla o grupos de la temporada (el año o `current`).',
+      bracket: 'Cuadro de eliminación de la temporada: llaves, global, penales y quién avanzó.',
+      competitionContext:
+        'Lo que está en juego en la competición: líder, zonas de la tabla, eliminatorias y los próximos partidos decisivos.',
       competitionEvents: 'Partidos de la competición en la ventana de la temporada, paginados por cursor.',
       competitionEventsNote:
         'La página sigue el next_cursor (envía ?cursor=<next_cursor>) hasta juntar la temporada entera.',
@@ -174,6 +185,7 @@ export default defineMessages(
         'Perfil del jugador: equipo actual, números por competición, carrera, transferencias y últimos partidos.',
       personOverviewSeason: 'Perfil del jugador con los números y los partidos de la temporada {season}.',
       venue: 'Estadio, circuito o arena: ciudad, capacidad, superficie y foto.',
+      venueEvents: 'Partidos en el lugar, de los últimos 120 días a los próximos 120.',
       derby:
         'Clásico con su historia, el historial general curado (con fuente y fecha) y el historial calculado de los partidos de nuestra base.',
       requiresModule: 'Requiere el módulo {module}.',

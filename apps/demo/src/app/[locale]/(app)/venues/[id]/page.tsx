@@ -5,9 +5,12 @@ import { Suspense } from 'react';
 import { LoadingStatus } from '@/components/app-shell/loading-status';
 import { PageHeader } from '@/components/app-shell/page-header';
 import { MediaCardSkeleton, StatPairsSkeleton } from '@/components/app-shell/skeletons';
+import { Crest } from '@/components/sport/crest';
+import { EventCard } from '@/components/sport/event-card';
+import { Section } from '@/components/sport/section';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getVenue, venueRequest } from '@/lib/galaxie/api';
+import { getVenue, getVenueEvents, venueEventsRequest, venueRequest } from '@/lib/galaxie/api';
 import { getFormatters, getI18n } from '@/lib/i18n/server';
 import { fill, plural } from '@/lib/i18n/text';
 import { countryHref } from '@/lib/navigation';
@@ -28,6 +31,39 @@ export async function generateMetadata({ params }: PageProps<'/[locale]/venues/[
   } catch {
     return {};
   }
+}
+
+/** Jogos mostrados em cada lado (próximos e últimos). */
+const MAX_EVENTS = 6;
+const OVER = new Set(['finished', 'cancelled', 'abandoned', 'postponed']);
+
+async function VenueEvents({ id }: { id: string }) {
+  const { locale, t } = await getI18n();
+  const tv = t.pages.venue;
+  const { upcoming, past, events } = await getVenueEvents(id, locale);
+  const next = events.filter((e) => !OVER.has(e.status)).slice(0, MAX_EVENTS);
+  const last = events
+    .filter((e) => e.status === 'finished')
+    .slice(-MAX_EVENTS)
+    .reverse();
+  return (
+    <>
+      {[
+        { title: tv.nextMatches, list: next, window: upcoming },
+        { title: tv.lastMatches, list: last, window: past },
+      ].map(({ title, list, window }) =>
+        list.length ? (
+          <Section key={title} title={title} api={venueEventsRequest(id, window, locale)}>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {list.map((e) => (
+                <EventCard key={e.id} event={e} />
+              ))}
+            </div>
+          </Section>
+        ) : null,
+      )}
+    </>
+  );
 }
 
 async function Content({ params }: { params: PageProps<'/[locale]/venues/[id]'>['params'] }) {
@@ -103,6 +139,26 @@ async function Content({ params }: { params: PageProps<'/[locale]/venues/[id]'>[
             ))}
           </dl>
         ) : null}
+        {venue.home_teams?.length ? (
+          <Section title={tv.homeTeams} api={venueRequest(id, locale)}>
+            <ul className="flex flex-wrap gap-2">
+              {venue.home_teams.map((team) => (
+                <li key={team.id}>
+                  <Link
+                    href={`/teams/${team.id}`}
+                    className="hover:bg-accent flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors"
+                  >
+                    <Crest src={team.logo} name={team.name} size="sm" />
+                    {team.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ) : null}
+        <Suspense fallback={null}>
+          <VenueEvents id={id} />
+        </Suspense>
       </div>
     </>
   );

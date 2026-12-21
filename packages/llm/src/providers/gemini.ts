@@ -22,6 +22,7 @@ import { estimateCostUsd, GEMINI_GROUNDING_USD_PER_QUERY } from '../pricing.js';
 import type { FetchLike } from '../http.js';
 import { withRetry, type RetryOptions } from '../retry.js';
 import type { LlmCitation, LlmClient, LlmJsonRequest, LlmResult, LlmTier } from '../types.js';
+import { escapeUntrusted, untrustedBlock } from '../untrusted.js';
 import { dedupeCitations, splitMessages, UsageMeter, withUsage } from './common.js';
 
 export const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
@@ -130,8 +131,8 @@ export function segmentOf(text: string, start: number | undefined, end: number |
 export function sourcesBlock(sources: GroundedSource[]): string {
   return sources
     .map((s, i) => {
-      const segs = s.segments.map((t) => `   - "${t}"`).join('\n');
-      return `[S${i + 1}] ${s.url}${s.title ? ` (${s.title})` : ''}${segs ? `\n${segs}` : ''}`;
+      const segs = s.segments.map((t) => `   - "${escapeUntrusted(t)}"`).join('\n');
+      return `[S${i + 1}] ${s.url}${s.title ? ` (${escapeUntrusted(s.title)})` : ''}${segs ? `\n${segs}` : ''}`;
     })
     .join('\n');
 }
@@ -243,7 +244,7 @@ export class GeminiLlmClient implements LlmClient {
           const { dialog } = splitMessages(req);
           const input = [
             dialog.map((m) => m.content).join('\n\n'),
-            `## Resultado da pesquisa\n${found.text}`,
+            `## Resultado da pesquisa\n${untrustedBlock(found.text)}`,
             `## Fontes permitidas\n${sources.length ? sourcesBlock(sources) : '(nenhuma: a busca não trouxe fontes)'}`,
           ].join('\n\n');
           return { sources, input };

@@ -1,7 +1,7 @@
 name: Trem de merge
 
 # O infra/ops/merge-train.sh rodando no GitHub em vez da máquina de dev: para cada PR, atualiza com a main, espera o CI
-# completo, confere o portão do Codex e faz squash; o que fica de fora vai para o resumo. O deploy vem sozinho depois
+# completo, confere o portão do Codex e mergeia (sozinho: squash; pilha: merge commit); o que fica de fora vai para o resumo. O deploy vem sozinho depois
 # (deploy.yml, com o CI verde da main). Enquanto a fila de merge nativa não puder ser ligada (só existe em repositório
 # de organização), é este o caminho — ver docs/runbooks/deploy-pelo-github.md.
 #

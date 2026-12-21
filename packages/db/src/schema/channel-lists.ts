@@ -42,7 +42,11 @@ export interface StoredChannelMatch {
   match: ChannelMatchKind;
   channels: number[];
   origin: 'code' | 'ai' | 'client';
+  /** Nota de auditoria em inglês. */
   note: string | null;
+  /** Código da nota, para o portal traduzir (#2042); ausente nas gravações antigas. */
+  noteCode?: string | null;
+  noteParams?: Record<string, string> | null;
 }
 
 /** Correção do cliente num direito: os canais (chave normalizada do nome); [] = nenhum. */

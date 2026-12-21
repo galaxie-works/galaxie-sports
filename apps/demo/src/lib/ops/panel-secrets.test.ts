@@ -93,6 +93,35 @@ describe('duas cópias do módulo no mesmo processo (instrumentation.ts e App Ro
   });
 });
 
+describe('papel do processo (#2239)', () => {
+  it('o site abre as chaves que as telas dele usam, e não a do Stripe', async () => {
+    const role = process.env.APP_ROLE;
+    process.env.APP_ROLE = 'site';
+    delete process.env.STRIPE_SECRET_KEY;
+    const shared = globalThis.__galaxiePanelSecrets;
+    globalThis.__galaxiePanelSecrets = undefined;
+    vi.resetModules();
+    try {
+      const site = await import('./panel-secrets');
+      const applied = await site.refreshPanelSecrets(
+        rows({
+          STRIPE_SECRET_KEY_SEALED: box.seal('STRIPE_SECRET_KEY', PANEL_STRIPE),
+          SMTP_PASSWORD_SEALED: box.seal('SMTP_PASSWORD', 'senha do smtp'),
+        }),
+      );
+      expect(applied).toEqual(['SMTP_PASSWORD']);
+      expect(process.env.SMTP_PASSWORD).toBe('senha do smtp');
+      expect(process.env.STRIPE_SECRET_KEY).toBeUndefined();
+    } finally {
+      globalThis.__galaxiePanelSecrets = shared;
+      process.env.STRIPE_SECRET_KEY = ENV_STRIPE;
+      delete process.env.SMTP_PASSWORD;
+      if (role === undefined) delete process.env.APP_ROLE;
+      else process.env.APP_ROLE = role;
+    }
+  });
+});
+
 describe('situação da chave para a tela', () => {
   const row = (value: string) =>
     new Map([

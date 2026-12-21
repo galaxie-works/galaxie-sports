@@ -91,18 +91,6 @@ describe('workerConfig', () => {
     expect(c.workerId).toBe('w-a');
     expect(c.invalid).toEqual(['WORKER_CONCURRENCY_EXAMPLE_ECHO']);
   });
-
-  it('vale a variável do nome antigo do tipo quando a do novo não está no env (#633)', () => {
-    const types = ['assets.mirror', 'load.historical', 'example.echo'];
-    const c = workerConfig(types, {
-      WORKER_CONCURRENCY_ASSETS_ESPELHAR: '0',
-      WORKER_CONCURRENCY_CARGA_HISTORICA: '3',
-      WORKER_CONCURRENCY_EXAMPLE_ECHO: '2',
-      WORKER_CONCURRENCY_EXEMPLO_ECO: '5',
-    });
-    expect(c.concurrency).toEqual({ 'load.historical': 3, 'example.echo': 2 });
-    expect(c.invalid).toEqual([]);
-  });
 });
 
 describe('TaskWorker', () => {
@@ -177,28 +165,7 @@ describe('TaskWorker', () => {
     await tick(5000);
     expect(w.runningByType()).toEqual({ 'assets.mirror': 2, 'example.echo': 1 });
     expect(queue.map((t) => t.id)).toEqual(['e3']);
-    // a vaga do tipo também toma a tarefa que entrou na fila com o nome antigo (#633)
-    expect(deps.take).toHaveBeenLastCalledWith(['example.echo', 'exemplo.eco']);
-    void w.drain();
-    await tick(10_000);
-  });
-
-  it('tarefa com o nome antigo do tipo ocupa a vaga do nome novo (#633)', async () => {
-    vi.useFakeTimers();
-    const queue = [
-      task('old', 'assets.espelhar'),
-      task('new', 'assets.mirror'),
-      task('more', 'assets.mirror'),
-    ];
-    const { deps } = harness(queue);
-    const w = new TaskWorker(
-      { workerId: 'w1', concurrency: { 'assets.mirror': 2 }, maxTasks: 3, drainMs: 1000 },
-      deps,
-    );
-    void w.start();
-    await tick(5000);
-    expect(w.runningByType()).toEqual({ 'assets.mirror': 2 });
-    expect(queue.map((t) => t.id)).toEqual(['more']);
+    expect(deps.take).toHaveBeenLastCalledWith(['example.echo']);
     void w.drain();
     await tick(10_000);
   });

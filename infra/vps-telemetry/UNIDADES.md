@@ -33,7 +33,7 @@ gh workflow run deploy.yml -f project=obs -f sha=<sha anterior> -f force=1 -f ch
 ```
 
 **2. Um serviço só**, pela tag: pegue a anterior nas notas da release (Serviços publicados) ou em
-`grep '^TAG_' .env.bak-<sha7>`, troque a variável e suba só o serviço, sempre nomeado.
+`grep '^TAG_' $(ls -1t .env.bak-* .tags.bak-*)` (da mais nova para a mais velha), troque a variável e suba só o serviço, sempre nomeado.
 
 ```bash
 cd /docker/galaxie-sports

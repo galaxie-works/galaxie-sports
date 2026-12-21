@@ -70,6 +70,13 @@ export default defineMessages(
       not_in_list: 'Nenhum canal da sua lista leva esta emissora.',
     },
     origin: { code: 'Dicionário', ai: 'IA (validada)', client: 'Sua correção' },
+    notes: {
+      client_fixed: 'Corrigido por você.',
+      client_no_channel: 'Sem canal na lista, pela sua correção.',
+      suffix_mismatch: 'Mesma marca com sufixo diferente ({suffixes}): confirme se é o sinal de {name}.',
+      validator_rejected: 'Recusado pelo validador da IA ({reason}).',
+      ai_name_mismatch: 'Nome diferente (IA).',
+    },
     table: {
       broadcaster: 'Emissora',
       match: 'Casamento',
@@ -180,6 +187,13 @@ export default defineMessages(
         not_in_list: 'No channel in your list carries this broadcaster.',
       },
       origin: { code: 'Dictionary', ai: 'AI (validated)', client: 'Your fix' },
+      notes: {
+        client_fixed: 'Fixed by you.',
+        client_no_channel: 'No channel in the list, by your fix.',
+        suffix_mismatch: 'Same brand with a different suffix ({suffixes}): check it is the {name} signal.',
+        validator_rejected: 'Rejected by the AI validator ({reason}).',
+        ai_name_mismatch: 'Different name (AI).',
+      },
       table: {
         broadcaster: 'Broadcaster',
         match: 'Match',
@@ -301,6 +315,13 @@ export default defineMessages(
         not_in_list: 'Ningún canal de tu lista lleva esta señal.',
       },
       origin: { code: 'Diccionario', ai: 'IA (validada)', client: 'Tu corrección' },
+      notes: {
+        client_fixed: 'Corregido por ti.',
+        client_no_channel: 'Sin canal en la lista, por tu corrección.',
+        suffix_mismatch: 'Misma marca con sufijo diferente ({suffixes}): confirma que es la señal de {name}.',
+        validator_rejected: 'Rechazado por el validador de la IA ({reason}).',
+        ai_name_mismatch: 'Nombre diferente (IA).',
+      },
       table: {
         broadcaster: 'Señal',
         match: 'Cruce',

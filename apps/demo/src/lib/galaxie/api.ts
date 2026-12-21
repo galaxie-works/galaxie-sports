@@ -6,7 +6,7 @@ import { createGalaxieClient, GalaxieApiError } from '@galaxie/contracts';
 import { cacheLife, cacheTag } from 'next/cache';
 import { notFound } from 'next/navigation';
 
-import type { ShopEntity, SupportedLocale } from '@galaxie/contracts';
+import type { Event, ShopEntity, SupportedLocale } from '@galaxie/contracts';
 
 import { apiLocale, apiTimeZone, defaultMarket, type ContentLocale, type Locale } from '../i18n/config';
 import { getDictionary } from '../i18n/dictionary';
@@ -203,6 +203,46 @@ export async function getStandings(competitionId: string, season: number, locale
   cacheLife('hours');
   cacheTag(`competition:${competitionId}`, 'standing');
   return orNull(api.standings(competitionId, season, localeQuery(locale)));
+}
+
+export const bracketRequest = (
+  competitionId: string,
+  season: number,
+  locale: Locale,
+  content?: SupportedLocale,
+): ApiRequest => ({
+  method: 'GET',
+  route: '/v1/competitions/{id}/seasons/{season}/bracket',
+  params: { id: competitionId, season },
+  query: localeQuery(content ?? locale),
+  description: text(locale).bracket,
+});
+
+export async function getBracket(competitionId: string, season: number, locale: ContentLocale) {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(`competition:${competitionId}`, 'event');
+  return orNull(api.bracket(competitionId, season, localeQuery(locale)));
+}
+
+export const competitionContextRequest = (
+  competitionId: string,
+  season: number,
+  locale: Locale,
+  content?: SupportedLocale,
+): ApiRequest => ({
+  method: 'GET',
+  route: '/v1/competitions/{id}/context',
+  params: { id: competitionId },
+  query: { season, ...localeQuery(content ?? locale) },
+  description: text(locale).competitionContext,
+});
+
+export async function getCompetitionContext(competitionId: string, season: number, locale: ContentLocale) {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(`competition:${competitionId}`, 'standing', 'event');
+  return orNull(api.competitionContext(competitionId, { season, ...localeQuery(locale) }));
 }
 
 export interface SeasonWindow {
@@ -693,6 +733,51 @@ export async function getVenue(id: string, locale: ContentLocale) {
   cacheLife('hours');
   cacheTag(`venue:${id}`);
   return orNotFound(api.venue(id, localeQuery(locale)));
+}
+
+/** Dias para trás e para a frente na página do local. */
+const VENUE_EVENTS_DAYS = 120;
+
+export const venueEventsRequest = (
+  id: string,
+  window: { from: string; to: string },
+  locale: Locale,
+): ApiRequest => ({
+  method: 'GET',
+  route: '/v1/events',
+  query: { venue: id, ...window, limit: 200, ...localeQuery(locale) },
+  description: text(locale).venueEvents,
+});
+
+/** Páginas lidas no passado do local: a API só ordena do mais antigo para o mais novo. */
+const VENUE_PAST_PAGES = 5;
+
+/**
+ * Jogos do local, 120 dias para cada lado de hoje em ordem de data. Futuro e passado em leituras separadas: numa só,
+ * um passado cheio ocuparia o limite e esconderia os próximos.
+ */
+export async function getVenueEvents(id: string, locale: ContentLocale) {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(`venue:${id}`, 'event');
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const upcoming = { from: day(0), to: day(VENUE_EVENTS_DAYS) };
+  const past = { from: day(-VENUE_EVENTS_DAYS), to: day(-1) };
+  const read = (window: { from: string; to: string }, cursor?: string) =>
+    api.events({ venue: id, ...window, limit: 200, ...(cursor ? { cursor } : {}), ...localeQuery(locale) });
+  const readPast = async () => {
+    const events: Event[] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < VENUE_PAST_PAGES; i++) {
+      const page = await read(past, cursor);
+      events.push(...page.data);
+      if (!page.next_cursor) break;
+      cursor = page.next_cursor;
+    }
+    return events;
+  };
+  const [next, before] = await Promise.all([read(upcoming), readPast()]);
+  return { upcoming, past, events: [...before, ...next.data] };
 }
 
 export const derbyRequest = (slug: string, locale: Locale, content?: SupportedLocale): ApiRequest => ({

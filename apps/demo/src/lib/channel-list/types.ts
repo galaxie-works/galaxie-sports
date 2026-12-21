@@ -27,6 +27,9 @@ export interface RightView {
   channels: number[];
   origin: 'code' | 'ai' | 'client';
   note: string | null;
+  /** Código da nota (#2042): o portal traduz; sem código (gravações antigas), mostra `note`. */
+  noteCode?: string | null;
+  noteParams?: Record<string, string> | null;
 }
 
 export interface ChannelListView {

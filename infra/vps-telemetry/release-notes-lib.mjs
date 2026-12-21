@@ -281,5 +281,8 @@ export function servicesSection(versions, swapped = '', previous = '') {
   );
 }
 
+/** Portão pulado no disparo (dump ou CI) e por quê (#2236); sem motivo, nada. */
+export const reasonNote = (reason) => (reason?.trim() ? `**Portão pulado:** ${reason.trim()}` : undefined);
+
 /** Título padrão da release a partir do nome da tag. */
 export const titleOf = (tag) => `Deploy ${tag.date} nº ${tag.n}`;

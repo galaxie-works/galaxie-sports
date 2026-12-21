@@ -32,6 +32,8 @@ export const TEXT_LOCALES = [
   'es-PY',
   'es-BO',
   'es-VE',
+  // inglês para os mercados anglófonos (#2082, decisão do Wagner em 16/12): texto livre escrito em inglês, não traduzido
+  'en',
 ] as const;
 export type TextLocale = (typeof TEXT_LOCALES)[number];
 export const DEFAULT_TEXT_LOCALE: TextLocale = 'pt-BR';
@@ -75,6 +77,8 @@ export interface TeamEntry {
   stadium?: StadiumEntry;
   rivals?: TeamRivalEntry[];
   identity?: string[];
+  /** Idioma dos textos livres do time quando difere do `text_locale` do arquivo (#2082). */
+  text_locale?: TextLocale;
   /** Achados do validador do agente nas frases da identidade (`identity[2]`), para o painel (#2068); não vão à API. */
   findings?: EditorialFinding[];
   copy_hints?: Record<string, { cheer?: string[]; nicknames?: string[] }>;

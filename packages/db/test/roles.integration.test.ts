@@ -9,12 +9,16 @@ import {
   HISTORY_TABLES,
   HISTORY_UPDATE_COLUMNS,
   ROLE_CONNECTION_LIMITS,
+  ROLE_STATEMENT_TIMEOUT_MS,
+  ROLE_WORK_MEM,
   ROLE_GRANTS,
   ROLE_SERVICES,
   applyRoles,
+  resolveDbTimeouts,
   roleName,
   rolePasswordsFromEnv,
   runMigrations,
+  sessionParams,
   type RoleService,
 } from '../src/index.js';
 
@@ -517,6 +521,40 @@ describe('papéis por serviço', () => {
       const service = ROLE_SERVICES.find((s) => roleName(s, prefix) === r.rolname)!;
       expect(r.rolconnlimit).toBe(ROLE_CONNECTION_LIMITS[service]);
     }
+  });
+
+  it('statement_timeout e work_mem de cada papel vêm dos mapas (#2286, #2284)', async () => {
+    const rows = await owner<{ rolname: string; rolconfig: string[] | null }[]>`
+      select rolname, rolconfig from pg_roles where rolname like ${`${prefix}%`}`;
+    for (const service of ROLE_SERVICES) {
+      const config = rows.find((r) => r.rolname === roleName(service, prefix))?.rolconfig ?? [];
+      const timeout = ROLE_STATEMENT_TIMEOUT_MS[service];
+      expect(
+        config.filter((c) => c.startsWith('statement_timeout=')),
+        service,
+      ).toEqual(timeout ? [`statement_timeout=${timeout}`] : []);
+      const workMem = ROLE_WORK_MEM[service];
+      expect(
+        config.filter((c) => c.startsWith('work_mem=')),
+        service,
+      ).toEqual(workMem ? [`work_mem=${workMem}`] : []);
+    }
+  });
+
+  it('a sessão sem tempo próprio fica com o do papel; a que pede 0 fica sem teto', async () => {
+    const url = withDb(adminUrl, dbName, { name: roleName('api', prefix), password: passwords.api });
+    const show = async (connection: Record<string, string>) => {
+      const sql = postgres(url, { max: 1, onnotice: () => {}, connection });
+      try {
+        return (await sql<{ statement_timeout: string }[]>`show statement_timeout`)[0]!.statement_timeout;
+      } finally {
+        await sql.end();
+      }
+    };
+    expect(await show({})).toBe('15s');
+    expect(await show(sessionParams(resolveDbTimeouts('job', {}, { DB_STATEMENT_TIMEOUT_MS: '0' })))).toBe(
+      '0',
+    );
   });
 
   it('o limite recusa a conexão que passa dele (53300) e libera quando uma cai', async () => {

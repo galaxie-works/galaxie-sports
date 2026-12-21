@@ -26,6 +26,24 @@ export function attemptsOf(state: CursorState | undefined): number {
   return typeof n === 'number' ? n : 0;
 }
 
+/** Espera depois da 3ª, da 4ª e da 5ª falha em diante (dias), contada da última tentativa. */
+export const RETRY_BACKOFF_DAYS = [1, 3, 7] as const;
+const DAY_MS = 86_400_000;
+
+/**
+ * Item em espera agora: `MAX_ATTEMPTS` erros do fornecedor ou mais e a última tentativa dentro da espera (1, 3 e
+ * 7 dias). Passada a espera, volta a ser buscado; falhou de novo, espera mais. Vale também para o item já concluído
+ * que venceu e voltou a falhar (antes o teto exigia `!completedAt` e esse item era escolhido todo dia).
+ */
+export function exhaustedNow(state: CursorState | undefined, now: Date): boolean {
+  const n = attemptsOf(state);
+  if (n < MAX_ATTEMPTS) return false;
+  const last = Date.parse(String(state?.cursor?.lastAttemptAt ?? ''));
+  if (!Number.isFinite(last)) return true;
+  const days = RETRY_BACKOFF_DAYS[Math.min(n - MAX_ATTEMPTS, RETRY_BACKOFF_DAYS.length - 1)]!;
+  return now.getTime() - last < days * DAY_MS;
+}
+
 /** Marca d'água dos jobs: o que já foi concluído não é buscado de novo na próxima execução. */
 export interface CursorStore {
   load(refs: CursorRef[]): Promise<Map<string, CursorState>>;

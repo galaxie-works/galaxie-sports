@@ -6,7 +6,7 @@
  * Cada chamada ao LLM vira uma linha em `ops.llm_usage` (fonte da verdade); antes de chamar,
  * `TokenBudget.reserve` soma o consumo do dia de orçamento e recusa se a estimativa (de uma tentativa) não
  * couber; antes de cada retentativa ou continuação, quem chama confere de novo com o gasto parcial
- * (`checkPartial`). Agente que bate o próprio teto em US$ fica sem IA até a virada do dia (segue com o
+ * (`hold().next`). Agente que bate o próprio teto em US$ fica sem IA até a virada do dia (segue com o
  * determinístico). Ligar e desligar é outra chave, literal: AI_STATUS (global) e AI_AGENT_STATUS (por
  * agente), `on`/`off`; desligado, nenhuma chamada sai.
  *
@@ -250,6 +250,32 @@ export interface UsdBudgetStatus {
   exhausted: boolean;
 }
 
+/** Chamada do processo (`TokenBudget.hold`): em voo vale a reserva atual dela; depois de solta, o uso real. */
+interface InFlightCall {
+  agent: string;
+  band: AiCallBand | null;
+  tokens: number;
+  usd: number;
+}
+
+/** Leitura do ledger em uso e o que outras chamadas gastaram depois dela. */
+interface ReadMark {
+  settled: InFlightCall[];
+}
+
+type CoveredLimit = ReservedLimit & { covers: (call: InFlightCall) => boolean };
+
+/** Reserva segura por `TokenBudget.hold` até `release`. */
+export interface BudgetHold {
+  /**
+   * Confere mais uma rodada (retentativa ou continuação) contra o que as outras chamadas do processo seguram e
+   * gastaram até agora; se couber, a reserva passa a ser o já gasto mais a rodada. Lança BudgetExceededError (`midCall`).
+   */
+  next(spent: { tokens: number; usd: number }, estimate: number, estimateUsd: number): void;
+  /** Solta a reserva, com o uso real da chamada; só depois de gravá-lo com `record`. */
+  release(actual: { tokens: number; usd: number }): void;
+}
+
 export class TokenBudget {
   constructor(
     readonly store: TokenBudgetStore,
@@ -368,8 +394,8 @@ export class TokenBudget {
 
   /**
    * Lança BudgetExceededError se `estimate` (tokens) não couber no global nem no limite do agente, ou se
-   * `estimateUsd` não couber no teto em US$ global ou do agente. Devolve os tetos conferidos (para
-   * `checkPartial` conferir de novo a cada retentativa sem reler o ledger).
+   * `estimateUsd` não couber no teto em US$ global ou do agente. Devolve os tetos conferidos.
+   * Não segura nada: para chamar o provedor com chamadas simultâneas, use `hold`.
    */
   async reserve(
     agent: string,
@@ -377,61 +403,145 @@ export class TokenBudget {
     estimateUsd = 0,
     band: AiCallBand | null = null,
   ): Promise<ReservedLimit[]> {
+    const mark = this.beginRead();
+    try {
+      const limits = await this.readLimits(agent, band);
+      return this.admit(limits, mark, estimate, estimateUsd);
+    } finally {
+      this.endRead(mark);
+    }
+  }
+
+  /**
+   * Como `reserve`, mas segura a estimativa até `release()`: as chamadas simultâneas deste processo contam umas às
+   * outras e não passam juntas pelo mesmo saldo, nem na reserva nem nas retentativas (#2080).
+   */
+  async hold(
+    agent: string,
+    estimate: number,
+    estimateUsd = 0,
+    band: AiCallBand | null = null,
+  ): Promise<BudgetHold> {
+    const mark = this.beginRead();
+    let limits: CoveredLimit[];
+    try {
+      limits = await this.readLimits(agent, band);
+      // daqui até o `add` não há await: duas reservas simultâneas não veem o mesmo saldo livre
+      this.admit(limits, mark, estimate, estimateUsd);
+    } catch (err) {
+      this.endRead(mark);
+      throw err;
+    }
+    const call: InFlightCall = { agent, band, tokens: estimate, usd: estimateUsd };
+    this.inFlight.add(call);
+    return {
+      next: (spent, nextTokens, nextUsd) => {
+        this.check(this.live(limits, mark, call), spent, nextTokens, nextUsd, true);
+        call.tokens = spent.tokens + nextTokens;
+        call.usd = spent.usd + nextUsd;
+      },
+      release: (actual) => {
+        if (!this.inFlight.delete(call)) return;
+        for (const m of this.marks) m.settled.push({ agent, band, ...actual });
+        this.endRead(mark);
+      },
+    };
+  }
+
+  /** Chamadas em voo neste processo: ainda não estão no ledger. */
+  private readonly inFlight = new Set<InFlightCall>();
+  /** Uma marca por leitura do ledger ainda em uso: junta o que as outras chamadas gastaram depois dela. */
+  private readonly marks = new Set<ReadMark>();
+
+  private beginRead(): ReadMark {
+    const mark: ReadMark = { settled: [] };
+    this.marks.add(mark);
+    return mark;
+  }
+
+  private endRead(mark: ReadMark): void {
+    this.marks.delete(mark);
+  }
+
+  /**
+   * Tetos com o uso de agora: o lido no ledger, mais o que as outras chamadas gastaram desde então e seguram. A que
+   * gravou o uso antes da leitura e soltou a reserva depois conta em dobro até o fim desta: recusa a mais, nunca estouro.
+   */
+  private live(limits: readonly CoveredLimit[], mark: ReadMark, self?: InFlightCall): ReservedLimit[] {
+    const others = [...mark.settled, ...[...this.inFlight].filter((c) => c !== self)];
+    return limits.map(({ covers, ...l }) => ({
+      ...l,
+      used: others.reduce(
+        (sum, c) => (covers(c) ? sum + (l.unit === 'tokens' ? c.tokens : c.usd) : sum),
+        l.used,
+      ),
+    }));
+  }
+
+  /** Confere a primeira rodada; a recusa só por causa das chamadas em voo não vale como orçamento esgotado. */
+  private admit(
+    limits: readonly CoveredLimit[],
+    mark: ReadMark,
+    estimate: number,
+    estimateUsd: number,
+  ): ReservedLimit[] {
+    const none = { tokens: 0, usd: 0 };
+    this.check(limits, none, estimate, estimateUsd, false);
+    const live = this.live(limits, mark);
+    this.check(live, none, estimate, estimateUsd, false, true);
+    return live;
+  }
+
+  /** Tetos que valem para a chamada, com o uso lido do ledger. */
+  private async readLimits(agent: string, band: AiCallBand | null): Promise<CoveredLimit[]> {
     const dayUtc = this.today();
     // desligado (AI_STATUS / AI_AGENT_STATUS): recusa antes de ler o ledger e de chamar o provedor
     if (this.policy.status === 'off') throw this.disabled(dayUtc, 'global');
     if (this.policy.agentStatus?.[agent] === 'off') throw this.disabled(dayUtc, agent);
-    const limits: ReservedLimit[] = [];
+    const limits: CoveredLimit[] = [];
+    const sameAgent = (c: InFlightCall) => c.agent === agent;
     const pools = this.policy.tokenPools ?? {};
     if (agent in pools) {
       // pool próprio: o agente não tira tokens da margem dos outros, e eles não tiram dele
       const pool = pools[agent] ?? null;
       if (pool !== null) {
         const used = await this.store.usedTokens(dayUtc, agent);
-        limits.push({ who: agent, unit: 'tokens', used, limit: pool });
+        limits.push({ who: agent, unit: 'tokens', used, limit: pool, covers: sameAgent });
       }
     } else if (this.policy.dailyLimit !== null) {
       const used = await this.store.usedTokens(dayUtc, undefined, this.pooledAgents());
-      limits.push({ who: 'global', unit: 'tokens', used, limit: this.policy.dailyLimit });
+      const covers = (c: InFlightCall) => !(c.agent in pools);
+      limits.push({ who: 'global', unit: 'tokens', used, limit: this.policy.dailyLimit, covers });
     }
     const agentLimit = this.policy.agentLimits?.[agent];
     if (agentLimit !== undefined) {
       const used = await this.store.usedTokens(dayUtc, agent);
-      limits.push({ who: agent, unit: 'tokens', used, limit: agentLimit });
+      limits.push({ who: agent, unit: 'tokens', used, limit: agentLimit, covers: sameAgent });
     }
     const usdLimit = this.policy.dailyUsdLimit ?? null;
     if (usdLimit !== null) {
       const used = await this.store.usedUsd(dayUtc);
-      limits.push({ who: 'global', unit: 'usd', used, limit: usdLimit });
+      limits.push({ who: 'global', unit: 'usd', used, limit: usdLimit, covers: () => true });
     }
     const agentUsd = this.agentUsdLimitOf(agent);
     if (agentUsd.limit !== null) {
       if (agentUsd.isDefault) this.warnDefault(dayUtc, agent, agentUsd.limit);
       const used = await this.store.usedUsd(dayUtc, agent);
-      limits.push({ who: agent, unit: 'usd', used, limit: agentUsd.limit });
+      limits.push({ who: agent, unit: 'usd', used, limit: agentUsd.limit, covers: sameAgent });
     }
     // faixa da prioridade: só o saldo dela (a P0 com a reserva); faixa esgotada não pega de outra
     const bandLimit = band ? this.bandLimitOf(band) : null;
     if (band && bandLimit !== null) {
       const used = (await this.store.usedUsdByBand(dayUtc))[band] ?? 0;
-      limits.push({ who: `faixa:${band}`, unit: 'usd', used, limit: bandLimit });
+      limits.push({
+        who: `faixa:${band}`,
+        unit: 'usd',
+        used,
+        limit: bandLimit,
+        covers: (c) => c.band === band,
+      });
     }
-    this.check(limits, { tokens: 0, usd: 0 }, estimate, estimateUsd, false);
     return limits;
-  }
-
-  /**
-   * Confere os tetos da reserva somando o gasto parcial desta chamada (`spent`: retentativas e
-   * continuações já cobradas) e mais uma rodada estimada; lança BudgetExceededError (`midCall`) se não
-   * couber. A recusa aqui não é "orçamento esgotado": não consome o aviso único do dia.
-   */
-  checkPartial(
-    limits: readonly ReservedLimit[],
-    spent: { tokens: number; usd: number },
-    estimate: number,
-    estimateUsd: number,
-  ): void {
-    this.check(limits, spent, estimate, estimateUsd, true);
   }
 
   private check(
@@ -440,6 +550,7 @@ export class TokenBudget {
     estimate: number,
     estimateUsd: number,
     midCall: boolean,
+    busy = false,
   ): void {
     for (const l of limits) {
       const tokens = l.unit === 'tokens';
@@ -451,8 +562,9 @@ export class TokenBudget {
         console.warn(`[orçamento de IA] ${err.message}`);
         throw err;
       }
-      throw tokens
-        ? new BudgetExceededError(l.who, used, l.limit, estimate)
+      // `busy`: só não cabe por causa das chamadas em voo; não gasta o aviso único de "esgotado" do dia
+      throw tokens || busy
+        ? new BudgetExceededError(l.who, used, l.limit, next, l.unit)
         : this.usdExceeded(this.today(), l.who, used, l.limit, estimateUsd);
     }
   }

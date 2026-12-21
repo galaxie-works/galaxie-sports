@@ -2,7 +2,8 @@ import { PublicShell } from '@/components/site/public-shell';
 import type { Dictionary } from '@/lib/i18n/dictionary';
 import { getT } from '@/lib/i18n/server';
 import { rich } from '@/lib/i18n/text';
-import { CONTACT_EMAIL, SITE_HOST } from '@/lib/site';
+import { legalVars, visibleSections } from '@/lib/legal-sections';
+import { CONTACT_EMAIL, LEGAL, SITE_HOST } from '@/lib/site';
 
 type LegalDoc =
   | Dictionary['site']['legal']['terms']
@@ -26,8 +27,8 @@ const LINKS = {
   gprivacy: external('https://policies.google.com/privacy'),
 };
 
-const mail = (chunk: string) => (
-  <a href={`mailto:${CONTACT_EMAIL}`} className="text-foreground underline underline-offset-4">
+const mailTo = (address: string) => (chunk: string) => (
+  <a href={`mailto:${address}`} className="text-foreground underline underline-offset-4">
     {chunk}
   </a>
 );
@@ -35,6 +36,7 @@ const mail = (chunk: string) => (
 /** Texto legal curto (termos de uso, termos da API, privacidade): título, data da versão, introdução e seções. */
 export async function LegalPage({ doc }: { doc: LegalDoc }) {
   const t = (await getT()).site.legal;
+  const vars = { ...legalVars(LEGAL), email: CONTACT_EMAIL };
   return (
     <PublicShell>
       <article className="max-w-3xl py-12 sm:py-16">
@@ -43,11 +45,15 @@ export async function LegalPage({ doc }: { doc: LegalDoc }) {
         <p className="text-muted-foreground mt-6 text-lg leading-relaxed">
           {rich(doc.intro, {}, { site: SITE_HOST })}
         </p>
-        {Object.entries(doc.sections).map(([key, section]) => (
+        {visibleSections(doc.sections, vars).map(([key, section]) => (
           <section key={key} className="mt-9">
             <h2 className="text-xl font-semibold tracking-tight">{section.title}</h2>
             <p className="text-muted-foreground mt-2 leading-relaxed">
-              {rich(section.body, { email: mail, ...LINKS }, { email: CONTACT_EMAIL })}
+              {rich(
+                section.body,
+                { email: mailTo(CONTACT_EMAIL), dpomail: mailTo(LEGAL.dpoEmail ?? CONTACT_EMAIL), ...LINKS },
+                vars,
+              )}
             </p>
           </section>
         ))}

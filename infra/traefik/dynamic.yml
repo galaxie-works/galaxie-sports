@@ -1,0 +1,7 @@
+# Configuração dinâmica do Traefik, ao lado do docker-compose.yml na VPS (/docker/traefik/dynamic.yml).
+# sniStrict: sem SNI, ou com um domínio sem certificado, o Traefik encerra o TLS em vez de responder com o certificado
+# padrão dele (#2276). Aplicar só depois de conferir que todos os domínios têm certificado próprio (README › Conferir).
+tls:
+  options:
+    default:
+      sniStrict: true

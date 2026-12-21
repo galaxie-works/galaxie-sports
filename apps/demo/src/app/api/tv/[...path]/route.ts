@@ -6,6 +6,7 @@
 import { API_URL, apiHeaders } from '@/lib/galaxie/server';
 import { getDictionary } from '@/lib/i18n/dictionary';
 import { getRequestLocale } from '@/lib/i18n/server';
+import { isSameOriginRead } from '@/lib/security/same-origin';
 import {
   TV_PROXY_CACHE_MS,
   TV_PROXY_GLOBAL_PER_MINUTE,
@@ -13,6 +14,7 @@ import {
   clientIp,
   createBoundedLimiter,
   createMicroCache,
+  isTvOwnPagesOnly,
   isTvProxyPathAllowed,
   isTvViewSignal,
 } from '@/lib/smarttv/policy';
@@ -42,6 +44,7 @@ export async function GET(request: Request, ctx: RouteContext<'/api/tv/[...path]
   if (isTvViewSignal(path))
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
   if (!isTvProxyPathAllowed(path)) return refused(404);
+  if (isTvOwnPagesOnly(path) && !isSameOriginRead(request)) return refused(404);
   const retryAfter = perIp(clientIp(request.headers));
   if (retryAfter) return refused(429, retryAfter);
 
@@ -72,7 +75,8 @@ export async function GET(request: Request, ctx: RouteContext<'/api/tv/[...path]
   const out: [string, string][] = [];
   for (const h of FORWARD_RESPONSE_HEADERS) {
     const v = upstream.headers.get(h);
-    if (v) out.push([h, v]);
+    // só para páginas daqui: nenhum cache no caminho pode servir a lista sem passar pela checagem
+    if (v) out.push([h, h === 'cache-control' && isTvOwnPagesOnly(path) ? 'private, max-age=60' : v]);
   }
   const retry = upstream.headers.get('retry-after');
   if (upstream.status !== 200) {

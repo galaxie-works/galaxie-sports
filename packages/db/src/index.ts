@@ -26,6 +26,8 @@ export {
   HISTORY_UPDATE_COLUMNS,
   privateTablePrivileges,
   ROLE_CONNECTION_LIMITS,
+  ROLE_STATEMENT_TIMEOUT_MS,
+  ROLE_WORK_MEM,
   ROLE_GRANTS,
   ROLE_SERVICES,
   ROLE_URL_ENV,
@@ -63,6 +65,7 @@ export {
   type EventContextSource,
   type EventContextContentBase,
 } from './event-context.js';
+export { lockEventContext } from './event-context-lock.js';
 export {
   AUTO_CHANNEL_RULE_BY,
   clearRelatedChannelRefusals,
@@ -297,6 +300,7 @@ export * from './community.js';
 export * from './community-feed.js';
 export * from './community-games.js';
 export * from './tenant-notifications.js';
+export * from './usage-readings.js';
 export * from './community-bracket.js';
 export * from './community-app.js';
 export * from './community-polls.js';
