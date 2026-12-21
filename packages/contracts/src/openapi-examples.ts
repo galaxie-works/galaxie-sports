@@ -17,6 +17,7 @@ import { FanLedger, FanMe, FanTokenResponse, FanWallet } from './fans.js';
 import { FanAppealResponse, FanBlocks, FanSanctions, ModerationReportResponse } from './moderation.js';
 import { EventPresence, FanPresenceResponse } from './presence.js';
 import { ChannelGuide } from './channel-guide.js';
+import { PublicScreen } from './screens.js';
 import { ChannelList, ChannelListUpload } from './channel-list.js';
 import { Broadcast, BroadcastList } from './broadcasts.js';
 import { ShopEntity } from './shop.js';
@@ -1839,6 +1840,38 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     ],
     matches: [channelMatch],
     confirmed_matches: [],
+  }),
+  'GET /v1/screens/{id}': ex(PublicScreen, {
+    id: '01a17410-0000-7000-8000-00000000c001',
+    version: 3,
+    theme: null,
+    ref_kinds: {},
+    screen: {
+      schema: 1,
+      context: 'event',
+      sport: 'football',
+      locale: 'pt-BR',
+      market: 'BR',
+      blocks: [
+        { id: 'b1', type: 'widget', kind: 'match_card' },
+        {
+          id: 'b2',
+          type: 'tabs',
+          tabs: [
+            {
+              id: 't1',
+              label: { 'pt-BR': 'Minuto a minuto', en: 'Live' },
+              blocks: [{ id: 'b3', type: 'widget', kind: 'match_timeline' }],
+            },
+            {
+              id: 't2',
+              label: { 'pt-BR': 'Confronto', en: 'Head to head' },
+              blocks: [{ id: 'b4', type: 'widget', kind: 'head_to_head' }],
+            },
+          ],
+        },
+      ],
+    },
   }),
   'GET /v1/widgets/{id}/channel-guide': ex(ChannelGuide, {
     widget_id: '01a17410-0000-7000-8000-000000000001',

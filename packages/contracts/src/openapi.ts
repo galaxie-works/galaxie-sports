@@ -31,6 +31,7 @@ import { communityPollPaths } from './community-polls.js';
 import { communityTriviaPaths } from './community-trivia.js';
 import { ChampionsParams, ChampionsQuery, CompetitionChampions } from './champions.js';
 import { ChannelGuide, ChannelGuideParams, ChannelGuideQuery } from './channel-guide.js';
+import { PublicScreen, ScreenParams } from './screens.js';
 import { channelListPaths } from './channel-list.js';
 import { broadcastPaths } from './broadcasts.js';
 import { LocaleQuery, list, page } from './common.js';
@@ -601,6 +602,24 @@ export function openApiPaths(): ZodOpenApiPathsObject {
           'channels chosen in the Builder are applied here and the response includes only channels ' +
           'with a match that day, never the whole list. Accepts the publishable key (embed); a key ' +
           'tied to another widget gets 404. Requires the `where_to_watch` module.',
+      },
+    },
+    '/v1/screens/{id}': {
+      get: {
+        ...getOp(
+          'Published Screen',
+          'Catalog',
+          PublicScreen,
+          { path: ScreenParams },
+          [400, 401, 403, 404, 429],
+        ),
+        description:
+          'The published version of a Screen of your own account (several widgets on one screen, with columns and ' +
+          'tabs), for native apps that draw it with their own components. Same content as the HTML embed reads. ' +
+          'From the app, use a publishable app key (`x-galaxie-app-id` header with the app package) or call it from ' +
+          'your backend with the secret key; a site publishable key only works from its allowed origins. ' +
+          'A key tied to a widget, or to another Screen, gets 404 (a key tied to a ' +
+          'Screen also reaches the match Screen it opens). Archived or never published: 404.',
       },
     },
     '/v1/broadcasters': {

@@ -7,6 +7,7 @@ import { platformRoutes } from './platforms.js';
 import { broadcastRoutes } from './broadcasts.js';
 import { channelListRoutes } from './channel-list.js';
 import { channelGuideRoutes } from './channel-guide.js';
+import { screenRoutes } from './screens.js';
 import { contextRoutes } from './context.js';
 import { bracketRoutes } from './bracket.js';
 import { eventContextRoutes } from './event-context.js';
@@ -49,6 +50,8 @@ export async function v1Routes(app: FastifyInstance, ctx: AppContext): Promise<v
   await broadcastRoutes(app, ctx);
   // grade de esportes nos canais do cliente `/v1/widgets/{id}/channel-guide` (#834) — módulo where_to_watch
   await channelGuideRoutes(app, ctx);
+  // Screen publicada para apps nativos `/v1/screens/{id}` (#2540)
+  await screenRoutes(app, ctx);
   // sinal de visualização do widget `/v1/widgets/views` (#1138): mede a faixa de capacidade, fora do OpenAPI
   await widgetViewRoutes(app);
   await contextRoutes(app, ctx);
