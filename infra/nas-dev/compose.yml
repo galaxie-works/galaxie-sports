@@ -112,7 +112,7 @@ services:
     logging: *logging
 
   valkey:
-    image: valkey/valkey:8.1.12-alpine
+    image: valkey/valkey:8.1.13-alpine
     restart: unless-stopped
     command:
       ['valkey-server', '--appendonly', 'yes', '--maxmemory', '1gb', '--maxmemory-policy', 'allkeys-lru']
@@ -139,7 +139,7 @@ services:
   # Cria o bucket de assets com leitura pública e o privado das tarefas (os mesmos do infra/docker-compose.yml) e encerra. Num s3data novo sem ele
   # o bucket não existe e os jobs de assets falham; num volume que já tem o bucket, só reaplica a mesma política.
   s3-init:
-    image: amazon/aws-cli:2.42.6
+    image: amazon/aws-cli:2.44.3
     depends_on:
       s3:
         condition: service_healthy
