@@ -21,6 +21,8 @@ interface Snapshot {
   state: string;
   trialEndsAt: Date | null;
   modules: readonly ApiModule[];
+  /** Esportes do plano (`api.tenant.sports`); lista vazia = todos (como na chave, `assertSport`). */
+  sports: readonly string[];
 }
 
 export interface FanTenantOptions {
@@ -67,6 +69,16 @@ export class FanTenantAccess {
     return snap.modules.includes(module);
   }
 
+  /**
+   * O esporte está no plano do cliente? (#2499, decisão do Wagner: Palpite e pick'em só nos esportes contratados.)
+   * Lista vazia no tenant = todos os esportes, a mesma regra da chave. Tenant inexistente: não.
+   */
+  async sportAllowed(tenantId: string, sport: string): Promise<boolean> {
+    const snap = await this.snapshot(tenantId);
+    if (!snap) return false;
+    return snap.sports.length === 0 || snap.sports.includes(sport);
+  }
+
   /** Esquece o cliente (depois de mudar plano, módulos ou estado). */
   forget(tenantId: string): void {
     this.memo.delete(tenantId);
@@ -101,6 +113,7 @@ export class FanTenantAccess {
         state: tenant.state,
         trialEndsAt: tenant.trialEndsAt,
         modules: tenant.modules,
+        sports: tenant.sports,
       })
       .from(tenant)
       .where(eq(tenant.id, tenantId))
@@ -123,6 +136,7 @@ export class FanTenantAccess {
       state: row.state,
       trialEndsAt: row.trialEndsAt,
       modules: withoutClosedModules(modules, row.slug, 'publishable'),
+      sports: row.sports ?? [],
     };
   }
 }

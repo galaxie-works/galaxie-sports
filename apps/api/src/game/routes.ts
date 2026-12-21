@@ -124,6 +124,7 @@ import { problems } from '../errors.js';
 import { cardArt, parseInput } from '../util.js';
 import { findFanByExternal, readFan } from '../engage/fans.js';
 import { policyForFan } from '../engage/moderation-routes.js';
+import { fanTenantAccess } from '../engage/fan-tenant.js';
 import { programCountryFor, resolveProgram, tenantHasGamification } from './program.js';
 import type { LiveRanking } from './live-ranking.js';
 
@@ -272,12 +273,18 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       .map((t, i) => ({ position: i + 1, nickname: names.get(t.profileId) ?? null, ...t }));
   }
 
-  async function predictableEvent(eventId: string) {
+  /** Palpite e pick'em só nos esportes do plano do cliente do torcedor (#2499): fora deles, 403 como na chave. */
+  async function assertFanSport(tenantId: string, sport: string) {
+    if (!(await fanTenantAccess(db()).sportAllowed(tenantId, sport))) throw problems.sportNotInPlan(sport);
+  }
+
+  async function predictableEvent(tenantId: string, eventId: string) {
     const [row] = await db()
       .select({ sport: event.sport, startsAt: event.startsAt, status: event.status })
       .from(event)
       .where(eq(event.id, eventId));
     if (!row || !PREDICTION_SPORTS.includes(row.sport)) throw problems.notFound('Game with Prediction');
+    await assertFanSport(tenantId, row.sport);
     return row;
   }
 
@@ -285,7 +292,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const fan = request.fan!;
     const { event_id: eventId } = parseInput(PredictionOpenQuery, request.query);
     const program = await fanProgram(fan.tenantId, fan.profileId);
-    const ev = await predictableEvent(eventId);
+    const ev = await predictableEvent(fan.tenantId, eventId);
     const floors = quantityFloors(ev.sport);
     const rows = await readPredictions(db(), { ...program, profileId: fan.profileId, eventId });
     const at = now();
@@ -311,7 +318,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const { eventId } = parseInput(PredictionEventParams, request.params);
     const body = parseInput(PredictionsBody, request.body);
     const program = await fanProgram(fan.tenantId, fan.profileId);
-    const ev = await predictableEvent(eventId);
+    const ev = await predictableEvent(fan.tenantId, eventId);
     if (!PREDICTABLE_STATUSES.has(ev.status))
       throw problems.conflict('The Prediction deadline is over: the game has started.');
 
@@ -368,13 +375,14 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
   // ─── Pick'em semanal (#972) ───
 
   /** Liga com pick'em e a semana pedida (ou a atual) no fuso do programa. */
-  async function pickemScope(competitionId: string, weekKey: string | undefined) {
+  async function pickemScope(tenantId: string, competitionId: string, weekKey: string | undefined) {
     const [comp] = await db()
       .select({ id: competition.id, sport: competition.sport })
       .from(competition)
       .where(eq(competition.id, competitionId));
     if (!comp || !PICKEM_SPORTS.includes(comp.sport))
       throw problems.notFound("Competition with weekly pick'em");
+    await assertFanSport(tenantId, comp.sport);
     // a semana é a da liga (fuso dela), igual para torcedores de qualquer país
     const timeZone = PICKEM_WEEK_TIME_ZONES[comp.sport]!;
     const week = weekKey ? pickemWeekByKey(weekKey, timeZone) : pickemWeekOf(now(), timeZone);
@@ -405,7 +413,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
     const { competitionId } = parseInput(PickemParams, request.params);
     const { week: weekKey } = parseInput(PickemQuery, request.query);
     const program = await fanProgram(fan.tenantId, fan.profileId);
-    const { sport, week, timeZone } = await pickemScope(competitionId, weekKey);
+    const { sport, week, timeZone } = await pickemScope(fan.tenantId, competitionId, weekKey);
     const games = await readPickemGames(db(), { competitionId, sports: PICKEM_SPORTS, ...week });
     const last = tiebreakGame(games);
     const picks = await readPickemPicks(db(), {
@@ -468,7 +476,7 @@ export async function gameRoutes(app: FastifyInstance, deps: GameRoutesDeps): Pr
       const { competitionId } = parseInput(PickemParams, request.params);
       const { week: weekKey, limit } = parseInput(PickemStandingsQuery, request.query);
       const program = await fanProgram(fan.tenantId, fan.profileId);
-      const { week } = await pickemScope(competitionId, weekKey);
+      const { week } = await pickemScope(fan.tenantId, competitionId, weekKey);
       const games = await readPickemGames(db(), { competitionId, sports: PICKEM_SPORTS, ...week });
       const { rows, me } = await readPickemStandings(db(), {
         ...program,

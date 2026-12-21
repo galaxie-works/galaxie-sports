@@ -7,6 +7,7 @@ interface Row {
   state: string;
   trialEndsAt: Date | null;
   modules: ApiModule[];
+  sports?: string[];
 }
 
 /** Banco de mentira: só a leitura do tenant que o acesso faz, contando as idas. */
@@ -114,5 +115,14 @@ describe('FanTenantAccess (#2005, #2014)', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it("esportes do plano para o Palpite e o pick'em (#2499): lista vazia libera todos", async () => {
+    const todos = new FanTenantAccess(fakeDb({ ...base, sports: [] }).db);
+    expect(await todos.sportAllowed('t', 'american-football')).toBe(true);
+    const nfl = new FanTenantAccess(fakeDb({ ...base, sports: ['american-football'] }).db);
+    expect(await nfl.sportAllowed('t', 'american-football')).toBe(true);
+    expect(await nfl.sportAllowed('t', 'football')).toBe(false);
+    expect(await new FanTenantAccess(fakeDb(undefined).db).sportAllowed('t', 'football')).toBe(false);
   });
 });
