@@ -160,11 +160,13 @@ export function Competition({
     (standings.loading && !standings.data) ||
     (standings.error?.status ?? 404) !== 404;
   const hasNext = events.length > 0 || Boolean(next.error && !next.data);
+  // mata-mata que falhou (e não é "não existe"): a aba aparece com o "Tentar de novo", em vez de sumir (#2826)
+  const bracketFailed = Boolean(bracket.error && !bracket.data && bracket.error.status !== 404);
   const tabs: { id: CompetitionTab; label: string; on: boolean }[] = [
     { id: 'overview', label: hasTable ? t.standings : t.nextGames, on: hasTable || hasNext },
     { id: 'results', label: t.results, on: results.length > 0 },
     { id: 'leaders', label: t.topScorers, on: Boolean(leaders.data?.data.length) },
-    { id: 'bracket', label: t.bracket, on: Boolean(bracket.data?.rounds.length) },
+    { id: 'bracket', label: t.bracket, on: Boolean(bracket.data?.rounds.length) || bracketFailed },
     { id: 'champions', label: t.champions, on: Boolean(champions.data?.editions.length) },
   ];
   // a primeira aba que tem o que mostrar, quando já se sabe que as anteriores não têm
@@ -267,7 +269,8 @@ export function Competition({
             </Widgets>
           </div>
         ) : null}
-        {shown === 'bracket' ? (
+        {shown === 'bracket' && bracketFailed ? <LoadError onRetry={bracket.retry} /> : null}
+        {shown === 'bracket' && !bracketFailed ? (
           <Widgets zoom={zoom}>
             <Bracket competitionId={competition.id} layout="rounds" />
           </Widgets>
