@@ -60,7 +60,7 @@ flowchart LR
 
 | Componente | Responsabilidade | Tecnologia proposta |
 |---|---|---|
-| `apps/api` | API pública: espelho compatível com a api-sports (`/mirror/...`) + API canônica (`/v1/...`), autenticação por tenant, cache, SSE/webhooks | Node.js 24 + TypeScript, Fastify, Zod, OpenAPI 3.1 |
+| `apps/api` | API pública: espelho compatível com a api-sports (`/mirror/...`) + API canônica (`/v1/...`), autenticação por tenant, cache, SSE/webhooks | Node.js 26 + TypeScript, Fastify, Zod, OpenAPI 3.1 |
 | `apps/demo` | App de demonstração que consome **apenas** a nossa API | Next.js (App Router), shadcn/ui, ReUI, Tailwind CSS, TanStack Query |
 | `services/ingestor` | Workers de bootstrap, sync diário, live poller e espelho de assets, sob controle do Quota Governor | Node.js + BullMQ (filas em Redis/Valkey) |
 | `services/ai-agents` | Agentes agendados: live scheduler, onde assistir, cenário pré/pós-jogo, curadoria semântica | Claude API / Claude Agent SDK com ferramenta de busca web |

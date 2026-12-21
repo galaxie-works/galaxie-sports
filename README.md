@@ -100,7 +100,7 @@ flowchart LR
   CDN --> DEMO
 ```
 
-- **Node.js 24 + TypeScript** (Fastify, Zod, Drizzle), **PostgreSQL 17** (JSONB para o raw), **Redis/Valkey** + BullMQ, object storage S3-compatível, **Claude API** para os agentes.
+- **Node.js 26 + TypeScript** (Fastify, Zod, Drizzle), **PostgreSQL 17** (JSONB para o raw), **Redis/Valkey** + BullMQ, object storage S3-compatível, **Claude API** para os agentes.
 - Camadas `raw → core → semantic/enrich → serving`; o raw é imutável e permite reprocessar tudo **sem gastar cota**.
 - Deploy em VPS com Docker Compose atrás do Traefik, pelo GitHub Actions ([infra](infra/README.md)).
 
@@ -210,7 +210,7 @@ galaxie-sports/
 
 ## Como rodar
 
-Pré-requisitos: **Node.js 24**, **pnpm 11**, **Docker** (Desktop ou Engine).
+Pré-requisitos: **Node.js 26**, **pnpm 11**, **Docker** (Desktop ou Engine).
 
 ```bash
 cp .env.example .env            # preencha APISPORTS_KEY, ANTHROPIC_API_KEY...
