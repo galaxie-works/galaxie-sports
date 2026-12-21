@@ -7,7 +7,7 @@
     <!--
       Exemplo do fluxo das Screens (#2538, docs/17 §1): o carrossel "O que passou" é da plataforma; cada card guarda o
       event_id do jogo. O clique abre o painel lateral, que tem um snippet só: a Screen, com o event_id daquele jogo.
-      Troque SCREEN_ID e a chave (gs_pk_live_… com o domínio desta página) e a lista JOGOS pelos jogos da sua grade
+      Troque SCREEN_ID e a chave (gs_pk_test_… em localhost, gs_pk_live_… com o domínio desta página) e a lista JOGOS pelos jogos da sua grade
       (GET /v1/events no seu servidor; veja o README).
     -->
     <style>
@@ -82,8 +82,10 @@
 
     <aside class="painel" aria-label="Detalhes do jogo" data-aberto="false">
       <button class="fechar" type="button" aria-label="Fechar">×</button>
-      <!-- um painel só: a cada clique, a plataforma troca o event-id e a Screen atualiza sem recarregar -->
-      <galaxie-screen screen="SCREEN_ID" key="gs_pk_live_SUA_CHAVE"></galaxie-screen>
+      <!-- um painel só: o event-id entra no primeiro clique (sem ele, a Screen avisa que falta o jogo) e a cada
+           clique a plataforma troca o event-id, e a Screen atualiza sem recarregar.
+           Chave: gs_pk_test_… para rodar em localhost; gs_pk_live_… no seu domínio. -->
+      <galaxie-screen screen="SCREEN_ID" key="gs_pk_test_SUA_CHAVE"></galaxie-screen>
     </aside>
 
     <script>

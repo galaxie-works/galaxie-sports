@@ -10,8 +10,8 @@ O `index.html` é a página inteira, sem build. O teste de ponta a ponta faz o m
 ## Usar
 
 1. No Builder, crie a Screen a partir do modelo **De jogo** e publique. Copie o id do snippet `<galaxie-screen screen="…">`.
-2. No painel do cliente, crie uma chave publicável **de site** com o domínio da página (a de teste aceita
-   `http://localhost:<porta>`).
+2. No painel do cliente, crie uma chave publicável **de site**: de teste (`gs_pk_test_…`, com
+   `http://localhost:<porta>`) para rodar na sua máquina, de produção (`gs_pk_live_…`) com o domínio da página.
 3. Troque `SCREEN_ID`, a chave e a lista `JOGOS` no `index.html`.
 4. Sirva a pasta: `npx serve examples/screens-carousel` (ou o servidor que já tiver) e abra no navegador.
 
@@ -34,8 +34,10 @@ Eventos que sobem até o `document`:
 |---|---|---|
 | `galaxie:screen-ready` | a Screen desenhou o jogo | `screen`, `version`, `eventId` |
 | `galaxie:screen-tab` | o torcedor abriu uma aba | `tab` e o jogo |
-| `galaxie:screen-error` | jogo ausente ou inexistente, ou Screen não publicada | `reason` (`event_not_found`, `screen_unavailable`) |
-| `galaxie:screen-navigate` | numa Screen de campeonato ou de time, o torcedor abriu um jogo | `openEventId` |
+| `galaxie:screen-error` | jogo ausente ou inexistente, ou Screen não publicada | `reason` (`event_not_found`, `competition_not_found`, `team_not_found`, `screen_unavailable`) |
+| `galaxie:screen-navigate` | numa Screen de campeonato ou de time, o torcedor abriu um jogo ou voltou à lista | `openEventId` (`null` na volta) |
+
+Sem `event-id`, a Screen já avisa `event_not_found` ao carregar: ponha o `event-id` no primeiro clique, como o exemplo.
 
 Trocar o `event-id` no mesmo elemento atualiza a Screen sem recarregar a página. Uma abertura conta uma visualização
 da Screen, seja qual for o número de blocos e de abas.

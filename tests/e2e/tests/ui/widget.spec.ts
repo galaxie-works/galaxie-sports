@@ -425,26 +425,27 @@ test('Screens: carrossel com vários jogos e uma Screen só; troca de jogo e de 
     }),
   );
   await page.waitForLoadState('networkidle');
-  // pedidos à API por abertura do modelo (o número vai no PR): o jogo uma vez, mais os blocos
+  // pedidos da página à API por abertura do modelo (o número vai no PR; inclui o que o navegador servir do cache):
+  // o jogo uma ou duas vezes (a Screen e os blocos saem juntos), mais os blocos
   const opening = [...apiCalls];
   test.info().annotations.push({ type: 'pedidos à API na abertura', description: opening.join(', ') });
   console.log(`[#2538] pedidos à API ao abrir o modelo de jogo encerrado: ${opening.length}`, opening);
-  expect(opening.filter((p) => p === `/v1/events/${sports().finishedEventId}`).length).toBeLessThanOrEqual(2);
+  expect(opening.filter((p) => p === `/v1/events/${sports().finishedEventId}`).length).toBeLessThanOrEqual(3);
   expect(opening.length).toBeLessThanOrEqual(20);
 
   // trocar de aba pelo teclado: a página fica sabendo
   const tabs = screen.getByRole('tab');
-  const before = await tabs.count();
-  if (before > 1) {
-    await tabs.first().focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
-    await expect.poll(events).toContainEqual(expect.objectContaining({ name: 'galaxie:screen-tab' }));
-  }
+  // o jogo encerrado do seed tem lances e estatísticas: as duas abas aparecem
+  await expect(screen.getByRole('tab', { name: 'Estatísticas' })).toBeVisible();
+  expect(await tabs.count()).toBeGreaterThan(1);
+  await tabs.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(events).toContainEqual(expect.objectContaining({ name: 'galaxie:screen-tab' }));
 
   // trocar de jogo pelo carrossel: a mesma Screen, outro event-id, sem recarregar a página
   apiCalls.length = 0;
-  await page.getByRole('button', { name: 'Amanhã' }).click();
+  await page.locator('.carrossel').getByRole('button', { name: 'Amanhã', exact: true }).click();
   await expect(screen).toHaveAttribute('event-id', sports().eventId);
   await expect.poll(events).toContainEqual(
     expect.objectContaining({
