@@ -34,13 +34,16 @@ const CONTEXTS = ['event', 'competition', 'team'] as const;
  */
 async function screenItem(db: ReturnType<typeof builderDb>, id: string) {
   const published = await getPublishedScreen(db, id);
-  const context = (published?.version.document as { context?: unknown } | null)?.context;
+  const doc = published?.version.document as { context?: unknown; locale?: unknown } | null | undefined;
+  const context = doc?.context;
   if (!published || !(CONTEXTS as readonly unknown[]).includes(context)) return problem(404, 'not_found');
   const item = buildScreenRegistryItem({
     screenId: published.screen.id,
     context: context as (typeof CONTEXTS)[number],
     name: `galaxie-screen-${published.screen.id.slice(-8)}`,
     embedBaseUrl: REGISTRY_BASE_URL,
+    // instruções no idioma da Screen
+    locale: isWidgetLocale(doc?.locale) ? doc.locale : undefined,
   });
   return Response.json(item, {
     headers: { ...HEADERS, 'cache-control': 'public, max-age=60, stale-while-revalidate=300' },

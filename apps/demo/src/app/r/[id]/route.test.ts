@@ -77,18 +77,28 @@ describe('rota pública /r/[id].json', () => {
     getWidget.mockResolvedValue(null);
     getPublishedScreen.mockResolvedValue({
       screen: { id: ID, tenantId: 't', name: 'Painel Operadora Exemplo', archivedAt: null },
-      version: { version: 2, document: { schema: 1, context: 'competition', blocks: [] } },
+      version: { version: 2, document: { schema: 1, context: 'competition', locale: 'pt-BR', blocks: [] } },
     });
     const res = await call(`${ID}.json`);
     expect(res.status).toBe(200);
     const item = await res.json();
     expect(item.name).toBe(`galaxie-screen-${ID.slice(-8)}`);
     expect(item.meta.galaxie).toEqual({ screen: ID, context: 'competition' });
-    expect(item.files[0].content).toContain('"competition-id": competitionId');
+    expect(item.files[0].content).toContain("'competition-id': competitionId");
+    expect(item.docs).toContain('Use: import');
     // nada do cliente: nem o nome dado no Builder
     expect(JSON.stringify(item)).not.toContain('Operadora');
 
     getPublishedScreen.mockResolvedValue(null);
+    expect((await call(`${ID}.json`)).status).toBe(404);
+    // documento sem contexto válido também não vira item
+    getPublishedScreen.mockResolvedValue({
+      screen: { id: ID, tenantId: 't', name: 'x', archivedAt: null },
+      version: { version: 1, document: { schema: 1, context: 'league', blocks: [] } },
+    });
+    expect((await call(`${ID}.json`)).status).toBe(404);
+    // widget arquivado com o mesmo id: 404, sem cair na Screen
+    getWidget.mockResolvedValue(widget({ archivedAt: new Date() }));
     expect((await call(`${ID}.json`)).status).toBe(404);
   });
 });

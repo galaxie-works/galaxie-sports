@@ -38,6 +38,8 @@ export interface ScreenRegistryItem {
 }
 
 const TARGET_DIR = 'components/galaxie';
+/** Evento do embed quando a pessoa abre ou fecha um jogo na Screen (`SCREEN_NAVIGATE_EVENT`, em `embed/element.tsx`). */
+export const SCREEN_NAVIGATE_EVENT_NAME = 'galaxie:screen-navigate';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Prop e atributo do elemento por contexto. */
@@ -80,7 +82,8 @@ const pascal = (name: string) =>
  */
 export function buildScreenRegistryItem(input: BuildScreenRegistryItemInput): ScreenRegistryItem {
   if (!UUID_RE.test(input.screenId)) throw new TypeError('id de Screen inválido');
-  if (!(input.context in SUBJECT)) throw new TypeError(`contexto de Screen desconhecido: ${input.context}`);
+  if (!Object.hasOwn(SUBJECT, input.context))
+    throw new TypeError(`contexto de Screen desconhecido: ${input.context}`);
   let base: URL;
   try {
     base = new URL(input.embedBaseUrl);
@@ -93,7 +96,7 @@ export function buildScreenRegistryItem(input: BuildScreenRegistryItemInput): Sc
   const name = toRegistryName(input.name) || 'galaxie-screen';
   const component = pascal(name);
   const file = `${TARGET_DIR}/${name}.tsx`;
-  const [prop, attr] = SUBJECT[input.context];
+  const [prop] = SUBJECT[input.context];
   const s = JSON.stringify;
 
   const content = `'use client';
@@ -106,46 +109,61 @@ import { createElement, useEffect, useRef } from 'react';
 const SCREEN_ID = ${s(input.screenId)};
 const EMBED_URL = ${s(embedUrl)};
 
+// \`process\` declarado aqui para compilar também sem @types/node; o Next troca a env no build.
+declare const process: { env: Record<string, string | undefined> } | undefined;
+const ENV_PUBLISHABLE_KEY: string | undefined =
+  typeof process !== 'undefined' ? process.env.${PUBLISHABLE_KEY_ENV} : undefined;
+
 export interface ${component}Props {
-  /** Id na API Galaxie ${input.context === 'event' ? 'do jogo' : input.context === 'competition' ? 'do campeonato' : 'do time'} da página. */
-  ${prop}: string;
-  /** Chave publicável; padrão: process.env.${PUBLISHABLE_KEY_ENV}. */
+  /** Jogo da página (Screen de jogo). */
+  eventId?: string;
+  /** Campeonato da página (Screen de campeonato). */
+  competitionId?: string;
+  /** Time da página (Screen de time). */
+  teamId?: string;
+  /** Chave publicável; padrão: ${PUBLISHABLE_KEY_ENV}. */
   publishableKey?: string;
   /** Idioma (pt-BR, es ou en); padrão: o da Screen. */
   locale?: string;
-  /** A pessoa trocou de jogo na Screen (detail do evento galaxie:navigate). */
+  /** A pessoa abriu ou fechou um jogo na Screen (detail do evento ${SCREEN_NAVIGATE_EVENT_NAME}). */
   onNavigate?: (detail: unknown) => void;
 }
 
 function loadEmbed(): void {
   if (typeof document === 'undefined' || customElements.get('galaxie-screen')) return;
-  if (document.querySelector(\`script[src="\${EMBED_URL}"]\`)) return;
+  if (document.querySelector(\`script[data-galaxie-embed][src="\${EMBED_URL}"]\`)) return;
   const script = document.createElement('script');
   script.src = EMBED_URL;
   script.async = true;
+  script.dataset.galaxieEmbed = '';
+  // falhou (rede): sai da página, para a próxima montagem tentar de novo
+  script.onerror = () => script.remove();
   document.head.appendChild(script);
 }
 
-export function ${component}({ ${prop}, publishableKey, locale, onNavigate }: ${component}Props) {
+export function ${component}({ eventId, competitionId, teamId, publishableKey, locale, onNavigate }: ${component}Props) {
   const ref = useRef<HTMLElement | null>(null);
   useEffect(loadEmbed, []);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     // "key" é reservado no React: vai direto como atributo do elemento
-    el.setAttribute('key', publishableKey ?? process.env.${PUBLISHABLE_KEY_ENV} ?? '');
+    el.setAttribute('key', publishableKey ?? ENV_PUBLISHABLE_KEY ?? '');
   }, [publishableKey]);
   useEffect(() => {
     const el = ref.current;
     if (!el || !onNavigate) return;
     const handler = (e: Event) => onNavigate((e as CustomEvent).detail);
-    el.addEventListener('galaxie:navigate', handler);
-    return () => el.removeEventListener('galaxie:navigate', handler);
+    el.addEventListener(${s(SCREEN_NAVIGATE_EVENT_NAME)}, handler);
+    return () => el.removeEventListener(${s(SCREEN_NAVIGATE_EVENT_NAME)}, handler);
   }, [onNavigate]);
+  // os três: a Screen usa o do contexto dela, mesmo se uma versão nova trocar de contexto
   return createElement('galaxie-screen', {
     ref,
     screen: SCREEN_ID,
-    ${s(attr)}: ${prop},
+    ...(eventId ? { 'event-id': eventId } : {}),
+    ...(competitionId ? { 'competition-id': competitionId } : {}),
+    ...(teamId ? { 'team-id': teamId } : {}),
     ...(locale ? { locale } : {}),
   });
 }
