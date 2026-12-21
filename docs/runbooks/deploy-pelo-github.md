@@ -34,7 +34,7 @@ notas de versão (tag deploy-AAAA-MM-DD.N)
 | Portão do Codex | `.github/workflows/codex-gate.yml` + `infra/ops/codex-gate.sh` | Check `Codex sem P1 aberto`: falha com thread do Codex com "P1 Badge" sem resolver (a regra do `codex_p1()` do trem). Pronto na hora quando o review terminado é do commit atual do PR. Senão espera até 10 min de PR aberto e 3 min depois do último commit, e espera também o review que estiver rodando (👀). Sem review do commit atual no fim da espera, o Codex não vai revisar sozinho (só revisa ao abrir, ao sair de rascunho ou com `@codex review`): confere as threads que existem e avisa; com `CODEX_REQUIRE_CURRENT=1`, falha. Review que terminou sem revisar (resumo com `status: failed`, como no limite de uso do Codex) não espera: avisa e confere as threads. Review que continua rodando 10 min depois da espera (Codex travado ou sem cota), ou que roda num commit anterior ao atual (o resumo diz o commit), também: avisa e confere as threads. P1 aberto barra sempre, e o review que terminar depois dispara o check de novo. Teste em `infra/ops/codex-gate.test.sh`. |
 | Deploy | `.github/workflows/deploy.yml` + `infra/vps-telemetry/deploy-gh.sh` e `deploy-plan.sh` | Dispara quando CI e Imagens terminam verdes na ponta da main (com `DEPLOY_AUTO=on`) ou à mão. Um por vez, em fila (`concurrency` com `queue: max`, o mesmo grupo do `dados-backup.yml`, #2235): nada que espera é descartado, então um rollback manual ou um backup não são mais trocados pelo deploy automático seguinte. Com vários merges seguidos, o automático que chega à vez com a main à frente não publica, e sai um deploy só, do último commit. Troca só os serviços cuja imagem ou configuração mudou. |
 | Pós-deploy | `infra/vps-telemetry/post-deploy.sh` | Seed semântico (`--dir /srv/data/knowledge`, com o `GIT_SHA` do deploy; falha só avisa), nomes, importância, cache e conta da IA; o mesmo nos dois roteiros. |
-| Trem de merge | `.github/workflows/merge-train.yml` | O `merge-train.sh` rodando no Actions, enquanto não houver fila nativa. |
+| Trem de merge | `.github/workflows/merge-train.yml` | O `merge-train.sh` rodando no Actions, enquanto não houver fila nativa. Pilha: passe os PRs de baixo para cima; eles entram com merge commit e os branches ficam para apagar depois. PR com base fora da `main`, check obrigatório que não apareceu, erro ao trazer a `main` ou ao ler as threads do Codex fica de fora (#2249). Pilha que parou no meio: passe de novo os PRs, inclusive o que já entrou, e o trem reaponta os filhos que ficaram para trás. Filho que já estava na `main` e não tem filhos próprios entra com squash; para manter o merge commit, use `gh pr merge N --merge` à mão. |
 
 ### Imagens reaproveitadas
 
@@ -85,6 +85,8 @@ o que faltar.
    - No **disparo manual**, o gate espera os workflows terminarem, até `ci_wait_min` minutos (padrão 30, no máximo
      60). Se não terminarem, ou terminarem sem sucesso, o job **falha** com o motivo (`skip_ci_check=1` pula essa
      conferência, só em emergência). O disparo manual nunca termina verde sem publicar.
+   - `skip_dump=1` e `skip_ci_check=1` exigem o **motivo** (`-f motivo="..."`, 10 letras ou mais). Ele sai no resumo do
+     job e nas notas de versão, que são públicos. Sem ele, o job falha antes de tocar a VPS (#2236).
    - Disparo manual com `sha`, `force=1` ou `skip_ci_check=1` exige a **chave de disparo** (`-f chave=...`), conferida
      no primeiro passo do job do deploy, antes de tocar a VPS. Ver [Chave de disparo](#chave-de-disparo).
    - Jogo ao vivo **não** segura o deploy: a espera por jogo de prioridade alta (28/10/2026) saiu em 02/11/2026, porque
@@ -236,12 +238,12 @@ Um `docker compose up -d` à mão, sem nome de serviço, recriaria esse contêin
 
 ### Voltar um serviço só
 
-O `.env.bak-<sha7>` e o `compose.yml.bak-<sha7>` são os do deploy anterior ao `<sha7>`. Para voltar o site e o console, sem tocar
+A cópia do `.env` de antes do último deploy fica em `.env.bak-<sha7>`, e as tags das mais antigas, em `.tags.bak-<sha7>`. Para voltar o site e o console, sem tocar
 nos outros:
 
 ```bash
 cd /docker/galaxie-sports
-grep '^TAG_DEMO=' .env.bak-<sha7>                                  # a tag anterior
+grep '^TAG_DEMO=' $(ls -1t .env.bak-* .tags.bak-*)                 # da mais nova para a mais velha; a tag anterior é a 1ª diferente da do .env
 sed -i 's|^TAG_DEMO=.*|TAG_DEMO=in-<hash anterior>|' .env
 PULL_POLICY=missing docker compose up -d --no-deps site console
 ```
@@ -334,16 +336,33 @@ chave:
 
 ## SSH da VPS fora do ar
 
-Antes de pegar a trava, o `deploy-gh.sh` confere se a VPS responde ao SSH. Num timeout na porta 22 (exit 255), ele tenta
-de novo com espera crescente: por padrão 5 tentativas, com 20, 40, 60 e 80 s entre elas (`SSH_TRIES` e `SSH_RETRY_S`).
-Cada tentativa já faz até 3 conexões de 20 s, então o pior caso com o padrão é de uns 8,5 min. Só depois disso desiste, com `FAIL  a VPS não respondeu ao SSH…`, sem ter tocado em nada: basta rodar o workflow de novo.
+Antes de pegar a trava, o `deploy-gh.sh` confere se a VPS responde ao SSH. O timeout na porta 22 costuma acompanhar o IP
+do executor: quem falha segue falhando, e outro executor conecta na hora (#2445). Por isso o workflow troca de executor (#2807):
+
+1. O job `produção` tenta 2 vezes (cada uma com até 3 conexões de 20 s, ~2,5 min ao todo). Sem resposta, termina verde com
+   `WARN  a VPS não respondeu ao SSH…`, sem ter tocado em nada.
+2. O `produção (2º executor)` faz o mesmo em outro runner.
+3. O `produção (3º executor)` insiste 8 vezes, com 20, 40, 80, 160 e depois 180 s de espera (~22 min no pior caso), para o
+   caso de a própria VPS estar fora. Aí falha de verdade, com `FAIL  a VPS não respondeu ao SSH…`, e o aviso vai por push.
+
+Os três usam os mesmos passos (âncoras YAML no `deploy.yml`): mude no primeiro e vale para todos. Entre um e outro o deploy
+volta para a fila. Se outro publicar nesse meio-tempo, para a frente ou de volta, a nova tentativa para sem publicar
+(`STOP_IF_PUBLISHED_SINCE`): o disparo manual falha com a explicação, e o automático é pulado. Vale também com `sha` e `force=1`.
+Um deploy que trocou a versão, falhou e voltou sozinho também conta: se o seu ainda precisa ir ao ar, dispare de novo. A volta
+manual de um serviço (`TAG_*` no `.env`, acima) não conta: antes de fazê-la, cancele a execução que estiver trocando de executor.
+`SSH_TRIES`, `SSH_RETRY_S` e o teto `SSH_RETRY_MAX_S` mudam os números do roteiro.
+
 Durante o deploy, cada `ssh` refaz só a conexão (`ConnectionAttempts=3`, `ConnectTimeout=20`), nunca o comando (#2418).
+As exceções são três passos que podem repetir sem risco, cada um até 3 vezes quando a conexão cai (exit 255, #2807):
+- o pull das imagens novas, que continua do que já baixou (`PULL_TRIES` muda o número de vezes);
+- a comparação do que está no ar com o que o SHA pede, que só lê (também usa `PULL_TRIES`);
+- a limpeza do fim, que tira a trava e os temporários. Se ela falhar nas 3, o log traz o comando para conferir.
 
 Na primeira falha, o log também mostra `WARN  IP de saída deste executor: …`, lido do `/cdn-cgi/trace` da Cloudflare
 (`EGRESS_IP_URL` troca a origem; vazio desliga). Um timeout que dura minutos para um executor, enquanto a VPS responde de
 fora, foi descartado antes da VPS: na borda do provedor ou na rota (#2445; em 11/12 a VPS não tinha fail2ban nem
-CrowdSec, e nada chegou ao sshd nem ao ufw). Anote esse IP na #2445 para cruzar com o provedor. Redisparar o workflow
-costuma resolver, porque cai em outro executor.
+CrowdSec, e nada chegou ao sshd nem ao ufw). Anote esse IP na #2445 para cruzar com o provedor. Se os três
+executores falharem, confira a VPS antes de disparar de novo.
 
 ## Purge do /embed.js na Cloudflare
 

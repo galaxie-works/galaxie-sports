@@ -70,6 +70,8 @@ import {
 import { sportPreferenceOrder } from '../../sport-order.js';
 
 const MODULE = { module: 'core_data' } as const;
+/** Teto de times mandantes na resposta do local; estádio municipal tem vários, nenhum perto disto. */
+const MAX_HOME_TEAMS = 50;
 const MIRRORED = new Set<string>(MIRROR_SPORTS);
 
 const CompetitionCursor = z.object({ t: z.number().int(), n: z.string(), i: z.string().regex(UUID_RE) });
@@ -452,10 +454,11 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
     const params = parseInput(IdParams, request.params);
     const query = parseInput(LocaleQuery, request.query);
     const locale = localeOf(request, query);
+    const sports = sportScope(request);
     reply.header('content-language', locale);
     return sendCached(request, reply, ctx.cache, {
       ttl: CACHE_TTL.catalog,
-      vary: [locale],
+      vary: [locale, ...(sports ?? [])],
       load: async () => {
         const db = requireDb(ctx);
         const [row] = await db
@@ -472,6 +475,29 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
           .limit(1);
         if (!row) throw problems.notFound('Venue');
         const shown = venueDisplay(row.v);
+        const homeTeams = await db
+          .select({
+            id: participant.id,
+            name: participant.name,
+            shortName: participant.shortName,
+            storageKey: asset.storageKey,
+            sourceUrl: asset.sourceUrl,
+          })
+          .from(participant)
+          .leftJoin(asset, eq(asset.id, teamLogoId(ctx.logos.enabled())))
+          .where(
+            and(
+              eq(participant.homeVenueId, row.v.id),
+              sports ? inArray(participant.sport, sports) : undefined,
+            ),
+          )
+          .orderBy(asc(participant.name), asc(participant.id))
+          .limit(MAX_HOME_TEAMS);
+        const names = await loadTeamNames(
+          db,
+          homeTeams.map((p) => p.id),
+          teamNameOptions(ctx, locale),
+        );
         const body: Venue = {
           id: row.v.id,
           name: shown.name,
@@ -482,8 +508,14 @@ export async function catalogRoutes(app: FastifyInstance, ctx: AppContext): Prom
           image: assetUrl(ctx.assetsBaseUrl, row.storageKey, row.sourceUrl),
           provider_name: row.v.name,
           former_names: venueFormerNames(row.v),
+          home_teams: homeTeams.map((p) => ({
+            id: p.id,
+            ...names.of(p.id, p.name),
+            short_name: p.shortName,
+            logo: assetUrl(ctx.assetsBaseUrl, p.storageKey, p.sourceUrl),
+          })),
         };
-        return { body, tags: [`venue:${row.v.id}`] };
+        return { body, tags: [`venue:${row.v.id}`, ...homeTeams.map((p) => `participant:${p.id}`)] };
       },
     });
   });

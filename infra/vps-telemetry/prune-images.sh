@@ -7,10 +7,11 @@
 # Cada troca traz uma tag nova da imagem que mudou, e nada tirava as antigas: com vários deploys por dia o disco enchia
 # (alerta DiskFillingUp, #452). Para cada imagem (api, demo, ingestor, community, backup, prometheus, grafana) ficam a tag no ar
 # (TAG_* do .env) e as KEEP anteriores distintas dela (padrão 1, a da volta; com 3, três deploys num dia levaram o disco a
-# 94%, #1918), lidas dos .env.bak-* mais novos: a volta de um serviço
+# 94%, #1918), lidas das cópias mais novas (.env.bak-* e .tags.bak-*, prune-backups.sh): a volta de um serviço
 # usa a imediatamente anterior, e o deploy.sh (plano B) carrega imagens que podem não estar no GHCR. Um .env de antes das
 # tags por serviço vale pelo IMAGE_TAG, para todas. Sai só tag de deploy (<sha> ou in-<hash>, 40 hex) com o IMAGE_PREFIX
-# do .env; imagens de terceiros ficam. Do lineup-render (tag = versão do Playwright) fica só a do compose.yml (#2258).
+# do .env. Das imagens de terceiros da lista THIRD_PARTY (#2302) ficam a que algum contêiner usa e as KEEP baixadas por
+# último; as de fora da lista ficam todas. Do lineup-render (tag = versão do Playwright) fica só a do compose.yml (#2258).
 # Imagem em uso por um contêiner, mesmo parado, também fica (docker rmi sem -f recusa). Por fim, as imagens sem tag
 # (dangling: uma tag que foi baixada ou construída de novo, como o lineup-render quando a pasta muda). Não mexe em
 # volume, contêiner nem cache de build.
@@ -58,8 +59,8 @@ done
 free_mb() { df -Pk /var/lib/docker 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }'; }
 before="$(free_mb)"
 
-mapfile -t backups < <(ls -1t .env.bak-* 2>/dev/null)
-# imagem:tag no ar e as KEEP anteriores distintas de cada imagem, do backup do .env mais novo para o mais velho
+mapfile -t backups < <(ls -1t .env.bak-* .tags.bak-* 2>/dev/null)
+# imagem:tag no ar e as KEEP anteriores distintas de cada imagem, da cópia mais nova para o mais velho
 keep=" "
 for name in "${IMAGES[@]}"; do
   case "$SKIP" in *" $name "*) continue ;; esac
@@ -103,6 +104,50 @@ if [ -n "$render" ]; then
     fi
   done < <(docker images --format '{{.Repository}}:{{.Tag}}')
 fi
+
+# imagens de terceiros (#2302): a tag é a versão de fora, então não há .env que diga a anterior. Vale a hora em que cada uma
+# chegou na VPS (LastTagTime). Conta por imagem, não por tag: duas tags da mesma versão ocupam uma vaga. Sem nenhuma em uso,
+# fica uma a mais, no lugar da que estaria no ar. Vale para a máquina toda: um contêiner de outra stack, mesmo parado, protege
+# a imagem dele.
+read -ra THIRD_PARTY <<< "${PRUNE_THIRD_PARTY-postgres valkey/valkey rustfs/rustfs amazon/aws-cli alpine/socat prom/node-exporter caddy traefik tecnativa/docker-socket-proxy coturn/coturn}"
+used_ids=" $(docker ps -aq | xargs -r docker inspect -f '{{.Image}}' 2>/dev/null | sort -u | tr '\n' ' ')"
+for repo in "${THIRD_PARTY[@]}"; do
+  refs=()
+  spare=$((KEEP + 1))
+  while read -r ref id; do
+    [ "${ref##*:}" != '<none>' ] || continue
+    case "$used_ids" in
+      *" $id "*) spare="$KEEP" ;;
+      *)
+        # zero ou negativo é a data vazia do Docker: não diz quando a imagem chegou
+        at="$(docker image inspect -f '{{.Metadata.LastTagTime.UnixNano}}' "$id" 2>/dev/null)"
+        [[ "$at" =~ ^[1-9][0-9]*$ ]] || at=erro
+        refs+=("$at $id $ref")
+        ;;
+    esac
+  done < <(docker images --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}' "$repo")
+  [ "${#refs[@]}" -gt "$spare" ] || continue
+  # sem a hora de uma delas, não dá para saber qual é a anterior: ficam todas
+  case " ${refs[*]}" in *" erro "*)
+    echo "WARN  imagens: sem a hora de alguma tag de $repo; nenhuma removida"
+    continue
+    ;;
+  esac
+  kept_ids=" "
+  while read -r _ id ref; do
+    case "$kept_ids" in *" $id "*) continue ;; esac
+    if [ "$spare" -gt 0 ]; then
+      kept_ids="$kept_ids$id "
+      spare=$((spare - 1))
+      continue
+    fi
+    if docker rmi "$ref" >/dev/null 2>&1; then
+      removed=$((removed + 1))
+    else
+      kept_in_use=$((kept_in_use + 1))
+    fi
+  done < <(printf '%s\n' "${refs[@]}" | sort -rn)
+done
 
 docker image prune -f >/dev/null 2>&1 || echo "WARN  imagens: a poda das imagens sem tag falhou"
 

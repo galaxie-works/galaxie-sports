@@ -96,11 +96,14 @@ const GROUP_ICONS = {
  */
 export function CredentialsList({
   settings,
+  resealPending = false,
   aiProvider,
   title,
   description,
 }: {
   settings: readonly OpsSetting[];
+  /** Há chave para recifrar fora desta lista (o token das sugestões): o botão daqui recifra todas. */
+  resealPending?: boolean;
   /** Provedor de IA ativo (valor efetivo de AI_PROVIDER): só a chave dele tem "Testar". */
   aiProvider?: string | null;
   title?: string;
@@ -181,7 +184,7 @@ export function CredentialsList({
       };
     }),
   }));
-  const reseal = secrets.some((s) => s.secret?.needsReseal);
+  const reseal = resealPending || secrets.some((s) => s.secret?.needsReseal);
 
   return (
     <>

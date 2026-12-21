@@ -1829,6 +1829,88 @@ function hexAlpha(color: string): number {
   return parseInt(a, 16) / 255;
 }
 
+type Rgb = [number, number, number];
+
+/** Luminância relativa WCAG de um RGB (0 a 255). */
+function luminanceOf(rgb: Rgb): number {
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as Rgb;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const contrastOf = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+/** Cor do tema misturada sobre a de baixo quando tem transparência (`#rrggbbaa`); null quando não é hex. */
+function flatten(color: string, under: Rgb): Rgb | null {
+  const rgb = parseHex(color);
+  const alpha = hexAlpha(color);
+  return rgb && (rgb.map((v, i) => v * alpha + under[i]! * (1 - alpha)) as Rgb);
+}
+
+/**
+ * Cor de estado usada como texto: a 1ª da lista com 4,5:1 sobre o cartão e o fundo do tema. O cartão manda, porque é
+ * nele que o texto fica: a luminância dele diz qual lista vem primeiro (claro → tons escuros; escuro → claros) e, quando nenhuma
+ * passa nos dois, vale a que passa no cartão ou, sem nenhuma, a de maior contraste nele. Cor fora do hex não entra na
+ * conta; sem nenhuma, decide o modo do tema. `tint` é quanto da própria cor tinge o fundo do selo (0 a 1): com ele, o
+ * texto precisa passar no fundo puro e no tingido.
+ */
+function stateColorFor(
+  background: string,
+  surface: string,
+  mode: WidgetTheme['mode'],
+  colors: { light: readonly string[]; dark: readonly string[] },
+  tint = 0,
+): string {
+  const base: Rgb = mode === 'dark' ? [0, 0, 0] : [255, 255, 255];
+  const page = flatten(background, base);
+  const card = flatten(surface, page ?? base) ?? page;
+  if (!card) return colors[mode][0]!;
+  const options =
+    luminanceOf(card) > 0.18 ? [...colors.light, ...colors.dark] : [...colors.dark, ...colors.light];
+  const worstOn = (color: string, under: Rgb) => {
+    const text = parseHex(color)!;
+    const tinted = under.map((v, i) => text[i]! * tint + v * (1 - tint)) as Rgb;
+    return Math.min(...[under, tinted].map((bg) => contrastOf(luminanceOf(text), luminanceOf(bg))));
+  };
+  return (
+    options.find((o) => worstOn(o, card) >= 4.5 && worstOn(o, page ?? card) >= 4.5) ??
+    options.find((o) => worstOn(o, card) >= 4.5) ??
+    options.reduce((a, b) => (worstOn(b, card) > worstOn(a, card) ? b : a))
+  );
+}
+
+/** Cor do aviso (#2190): texto sobre o fundo e o cartão do tema. */
+export function warnColorFor(
+  background: string,
+  surface: string,
+  mode: WidgetTheme['mode'] = 'light',
+): string {
+  return stateColorFor(background, surface, mode, {
+    light: ['#b45309', '#92400e', '#78350f'],
+    dark: ['#f59e0b', '#fbbf24', '#fde68a'],
+  });
+}
+
+/** Quanto do vermelho tinge o fundo do selo do ao vivo (`.gs-badge[data-tone=live]`). */
+const LIVE_BADGE_TINT = 0.12;
+
+/** Vermelho do ao vivo (#2857): texto do ticker sobre o cartão e do selo sobre o fundo tingido pela própria cor. */
+export function liveColorFor(
+  background: string,
+  surface: string,
+  mode: WidgetTheme['mode'] = 'light',
+): string {
+  return stateColorFor(
+    background,
+    surface,
+    mode,
+    { light: ['#b91c1c', '#991b1b', '#7f1d1d'], dark: ['#ff6b6b', '#ff9b9b', '#ffc9c9'] },
+    LIVE_BADGE_TINT,
+  );
+}
+
 /**
  * Texto legível sobre a cor primária (luminância relativa WCAG). Primária com transparência
  * (`#rrggbbaa`) é misturada sobre `backdrop` (o fundo do widget) antes do cálculo.
@@ -1861,7 +1943,12 @@ export function themeToCssVars(theme: WidgetTheme): GsCssVars {
     '--gs-foreground': theme.foreground,
     '--gs-muted-foreground': theme.mutedForeground,
     '--gs-border': theme.border,
-    '--gs-live': theme.mode === 'dark' ? '#ff6b6b' : '#e5383b',
+    '--gs-live': liveColorFor(theme.background, theme.surface, theme.mode),
+    // cores de estado com contraste AA (#2190): aviso como texto sobre o fundo e o cartão do tema; vitória e derrota como
+    // fundo de texto branco
+    '--gs-warn': warnColorFor(theme.background, theme.surface, theme.mode),
+    '--gs-win': '#15803d',
+    '--gs-loss': '#c62828',
     '--gs-radius': `${radius}px`,
     '--gs-font-family': theme.fontFamily,
     '--gs-font-size': compact ? '13px' : '14px',
@@ -1880,6 +1967,10 @@ export const WIDGET_CSS = `
 .gs-root[data-gs-transparent] .gs-card{background:transparent;border-color:transparent}
 /* foco do controle remoto (#698): borda grossa na cor principal e leve aumento, visível a 3 metros */
 .gs-root[data-gs-screen=tv] a:focus,.gs-root[data-gs-screen=tv] button:focus,.gs-root[data-gs-screen=tv] input:focus,.gs-root[data-gs-screen=tv] select:focus,.gs-root[data-gs-screen=tv] textarea:focus,.gs-root[data-gs-screen=tv] [tabindex]:focus{outline:4px solid var(--gs-primary);outline-offset:3px;transform:scale(1.04);transition:transform .12s;position:relative;z-index:1}
+/* letras da TV (#697): título com 38 px e rótulos e selos com 20 px em Full HD, já com a escala de 1,7 */
+.gs-root[data-gs-screen=tv] .gs-title{font-size:calc(var(--gs-font-size)*1.6);line-height:1.25}
+.gs-root[data-gs-screen=tv] :is(.gs-small,.gs-meta,.gs-badge,.gs-tag,.gs-group-title,.gs-legend,.gs-line-pen,.gs-tl-marker,.gs-medal,.gs-result,.gs-thumb-badge,.gs-thumb-type,.gs-lu-formation,.gs-lu-pos,.gs-row-tag){font-size:calc(var(--gs-font-size)*.86)}
+.gs-root[data-gs-screen=tv] .gs-countdown-unit small{font-size:calc(var(--gs-scale,1)*var(--gs-font-size)*.86)}
 .gs-root *,.gs-root *::before,.gs-root *::after{box-sizing:border-box}
 .gs-card{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-pad);background:var(--gs-surface);border:1px solid var(--gs-border);border-radius:var(--gs-radius);min-width:0}
 .gs-header{display:flex;align-items:center;gap:8px;min-width:0;color:var(--gs-muted-foreground);font-size:.85em}
@@ -1908,9 +1999,9 @@ export const WIDGET_CSS = `
 .gs-versus{font-size:1.1em;font-weight:700;color:var(--gs-muted-foreground)}
 .gs-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--gs-muted-foreground);font-size:.85em}
 .gs-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid var(--gs-border);border-radius:999px;font-size:.78em;font-weight:700;white-space:nowrap;color:var(--gs-muted-foreground)}
-.gs-badge[data-tone=live]{color:var(--gs-live);border-color:color-mix(in srgb,var(--gs-live) 45%,transparent);background:color-mix(in srgb,var(--gs-live) 12%,transparent)}
+.gs-badge[data-tone=live]{color:var(--gs-live);border-color:color-mix(in srgb,var(--gs-live) 45%,transparent);background:color-mix(in srgb,var(--gs-live) ${LIVE_BADGE_TINT * 100}%,transparent)}
 .gs-badge[data-tone=done]{color:var(--gs-foreground);background:color-mix(in srgb,var(--gs-foreground) 7%,transparent);border-color:transparent}
-.gs-badge[data-tone=warn]{color:#d97706;border-color:color-mix(in srgb,#d97706 45%,transparent)}
+.gs-badge[data-tone=warn]{color:var(--gs-warn);border-color:color-mix(in srgb,var(--gs-warn) 45%,transparent)}
 .gs-badge[data-tone=primary]{color:var(--gs-primary-foreground);background:var(--gs-primary);border-color:transparent}
 .gs-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:gs-pulse 1.4s ease-in-out infinite}
 @keyframes gs-pulse{50%{opacity:.3}}
@@ -1946,6 +2037,9 @@ export const WIDGET_CSS = `
 .gs-group-title{display:flex;align-items:center;gap:6px;font-size:.72em;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--gs-muted-foreground)}
 .gs-row{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:var(--gs-gap);padding:calc(var(--gs-gap)*.7) 0;border-top:1px solid var(--gs-border)}
 .gs-row:first-child{border-top:0}
+/* na TV o selo cresce: a coluna alarga, também na linha clicável, e o texto mais longo quebra em vez de cobrir o escudo */
+.gs-root[data-gs-screen=tv] .gs-row,.gs-root[data-gs-screen=tv] .gs-row-link{grid-template-columns:calc(var(--gs-scale,1)*112px) 1fr}
+.gs-root[data-gs-screen=tv] .gs-row-status .gs-badge{white-space:normal}
 .gs-row-status{display:flex;justify-content:flex-start;font-size:.85em;font-variant-numeric:tabular-nums;color:var(--gs-muted-foreground)}
 .gs-row-teams{display:flex;flex-direction:column;gap:4px;min-width:0}
 .gs-line{display:flex;align-items:center;gap:8px;min-width:0}
@@ -1971,7 +2065,7 @@ button.gs-row-link:hover,button.gs-row-link:focus-visible{background:color-mix(i
 .gs-line-pen{font-size:.75em;font-weight:600;color:var(--gs-muted-foreground);margin-left:3px}
 .gs-line-score{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
 .gs-scroll{overflow-x:auto;margin:0 calc(var(--gs-pad)*-1);padding:0 var(--gs-pad)}
-.gs-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.gs-table{width:100%;color:inherit;font-size:inherit;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .gs-table th{padding:4px 6px;border-bottom:1px solid var(--gs-border);font-size:.75em;font-weight:700;text-align:right;color:var(--gs-muted-foreground)}
 .gs-table td{padding:calc(var(--gs-gap)*.55) 6px;border-bottom:1px solid var(--gs-border);text-align:right}
 .gs-table tr:last-child td{border-bottom:0}
@@ -1986,7 +2080,7 @@ button.gs-row-link:hover,button.gs-row-link:focus-visible{background:color-mix(i
 .gs-legend-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--gs-zone,var(--gs-primary))}
 .gs-form{display:inline-flex;gap:2px}
 .gs-form span{width:6px;height:6px;border-radius:50%;background:var(--gs-muted-foreground)}
-.gs-form span[data-r=W]{background:#16a34a}.gs-form span[data-r=L]{background:var(--gs-live)}
+.gs-form span[data-r=W]{background:var(--gs-win)}.gs-form span[data-r=L]{background:var(--gs-loss)}
 .gs-watch{display:flex;align-items:center;gap:var(--gs-gap);padding:calc(var(--gs-gap)*.7) 0;border-top:1px solid var(--gs-border)}
 .gs-watch:first-child{border-top:0}
 .gs-logo{flex:none;width:72px;height:32px;object-fit:contain;object-position:left center}
@@ -2067,8 +2161,8 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-bout:last-child{border-bottom:0}
 .gs-bout>.gs-meta{text-align:center}
 .gs-fixture-date{flex:none;width:6.5em;font-size:.8em;color:var(--gs-muted-foreground);font-variant-numeric:tabular-nums}
-.gs-result{display:inline-grid;place-items:center;flex:none;min-width:22px;height:22px;padding:0 4px;border-radius:6px;font-size:.75em;font-weight:800;color:#fff;background:var(--gs-muted-foreground)}
-.gs-result[data-r=W]{background:#16a34a}.gs-result[data-r=L]{background:var(--gs-live)}
+.gs-result{display:inline-grid;place-items:center;flex:none;min-width:22px;height:22px;padding:0 4px;border-radius:6px;font-size:.75em;font-weight:800;color:var(--gs-background);background:var(--gs-muted-foreground)}
+.gs-result[data-r=W]{color:#fff;background:var(--gs-win)}.gs-result[data-r=L]{color:#fff;background:var(--gs-loss)}
 .gs-extras{display:flex;flex-direction:column;gap:6px;font-size:.85em}
 .gs-incidents{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:0;padding:0;list-style:none;font-size:.85em}
 .gs-incidents li{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2111,7 +2205,7 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-mstats-teams{display:flex;justify-content:space-between;gap:var(--gs-gap);font-weight:700;font-size:.9em;min-width:0}
 .gs-mstats-team{display:flex;align-items:center;gap:6px;min-width:0}
 .gs-form{display:inline-flex;gap:2px}
-.gs-form .gs-result{min-width:16px;height:16px;font-size:.65em}
+.gs-form .gs-result{min-width:18px;height:18px;font-size:.75em}
 .gs-highlight td{background:color-mix(in srgb,var(--gs-primary) 12%,transparent)}
 .gs-gap td{text-align:center;color:var(--gs-muted-foreground);padding-block:0;line-height:1.2}
 .gs-table abbr{text-decoration:none;cursor:help}
@@ -2153,8 +2247,8 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-mbar[data-zero]>span:first-child{opacity:.25}
 .gs-kv{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--gs-border);font-size:.85em}
 .gs-kv:first-child{border-top:0}.gs-kv>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
-.gs-transfer-dir{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:6px;font-size:.8em;font-weight:800;color:#fff;background:#16a34a}
-.gs-transfer-dir[data-dir=out]{background:var(--gs-live)}
+.gs-transfer-dir{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:6px;font-size:.8em;font-weight:800;color:#fff;background:var(--gs-win)}
+.gs-transfer-dir[data-dir=out]{background:var(--gs-loss)}
 .gs-bracket{display:flex;align-items:stretch;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 calc(var(--gs-pad)*-1);padding:0 var(--gs-pad) 4px;-webkit-overflow-scrolling:touch}
 .gs-bracket-round{display:flex;flex-direction:column;gap:6px;flex:0 0 min(210px,82%);min-width:0;scroll-snap-align:start}
 .gs-bracket-ties{display:flex;flex-direction:column;justify-content:space-around;gap:8px;flex:1;margin:0;padding:0;list-style:none}
@@ -2211,7 +2305,7 @@ a.gs-tile:hover{border-color:var(--gs-primary)}
 .gs-chat-tv{display:flex;flex-direction:column;gap:var(--gs-gap);padding:var(--gs-tv-safe,5vh 5vw);box-sizing:border-box;font-size:clamp(20px,1.5vw,32px);line-height:1.35}
 .gs-chat-tv .gs-chat-log{overflow:hidden}
 .gs-chat-tv .gs-chat-avatar{width:1.4em;height:1.4em}
-.gs-chat-tv .gs-small{font-size:.8em}
+.gs-root .gs-chat-tv .gs-small{font-size:.8em}
 .gs-chat-reaction[data-gs-static]{cursor:default}
 .gs-chat-join{display:flex;align-items:center;gap:var(--gs-gap);margin:0}
 .gs-chat-join svg{flex:none;width:clamp(96px,8vw,160px);height:auto;border-radius:calc(var(--gs-radius)/1.5)}

@@ -1,3 +1,4 @@
+import { AGENT_EVENT_CONCURRENCY, forEachLimit } from '../concurrency.js';
 import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
 import { competition, event, type Database } from '@galaxie/db';
 import { effectiveTiers, tierCondition } from '../common/tiers.js';
@@ -65,6 +66,8 @@ export interface AgentRunReport {
 }
 
 export interface ScenarioRunOptions {
+  /** Eventos ao mesmo tempo (padrão `AGENT_EVENT_CONCURRENCY`, #2080). */
+  concurrency?: number;
   /** Relógio de parede para a espera depois de erro do LLM (testes; padrão: agora, #2067). */
   wallClock?: () => Date;
   now?: Date;
@@ -219,132 +222,139 @@ export async function runScenarioAgent(db: Database, opts: ScenarioRunOptions): 
         ...(opts.priorityOf ? { priorityOf: opts.priorityOf } : {}),
       });
 
-  for (const { id, priority: queued } of queue) {
-    const core = await loadEventCore(db, id);
-    if (!core) {
-      report.items.push({
-        eventId: id,
-        label: '?',
-        startsAt: '',
-        action: 'skipped',
-        reason: 'evento não encontrado',
-      });
-      continue;
-    }
-    const item: AgentRunItem = {
-      eventId: id,
-      label: eventMatchLabel(core),
-      startsAt: core.startsAt.toISOString(),
-      action: 'skipped',
-    };
-    report.items.push(item);
-    const competitionRef = core.competition ? { sport: 'football', slug: core.competition.slug } : null;
-    const priority = queued ?? (opts.priorityOf ? opts.priorityOf(competitionRef) : ('p1' as const));
-    item.priority = priority;
-    try {
-      if (core.status === 'finished' || core.status === 'cancelled') {
-        item.reason = `evento ${core.status}`;
-        continue;
-      }
-      const stakes = await computeEventStakes(db, core, {
-        titles: true,
-        ...(opts.rulesDir ? { rulesDir: opts.rulesDir } : {}),
-      });
-      if (!stakes.stakes.length) {
-        item.reason = stakes.reason ?? 'nenhum stake calculado';
-        continue;
-      }
-      // o texto conta só os salientes (até 3 por time); o resumo do item mostra todos
-      const chosen = scenarioStakes(stakes);
-      item.summary = stakes.stakes
-        .map((s) => `${s.team}:${s.code}${chosen.includes(s) ? '' : ' (não saliente)'}`)
-        .join(', ');
-      const lastFinal = stakes.knockout?.decidesTitle ? await loadLastFinalBetween(db, core) : null;
-      const facts = buildScenarioFacts(core, stakes, locales, { lastFinal });
-      const hashes = localeFactsHashes(facts, SCENARIO_PROMPT_VERSION);
-      // só os locales cujos fatos mudaram (ou que faltam, como o `en` na chegada do inglês)
-      let pending: readonly AgentLocale[] = locales;
-      if (!opts.force) {
-        const llm = usesLlm(priority) ? opts.llm : null;
-        const previous = await latestFactsHashes(db, id, 'scenario', {
-          now,
-          ...(opts.budgetDay ? { budgetDay: opts.budgetDay } : {}),
-          ...(opts.wallClock ? { wall: opts.wallClock() } : {}),
-          // determinístico por orçamento: tenta de novo no mesmo dia se a faixa tiver saldo agora
-          ...(llm?.hasRoom ? { hasRoom: (need) => llm.hasRoom!('context', competitionRef, need) } : {}),
+  // eventos em paralelo, com limite (#2080); a checagem de orçamento continua por chamada, dentro de cada um
+  await forEachLimit<{ id: string; priority: AiPriority | undefined }>(
+    queue,
+    opts.concurrency ?? AGENT_EVENT_CONCURRENCY,
+    async ({ id, priority: queued }) => {
+      const core = await loadEventCore(db, id);
+      if (!core) {
+        report.items.push({
+          eventId: id,
+          label: '?',
+          startsAt: '',
+          action: 'skipped',
+          reason: 'evento não encontrado',
         });
-        pending = locales.filter((l) => !hashes.isFresh(l, previous.get(l)));
-        if (!pending.length) {
-          item.reason = 'fatos inalterados desde a última geração';
-          continue;
-        }
+        return;
       }
-      if (opts.plan) {
-        item.action = 'planned';
-        continue;
-      }
-      const written = await writeLocalizedTexts({
-        locales: pending,
-        system: scenarioSystemPrompt(),
-        userPrompt: (ls) => scenarioUserPrompt(facts, ls),
-        factsFor: (l) => scenarioFactSheet(core, facts, chosen, l),
-        fallback: (l) => scenarioFallback(core, facts, chosen, l),
-        surface: 'tv',
-        minSentences: 1,
-        maxSentences: 3,
-        // só P0 e P1 chamam o LLM; o resto sai com o texto determinístico
-        llm: usesLlm(priority) ? opts.llm : null,
-        purpose: `context:scenario:${id}`,
-        tier: 'standard',
-        competition: competitionRef,
-      });
-      const sources: ContextSource[] = [
-        { kind: 'core', ref: `core.event:${id}` },
-        ...(stakes.rules
-          ? [
-              { kind: 'rules' as const, ref: `config/rules/${stakes.rules.slug}.yaml` },
-              ...stakes.rules.sources.map((url) => ({ kind: 'rules' as const, ref: 'regulamento', url })),
-            ]
-          : []),
-        // títulos anteriores: edições do Wikidata (P1346) gravadas em core.competition_title
-        ...(facts.history?.titles ? [{ kind: 'core' as const, ref: 'core.competition_title' }] : []),
-      ];
-      // a recusa do orçamento nunca troca o texto do LLM com os mesmos fatos pelo determinístico
-      const texts = written.budgetSkipped
-        ? withoutBudgetDowngrade(written.texts, await latestContents(db, id, 'scenario'), hashes.isFresh)
-        : written.texts;
-      if (!texts.length) {
-        item.reason = 'orçamento de IA recusou; fica o texto do LLM com os mesmos fatos';
-        item.budgetSkipped = true;
-        report.budgetSkipped++;
-        continue;
-      }
-      await saveEventContexts(db, {
+      const item: AgentRunItem = {
         eventId: id,
-        kind: 'scenario',
-        texts,
-        ...(written.budgetRefusal ? { budgetRefusal: written.budgetRefusal } : {}),
-        factsHash: hashes.hashOf,
-        sources,
-        run: newRunInfo({
-          llmCalls: written.llmCalls,
-          usage: written.usage,
-          model: written.model,
-          errors: written.errors,
-        }),
-        data: {
-          stakes: chosen,
-          stakes_all: stakes.stakes,
-          knockout: facts.knockout ?? null,
-          league: facts.league ?? null,
-          history: facts.history ?? null,
-        },
-      });
-      countWritten(report, item, written);
-    } catch (err) {
-      item.action = 'error';
-      item.reason = err instanceof Error ? err.message : String(err);
-    }
-  }
+        label: eventMatchLabel(core),
+        startsAt: core.startsAt.toISOString(),
+        action: 'skipped',
+      };
+      report.items.push(item);
+      const competitionRef = core.competition ? { sport: 'football', slug: core.competition.slug } : null;
+      const priority = queued ?? (opts.priorityOf ? opts.priorityOf(competitionRef) : ('p1' as const));
+      item.priority = priority;
+      try {
+        if (core.status === 'finished' || core.status === 'cancelled') {
+          item.reason = `evento ${core.status}`;
+          return;
+        }
+        const stakes = await computeEventStakes(db, core, {
+          titles: true,
+          ...(opts.rulesDir ? { rulesDir: opts.rulesDir } : {}),
+        });
+        if (!stakes.stakes.length) {
+          item.reason = stakes.reason ?? 'nenhum stake calculado';
+          return;
+        }
+        // o texto conta só os salientes (até 3 por time); o resumo do item mostra todos
+        const chosen = scenarioStakes(stakes);
+        item.summary = stakes.stakes
+          .map((s) => `${s.team}:${s.code}${chosen.includes(s) ? '' : ' (não saliente)'}`)
+          .join(', ');
+        const lastFinal = stakes.knockout?.decidesTitle ? await loadLastFinalBetween(db, core) : null;
+        const facts = buildScenarioFacts(core, stakes, locales, { lastFinal });
+        const hashes = localeFactsHashes(facts, SCENARIO_PROMPT_VERSION);
+        // só os locales cujos fatos mudaram (ou que faltam, como o `en` na chegada do inglês)
+        let pending: readonly AgentLocale[] = locales;
+        if (!opts.force) {
+          const llm = usesLlm(priority) ? opts.llm : null;
+          const previous = await latestFactsHashes(db, id, 'scenario', {
+            now,
+            ...(opts.budgetDay ? { budgetDay: opts.budgetDay } : {}),
+            ...(opts.wallClock ? { wall: opts.wallClock() } : {}),
+            // determinístico por orçamento: tenta de novo no mesmo dia se a faixa tiver saldo agora
+            ...(llm?.hasRoom ? { hasRoom: (need) => llm.hasRoom!('context', competitionRef, need) } : {}),
+          });
+          pending = locales.filter((l) => !hashes.isFresh(l, previous.get(l)));
+          if (!pending.length) {
+            item.reason = 'fatos inalterados desde a última geração';
+            return;
+          }
+        }
+        if (opts.plan) {
+          item.action = 'planned';
+          return;
+        }
+        const written = await writeLocalizedTexts({
+          locales: pending,
+          system: scenarioSystemPrompt(),
+          userPrompt: (ls) => scenarioUserPrompt(facts, ls),
+          factsFor: (l) => scenarioFactSheet(core, facts, chosen, l),
+          fallback: (l) => scenarioFallback(core, facts, chosen, l),
+          surface: 'tv',
+          minSentences: 1,
+          maxSentences: 3,
+          // só P0 e P1 chamam o LLM; o resto sai com o texto determinístico
+          llm: usesLlm(priority) ? opts.llm : null,
+          purpose: `context:scenario:${id}`,
+          competition: competitionRef,
+        });
+        const sources: ContextSource[] = [
+          { kind: 'core', ref: `core.event:${id}` },
+          ...(stakes.rules
+            ? [
+                { kind: 'rules' as const, ref: `config/rules/${stakes.rules.slug}.yaml` },
+                ...stakes.rules.sources.map((url) => ({ kind: 'rules' as const, ref: 'regulamento', url })),
+              ]
+            : []),
+          // títulos anteriores: edições do Wikidata (P1346) gravadas em core.competition_title
+          ...(facts.history?.titles ? [{ kind: 'core' as const, ref: 'core.competition_title' }] : []),
+        ];
+        // a recusa do orçamento nunca troca o texto do LLM com os mesmos fatos pelo determinístico
+        const texts = written.budgetSkipped
+          ? withoutBudgetDowngrade(written.texts, await latestContents(db, id, 'scenario'), hashes.isFresh)
+          : written.texts;
+        if (!texts.length) {
+          item.reason = 'orçamento de IA recusou; fica o texto do LLM com os mesmos fatos';
+          item.budgetSkipped = true;
+          report.budgetSkipped++;
+          return;
+        }
+        await saveEventContexts(db, {
+          eventId: id,
+          kind: 'scenario',
+          texts,
+          ...(written.budgetRefusal ? { budgetRefusal: written.budgetRefusal } : {}),
+          factsHash: hashes.hashOf,
+          sources,
+          run: newRunInfo({
+            llmCalls: written.llmCalls,
+            usage: written.usage,
+            model: written.model,
+            errors: written.errors,
+          }),
+          data: {
+            stakes: chosen,
+            stakes_all: stakes.stakes,
+            knockout: facts.knockout ?? null,
+            league: facts.league ?? null,
+            history: facts.history ?? null,
+          },
+        });
+        countWritten(report, item, written);
+      } catch (err) {
+        item.action = 'error';
+        item.reason = err instanceof Error ? err.message : String(err);
+      }
+    },
+  );
+  // a ordem do relatório é a da fila, como antes
+  const order = new Map(queue.map((q, i) => [q.id, i]));
+  report.items.sort((a, b) => (order.get(a.eventId) ?? 0) - (order.get(b.eventId) ?? 0));
   return report;
 }

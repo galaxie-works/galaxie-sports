@@ -311,35 +311,9 @@ export const TASK_TYPES: TaskRegistry = [
   BILLING_CLOSE_MONTH,
 ] as unknown as TaskRegistry;
 
-/**
- * Nomes antigos, em português (#633), aceitos por um ciclo de deploy: a CLI, o agendador e o painel enfileiram já com
- * o nome novo, e o worker ainda toma e roda a tarefa que entrou na fila com o nome antigo (a prévia, a aprovação e o
- * reprocessamento de uma tarefa antiga continuam com o nome dela). Sai num PR `contrair`, que renomeia as linhas.
- */
-export const LEGACY_TASK_TYPES: Readonly<Record<string, string>> = {
-  'exemplo.eco': 'example.echo',
-  'acervo.importar': 'assets.import',
-  'assets.espelhar': 'assets.mirror',
-  'carga.historica': 'load.historical',
-  'backfill.normalizar': 'backfill.normalize',
-  'backfill.tabelas': 'backfill.standings',
-};
-
-/** O nome atual do tipo (o antigo vira o novo; o resto passa igual). */
-export function canonicalTaskType(type: string): string {
-  return Object.hasOwn(LEGACY_TASK_TYPES, type) ? LEGACY_TASK_TYPES[type]! : type;
-}
-
-/** Os nomes com que o tipo pode estar na fila: o atual e os antigos. */
-export function taskTypeNames(type: string): string[] {
-  const current = canonicalTaskType(type);
-  return [current, ...Object.keys(LEGACY_TASK_TYPES).filter((old) => LEGACY_TASK_TYPES[old] === current)];
-}
-
-/** A definição do tipo, pelo nome atual ou pelo antigo. */
+/** A definição do tipo. */
 export function taskType(type: string, registry: TaskRegistry = TASK_TYPES): TaskTypeDef | undefined {
-  const current = canonicalTaskType(type);
-  return registry.find((d) => d.type === current);
+  return registry.find((d) => d.type === type);
 }
 
 // ── prévia e progresso no checkpoint ────────────────────────────────────────────────────────────

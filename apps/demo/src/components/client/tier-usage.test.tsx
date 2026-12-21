@@ -53,7 +53,7 @@ describe('faixas do mês no painel do cliente (#1138)', () => {
     show('pt-BR');
     expect(screen.getByText('Faixas do mês')).toBeTruthy();
     expect(screen.getByText('Visualizações de widget')).toBeTruthy();
-    expect(screen.getByText('Capacidade da conta')).toBeTruthy();
+    expect(screen.getByText('Capacidade da organização (todas as marcas)')).toBeTruthy();
     expect(screen.getByText('Acima de 80%')).toBeTruthy();
     expect(screen.getByText('Acima da faixa')).toBeTruthy();
     expect(screen.getByText('4.800')).toBeTruthy();

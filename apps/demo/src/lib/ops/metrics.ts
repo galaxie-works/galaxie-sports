@@ -8,10 +8,13 @@
  */
 import { timingSafeEqual } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
+import { hostname } from 'node:os';
 
 export interface ProcessSample {
   service: string;
   imageHash: string;
+  /** ID curto do contêiner: o reinício do Docker o mantém, e deploy ou recriação trocam (alerta `WebRestarted`). */
+  container: string;
   startedAtMs: number;
   memory: NodeJS.MemoryUsage;
 }
@@ -33,6 +36,7 @@ export function renderMetrics(sample: ProcessSample): string {
       'process_start_time_seconds',
       'Hora em que o processo subiu, em segundos Unix',
       sample.startedAtMs / 1000,
+      `{container="${escape(sample.container)}"}`,
     ),
     gauge('process_resident_memory_bytes', 'RSS do processo, em bytes', memory.rss),
     gauge('nodejs_heap_size_total_bytes', 'Heap do V8 reservado, em bytes', memory.heapTotal),
@@ -76,6 +80,8 @@ export function startMetricsServer({ service, port, env = process.env }: Metrics
     const body = renderMetrics({
       service,
       imageHash: env.GALAXIE_IMAGE_HASH || 'dev',
+      // não a variável HOSTNAME: no contêiner ela é o endereço em que o Next escuta
+      container: hostname(),
       startedAtMs,
       memory: process.memoryUsage(),
     });

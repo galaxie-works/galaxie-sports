@@ -784,6 +784,7 @@ export const EventsQuery = LocaleQuery.extend(PaginationQuery.shape).extend({
     .optional()
     .meta({ description: 'Competition UUID or slug.', example: 'brasileirao-serie-a' }),
   team: z.uuid().optional().meta({ description: 'Participant (team/athlete).' }),
+  venue: z.uuid().optional().meta({ description: 'Stadium, circuit or arena where the event takes place.' }),
   country: z
     .string()
     .max(20)

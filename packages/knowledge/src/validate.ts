@@ -10,7 +10,7 @@ import {
   type LocatedDerby,
   type LocatedTeam,
 } from './load.js';
-import { fallbackChain, guessLanguage, languageOf } from './language.js';
+import { fallbackChain, guessLanguage, LANGUAGE_NAME, languageOf } from './language.js';
 import { driverSlug } from './editorial.js';
 import { checkChant, checkParagraphs, checkProse, type LyricVerdict } from './lyrics.js';
 import {
@@ -996,7 +996,7 @@ function validateTexts(
       'text-language',
       file,
       at(file, path),
-      `${who}: "${excerpt}" parece ${found === 'pt' ? 'português' : 'espanhol'}, mas o locale é ${locale}`,
+      `${who}: "${excerpt}" parece ${LANGUAGE_NAME[found]}, mas o locale é ${locale}`,
     );
   };
   const prose = (text: unknown, file: string, path: (string | number)[], who: string) => {

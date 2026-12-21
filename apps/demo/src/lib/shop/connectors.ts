@@ -113,7 +113,7 @@ export function credentialsHint(affiliateId: string | undefined): string | null 
  */
 export async function saveShopCredentials(id: string, input: CredentialsInput, actor: string): Promise<void> {
   const box = settingsSecrets();
-  if (!box) throw new ShopSecretError();
+  if (!box?.canSeal(shopStoreSecretKey(id))) throw new ShopSecretError();
   const { rows } = await pool.query<{ sealed: string | null }>(
     `select credentials_sealed as sealed from engage.shop_store where id = $1`,
     [id],

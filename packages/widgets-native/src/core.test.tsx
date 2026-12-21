@@ -2,13 +2,21 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { AppState, Text } from 'react-native';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_THEMES } from '@galaxie/widgets/model';
+import { DEFAULT_THEMES, themeToCssVars } from '@galaxie/widgets/model';
 
 import { GalaxieNativeProvider, useGalaxieNative, useGalaxieQuery, nativeTheme, firstFont } from './index.js';
 
 /* Núcleo do pacote React Native (#720): o mesmo modelo do web, o tema em objeto de estilo e os dados com AppState. */
 
 describe('tema em objeto de estilo', () => {
+  it('vermelho do ao vivo e aviso iguais aos do web em todos os temas prontos (#2857)', () => {
+    for (const theme of Object.values(DEFAULT_THEMES)) {
+      const web = themeToCssVars(theme);
+      expect(nativeTheme(theme).colors.live).toBe(web['--gs-live']);
+      expect(nativeTheme(theme).colors.warn).toBe(web['--gs-warn']);
+    }
+  });
+
   it('converte o tema do Builder e aumenta tudo no preset da TV', () => {
     const phone = nativeTheme(DEFAULT_THEMES.dark, 'phone');
     const tv = nativeTheme(DEFAULT_THEMES.dark, 'tv');
@@ -80,6 +88,36 @@ describe('dados com AppState', () => {
     await waitFor(() => expect(getByTestId('probe').textContent).toBe('error 404'));
     const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(Object.keys(init.headers as object)).toEqual(['accept']);
+  });
+
+  it('200 com null vira erro, não carregando sem fim', async () => {
+    const fetch = vi.fn(async () => Response.json(null));
+    const { getByTestId } = render(
+      <GalaxieNativeProvider baseUrl="https://parceiro.test/galaxie" fetch={fetch}>
+        <Probe path="/v1/events/abc" />
+      </GalaxieNativeProvider>,
+    );
+    await waitFor(() => expect(getByTestId('probe').textContent).toBe('error 200'));
+  });
+
+  it('a URL que aparece depois já começa como carregando, sem passar pelo vazio', async () => {
+    const seen: string[] = [];
+    function Late({ path }: { path: string | null }) {
+      const q = useGalaxieQuery<{ n: number }>(path);
+      if (path) seen.push(q.data ? 'dados' : q.error ? 'erro' : q.loading ? 'carregando' : 'vazio');
+      return null;
+    }
+    const fetch = vi.fn(async () => Response.json({ n: 1 }));
+    const tree = (path: string | null) => (
+      <GalaxieNativeProvider baseUrl="https://parceiro.test/galaxie" fetch={fetch}>
+        <Late path={path} />
+      </GalaxieNativeProvider>
+    );
+    const { rerender } = render(tree(null));
+    rerender(tree('/v1/events/abc'));
+    await waitFor(() => expect(seen.at(-1)).toBe('dados'));
+    expect(seen[0]).toBe('carregando');
+    expect(seen).not.toContain('vazio');
   });
 
   it('em segundo plano o polling espera o app voltar à frente', async () => {

@@ -4,17 +4,17 @@ import { test } from 'node:test';
 import { fromHasDigest, playwrightVersions, versionProblems } from './versions.mjs';
 
 const files = (v = {}) => ({
-  dockerfile: `# comentário\nFROM mcr.microsoft.com/playwright:v${v.image ?? '1.64.0'}-noble@sha256:abc\nUSER pwuser\n`,
-  pkg: JSON.stringify({ dependencies: { playwright: v.pkg ?? '1.64.0' } }),
+  dockerfile: `# comentário\nFROM mcr.microsoft.com/playwright:v${v.image ?? '1.65.2'}-noble@sha256:abc\nUSER pwuser\n`,
+  pkg: JSON.stringify({ dependencies: { playwright: v.pkg ?? '1.65.2' } }),
   lock: JSON.stringify({
     packages: {
-      'node_modules/playwright': { version: v.lock ?? '1.64.0' },
-      'node_modules/playwright-core': { version: v.lockCore ?? '1.64.0' },
+      'node_modules/playwright': { version: v.lock ?? '1.65.2' },
+      'node_modules/playwright-core': { version: v.lockCore ?? '1.65.2' },
     },
   }),
-  agentsPkg: JSON.stringify({ dependencies: { 'playwright-core': v.agents ?? '1.64.0' } }),
-  compose: `  lineup-render:\n    image: \${IMAGE_PREFIX:?defina IMAGE_PREFIX}-lineup-render:${v.compose ?? '1.64.0'}\n`,
-  e2ePkg: JSON.stringify({ devDependencies: { '@playwright/test': v.e2e ?? '1.64.0' } }),
+  agentsPkg: JSON.stringify({ dependencies: { 'playwright-core': v.agents ?? '1.65.2' } }),
+  compose: `  lineup-render:\n    image: \${IMAGE_PREFIX:?defina IMAGE_PREFIX}-lineup-render:${v.compose ?? '1.65.2'}\n`,
+  e2ePkg: JSON.stringify({ devDependencies: { '@playwright/test': v.e2e ?? '1.65.2' } }),
 });
 
 test('tudo na mesma versão exata: sem problemas', () => {
@@ -41,8 +41,8 @@ test('imagem base ou tag do compose fora de sincronia', () => {
 });
 
 test('faixa em vez de versão exata e versão ausente', () => {
-  assert.deepEqual(versionProblems(playwrightVersions(files({ pkg: '^1.64.0' }))).slice(0, 1), [
-    'infra/lineup-render/package.json: ^1.64.0 não é versão exata',
+  assert.deepEqual(versionProblems(playwrightVersions(files({ pkg: '^1.65.2' }))).slice(0, 1), [
+    'infra/lineup-render/package.json: ^1.65.2 não é versão exata',
   ]);
   const noCompose = { ...files(), compose: 'services: {}\n' };
   assert.deepEqual(versionProblems(playwrightVersions(noCompose)), [
@@ -52,7 +52,7 @@ test('faixa em vez de versão exata e versão ausente', () => {
 
 test('FROM fixado por digest', () => {
   const digest = 'a'.repeat(64);
-  assert.equal(fromHasDigest(`FROM mcr.microsoft.com/playwright:v1.64.0-noble@sha256:${digest}\n`), true);
-  assert.equal(fromHasDigest('FROM mcr.microsoft.com/playwright:v1.64.0-noble\n'), false);
-  assert.equal(fromHasDigest('FROM mcr.microsoft.com/playwright:v1.64.0-noble@sha256:abc\n'), false);
+  assert.equal(fromHasDigest(`FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:${digest}\n`), true);
+  assert.equal(fromHasDigest('FROM mcr.microsoft.com/playwright:v1.65.2-noble\n'), false);
+  assert.equal(fromHasDigest('FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:abc\n'), false);
 });

@@ -178,7 +178,7 @@ export function StatusBadge({
       : event.status === 'finished'
         ? 'done'
         : 'idle';
-  const color = live ? theme.colors.live : tone === 'warn' ? '#d97706' : theme.colors.mutedForeground;
+  const color = live ? theme.colors.live : tone === 'warn' ? theme.colors.warn : theme.colors.mutedForeground;
   return (
     <View
       testID="gs-status"

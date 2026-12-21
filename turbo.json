@@ -8,13 +8,15 @@
     ".github/workflows/ci.yml",
     "config/**",
     "data/**",
-    "docs/rules/**"
+    "docs/rules/**",
+    "docs/gamificacao/**",
+    "infra/**"
   ],
   "globalEnv": ["DATABASE_URL", "REDIS_URL", "NODE_ENV"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
     "typecheck": {
       "dependsOn": ["^build"]

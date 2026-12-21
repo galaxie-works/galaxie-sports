@@ -12,12 +12,18 @@ x-logging: &logging
     max-size: '10m'
     max-file: '5'
 
+# nenhum processo do contêiner ganha privilégio novo por setuid (#2304)
+x-no-new-privileges: &no-new-privileges
+  - no-new-privileges:true
+
 services:
   prometheus:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-prometheus:${TAG_PROMETHEUS:?defina TAG_PROMETHEUS}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
-    mem_limit: 192m
+    # o processo chegou a 163 MiB em 35 dias, 85% do limite antigo de 192m (#2263)
+    mem_limit: 256m
     environment:
       METRICS_TOKEN: ${METRICS_TOKEN:?defina METRICS_TOKEN (openssl rand -hex 32)}
       # Fixos aqui, fora do .env: o .env da VPS passa de um deploy para o outro (o deploy-gh.sh só troca as tags) e ainda
@@ -33,15 +39,18 @@ services:
 
   # Uso do disco para o alerta DiskAlmostFull. Sem bind mount do host nem privilégio: o volume promdata (montado só
   # para leitura) fica no disco onde o Docker guarda os volumes (Postgres, backups, Prometheus), e o statfs dele é o
-  # desse disco. Só o coletor de sistemas de arquivos; sem porta publicada (o Prometheus raspa pela rede da stack).
+  # desse disco. Só os coletores de disco, memória e CPU; sem porta publicada (o Prometheus raspa pela rede da stack).
   node-exporter:
     image: prom/node-exporter:v1.13.1
+    security_opt: *no-new-privileges
     restart: unless-stopped
     mem_limit: 64m
     command:
       - --collector.disable-defaults
       - --collector.filesystem
       - --collector.meminfo
+      # node_cpu_seconds_total{mode="steal"}: a CPU que o provedor tira da VPS (#2243)
+      - --collector.cpu
       - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|etc)($$|/)
     volumes:
       - promdata:/data/promdata:ro
@@ -49,9 +58,11 @@ services:
 
   grafana:
     image: ${IMAGE_PREFIX:?defina IMAGE_PREFIX}-grafana:${TAG_GRAFANA:?defina TAG_GRAFANA}
+    security_opt: *no-new-privileges
     pull_policy: ${PULL_POLICY:-always}
     restart: unless-stopped
-    mem_limit: 288m
+    # 288m batia no teto o tempo todo (3.573 vezes em 5 h, 20/12/2026), sem OOM (#2279)
+    mem_limit: 384m
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?defina GRAFANA_ADMIN_PASSWORD}

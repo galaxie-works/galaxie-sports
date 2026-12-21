@@ -60,11 +60,31 @@ describe('chaves trocadas no painel (#1087)', () => {
     // só os segredos: as flags a tarefa lê do jeito dela
     expect(env.AI_STATUS).toBe('on');
     const failing = { APISPORTS_KEY: 'do-env', SETTINGS_KEK: KEK };
+    const warned: unknown[] = [];
+    const log = { warn: (obj: unknown) => warned.push(obj) } as never;
     expect(
-      await applyPanelSecrets(db, failing, async () => {
-        throw new Error('fora do ar');
-      }),
+      await applyPanelSecrets(
+        db,
+        failing,
+        async () => {
+          throw new Error('fora do ar');
+        },
+        log,
+      ),
     ).toEqual([]);
     expect(failing.APISPORTS_KEY).toBe('do-env');
+    expect(warned).toHaveLength(1);
+    // banco antigo, sem a tabela: sem aviso
+    expect(
+      await applyPanelSecrets(
+        db,
+        failing,
+        async () => {
+          throw Object.assign(new Error('relation does not exist'), { code: '42P01' });
+        },
+        log,
+      ),
+    ).toEqual([]);
+    expect(warned).toHaveLength(1);
   });
 });

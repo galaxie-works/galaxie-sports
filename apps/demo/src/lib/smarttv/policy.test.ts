@@ -1,3 +1,4 @@
+import { isSameOriginRead } from '@/lib/security/same-origin';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -5,6 +6,7 @@ import {
   createBoundedLimiter,
   createMicroCache,
   ipv6Prefix64,
+  isTvOwnPagesOnly,
   isTvProxyPathAllowed,
   isTvViewSignal,
 } from './policy';
@@ -16,20 +18,35 @@ describe('proxy do app de smart TV (#710)', () => {
     expect(p('v1/events')).toBe(true);
     expect(p('v1/events/live')).toBe(true);
     expect(p('v1/events/abc-123')).toBe(true);
-    for (const part of ['timeline', 'stats', 'lineups', 'where-to-watch', 'h2h'])
+    for (const part of [
+      'timeline',
+      'stats',
+      'lineups',
+      'where-to-watch',
+      'h2h',
+      'context',
+      'predictions',
+      'sidelined',
+      'related',
+    ])
       expect(p(`v1/events/abc/${part}`)).toBe(true);
     expect(p('v1/competitions/liga/context')).toBe(true);
-    expect(p('v1/competitions/liga/seasons/current/standings')).toBe(true);
+    expect(p('v1/competitions/liga/champions')).toBe(true);
+    expect(p('v1/navigation')).toBe(true);
+    expect(p('v1/competitions')).toBe(true);
+    expect(p('v1/countries/GB-ENG/competitions')).toBe(true);
+    for (const part of ['standings', 'leaders', 'bracket'])
+      expect(p(`v1/competitions/liga/seasons/current/${part}`)).toBe(true);
   });
 
   it('recusa o resto da API', () => {
     for (const path of [
       'v1/events/abc/odds',
-      'v1/events/abc/predictions',
-      'v1/events/abc/related',
       'v1/teams/abc/squad',
       'v1/competitions/liga/transfers',
       'v1/competitions/liga',
+      'v1/countries/BR',
+      'v1/navigation/x',
       'v1/search',
       'v1/chat/rooms',
       'v1/account',
@@ -38,6 +55,18 @@ describe('proxy do app de smart TV (#710)', () => {
       'v2/events',
     ])
       expect(p(path), path).toBe(false);
+  });
+
+  it('vídeos: só para páginas do próprio site', () => {
+    expect(isTvOwnPagesOnly(['v1', 'events', 'abc', 'related'])).toBe(true);
+    expect(isTvOwnPagesOnly(['v1', 'events', 'abc', 'context'])).toBe(false);
+    const ask = (headers: Record<string, string>) =>
+      isSameOriginRead(new Request('https://tv.exemplo/api/tv/v1/events/abc/related', { headers }));
+    expect(ask({ 'sec-fetch-site': 'same-origin' })).toBe(true);
+    expect(ask({ referer: 'https://tv.exemplo/tv' })).toBe(true);
+    expect(ask({ 'sec-fetch-site': 'cross-site', referer: 'https://tv.exemplo/tv' })).toBe(false);
+    expect(ask({ referer: 'https://outro.exemplo/' })).toBe(false);
+    expect(ask({})).toBe(false);
   });
 
   it('sem endereço de quem pede, um balde só', () => {

@@ -79,7 +79,6 @@ export class MatchChannelAgent {
       channels,
     });
     const result = await this.llm.generateJson<ChannelOutput>({
-      tier: 'research',
       system: buildChannelSystemPrompt(input.phase),
       messages: [
         {

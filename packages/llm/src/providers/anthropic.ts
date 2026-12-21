@@ -23,6 +23,7 @@ import { assertMatchesSchema, strictSchemaProblems } from '../json-schema.js';
 import { estimateCostUsd, WEB_SEARCH_USD_PER_CALL } from '../pricing.js';
 import { withRetry, type RetryOptions } from '../retry.js';
 import type { LlmCitation, LlmClient, LlmJsonRequest, LlmMessage, LlmResult, LlmTier } from '../types.js';
+import { escapeUntrusted, untrustedBlock } from '../untrusted.js';
 import {
   countryFromPurpose,
   dedupeCitations,
@@ -90,6 +91,24 @@ interface CallNotes {
 /** `max_uses` de uma conversa: metade do que sobra do teto (mín. 1), para caber uma continuação. */
 export function searchUsesFor(left: number): number {
   return left <= 0 ? 0 : Math.max(1, Math.floor(left / 2));
+}
+
+/**
+ * O system em blocos (#2081): o prompt fixo do agente vai com `cache_control` (ferramentas + system entram no cache,
+ * e a tentativa seguinte e as outras chamadas do mesmo agente leem o prefixo pela tarifa de cache). As notas que mudam
+ * por chamada (entrega, ferramenta de saída) vêm depois do ponto de cache. Prompt curto, abaixo do mínimo do modelo,
+ * só não é guardado: o pedido é o mesmo.
+ */
+export function systemBlocks(
+  fixed: string,
+  notes: string[],
+): { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }[] {
+  const tail = notes.filter(Boolean).join('\n\n');
+  if (!fixed) return tail ? [{ type: 'text', text: tail }] : [];
+  return [
+    { type: 'text', text: fixed, cache_control: { type: 'ephemeral' } },
+    ...(tail ? [{ type: 'text' as const, text: tail }] : []),
+  ];
 }
 
 export class AnthropicLlmClient implements LlmClient {
@@ -205,9 +224,7 @@ export class AnthropicLlmClient implements LlmClient {
         res = (await this.sdk.messages.create({
           model,
           max_tokens: req.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
-          system: [system, delivery ? deliveryNote(notes) : '', submitNote(submit)]
-            .filter(Boolean)
-            .join('\n\n'),
+          system: systemBlocks(system, [delivery ? deliveryNote(notes) : '', submitNote(submit)]),
           messages,
           tools: this.buildTools(req, searchUses),
           tool_choice: { type: 'auto' },
@@ -319,12 +336,12 @@ function deliveryNote(notes: CallNotes): string {
 function deliveryMessages(dialog: LlmMessage[], notes: CallNotes): Turn[] {
   const sources = dedupeCitations(notes.citations)
     .map((c) => {
-      const quotes = (notes.quotes.get(c.url) ?? []).map((q) => `\n   - "${q}"`).join('');
-      return `- ${c.url}${c.title ? ` (${c.title})` : ''}${quotes}`;
+      const quotes = (notes.quotes.get(c.url) ?? []).map((q) => `\n   - "${escapeUntrusted(q)}"`).join('');
+      return `- ${c.url}${c.title ? ` (${escapeUntrusted(c.title)})` : ''}${quotes}`;
     })
     .join('\n');
   const content = [
-    `## Resultado da pesquisa\n${notes.texts.join('\n\n') || '(o modelo não deixou texto da pesquisa)'}`,
+    `## Resultado da pesquisa\n${untrustedBlock(notes.texts.join('\n\n') || '(o modelo não deixou texto da pesquisa)')}`,
     `## Fontes encontradas\n${sources || '(nenhuma)'}`,
     rejectedNote(notes),
   ]

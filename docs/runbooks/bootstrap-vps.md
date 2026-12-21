@@ -8,7 +8,7 @@ senhas do Wagner, nunca neste repositório. Meta: a API de volta em até 2 h.
 
 | Item | Onde está |
 |---|---|
-| `.env` da stack (`/docker/galaxie-sports/.env`): senhas do Postgres e do S3, `BETTER_AUTH_SECRET`, `METRICS_TOKEN`, `STREAM_TOKEN_SECRET`, `APISPORTS_KEY`, chaves de IA, SMTP, `GALAXIE_DEMO_KEY`, `DB_URL_*` | cofre de senhas (o modelo é [`infra/vps-telemetry/env.example`](../../infra/vps-telemetry/env.example)) |
+| `.env` da stack (`/docker/galaxie-sports/.env`): senhas do Postgres, do Valkey (`VALKEY_PASSWORD`) e do S3, `BETTER_AUTH_SECRET`, `METRICS_TOKEN`, `STREAM_TOKEN_SECRET`, `APISPORTS_KEY`, chaves de IA, SMTP, `GALAXIE_DEMO_KEY`, `DB_URL_*`, `BACKUP_AGE_RECIPIENTS` e `BACKUP_AGE_IDENTITY` (sem as duas, o backup falha) | cofre de senhas (o modelo é [`infra/vps-telemetry/env.example`](../../infra/vps-telemetry/env.example)) |
 | `ACME_EMAIL` do Traefik | cofre de senhas ([`infra/traefik/env.example`](../../infra/traefik/env.example)) |
 | Dump mais recente do Postgres (`.dump.age` + `.sha256`) e a chave privada de recuperação do age | NAS (`/volume1/Docker/galaxie-sports-backups`) e cofre ([exercicio-dr.md › Dumps cifrados](exercicio-dr.md)) |
 | Acesso ao DNS (registros A dos três domínios) | painel da Hostinger |
@@ -17,9 +17,22 @@ senhas do Wagner, nunca neste repositório. Meta: a API de volta em até 2 h.
 
 ## 1. Máquina
 
-- Ubuntu 24.04 LTS, 2 vCPU, 8 GB de RAM, 100 GB de disco (a de 29/10 usa 43 GB; sem swap).
+- Ubuntu 24.04 LTS, 2 vCPU, 8 GB de RAM, 100 GB de disco (a de 29/10 usa 43 GB), com 2 GB de swap desde 20/12/2026.
 - Fuso `Etc/UTC` e NTP ligado (`timedatectl`): os crons do scheduler e o dia da cota são em UTC.
 - `unattended-upgrades` ligado (padrão da imagem).
+- Swap e rede em `/etc/sysctl.d/90-galaxie.conf` (issues #2279 e #2283; aplicado na VPS em 20/12/2026). O backlog e a
+  faixa de portas padrão derrubam conexão nova num pico; o `swappiness` baixo deixa o swap só para o aperto:
+
+```bash
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw,nofail 0 0' >> /etc/fstab
+cat > /etc/sysctl.d/90-galaxie.conf <<'EOF'
+vm.swappiness=10
+net.ipv4.tcp_max_syn_backlog=4096
+net.ipv4.ip_local_port_range=10240 65535
+EOF
+sysctl --system
+```
 
 ## 2. SSH
 
@@ -73,7 +86,8 @@ fail2ban-client get sshd bantime && fail2ban-client status sshd
 
 ## 3. Docker
 
-Docker Engine e o plugin compose do repositório oficial da Docker (em 29/10: `docker-ce 29.6.1`, compose `v5.3.0`).
+Docker Engine e o plugin compose do repositório oficial da Docker (desde 20/12/2026: `docker-ce 29.10.2`, containerd `2.4.3`, compose `v5.8.1`,
+buildx `0.39.1`). Atualizar depois: [atualizar-a-vps.md](atualizar-a-vps.md).
 
 `/etc/docker/daemon.json`:
 
@@ -125,7 +139,8 @@ Let's Encrypt precisa do domínio apontando para a VPS. Com TTL baixo (300) a tr
 
 ```bash
 mkdir -p /docker/traefik && cd /docker/traefik
-# docker-compose.yml = infra/traefik/compose.yml do repositório; .env com ACME_EMAIL (chmod 600)
+# docker-compose.yml = infra/traefik/compose.yml e dynamic.yml = infra/traefik/dynamic.yml, do repositório;
+# .env com ACME_EMAIL (chmod 600)
 docker compose config -q && docker compose up -d
 ```
 

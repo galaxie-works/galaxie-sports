@@ -5,6 +5,8 @@
  * remarcadas em jan/2026 (23/07–08/08). Edições canceladas (1916, 1940, 1944) não entram.
  */
 
+import { GAMES_LABELS } from './games-labels.js';
+
 export type GamesType = 'OG' | 'PAN';
 export type GamesSeason = 'summer' | 'winter';
 
@@ -176,33 +178,22 @@ export const GAMES_SEED: GamesSeed[] = [
   ...toSeed('PAN', 'summer', 'pan', PAN),
 ];
 
-const SEASON_LABEL = {
-  summer: { 'pt-BR': 'Jogos Olímpicos', es: 'Juegos Olímpicos', en: 'Summer Olympics' },
-  winter: {
-    'pt-BR': 'Jogos Olímpicos de Inverno',
-    es: 'Juegos Olímpicos de Invierno',
-    en: 'Winter Olympics',
-  },
-} as const;
-
-/** Nome exibível: "Jogos Olímpicos Rio de Janeiro 2016", "Juegos Panamericanos Lima 2027"... */
-export function gamesName(g: Pick<GamesSeed, 'type' | 'season' | 'year' | 'hostCity'>): {
+/**
+ * Nome exibível: o rótulo oficial da edição no Wikidata em cada idioma (`GAMES_LABELS`, pelo QID do seed, #2043).
+ * Idioma sem rótulo cai no inglês; edição ainda sem rótulo no arquivo, no nome em inglês montado do ano.
+ */
+export function gamesName(g: Pick<GamesSeed, 'type' | 'season' | 'year' | 'wikidataQid'>): {
   'pt-BR': string;
   es: string;
   en: string;
 } {
-  if (g.type === 'PAN')
-    return {
-      'pt-BR': `Jogos Pan-Americanos ${g.hostCity} ${g.year}`,
-      es: `Juegos Panamericanos ${g.hostCity} ${g.year}`,
-      en: `${g.year} Pan American Games`,
-    };
-  const l = SEASON_LABEL[g.season];
-  return {
-    'pt-BR': `${l['pt-BR']} ${g.hostCity} ${g.year}`,
-    es: `${l.es} ${g.hostCity} ${g.year}`,
-    en: `${g.year} ${l.en}`,
-  };
+  const label = g.wikidataQid ? GAMES_LABELS[g.wikidataQid] : undefined;
+  const en =
+    label?.en ??
+    (g.type === 'PAN'
+      ? `${g.year} Pan American Games`
+      : `${g.year} ${g.season === 'winter' ? 'Winter' : 'Summer'} Olympics`);
+  return { 'pt-BR': label?.['pt-BR'] ?? en, es: label?.es ?? en, en };
 }
 
 /** completed | in_progress | upcoming, conforme a data de referência (YYYY-MM-DD). */

@@ -45,10 +45,11 @@ describe('resolveDbTimeouts', () => {
 });
 
 describe('sessionParams', () => {
-  it('manda só os tempos ligados, em ms', () => {
+  it('manda os tempos ligados, em ms, e o statement_timeout mesmo em 0 (#2286)', () => {
     expect(
       sessionParams({ statementMs: 0, lockMs: 5_000, idleInTransactionMs: 0 }, 'galaxie-migrate'),
     ).toEqual({
+      statement_timeout: '0',
       application_name: 'galaxie-migrate',
       lock_timeout: '5000',
     });

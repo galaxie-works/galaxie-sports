@@ -6,7 +6,6 @@
  * pelo schema do tipo. A regra mora no servidor (task-actions.ts → @galaxie/db/queue-admin); aqui só se desenha.
  */
 import { CheckCircle2, Eye, ListPlus, RotateCcw, XCircle } from 'lucide-react';
-import { canonicalTaskType } from '@galaxie/db/queue-types';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { toast } from 'sonner';
@@ -133,13 +132,10 @@ function useTaskAction() {
 type TasksText = Dictionary['ops']['tasks'];
 
 /**
- * Nome do tipo de tarefa para gente (#633), pelo dicionário; a tarefa antiga, com o nome em português, usa o rótulo
- * do nome novo. Tipo sem rótulo mostra a chave técnica.
+ * Nome do tipo de tarefa para gente (#633), pelo dicionário. Tipo sem rótulo mostra a chave técnica.
  */
 function typeText(T: TasksText, type: string): { label: string; description: string | null } {
-  const text = (T.types as Record<string, { label: string; description: string } | undefined>)[
-    canonicalTaskType(type)
-  ];
+  const text = (T.types as Record<string, { label: string; description: string } | undefined>)[type];
   return text ? { label: text.label, description: text.description } : { label: type, description: null };
 }
 

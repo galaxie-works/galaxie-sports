@@ -34,10 +34,11 @@ function fakeDeps(over: Partial<UsageAlertDeps> = {}) {
   const released: string[] = [];
   const sent: { to: string[]; subject: string; text: string }[] = [];
   const deps: UsageAlertDeps = {
-    tenants: async () => [{ id: 't1', slug: 'marca-um' }],
+    tenants: async () => [{ id: 't1', slug: 'marca-um', organizationId: 'o1' }],
+    notified: async (_db, key) => claimed.has(`${key.kind}|${key.ref}`),
     readings: async () => [
-      { module: 'where_to_watch', metric: 'active_markets', value: 6 },
-      { module: 'core_data', metric: 'widget_views', value: 850 },
+      { tenantId: 't1', module: 'where_to_watch', metric: 'active_markets', value: 6 },
+      { tenantId: 't1', module: 'core_data', metric: 'widget_views', value: 850 },
     ],
     entitlements: async () => ent,
     catalog: () => catalog,
@@ -95,11 +96,43 @@ describe('avisos de uso do mês (#1138)', () => {
     expect(again.registered).toHaveLength(0);
   });
 
+  it('capacidade: soma as marcas da organização e avisa uma vez só, em nome dela (#1965)', async () => {
+    const claims: string[] = [];
+    const { deps, sent } = fakeDeps({
+      tenants: async () => [
+        { id: 't1', slug: 'marca-um', organizationId: 'o1' },
+        { id: 't2', slug: 'marca-dois', organizationId: 'o1' },
+      ],
+      readings: async () => [
+        { tenantId: 't1', module: 'core_data', metric: 'widget_views', value: 450 },
+        { tenantId: 't2', module: 'core_data', metric: 'widget_views', value: 400 },
+        { tenantId: 't2', module: 'where_to_watch', metric: 'active_markets', value: 4 },
+      ],
+      // como no banco: o registro é por marca
+      claim: async (_db, key) => {
+        claims.push(`${key.tenantId}|${key.kind}|${key.ref}`);
+        return claims.at(-1)!;
+      },
+      notified: async (_db, key) => claims.some((c) => c.endsWith(`|${key.kind}|${key.ref}`)),
+    });
+    const r = await sendUsageAlerts(db, now, deps);
+    expect(claims).toEqual([
+      't1|usage_warn|2026-12:capacity.viewsPerMonth',
+      't2|usage_warn|2026-12:where_to_watch.markets',
+    ]);
+    expect(r.failed).toEqual([]);
+    const capacity = sent.filter((m) => m.text.includes('850'));
+    expect(capacity).toHaveLength(2);
+    expect(capacity[0]!.subject).toBe(
+      'A organização Org já usou 80% da faixa de visualizações de widget do mês',
+    );
+  });
+
   it('ninguém recebeu: apaga o registro para a próxima rodada tentar; uma marca com erro não derruba as outras', async () => {
     const { deps, released } = fakeDeps({
       tenants: async () => [
-        { id: 'tx', slug: 'quebrada' },
-        { id: 't1', slug: 'marca-um' },
+        { id: 'tx', slug: 'quebrada', organizationId: null },
+        { id: 't1', slug: 'marca-um', organizationId: 'o1' },
       ],
       entitlements: async (_db, id) => {
         if (id === 'tx') throw new Error('falhou');
@@ -139,13 +172,14 @@ describe('avisos de uso do mês (#1138)', () => {
       metric: 'widget_views',
       module: null,
     });
-    expect(en.subject).toBe('Marca Um has reached its monthly widget views tier');
+    expect(en.subject).toBe('Org has reached its monthly widget views tier');
     expect(en.text).toContain('10,000 of 10,000 widget views (capacity)');
     const es = composeUsageMail(due, audience, audience.recipients[0]!, 'es', links, {
       metric: 'widget_views',
       module: null,
     });
     expect(es.text).toContain('vistas de widget (capacidad)');
+    expect(es.subject).toContain('La organización Org');
     expect(usageMonth(new Date('2026-12-31T23:59:59Z'))).toBe('2026-12');
   });
 });

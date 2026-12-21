@@ -40,6 +40,7 @@ set -eu
 : "${DUMP_MAX_LAG_MB:=256}"
 : "${DUMP_COMPRESS:=zstd:5}"
 : "${DUMP_AGE_RECIPIENTS:=}"
+: "${DUMP_REQUIRE_AGE:=false}"
 : "${PRE_MIGRATE_KEEP:=2}"
 : "${VPS_HOST:?defina VPS_HOST}"
 : "${VPS_USER:=root}"
@@ -137,6 +138,13 @@ else
   done
 fi
 
+# Com a trava na mão não há outro dump rodando: um `.partial` daqui é sobra de uma execução morta sem aviso (queda de
+# energia, SIGKILL), e o dela pode ser o banco inteiro em claro (#2252)
+for sobra in "$NAS_DIR/incoming/$DUMP_PREFIX"*.partial; do
+  [ -f "$sobra" ] || continue
+  rm -f "$sobra" && log warn "sobra de um dump interrompido apagada: $(basename "$sobra")"
+done
+
 # --se-velho (partida do contêiner): decide DEPOIS da trava, senão um dump que terminou enquanto esperávamos não conta
 if [ -n "$only_if_old" ]; then
   last=$(dumps_in "$NAS_DIR/daily" | tail -n 1)
@@ -202,6 +210,11 @@ fi
 # arquivo sobre ele mesmo, que o mv do Linux recusa); com age, o .age é gerado a partir do em claro, que some
 plain="$NAS_DIR/incoming/$name.partial"
 tmp="$plain"
+# DUMP_REQUIRE_AGE=true (padrão do compose): sem as chaves, falha em vez de gravar o banco em claro (#2252). Só
+# `false` desliga
+if [ "$DUMP_REQUIRE_AGE" != false ] && [ -z "$DUMP_AGE_RECIPIENTS" ]; then
+  fail "DUMP_AGE_RECIPIENTS vazio com DUMP_REQUIRE_AGE ligada: o dump sairia em claro"
+fi
 if [ -n "$DUMP_AGE_RECIPIENTS" ]; then
   recipients=$(mktemp)
   printf '%s\n' "$DUMP_AGE_RECIPIENTS" | tr ', \t' '\n\n\n' | sed '/^$/d' >"$recipients"

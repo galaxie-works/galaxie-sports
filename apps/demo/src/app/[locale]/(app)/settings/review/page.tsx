@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/app-shell/page-header';
 import { ToolbarTableSkeleton } from '@/components/app-shell/skeletons';
 import { ReviewFiltersBar } from '@/components/review/review-filter-bar';
 import { ReviewTable } from '@/components/review/review-table';
+import { ReviewTabs } from '@/components/review/review-tabs';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { requireAdmin } from '@/lib/auth/admin';
 import { getT, getTimeZone } from '@/lib/i18n/server';
@@ -72,7 +73,12 @@ export default async function ReviewPage({ searchParams }: PageProps<'/[locale]/
     <>
       <PageHeader title={t.review.page.title} kind="ajustes" />
       <div className="flex w-full flex-col gap-4 p-4 md:p-6">
-        <SettingsArea active="review" title={t.review.page.title} description={t.review.page.description}>
+        <SettingsArea
+          active="review"
+          title={t.review.page.title}
+          description={t.review.page.description}
+          tabs={<ReviewTabs active="catalog" />}
+        >
           <Suspense
             fallback={
               <LoadingStatus>

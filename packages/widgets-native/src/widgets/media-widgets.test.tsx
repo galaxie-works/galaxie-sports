@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Linking } from 'react-native';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   AiContext as WebAiContext,
@@ -56,6 +56,11 @@ afterEach(() => {
 
 describe('Contexto com IA em React Native', () => {
   it('antes do jogo: o mesmo cenário, times e aviso de IA do web', async () => {
+    // relógio parado: o "Escrito às" sai da hora atual, e o nativo e o web são desenhados em momentos diferentes (a
+    // virada do minuto entre os dois fazia o teste falhar às vezes)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-10T15:00:30Z'));
+    onTestFinished(() => void vi.useRealTimers());
     const n = native(<AiContext eventId={PREVIEW_IDS.scheduledEvent} showGeneratedAt />);
     await waitFor(() => expect(n.queryByTestId('gs-context-text')).not.toBeNull());
     await waitFor(() => expect(textOf(n.container)).toMatch(/Serra x Litoral/));

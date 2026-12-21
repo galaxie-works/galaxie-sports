@@ -285,6 +285,15 @@ describe('Credenciais trocadas no painel (#1087)', () => {
     expect((screen.getByLabelText(S.newValue) as HTMLInputElement).disabled).toBe(true);
   });
 
+  it('chave pendente fora da lista (o token das sugestões) também mostra o botão de recifrar (#2239)', () => {
+    const settings = [setting('OPENAI_API_KEY', { configured: true, secret: state({}) })];
+    show(<CredentialsList settings={settings} />);
+    expect(screen.queryByRole('button', { name: B.status.reseal })).toBeNull();
+    cleanup();
+    show(<CredentialsList settings={settings} resealPending />);
+    expect(screen.getByRole('button', { name: B.status.reseal })).toBeTruthy();
+  });
+
   it('serviço cuja KEK não abre a chave gravada é avisado; o prazo vem por serviço', async () => {
     show(
       <CredentialsList

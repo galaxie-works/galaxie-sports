@@ -217,7 +217,6 @@ export async function prioritizeLive(req: PriorityRequest, llm: LlmClient | null
   }));
   try {
     const res = await llm.generateJson<unknown>({
-      tier: 'light',
       system: SYSTEM,
       messages: [
         {

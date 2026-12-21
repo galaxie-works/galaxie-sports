@@ -37,7 +37,18 @@ function itemIndent(source: string): string {
 }
 
 /** Acrescenta um time no fim da lista `teams` sem reformatar o resto do arquivo. */
-export function appendTeam(source: string | null, countryCode: string, entry: TeamEntry): string {
+export function appendTeam(source: string | null, countryCode: string, input: TeamEntry): string {
+  // arquivo que já existe numa voz diferente da do curador (clube inglês num arquivo pt-BR, #2082): a entrada declara
+  // o próprio `text_locale`, para o validador e a API lerem o texto no idioma em que foi escrito
+  const declared = source ? parseDocument(source).get('text_locale') : null;
+  const fileLocale = source ? (typeof declared === 'string' && declared ? declared : 'pt-BR') : null;
+  const own = entryTextLocale(countryCode);
+  // qualquer texto livre conta: identity, mascote, cores ou torcida
+  const hasText = Boolean(
+    input.identity?.length || input.mascot || input.colors?.length || input.fans?.demonym,
+  );
+  const entry: TeamEntry =
+    fileLocale && fileLocale !== own && hasText ? { ...input, text_locale: own } : input;
   const base =
     source ??
     [
