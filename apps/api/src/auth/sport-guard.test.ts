@@ -126,6 +126,7 @@ const NOT_SPORT_DATA: [RegExp, string][] = [
   [/^\/v1\/(copy|glossary)$/, 'textos editoriais'],
   [/^\/v1\/(shop\/:kind\/:id|widgets\/:id\/shop|widgets\/views)$/, 'loja e métricas de widget'],
   [/^\/v1\/multisport(\/|$)/, 'módulo multisport (os Jogos têm todos os esportes)'],
+  [/^\/v1\/screens\/:id$/, 'layout da Screen (#2540); os dados vêm dos widgets dela, que passam pela guarda'],
 ];
 
 describe('anySportCheck (#2000)', () => {
