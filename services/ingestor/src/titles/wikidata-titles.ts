@@ -49,7 +49,13 @@ export const TITLE_COMPETITIONS: readonly TitleCompetition[] = [
     label: 'FIFA Club World Cup',
     noEditionYears: [2001, 2002, 2003, 2004, 2024],
   },
-  { qid: 'Q223170', slugs: ['argentina-liga-profesional'], label: 'Primera División (Argentina)' },
+  {
+    qid: 'Q223170',
+    slugs: ['argentina-liga-profesional'],
+    label: 'Primera División (Argentina)',
+    // 2019–20 terminou em março de 2020 e a Copa de la Superliga foi abandonada: o ano não teve campeonato
+    noEditionYears: [2020],
+  },
   { qid: 'Q287453', slugs: ['uruguay-primera'], label: 'Primera División (Uruguai)' },
   { qid: 'Q606832', slugs: ['chile-primera-division'], label: 'Primera División (Chile)' },
   { qid: 'Q1033349', slugs: ['colombia-primera-a'], label: 'Primera A (Colômbia)' },
@@ -70,6 +76,12 @@ export const TITLE_COMPETITIONS: readonly TitleCompetition[] = [
   { qid: 'Q764690', slugs: ['liga-mx'], label: 'Liga MX' },
   { qid: 'Q1622667', slugs: ['bolivia-primera-division'], label: 'Primera División (Bolívia)' },
   { qid: 'Q1033339', slugs: ['venezuela-primera-division'], label: 'Primera División (Venezuela)' },
+  // ligas nacionais da Europa nos tiers 1 e 2 (slug ausente no core: a competição é pulada)
+  { qid: 'Q9448', slugs: ['premier-league'], label: 'Premier League' },
+  { qid: 'Q324', slugs: ['laliga'], label: 'LaLiga' },
+  { qid: 'Q15804', slugs: ['serie-a-italia'], label: 'Serie A (Itália)' },
+  { qid: 'Q82595', slugs: ['bundesliga'], label: 'Bundesliga' },
+  { qid: 'Q13394', slugs: ['ligue-1'], label: 'Ligue 1' },
 ];
 
 /** Lista oficial de campeões usada nas correções curadas (proveniência gravada em `source_ref`). */
@@ -81,7 +93,19 @@ const LIBERTADORES_FINALS = 'https://en.wikipedia.org/wiki/List_of_Copa_Libertad
  * para a edição listada; corrigida na fonte, a entrada pode sair daqui.
  */
 export const EDITION_CORRECTIONS: Readonly<
-  Record<string, { year: number; winner: string; note: string; sourceRef: string }>
+  Record<
+    string,
+    {
+      year: number;
+      winner: string;
+      note: string;
+      sourceRef: string;
+      /** Rótulo da temporada que cruza o ano ("2025–26"); sem ele, o ano. */
+      seasonLabel?: string;
+      /** Dia da decisão conferido na fonte; sem ele, o fim (P582) quando é do mesmo ano, senão 31/12. */
+      decidedOn?: string;
+    }
+  >
 > = {
   Q917635: {
     year: 1991,
@@ -113,7 +137,420 @@ export const EDITION_CORRECTIONS: Readonly<
     note: 'Wikidata rotula a edição como 2016 e aponta o Boca Juniors; campeão de 2018: River Plate',
     sourceRef: LIBERTADORES_FINALS,
   },
+  Q132674557: {
+    year: 2025,
+    winner: 'Q9617',
+    note: 'Wikidata aponta também o time feminino (Arsenal W.F.C.); campeão: Arsenal',
+    sourceRef: 'https://en.wikipedia.org/wiki/2025%E2%80%9326_Premier_League',
+    seasonLabel: '2025–26',
+    decidedOn: '2026-05-24',
+  },
 };
+
+/** Listas oficiais e temporadas usadas nas edições curadas abaixo (proveniência em `source_ref`). */
+const WP = 'https://en.wikipedia.org/wiki/';
+const SUDAMERICANA_FINALS = `${WP}List_of_Copa_Sudamericana_finals`;
+const COPA_DO_BRASIL = 'https://pt.wikipedia.org/wiki/Copa_do_Brasil_de_Futebol';
+
+export interface EditionSupplement {
+  /** QID da edição no Wikidata (proveniência; a edição existe, mas sem vencedor ou sem P3450). */
+  qid: string;
+  year: number;
+  /** Rótulo da edição (passa pelo filtro `edition` da competição). */
+  label: string;
+  /** Rótulo para exibição quando a temporada cruza o ano ("2019–20"). */
+  seasonLabel?: string;
+  winner: string;
+  /**
+   * Dia em que o título foi decidido, conferido na fonte. Sem data conferida, 31/12 do ano da edição: o título
+   * conta um pouco mais tarde, nunca antes de ter sido decidido.
+   */
+  decidedOn: string;
+  sourceRef: string;
+}
+
+/**
+ * Edições que o Wikidata tem sem vencedor (P1346) ou sem ligação com a competição (P3450), completadas à mão com
+ * a fonte conferida (#2845). Entram como `curated` e passam pelas mesmas checagens com o core (o core manda). Só
+ * entra a edição de campeão único e conferido: torneios divididos no mesmo ano (Apertura e Clausura da Liga MX, da
+ * Colômbia e da Argentina em 2025) ficam de fora até a competição ganhar um feed por torneio, como o Paraguai.
+ */
+export const EDITION_SUPPLEMENTS: Readonly<Record<string, readonly EditionSupplement[]>> = {
+  // Campeonato Brasileiro Série A
+  Q206813: [
+    {
+      qid: 'Q73621335',
+      year: 2020,
+      label: '2020 Campeonato Brasileiro Série A',
+      winner: 'Q17479',
+      decidedOn: '2021-02-25',
+      sourceRef: `${WP}2020_Campeonato_Brasileiro_S%C3%A9rie_A`,
+    },
+    {
+      qid: 'Q114834825',
+      year: 2023,
+      label: '2023 Campeonato Brasileiro Série A',
+      winner: 'Q80964',
+      decidedOn: '2023-12-06',
+      sourceRef: `${WP}2023_Campeonato_Brasileiro_S%C3%A9rie_A`,
+    },
+  ],
+  // Copa do Brasil (as edições de 2021 em diante não têm P3450)
+  Q843989: [
+    {
+      qid: 'Q102424363',
+      year: 2021,
+      label: '2021 Copa do Brasil',
+      winner: 'Q270995',
+      decidedOn: '2021-12-31',
+      sourceRef: COPA_DO_BRASIL,
+    },
+    {
+      qid: 'Q109614661',
+      year: 2022,
+      label: '2022 Copa do Brasil',
+      winner: 'Q17479',
+      decidedOn: '2022-12-31',
+      sourceRef: COPA_DO_BRASIL,
+    },
+    {
+      qid: 'Q115762155',
+      year: 2023,
+      label: '2023 Copa do Brasil',
+      winner: 'Q38568',
+      decidedOn: '2023-12-31',
+      sourceRef: COPA_DO_BRASIL,
+    },
+    {
+      qid: 'Q123347962',
+      year: 2024,
+      label: '2024 Copa do Brasil',
+      winner: 'Q17479',
+      decidedOn: '2024-11-10',
+      sourceRef: COPA_DO_BRASIL,
+    },
+    {
+      qid: 'Q131378618',
+      year: 2025,
+      label: '2025 Copa do Brasil',
+      winner: 'Q35933',
+      decidedOn: '2025-12-31',
+      sourceRef: COPA_DO_BRASIL,
+    },
+  ],
+  // Copa Sudamericana
+  Q60585: [
+    {
+      qid: 'Q24358097',
+      year: 2017,
+      label: '2017 Copa Sudamericana',
+      winner: 'Q214978',
+      decidedOn: '2017-12-31',
+      sourceRef: SUDAMERICANA_FINALS,
+    },
+    {
+      qid: 'Q85737905',
+      year: 2021,
+      label: '2021 Copa Sudamericana',
+      winner: 'Q506832',
+      decidedOn: '2021-12-31',
+      sourceRef: SUDAMERICANA_FINALS,
+    },
+    {
+      qid: 'Q106832434',
+      year: 2022,
+      label: '2022 Copa Sudamericana',
+      winner: 'Q249648',
+      decidedOn: '2022-12-31',
+      sourceRef: SUDAMERICANA_FINALS,
+    },
+    {
+      qid: 'Q113561397',
+      year: 2023,
+      label: '2023 Copa Sudamericana',
+      winner: 'Q249643',
+      decidedOn: '2023-12-31',
+      sourceRef: SUDAMERICANA_FINALS,
+    },
+    {
+      qid: 'Q122199499',
+      year: 2024,
+      label: '2024 Copa Sudamericana',
+      winner: 'Q276533',
+      decidedOn: '2024-12-31',
+      sourceRef: SUDAMERICANA_FINALS,
+    },
+    {
+      qid: 'Q125955663',
+      year: 2025,
+      label: '2025 Copa Sudamericana',
+      winner: 'Q324589',
+      decidedOn: '2025-12-31',
+      sourceRef: SUDAMERICANA_FINALS,
+    },
+  ],
+  // Liga Profesional (Argentina); 2020 não teve campeonato (ver noEditionYears)
+  Q223170: [
+    {
+      qid: 'Q64682286',
+      year: 2019,
+      label: '2019–20 Argentine Primera División',
+      seasonLabel: '2019–20',
+      winner: 'Q170703',
+      decidedOn: '2020-03-07',
+      sourceRef: `${WP}2019%E2%80%9320_Argentine_Primera_Divisi%C3%B3n`,
+    },
+    {
+      qid: 'Q105571981',
+      year: 2021,
+      label: '2021 Argentine Primera División',
+      winner: 'Q15799',
+      decidedOn: '2021-11-25',
+      sourceRef: `${WP}2021_AFA_Liga_Profesional_de_F%C3%BAtbol`,
+    },
+    {
+      qid: 'Q110244372',
+      year: 2022,
+      label: '2022 Argentine Primera División',
+      winner: 'Q170703',
+      decidedOn: '2022-10-23',
+      sourceRef: `${WP}2022_AFA_Liga_Profesional_de_F%C3%BAtbol`,
+    },
+    {
+      qid: 'Q115012007',
+      year: 2023,
+      label: '2023 Argentine Primera División',
+      winner: 'Q15799',
+      decidedOn: '2023-07-15',
+      sourceRef: `${WP}2023_AFA_Liga_Profesional_de_F%C3%BAtbol`,
+    },
+  ],
+  // Primera División (Uruguai)
+  Q287453: [
+    {
+      qid: 'Q60221532',
+      year: 2019,
+      label: '2019 Uruguayan Primera División season',
+      winner: 'Q499616',
+      decidedOn: '2019-12-15',
+      sourceRef: `${WP}2019_Uruguayan_Primera_Divisi%C3%B3n_season`,
+    },
+    {
+      qid: 'Q80958266',
+      year: 2020,
+      label: '2020 Uruguayan Primera División season',
+      winner: 'Q499616',
+      decidedOn: '2021-04-07',
+      sourceRef: `${WP}2020_Uruguayan_Primera_Divisi%C3%B3n_season`,
+    },
+    {
+      qid: 'Q106316876',
+      year: 2021,
+      label: '2021 Uruguayan Primera División season',
+      winner: 'Q16320',
+      decidedOn: '2021-12-07',
+      sourceRef: `${WP}2021_Uruguayan_Primera_Divisi%C3%B3n_season`,
+    },
+    {
+      qid: 'Q109648036',
+      year: 2022,
+      label: '2022 Uruguayan Primera División season',
+      winner: 'Q499616',
+      decidedOn: '2022-10-30',
+      sourceRef: `${WP}2022_Uruguayan_Primera_Divisi%C3%B3n_season`,
+    },
+    {
+      qid: 'Q114810635',
+      year: 2023,
+      label: '2023 Uruguayan Primera División season',
+      winner: 'Q1131189',
+      decidedOn: '2023-12-16',
+      sourceRef: `${WP}2023_Uruguayan_Primera_Divisi%C3%B3n_season`,
+    },
+  ],
+  // Liga 1 (Peru)
+  Q606652: [
+    {
+      qid: 'Q42955162',
+      year: 2018,
+      label: '2018 Torneo Descentralizado',
+      winner: 'Q604581',
+      decidedOn: '2018-12-16',
+      sourceRef: `${WP}2018_Torneo_Descentralizado`,
+    },
+    {
+      qid: 'Q57766157',
+      year: 2019,
+      label: 'Liga1 2019',
+      winner: 'Q42899278',
+      decidedOn: '2019-12-15',
+      sourceRef: `${WP}2019_Liga_1_(Peru)`,
+    },
+    {
+      qid: 'Q76460073',
+      year: 2020,
+      label: 'Liga1 2020',
+      winner: 'Q604581',
+      decidedOn: '2020-12-20',
+      sourceRef: `${WP}2020_Liga_1_(Peru)`,
+    },
+    {
+      qid: 'Q100269166',
+      year: 2021,
+      label: 'Liga1 2021',
+      winner: 'Q572957',
+      decidedOn: '2021-11-28',
+      sourceRef: `${WP}2021_Liga_1_(Peru)`,
+    },
+    {
+      qid: 'Q108872459',
+      year: 2022,
+      label: 'Liga1 2022',
+      winner: 'Q572957',
+      decidedOn: '2022-11-12',
+      sourceRef: `${WP}2022_Liga_1_(Peru)`,
+    },
+    {
+      qid: 'Q113883811',
+      year: 2023,
+      label: 'Liga1 2023',
+      winner: 'Q19066',
+      decidedOn: '2023-11-08',
+      sourceRef: `${WP}2023_Liga_1_(Peru)`,
+    },
+    {
+      qid: 'Q122760620',
+      year: 2024,
+      label: 'Liga1 2024',
+      winner: 'Q19066',
+      decidedOn: '2024-11-03',
+      sourceRef: `${WP}2024_Liga_1_(Peru)`,
+    },
+    {
+      qid: 'Q130396805',
+      year: 2025,
+      label: 'Liga1 2025',
+      winner: 'Q19066',
+      decidedOn: '2025-10-26',
+      sourceRef: `${WP}2025_Liga_1_(Peru)`,
+    },
+  ],
+  // Primera División (Chile)
+  Q606832: [
+    {
+      qid: 'Q58218388',
+      year: 2019,
+      label: '2019 Chilean Primera División',
+      winner: 'Q427446',
+      decidedOn: '2019-11-29',
+      sourceRef: `${WP}2019_Chilean_Primera_Divisi%C3%B3n`,
+    },
+    {
+      qid: 'Q62563469',
+      year: 2020,
+      label: 'Chilean Primera División 2020',
+      winner: 'Q427446',
+      decidedOn: '2021-02-10',
+      sourceRef: `${WP}2020_Chilean_Primera_Divisi%C3%B3n`,
+    },
+    {
+      qid: 'Q104826546',
+      year: 2021,
+      label: '2021 Chilean Primera División',
+      winner: 'Q427446',
+      decidedOn: '2021-12-04',
+      sourceRef: `${WP}2021_Chilean_Primera_Divisi%C3%B3n`,
+    },
+    {
+      qid: 'Q109424743',
+      year: 2022,
+      label: '2022 Chilean Primera División',
+      winner: 'Q207373',
+      decidedOn: '2022-10-23',
+      sourceRef: `${WP}2022_Chilean_Primera_Divisi%C3%B3n`,
+    },
+    {
+      qid: 'Q114564388',
+      year: 2023,
+      label: 'Primera División de Chile 2023',
+      winner: 'Q1023191',
+      decidedOn: '2023-12-08',
+      sourceRef: `${WP}2023_Chilean_Primera_Divisi%C3%B3n`,
+    },
+  ],
+  // Serie A (Equador)
+  Q2289847: [
+    {
+      qid: 'Q60221503',
+      year: 2019,
+      label: '2019 Campeonato Ecuatoriano de Fútbol Serie A',
+      winner: 'Q5253709',
+      decidedOn: '2019-12-15',
+      sourceRef: `${WP}2019_LigaPro_Serie_A`,
+    },
+    {
+      qid: 'Q73621651',
+      year: 2020,
+      label: '2020 Ecuadorian Serie A',
+      winner: 'Q248782',
+      decidedOn: '2020-12-29',
+      sourceRef: `${WP}2020_LigaPro_Serie_A`,
+    },
+    {
+      qid: 'Q104682088',
+      year: 2021,
+      label: 'Serie A de Ecuador 2021',
+      winner: 'Q249648',
+      decidedOn: '2021-12-12',
+      sourceRef: `${WP}2021_LigaPro_Serie_A`,
+    },
+    {
+      qid: 'Q109311930',
+      year: 2022,
+      label: '2022 Ecuadorian Serie A',
+      winner: 'Q2476133',
+      decidedOn: '2022-11-13',
+      sourceRef: `${WP}2022_LigaPro_Serie_A`,
+    },
+    {
+      qid: 'Q115213819',
+      year: 2023,
+      label: 'Serie A de Ecuador 2023',
+      winner: 'Q249643',
+      decidedOn: '2023-12-17',
+      sourceRef: `${WP}2023_LigaPro_Serie_A`,
+    },
+  ],
+};
+
+/**
+ * Junta as edições curadas de `EDITION_SUPPLEMENTS` às que vieram da consulta. A edição que o Wikidata já traz
+ * aceita fica como está; a que veio recusada (ex.: dois vencedores) ou não veio é trocada pela curada.
+ */
+export function supplementEditions(competitionQid: string, editions: readonly Edition[]): Edition[] {
+  const extra = EDITION_SUPPLEMENTS[competitionQid] ?? [];
+  if (!extra.length) return [...editions];
+  const byQid = new Map(editions.map((e) => [e.qid, e]));
+  const out = editions.filter((e) => !extra.some((s) => s.qid === e.qid && e.rejected));
+  for (const s of extra) {
+    const found = byQid.get(s.qid);
+    if (found && !found.rejected) continue;
+    out.push({
+      qid: s.qid,
+      competitionQid,
+      label: s.label,
+      winners: [s.winner],
+      seasonYear: s.year,
+      seasonLabel: s.seasonLabel ?? String(s.year),
+      decidedOn: s.decidedOn,
+      winnerInParticipants: null,
+      source: 'curated',
+      sourceRef: s.sourceRef,
+      ...(found ? { claimed: found.winners } : {}),
+    });
+  }
+  return out.sort((a, b) => (a.seasonYear ?? 0) - (b.seasonYear ?? 0) || a.qid.localeCompare(b.qid));
+}
 
 export type RejectReason =
   'several_winners' | 'no_date' | 'label_year_mismatch' | 'winner_not_participant' | 'core_disagrees';
@@ -235,8 +672,8 @@ export function parseEditions(competitionQid: string, rows: readonly SparqlBindi
         winners: [fix.winner],
         claimed: winners,
         seasonYear: fix.year,
-        seasonLabel: String(fix.year),
-        decidedOn: end && yearOf(end) === fix.year ? end : `${fix.year}-12-31`,
+        seasonLabel: fix.seasonLabel ?? String(fix.year),
+        decidedOn: fix.decidedOn ?? (end && yearOf(end) === fix.year ? end : `${fix.year}-12-31`),
         source: 'curated',
         sourceRef: fix.sourceRef,
       });
@@ -855,7 +1292,7 @@ export async function fetchEditions(
       const { data } = await sparql.query(`titles-editions-${c.qid}`, editionsQuery(c.qid), {
         competition: c.qid,
       });
-      all = parseEditions(c.qid, data.results.bindings);
+      all = supplementEditions(c.qid, parseEditions(c.qid, data.results.bindings));
       byQid.set(c.qid, all);
     }
     // cada competição com as suas cópias: a recusa por divergência com o core é marcada na edição
