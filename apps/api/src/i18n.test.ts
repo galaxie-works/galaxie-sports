@@ -34,7 +34,12 @@ describe('locale', () => {
   it('casa Accept-Language pela tag exata, pelo idioma e respeita q', () => {
     expect(resolveLocale(undefined, 'es-CL,es;q=0.9')).toBe('es-CL');
     expect(resolveLocale(undefined, 'fr-FR, es;q=0.8, pt;q=0.9')).toBe('pt-BR');
-    expect(resolveLocale(undefined, 'es-ES')).toBe('es-AR');
+    // espanhol sem mercado próprio cai no neutro, não num mercado (#2881)
+    expect(resolveLocale(undefined, 'es-ES')).toBe('es');
+    expect(resolveLocale(undefined, 'es')).toBe('es');
+    expect(resolveLocale(undefined, 'es-419,es;q=0.9')).toBe('es');
+    expect(resolveLocale(undefined, 'es-AR,es;q=0.9')).toBe('es-AR');
+    expect(resolveLocale('es', 'es-MX')).toBe('es');
     expect(resolveLocale(undefined, 'en-US,en;q=0.9')).toBe('en');
     expect(resolveLocale(undefined, 'en-GB')).toBe('en');
     expect(resolveLocale('en', 'pt-BR')).toBe('en');
@@ -45,6 +50,7 @@ describe('locale', () => {
 
   it('fallback es-XX → es → en', () => {
     expect(fallbackChain('es-AR')).toEqual(['es-AR', 'es', 'en']);
+    expect(fallbackChain('es')).toEqual(['es', 'en']);
     const text = { es: 'Fútbol', en: 'Football', 'pt-BR': 'Futebol' };
     expect(pickText(text, 'es-AR')).toBe('Fútbol');
     expect(pickText({ en: 'Brazil' }, 'es-AR')).toBe('Brazil');

@@ -46,8 +46,9 @@ describe('locale', () => {
   it('reduz o Accept-Language ao locale que a API usaria', () => {
     expect(resolveLocale(null, 'es-AR,es;q=0.9,en;q=0.8')).toBe('es-AR');
     expect(resolveLocale(null, 'es-AR')).toBe('es-AR');
-    expect(resolveLocale(null, 'es')).toBe('es-AR');
-    expect(resolveLocale(null, 'es-ES')).toBe('es-AR');
+    // es neutro separado do es-AR (#2881): cópias diferentes na borda
+    expect(resolveLocale(null, 'es')).toBe('es');
+    expect(resolveLocale(null, 'es-ES')).toBe('es');
     expect(resolveLocale(null, 'en-US,en;q=0.9')).toBe('en');
     expect(resolveLocale(null, 'pt-PT')).toBe('pt-BR');
     // sem nada que case, a marca própria: a API decide pelo padrão da chave/tenant (#1445), não pt-BR na borda

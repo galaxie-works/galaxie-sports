@@ -15,7 +15,7 @@ import { titleOrdinal } from './titles.js';
  * vaga continental/acesso > demais; no máximo 3 por participante.
  */
 
-/** Locales das tags: os mesmos dos stakes (os 8 mercados da API e `en`). */
+/** Locales das tags: os mesmos dos stakes (os 8 mercados da API, o `es` neutro e `en`). */
 export const FAN_TAG_LOCALES = STAKE_LOCALES;
 export type FanTagLocale = (typeof FAN_TAG_LOCALES)[number];
 
@@ -657,6 +657,7 @@ const ES_OVERRIDES: Partial<Record<FanTagLocale, Partial<Record<StakeFamily, Lab
   'es-MX': { ...extraTime('tiempos extra'), in_title_race: 'En la lucha por el título' },
   'es-CO': extraTime('tiempo extra'),
   'es-EC': extraTime('tiempo extra'),
+  es: extraTime('tiempo extra'),
   'es-PE': extraTime('suplementario'),
 };
 const ES_ZONE_OVERRIDES: Partial<Record<FanTagLocale, Partial<Record<FanTagZoneGroup, ZoneTexts>>>> = {
@@ -669,10 +670,10 @@ const ES_ZONE_OVERRIDES: Partial<Record<FanTagLocale, Partial<Record<FanTagZoneG
   },
 };
 
-/** Chave da tabela-base para o locale: pt-BR, `es` (todos os es-*) ou en. */
+/** Chave da tabela-base para o locale: pt-BR, `es` (o neutro e todos os es-*) ou en. */
 function baseKey(locale: FanTagLocale): keyof BaseTexts {
   if (locale === 'pt-BR') return 'pt-BR';
-  return locale.startsWith('es-') ? 'es' : 'en';
+  return locale === 'es' || locale.startsWith('es-') ? 'es' : 'en';
 }
 
 function pickTemplate(t: LabelTemplate, n: number | undefined): string {

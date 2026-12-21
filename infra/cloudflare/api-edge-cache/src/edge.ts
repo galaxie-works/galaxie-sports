@@ -42,6 +42,7 @@ export const SUPPORTED_LOCALES = [
   'es-PE',
   'es-UY',
   'es-EC',
+  'es',
   'en',
 ] as const;
 /**
@@ -85,9 +86,9 @@ export function parseAcceptLanguage(header: string | null | undefined): string[]
 
 /**
  * Locale que a API usaria (`resolveLocale` de apps/api/src/i18n.ts): `?locale=` válido primeiro; depois o
- * Accept-Language, pela tag exata (es-AR) ou pelo idioma (es → primeiro es-*, en-US → en); sem nada que case,
+ * Accept-Language, pela tag exata (es-AR) ou pelo idioma (es e es-ES → es, o neutro; en-US → en); sem nada que case,
  * `UNMATCHED_LOCALE` (o padrão é da chave/tenant, #1445). Reduz o
- * Accept-Language aos 9 valores que mudam a resposta: `es-AR,es;q=0.9` e `es-AR` caem na mesma cópia.
+ * Accept-Language aos 10 valores que mudam a resposta: `es-AR,es;q=0.9` e `es-AR` caem na mesma cópia.
  */
 export function resolveLocale(queryLocale: string | null, acceptLanguage: string | null): string {
   if (queryLocale && SUPPORTED_LOCALES.includes(queryLocale as (typeof SUPPORTED_LOCALES)[number]))

@@ -46,6 +46,7 @@ describe('tabela de tags do torcedor', () => {
       'es-PE',
       'es-UY',
       'es-EC',
+      'es',
       'en',
     ]);
   });
@@ -368,5 +369,22 @@ describe('documentação', () => {
   it('docs/rules/tags-torcedor.md está em dia com fan-tags.ts (pnpm --filter @galaxie/rules docs:labels)', () => {
     const doc = readFileSync(new URL('tags-torcedor.md', docsDir), 'utf8').replace(/\r\n/g, '\n');
     expect(doc).toBe(renderFanTagsMarkdown());
+  });
+});
+
+describe('es neutro (#2881)', () => {
+  it('usa a tabela em espanhol, não a inglesa', () => {
+    for (const family of [
+      'needs_win',
+      'in_title_race',
+      'mathematically_relegated',
+      'qualifies_for_zone',
+    ] as StakeFamily[]) {
+      const params = exampleParams(family);
+      const text = fanTagOf(makeStake('home', family, params), ['es', 'es-AR', 'en'])?.text;
+      if (!text) continue;
+      expect(text.es, family).not.toBe(text.en);
+      expect(text.es, family).toBe(text['es-AR']);
+    }
   });
 });

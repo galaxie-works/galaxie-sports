@@ -35,7 +35,7 @@ export function parseAcceptLanguage(header: string | undefined): string[] {
 
 /**
  * Locale da resposta: `?locale` (já validado) tem precedência; depois Accept-Language, casando a tag
- * exata (es-AR) ou só o idioma (es → primeiro locale es-* suportado; pt → pt-BR; en-US → en); depois o padrão
+ * exata (es-AR) ou só o idioma (es e es-ES → es, o espanhol neutro; pt → pt-BR; en-US → en); depois o padrão
  * da chave/tenant (`fallback`, #1445); por fim `DEFAULT_LOCALE` (pt-BR).
  */
 export function resolveLocale(

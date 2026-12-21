@@ -48,7 +48,14 @@ function toText(row: EventContextRow, tz: string): EventContextText | undefined 
   };
 }
 
-/** Textos vigentes do evento no locale pedido (sem fallback entre locales: a copy é por mercado). */
+/**
+ * Locales lidos para o pedido. A copy é por mercado, sem fallback entre locales; a exceção é o `es` neutro
+ * (#2881), que não tem geração própria e lê o texto do es-AR (o `locale` de cada texto diz de onde veio).
+ */
+export const eventContextLocales = (locale: SupportedLocale): SupportedLocale[] =>
+  locale === 'es' ? ['es', 'es-AR'] : [locale];
+
+/** Textos vigentes do evento no locale pedido: um por tipo, do primeiro locale de `eventContextLocales` que tiver. */
 export async function loadEventContexts(
   db: Database,
   eventId: string,
@@ -56,8 +63,16 @@ export async function loadEventContexts(
   tz: string,
   kinds: readonly EventContextText['kind'][] = EVENT_CONTEXT_KINDS,
 ): Promise<EventContextText[]> {
-  const rows = await readEventContext(db, eventId, { kinds, locales: [locale] });
-  return rows.flatMap((r) => toText(r, tz) ?? []);
+  const locales = eventContextLocales(locale);
+  const rows = await readEventContext(db, eventId, { kinds, locales });
+  if (locales.length === 1) return rows.flatMap((r) => toText(r, tz) ?? []);
+  const rank = (l: string) => locales.indexOf(l as SupportedLocale);
+  const best = new Map<string, EventContextRow>();
+  for (const r of rows) {
+    const cur = best.get(r.kind);
+    if (!cur || rank(r.locale) < rank(cur.locale)) best.set(r.kind, r);
+  }
+  return rows.filter((r) => best.get(r.kind) === r).flatMap((r) => toText(r, tz) ?? []);
 }
 
 /** Resumo para o detalhe do evento (uma consulta indexada por evento). */

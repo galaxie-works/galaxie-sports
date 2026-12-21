@@ -27,6 +27,7 @@ describe('mapa de rótulos', () => {
       'es-PE',
       'es-UY',
       'es-EC',
+      'es',
       'en',
     ]);
     expect(Object.keys(STAKE_LABELS).sort()).toEqual([...STAKE_LOCALES].sort());
@@ -96,6 +97,7 @@ describe('mapa de rótulos', () => {
       'es-PE': 'El empate lleva el partido al tiempo suplementario',
       'es-UY': 'El empate lleva el partido al alargue',
       'es-EC': 'El empate lleva el partido al tiempo extra',
+      es: 'El empate lleva el partido al tiempo extra',
       en: 'A draw sends the match to extra time',
     });
     expect(stakeText(makeStake('home', 'can_clinch_title'), 'es-MX')).toContain('jornada');
