@@ -73,10 +73,22 @@ async function startPortals() {
     PORTAL_HTML.replaceAll('__DEMO_URL__', DEMO_URL)
       .replaceAll('__WIDGET_ID__', widgetId)
       .replaceAll('__KEY__', brand().publishableKey);
-  const renderScreen = (screenId: string, eventId: string) =>
+  // com `?c=1`, o carrossel "O que passou" com os dois jogos do seed, cada card com o event_id dele
+  const renderScreen = (screenId: string, eventId: string, carousel: boolean) =>
     PORTAL_SCREEN_HTML.replaceAll('__DEMO_URL__', DEMO_URL)
       .replaceAll('__SCREEN_ID__', screenId)
       .replaceAll('__EVENT_ID__', eventId)
+      .replaceAll(
+        '__EVENTS__',
+        JSON.stringify(
+          carousel
+            ? [
+                { id: sports().finishedEventId, label: 'Encerrado ontem' },
+                { id: sports().eventId, label: 'Amanhã' },
+              ]
+            : [],
+        ),
+      )
       .replaceAll('__KEY__', brand().publishableKey);
   servers = await Promise.all(
     [brand().portalOrigin, FOREIGN_ORIGIN].map(
@@ -86,7 +98,9 @@ async function startPortals() {
             const q = new URL(req.url ?? '/', origin).searchParams;
             const screen = q.get('s');
             res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-            res.end(screen ? renderScreen(screen, q.get('e') ?? '') : render(q.get('w') ?? ''));
+            res.end(
+              screen ? renderScreen(screen, q.get('e') ?? '', q.get('c') === '1') : render(q.get('w') ?? ''),
+            );
           });
           const { hostname, port } = new URL(origin);
           server.once('error', reject);
@@ -373,6 +387,73 @@ test('Screens: /s/<id>.json traz só a versão publicada, e o portal desenha o j
     .toContainEqual(expect.objectContaining({ name: 'galaxie:screen-ready' }));
   await expect(page.locator('#depois')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('Screens: carrossel com vários jogos e uma Screen só; troca de jogo e de aba, com os pedidos à API medidos', async ({
+  owner,
+  page,
+}) => {
+  // o modelo pronto de jogo, publicado: placar e as abas do jogo (#2537)
+  await owner.goto('/client/builder/screens');
+  await owner.getByRole('textbox', { name: 'Nome' }).fill('Jogo encerrado');
+  await owner.getByRole('button', { name: 'Nova Screen' }).click();
+  await owner.waitForURL(/\/client\/builder\/screens\/[0-9a-f-]{36}$/);
+  const id = new URL(owner.url()).pathname.split('/').pop()!;
+  await owner.getByRole('button', { name: 'Publicar' }).click();
+  await expect(owner.getByText('Versão 1 publicada').first()).toBeVisible();
+
+  type ScreenEvent = { name: string; detail: { eventId?: string; tab?: string } };
+  const events = () =>
+    page.evaluate(() => (globalThis as unknown as { screenEvents: ScreenEvent[] }).screenEvents);
+  const apiCalls: string[] = [];
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (url.pathname.startsWith('/v1/') && r.method() === 'GET') apiCalls.push(url.pathname);
+  });
+
+  // abrir o jogo encerrado: o placar e a aba do minuto a minuto
+  await page.goto(`${brand().portalOrigin}/portal?s=${id}&e=${sports().finishedEventId}&c=1`);
+  const screen = page.locator('galaxie-screen');
+  await expect(screen.getByRole('img', { name: SEED_HOME_TEAM, exact: true }).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(screen.getByRole('tab', { name: 'Minuto a minuto' })).toBeVisible();
+  await expect.poll(events).toContainEqual(
+    expect.objectContaining({
+      name: 'galaxie:screen-ready',
+      detail: expect.objectContaining({ eventId: sports().finishedEventId }),
+    }),
+  );
+  await page.waitForLoadState('networkidle');
+  // pedidos à API por abertura do modelo (o número vai no PR): o jogo uma vez, mais os blocos
+  const opening = [...apiCalls];
+  test.info().annotations.push({ type: 'pedidos à API na abertura', description: opening.join(', ') });
+  console.log(`[#2538] pedidos à API ao abrir o modelo de jogo encerrado: ${opening.length}`, opening);
+  expect(opening.filter((p) => p === `/v1/events/${sports().finishedEventId}`).length).toBeLessThanOrEqual(2);
+  expect(opening.length).toBeLessThanOrEqual(20);
+
+  // trocar de aba pelo teclado: a página fica sabendo
+  const tabs = screen.getByRole('tab');
+  const before = await tabs.count();
+  if (before > 1) {
+    await tabs.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(events).toContainEqual(expect.objectContaining({ name: 'galaxie:screen-tab' }));
+  }
+
+  // trocar de jogo pelo carrossel: a mesma Screen, outro event-id, sem recarregar a página
+  apiCalls.length = 0;
+  await page.getByRole('button', { name: 'Amanhã' }).click();
+  await expect(screen).toHaveAttribute('event-id', sports().eventId);
+  await expect.poll(events).toContainEqual(
+    expect.objectContaining({
+      name: 'galaxie:screen-ready',
+      detail: expect.objectContaining({ eventId: sports().eventId }),
+    }),
+  );
+  expect(apiCalls).toContain(`/v1/events/${sports().eventId}`);
+  await expect(page.locator('#antes')).toBeVisible();
 });
 
 test('Screens: jogo inexistente mostra o aviso na Screen e a página segue de pé', async ({ page }) => {

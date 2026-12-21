@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>O que passou · exemplo de Screen</title>
+    <!--
+      Exemplo do fluxo das Screens (#2538, docs/17 §1): o carrossel "O que passou" é da plataforma; cada card guarda o
+      event_id do jogo. O clique abre o painel lateral, que tem um snippet só: a Screen, com o event_id daquele jogo.
+      Troque SCREEN_ID e a chave (gs_pk_live_… com o domínio desta página) e a lista JOGOS pelos jogos da sua grade
+      (GET /v1/events no seu servidor; veja o README).
+    -->
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+        background: #0b0d12;
+        color: #f2f4f8;
+      }
+      body {
+        margin: 0;
+        padding: 32px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 16px;
+      }
+      .carrossel {
+        display: flex;
+        gap: 12px;
+        overflow-x: auto;
+        padding-bottom: 8px;
+      }
+      .card {
+        flex: 0 0 220px;
+        text-align: left;
+        border: 1px solid #2a2f3a;
+        border-radius: 12px;
+        background: #151922;
+        color: inherit;
+        font: inherit;
+        padding: 16px;
+        cursor: pointer;
+      }
+      .card:focus-visible,
+      .card[aria-pressed='true'] {
+        outline: 2px solid #4f8cff;
+      }
+      .card small {
+        display: block;
+        color: #9aa3b2;
+        margin-top: 6px;
+      }
+      .painel {
+        position: fixed;
+        inset: 0 0 0 auto;
+        width: min(440px, 100vw);
+        background: #0f1218;
+        border-left: 1px solid #2a2f3a;
+        overflow-y: auto;
+        padding: 16px;
+        box-sizing: border-box;
+        transform: translateX(100%);
+        transition: transform 0.2s ease;
+      }
+      .painel[data-aberto='true'] {
+        transform: none;
+      }
+      .fechar {
+        float: right;
+        background: none;
+        border: 0;
+        color: inherit;
+        font-size: 20px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>O que passou</h1>
+    <div class="carrossel" role="group" aria-label="O que passou"></div>
+
+    <aside class="painel" aria-label="Detalhes do jogo" data-aberto="false">
+      <button class="fechar" type="button" aria-label="Fechar">×</button>
+      <!-- um painel só: a cada clique, a plataforma troca o event-id e a Screen atualiza sem recarregar -->
+      <galaxie-screen screen="SCREEN_ID" key="gs_pk_live_SUA_CHAVE"></galaxie-screen>
+    </aside>
+
+    <script>
+      // Os jogos da sua grade, cada um com o event_id da Galaxie (GET /v1/events, feito no seu servidor).
+      const JOGOS = [
+        { eventId: 'EVENT_ID_1', titulo: 'Mandante 2 × 1 Visitante', detalhe: 'Ontem · Campeonato' },
+        { eventId: 'EVENT_ID_2', titulo: 'Mandante 0 × 0 Visitante', detalhe: 'Domingo · Campeonato' },
+        { eventId: 'EVENT_ID_3', titulo: 'Mandante 3 × 2 Visitante', detalhe: 'Sábado · Copa' },
+      ];
+
+      const screen = document.querySelector('galaxie-screen');
+      const painel = document.querySelector('.painel');
+      const carrossel = document.querySelector('.carrossel');
+
+      for (const jogo of JOGOS) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'card';
+        card.setAttribute('aria-pressed', 'false');
+        card.append(jogo.titulo);
+        const detalhe = document.createElement('small');
+        detalhe.textContent = jogo.detalhe;
+        card.append(detalhe);
+        card.addEventListener('click', () => {
+          for (const b of carrossel.children) b.setAttribute('aria-pressed', String(b === card));
+          screen.setAttribute('event-id', jogo.eventId);
+          painel.dataset.aberto = 'true';
+        });
+        carrossel.append(card);
+      }
+      document.querySelector('.fechar').addEventListener('click', () => (painel.dataset.aberto = 'false'));
+
+      // Eventos da Screen, para a sua análise ou para reagir na página
+      document.addEventListener('galaxie:screen-ready', (e) => console.info('Screen pronta', e.detail));
+      document.addEventListener('galaxie:screen-tab', (e) => console.info('Aba aberta', e.detail));
+      document.addEventListener('galaxie:screen-error', (e) => console.warn('Screen sem jogo', e.detail));
+    </script>
+    <script src="https://platform.galaxiesports.com/embed.js" async></script>
+  </body>
+</html>
