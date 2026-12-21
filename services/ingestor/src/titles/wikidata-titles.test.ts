@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SparqlBinding, SparqlClient } from '../multisport/wikidata/sparql-client.js';
 import {
   coverageOf,
+  editionsQuery,
   EDITION_EXCLUSIONS,
   EDITION_SUPPLEMENTS,
   fetchEditions,
@@ -317,7 +318,7 @@ describe('edições curadas que faltam no Wikidata (#2845)', () => {
 
   it('edição recusada na fonte é trocada pela curada, guardando o que a fonte dizia', () => {
     const rejected = parseEditions('Q206813', [
-      row('Q59430870', 'Q17479', { label: '2019 Campeonato Brasileiro Série A', end: '2019-12-08' }),
+      row('Q3981707', 'Q80955', { label: '1963 Campeonato Brasileiro Série A', end: '1963-12-28' }),
       row('Q114834825', 'Q80964', { label: '2023 Campeonato Brasileiro Série A', end: '2023-12-06' }),
       row('Q114834825', 'Q17479', { label: '2023 Campeonato Brasileiro Série A', end: '2023-12-06' }),
     ]);
@@ -373,5 +374,50 @@ describe('edições curadas que faltam no Wikidata (#2845)', () => {
       row('Q130396805', 'Q19066', { label: 'Liga1 2025', end: '2025-10-26' }),
     ]);
     expect(supplementEditions('Q606652', onlyRecent).map((e) => e.qid)).toEqual(['Q130396805']);
+  });
+});
+
+describe('plano da produção de 21/12 (#2845)', () => {
+  it('LaLiga pelo QID que as temporadas usam no P3450 (Q324867)', () => {
+    expect(TITLE_COMPETITIONS.find((c) => c.slugs.includes('laliga'))?.qid).toBe('Q324867');
+  });
+
+  it('participante pode ser a temporada do clube (parte do vencedor)', () => {
+    expect(editionsQuery('Q82595')).toContain('wdt:P1923/(wdt:P361|wdt:P5138)? ?winner');
+  });
+
+  it('ligas sem final de título ignoram a final do core; as copas, não', () => {
+    const ignores = (slug: string) =>
+      TITLE_COMPETITIONS.find((c) => c.slugs.includes(slug))?.ignoreCoreFinals ?? false;
+    for (const slug of [
+      'premier-league',
+      'laliga',
+      'serie-a-italia',
+      'bundesliga',
+      'ligue-1',
+      'argentina-liga-profesional',
+      'peru-liga-1',
+    ])
+      expect(ignores(slug), slug).toBe(true);
+    for (const slug of ['conmebol-libertadores', 'copa-do-brasil', 'uruguay-primera'])
+      expect(ignores(slug), slug).toBe(false);
+  });
+
+  it('segunda divisão e torneio de reservas ligados à liga no Wikidata ficam de fora', () => {
+    expect(Object.keys(EDITION_EXCLUSIONS)).toEqual(expect.arrayContaining(['Q16972546', 'Q4618596']));
+    const parsed = parseEditions('Q324867', [
+      row('Q16600574', 'Q7156', { label: '2014–15 La Liga', start: '2014-08-23', end: '2015-05-23' }),
+      row('Q16972546', 'Q8723', {
+        label: '2014–15 Segunda División',
+        start: '2014-08-23',
+        end: '2015-06-07',
+      }),
+    ]);
+    expect(supplementEditions('Q324867', parsed).map((e) => e.qid)).toEqual(['Q16600574']);
+  });
+
+  it('Brasileirão de 1964 e 2005 entram curados e a cobertura não para em 1963', () => {
+    const years = (EDITION_SUPPLEMENTS.Q206813 ?? []).map((s) => s.year);
+    expect(years).toEqual(expect.arrayContaining([1964, 2005]));
   });
 });

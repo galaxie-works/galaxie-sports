@@ -108,7 +108,7 @@ try {
       if (e.rejected) continue;
       const winner = e.winners[0]!;
       const participantId = participantOf(winner);
-      for (const compId of compIds) {
+      for (const compId of c.ignoreCoreFinals ? [] : compIds) {
         const core = champions.get(`${compId}|${e.seasonYear}`);
         if (core?.participantId && participantId && core.participantId !== participantId) {
           e.rejected = {
@@ -120,7 +120,7 @@ try {
       }
       if (e.rejected) continue;
       for (const compId of compIds) {
-        const core = champions.get(`${compId}|${e.seasonYear}`);
+        const core = c.ignoreCoreFinals ? undefined : champions.get(`${compId}|${e.seasonYear}`);
         rows.push({
           competitionId: compId,
           participantId,
