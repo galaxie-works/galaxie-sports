@@ -166,7 +166,6 @@ export async function translateItem(
   let res;
   try {
     res = await llm.generateJson<Record<string, unknown>>({
-      tier: 'light',
       system: `Você traduz textos de uma base de dados esportiva. ${UNTRUSTED_DATA_RULE}`,
       messages: [{ role: 'user', content: translationPrompt(source, target) }],
       schema: schemaFor(source.texts),

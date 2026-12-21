@@ -245,7 +245,6 @@ export async function proposeNewTeam(
   let res;
   try {
     res = await llm.generateJson<Record<string, unknown>>({
-      tier: 'research',
       webSearch: true,
       system: curatorSystem(),
       messages: [
@@ -349,7 +348,6 @@ export async function proposeStadiumUpdate(
   let res;
   try {
     res = await llm.generateJson<Record<string, unknown>>({
-      tier: 'research',
       webSearch: true,
       system: curatorSystem(),
       messages: [

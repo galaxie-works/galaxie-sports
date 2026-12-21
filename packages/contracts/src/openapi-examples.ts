@@ -3414,6 +3414,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     former_names: [
       { name: 'Palestra Itália', from: null, until: '2010-07-09', origin: 'curated', confidence: 'high' },
     ],
+    home_teams: [{ ...palmeiras, provider_name: 'Palmeiras' }],
   }),
   'GET /v1/account': ex(Account, {
     tenant: {

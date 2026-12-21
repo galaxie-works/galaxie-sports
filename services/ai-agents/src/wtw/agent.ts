@@ -102,7 +102,6 @@ export class WhereToWatchAgent {
     };
     const countries: string[] = input.markets.map((m) => m.directory.country);
     const result = await this.llm.generateJson<WtwAllocationOutput>({
-      tier: 'research',
       system: buildAllocationSystemPrompt(),
       messages: [
         {
@@ -169,7 +168,6 @@ export class WhereToWatchAgent {
   async researchRights(input: RightsResearchInput): Promise<RightsResearchResult> {
     const countries: string[] = input.directories.map((d) => d.country);
     const result = await this.llm.generateJson<WtwRightsOutput>({
-      tier: 'research',
       system: buildRightsSystemPrompt(),
       messages: [{ role: 'user', content: buildRightsUserPrompt(input) }],
       schema: WTW_RIGHTS_SCHEMA,
