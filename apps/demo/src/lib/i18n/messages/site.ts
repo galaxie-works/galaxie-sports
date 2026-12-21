@@ -104,7 +104,7 @@ export default defineMessages(
           },
           images: {
             title: 'Imagens',
-            body: 'A API entrega escudos, logos, fotos e logos de canais junto com os dados. Cada imagem informa a origem e a situação de licença. Quando a imagem estiver marcada como licenciada, o cliente pode exibi-la nos próprios produtos, no limite da licença que a Galaxie tem do titular. As demais imagens servem só para identificar o time, a competição, o atleta ou o canal ao lado do dado a que se referem: a Galaxie não concede direito de marca, de imagem nem autoral sobre elas, e o uso fica por conta do cliente. Nenhuma imagem pode ser alterada, usada em publicidade ou em mercadorias, nem sugerir patrocínio, endosso ou vínculo oficial. O cliente pode desligar o envio de imagens para a conta dele.',
+            body: 'A API entrega escudos, logos, fotos e logos de canais junto com os dados. As imagens servem só para identificar o time, a competição, o atleta ou o canal ao lado do dado a que se referem: a Galaxie não concede direito de marca, de imagem nem autoral sobre elas, e o uso fica por conta do cliente. Nenhuma imagem pode ser alterada, usada em publicidade ou em mercadorias, nem sugerir patrocínio, endosso ou vínculo oficial.',
           },
           takedown: {
             title: 'Remoção mediante aviso',
@@ -128,7 +128,7 @@ export default defineMessages(
           },
           liability: {
             title: 'Responsabilidade',
-            body: 'Cada parte responde até o valor pago ou devido nos 12 meses anteriores ao fato, e nenhuma responde por lucros cessantes ou danos indiretos, com o limite e as exceções previstos no contrato. A Galaxie defende o cliente contra alegações de que o software da API, o conteúdo criado por ela ou uma imagem marcada como licenciada violam direitos de terceiros, quando o uso segue o contrato, dentro do limite e nas condições do contrato. O cliente responde pelos próprios produtos, pelas imagens usadas fora destes termos e pelo uso fora do contrato.',
+            body: 'Cada parte responde até o valor pago ou devido nos 12 meses anteriores ao fato, e nenhuma responde por lucros cessantes ou danos indiretos, com o limite e as exceções previstos no contrato. A Galaxie defende o cliente contra alegações de que o software da API ou o conteúdo criado por ela violam direitos de terceiros, quando o uso segue o contrato, dentro do limite e nas condições do contrato. O cliente responde pelos próprios produtos, pelo uso das imagens e pelo uso fora do contrato.',
           },
           ip: {
             title: 'Propriedade intelectual',
@@ -280,7 +280,7 @@ export default defineMessages(
             },
             images: {
               title: 'Images',
-              body: "The API delivers crests, logos, photos and channel logos together with the data. Each image states its source and license status. For an image marked as licensed, the customer may display it in its own products, within the license Galaxie holds from the rights holder. Other images are only for identifying the team, competition, athlete or channel next to the data they refer to: Galaxie grants no trademark, publicity or copyright rights in them, and their use is at the customer's own risk. No image may be altered, used in advertising or on merchandise, or suggest sponsorship, endorsement or official affiliation. The customer may turn image delivery off for its account.",
+              body: "The API delivers crests, logos, photos and channel logos together with the data. Images are only for identifying the team, competition, athlete or channel next to the data they refer to: Galaxie grants no trademark, publicity or copyright rights in them, and their use is at the customer's own risk. No image may be altered, used in advertising or on merchandise, or suggest sponsorship, endorsement or official affiliation.",
             },
             takedown: {
               title: 'Notice and takedown',
@@ -304,7 +304,7 @@ export default defineMessages(
             },
             liability: {
               title: 'Liability',
-              body: "Each party's liability is capped at the amount paid or due in the 12 months before the event, and neither is liable for lost profits or indirect damages, with the cap and the exceptions set out in the contract. Galaxie defends the customer against claims that the API software, the content it creates or an image marked as licensed infringe third-party rights, when use follows the contract, within the cap and on the terms of the contract. The customer is responsible for its own products, for images used outside these terms and for use outside the contract.",
+              body: "Each party's liability is capped at the amount paid or due in the 12 months before the event, and neither is liable for lost profits or indirect damages, with the cap and the exceptions set out in the contract. Galaxie defends the customer against claims that the API software or the content it creates infringe third-party rights, when use follows the contract, within the cap and on the terms of the contract. The customer is responsible for its own products, for its use of the images and for use outside the contract.",
             },
             ip: {
               title: 'Intellectual property',
@@ -455,7 +455,7 @@ export default defineMessages(
             },
             images: {
               title: 'Imágenes',
-              body: 'La API entrega escudos, logos, fotos y logos de canales junto con los datos. Cada imagen informa su origen y su situación de licencia. Sobre una imagen marcada como licenciada, el cliente puede mostrarla en sus propios productos, dentro de la licencia que Galaxie tiene del titular. Las demás imágenes sirven solo para identificar al equipo, la competición, el atleta o el canal junto al dato al que se refieren: Galaxie no concede derechos de marca, de imagen ni de autor sobre ellas, y su uso corre por cuenta del cliente. Ninguna imagen puede alterarse, usarse en publicidad o en mercadería, ni sugerir patrocinio, aval o vínculo oficial. El cliente puede desactivar el envío de imágenes para su cuenta.',
+              body: 'La API entrega escudos, logos, fotos y logos de canales junto con los datos. Las imágenes sirven solo para identificar al equipo, la competición, el atleta o el canal junto al dato al que se refieren: Galaxie no concede derechos de marca, de imagen ni de autor sobre ellas, y su uso corre por cuenta del cliente. Ninguna imagen puede alterarse, usarse en publicidad o en mercadería, ni sugerir patrocinio, aval o vínculo oficial.',
             },
             takedown: {
               title: 'Retiro previo aviso',
@@ -479,7 +479,7 @@ export default defineMessages(
             },
             liability: {
               title: 'Responsabilidad',
-              body: 'Cada parte responde hasta el monto pagado o adeudado en los 12 meses anteriores al hecho, y ninguna responde por lucro cesante ni daños indirectos, con el límite y las excepciones previstos en el contrato. Galaxie defiende al cliente frente a reclamos de que el software de la API, el contenido creado por ella o una imagen marcada como licenciada violan derechos de terceros, cuando el uso sigue el contrato, dentro del límite y en las condiciones del contrato. El cliente responde por sus propios productos, por las imágenes usadas fuera de estos términos y por el uso fuera del contrato.',
+              body: 'Cada parte responde hasta el monto pagado o adeudado en los 12 meses anteriores al hecho, y ninguna responde por lucro cesante ni daños indirectos, con el límite y las excepciones previstos en el contrato. Galaxie defiende al cliente frente a reclamos de que el software de la API o el contenido creado por ella violan derechos de terceros, cuando el uso sigue el contrato, dentro del límite y en las condiciones del contrato. El cliente responde por sus propios productos, por el uso de las imágenes y por el uso fuera del contrato.',
             },
             ip: {
               title: 'Propiedad intelectual',

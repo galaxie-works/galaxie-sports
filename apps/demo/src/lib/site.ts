@@ -35,9 +35,10 @@ export const LEGAL: LegalIdentity = {
   company: 'Galaxie Works Ltda',
   // i18n-ignore-next-line: nome de lugar
   city: 'São Paulo/SP',
-  cnpj: null,
-  dpo: null,
-  dpoEmail: null,
+  cnpj: '66.714.071/0001-64',
+  // i18n-ignore-next-line: nome de pessoa
+  dpo: 'Wagner Consani Filho',
+  dpoEmail: 'privacy@galaxie.works',
 };
 
 export interface LegalIdentity {
