@@ -252,11 +252,8 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
-      # Chaves de API trocadas no painel (Ajustes → Credenciais, #1087): a demo cifra ao gravar e abre ao reler (a cada
-      # minuto). Vazia: o painel não grava chaves. O site também precisa dela: as chaves do SMTP, da Cosmos e das sugestões,
-      # que as telas dele usam, podem vir do painel. Elas passam para a SITE_SETTINGS_KEK; com tudo recifrado, a
-      # SETTINGS_KEK sai daqui e fica só no console (#2239, docs/runbooks/chaves-no-painel.md)
-      SETTINGS_KEK: ${SETTINGS_KEK:-}
+      # Chaves do painel que as telas do site usam (SMTP, Cosmos, sugestões): cifradas com a SITE_SETTINGS_KEK, que só
+      # abre essas. A SETTINGS_KEK, que abre todas as outras, fica só no console (#2239, docs/runbooks/chaves-no-painel.md)
       SITE_SETTINGS_KEK: ${SITE_SETTINGS_KEK:-}
       # Cosmos AI (#1003): chaves dos provedores só do assistente do app (também trocáveis no painel). Vazia a do
       # provedor escolhido: o assistente responde "indisponível"
@@ -340,6 +337,9 @@ services:
     environment: &console-env
       <<: *demo-env
       APP_ROLE: console
+      # Ajustes → Credenciais (#1087): o console cifra ao gravar e abre ao reler (a cada minuto). Vazia: o painel não
+      # grava chaves. Não vai para o site (#2239)
+      SETTINGS_KEK: ${SETTINGS_KEK:-}
       # Só no console (#2239): nenhuma tela do site usa estes dois, e o site é a superfície exposta. Segredo novo do portal
       # ou de Ajustes entra aqui, e não no env do site. A exceção era o token das sugestões gravado antes do cofre
       # (enc:v1:), que o site abriria com a KEK dos webhooks: recifre antes (docs/runbooks/chaves-no-painel.md)
