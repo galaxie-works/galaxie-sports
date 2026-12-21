@@ -17,6 +17,15 @@ describe('sair do app de smart TV (#710)', () => {
     expect(platformBack).toHaveBeenCalled();
   });
 
+  it('LG sem a webOSTV.js (app hospedado): volta pelo objeto nativo', () => {
+    const platformBack = vi.fn();
+    exitTvApp(win({ webOSSystem: { platformBack } }));
+    expect(platformBack).toHaveBeenCalled();
+    const legado = vi.fn();
+    exitTvApp(win({ PalmSystem: { platformBack: legado } }));
+    expect(legado).toHaveBeenCalled();
+  });
+
   it('WebView: pede ao app que hospeda a página para fechar', () => {
     const postMessage = vi.fn();
     exitTvApp(win({ ReactNativeWebView: { postMessage } }));

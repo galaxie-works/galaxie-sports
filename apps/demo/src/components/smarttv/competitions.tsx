@@ -5,7 +5,7 @@
  * própria, porque são dezenas). Com país escolhido, a lista e a ordem são as da página do país na API: nacionais,
  * copas continentais, seleção e regionais.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { addIsoDays, isoDate, useGalaxieQuery, useGalaxieWidget, type GsEvent } from '@galaxie/widgets';
 
@@ -39,7 +39,47 @@ interface SportRef {
   slug: string;
   name: string;
 }
-type CompetitionPage = { data: CatalogCompetition[] };
+type CompetitionPage = { data: CatalogCompetition[]; next_cursor?: string | null };
+
+/** Páginas seguidas de `/v1/competitions` (200 cada): o futebol tem mais que uma página só (#2826). */
+const MAX_PAGES = 8;
+
+/**
+ * Todas as páginas da lista, uma depois da outra (até {@link MAX_PAGES}, 1.600 campeonatos). Hooks em número fixo:
+ * a página seguinte só é pedida quando a anterior traz `next_cursor`.
+ */
+function usePagedCompetitions(path: string | null, params: Record<string, string | number | undefined>) {
+  const pages: ReturnType<typeof useGalaxieQuery<CompetitionPage>>[] = [];
+  // filtro trocado: as páginas de antes ainda estão na tela por um momento; o cursor delas não vale para a nova
+  // consulta, então a página seguinte espera a primeira da consulta nova
+  const key = `${path}|${JSON.stringify(params)}`;
+  const lastKey = useRef(key);
+  const stable = lastKey.current === key;
+  useEffect(() => {
+    lastKey.current = key;
+  }, [key]);
+  let cursor: string | null | undefined;
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const prev = pages[i - 1];
+    const follow = stable && prev && !prev.loading && prev.data?.next_cursor;
+    const next = i === 0 ? path : follow ? path : null;
+    cursor = i === 0 || !follow ? undefined : (prev.data?.next_cursor ?? undefined);
+    pages.push(useGalaxieQuery<CompetitionPage>(next, { ...params, limit: 200, cursor }));
+  }
+  const data = useMemo(
+    () => pages.flatMap((p) => p.data?.data ?? []),
+    pages.map((p) => p.data),
+  );
+  const first = pages[0]!;
+  const pending = pages.find((p, i) => (i === 0 || pages[i - 1]!.data?.next_cursor) && p.loading && !p.data);
+  const failed = pages.find((p) => p.error && !p.data);
+  return {
+    data: first.data ? { data } : null,
+    loading: !!pending,
+    error: failed?.error ?? null,
+    retry: () => pages.forEach((p) => p.error && p.retry()),
+  };
+}
 
 function useNavigation() {
   return useGalaxieQuery<{ sports: (SportRef & { has_data: boolean })[]; countries: CatalogCountry[] }>(
@@ -98,9 +138,8 @@ export function Competitions({
   );
   const covered = useCovered(!country);
   // o esporte traz também as competições menores dele
-  const ofSport = useGalaxieQuery<CompetitionPage>(sport && !country ? '/v1/competitions' : null, {
+  const ofSport = usePagedCompetitions(sport && !country ? '/v1/competitions' : null, {
     sport: sport ?? undefined,
-    limit: 200,
   });
   const ofCountry = useGalaxieQuery<{
     sports: { sport: SportRef; groups: { competitions: CatalogCompetition[] }[] }[];
@@ -147,9 +186,26 @@ export function Competitions({
     ? ofCountry.loading && !ofCountry.data
     : covered.loading || (ofSport.loading && !ofSport.data) || (events.loading && !events.data);
   const name = country?.name ?? t.allCountries;
+  const sectionRef = useRef<HTMLElement | null>(null);
+  // a tela mostrou só o "Tentar de novo" e a consulta voltou sozinha: o botão sumiu com o foco, que vai ao primeiro
+  // cartão (#2826)
+  const onlyError = !list.length && !loading && failed.length > 0;
+  const hadOnlyError = useRef(false);
+  useEffect(() => {
+    if (onlyError) {
+      hadOnlyError.current = true;
+      return;
+    }
+    if (!hadOnlyError.current || !list.length) return;
+    hadOnlyError.current = false;
+    const active = document.activeElement;
+    // o foco ainda está em algum lugar (a pessoa já andou com as setas): fica onde está
+    if (active && active !== document.body) return;
+    sectionRef.current?.querySelector<HTMLElement>('.tv-grid [data-main], .tv-grid button')?.focus();
+  }, [onlyError, list.length]);
 
   return (
-    <section className="tv-list" aria-busy={loading || (context.loading && !context.data)}>
+    <section ref={sectionRef} className="tv-list" aria-busy={loading || (context.loading && !context.data)}>
       <header className="tv-comp-head tv-filter-head">
         <div>
           <h1 className="tv-heading">{t.competitions}</h1>
@@ -184,8 +240,8 @@ export function Competitions({
             </button>
           ))}
         </div>
-      ) : navigation.loading && !navigation.data ? (
-        // guarda o lugar das abas: quando o menu chega depois da lista, os cartões não descem
+      ) : !navigation.data ? (
+        // guarda o lugar das abas: quando o menu chega depois da lista (ou falha), os cartões não se mexem
         <div className="tv-tabs tv-tabs-rail" style={{ visibility: 'hidden' }} aria-hidden>
           <span className="tv-tab">{t.allSports}</span>
         </div>

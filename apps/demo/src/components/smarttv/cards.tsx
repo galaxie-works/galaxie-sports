@@ -19,6 +19,7 @@ import {
 } from '@galaxie/widgets';
 
 import { fill } from '@/lib/i18n/text';
+import { createRequestBudget } from '@/lib/smarttv/budget';
 import {
   duelOf,
   byWins,
@@ -80,6 +81,33 @@ export function useNear(ref: RefObject<HTMLElement | null>, once = true): boolea
   return near;
 }
 
+/** Um teto para todos os cartões da TV: a página inteira divide o limite do proxy (#2826). */
+const cardBudget = createRequestBudget();
+
+/**
+ * O cartão pode pedir o detalhe agora? Fica true enquanto `wanted`; quando o teto do minuto acabou, espera abrir
+ * vaga. O cartão mostra o que já tinha enquanto isso (os últimos lances, a tabela já lida).
+ */
+export function useCardBudget(wanted: boolean): boolean {
+  const [granted, setGranted] = useState(false);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!wanted) {
+      setGranted(false);
+      return;
+    }
+    if (granted) return;
+    const wait = cardBudget.take(Date.now());
+    if (wait === 0) {
+      setGranted(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setTick((n) => n + 1), wait);
+    return () => window.clearTimeout(timer);
+  }, [wanted, granted, tick]);
+  return wanted && granted;
+}
+
 export function standingsPath(event: GsEvent): string | null {
   return event.competition
     ? `/v1/competitions/${encodeURIComponent(event.competition.id)}/seasons/${event.season?.year ?? 'current'}/standings`
@@ -92,8 +120,15 @@ const NO_MOMENTS: Moment[] = [];
  * Gols e expulsões do jogo; a leitura para quando o jogo acaba. Com `enabled` false não há pedido e os últimos
  * lances continuam. Só no futebol: nos outros esportes o cartão mostra os períodos.
  */
-export function useMoments(event: GsEvent | null | undefined, enabled = true): Moment[] {
-  const on = enabled && event && event.sport === 'football' && hasStarted(event) && duelOf(event);
+export function useMoments(
+  event: GsEvent | null | undefined,
+  enabled = true,
+  /** Cartão de lista: divide o teto dos cartões. A tela do jogo e o destaque da home pedem sem esperar. */
+  budgeted = false,
+): Moment[] {
+  const wanted = enabled && event && event.sport === 'football' && hasStarted(event) && duelOf(event);
+  const granted = useCardBudget(budgeted && !!wanted);
+  const on = (budgeted ? granted : true) && wanted;
   const { data } = useGalaxieQuery<GsTimeline>(
     on ? `/v1/events/${encodeURIComponent(event.id)}/timeline` : null,
     {},
@@ -222,7 +257,9 @@ function Teams({ event, near }: { event: GsEvent; near: boolean }) {
   const { locale } = useTv();
   const duel = duelOf(event);
   // os cartões do mesmo campeonato que aparecem juntos fazem um pedido só
-  const standings = useGalaxieQuery<GsStandings>(near ? standingsPath(event) : null);
+  const path = standingsPath(event);
+  const allowed = useCardBudget(near && !!path);
+  const standings = useGalaxieQuery<GsStandings>(allowed ? path : null);
   if (!duel) return null;
   return (
     <span className="tv-tile-teams">
@@ -246,7 +283,7 @@ function Teams({ event, near }: { event: GsEvent; near: boolean }) {
 function Result({ event, near }: { event: GsEvent; near: boolean }) {
   const { texts } = useGalaxieWidget();
   const name = useMomentName();
-  const moments = useMoments(event, near);
+  const moments = useMoments(event, near, true);
   const duel = duelOf(event);
   if (!duel) return null;
   const { shown, hidden } = topMoments(moments, CARD_MOMENTS);

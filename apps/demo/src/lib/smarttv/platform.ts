@@ -11,6 +11,11 @@ interface TizenGlobal {
 interface WebOsGlobal {
   platformBack?: () => void;
 }
+/** Objetos nativos do webOS: existem na página mesmo sem a biblioteca webOSTV.js (caso do app hospedado). */
+interface WebOsNative {
+  webOSSystem?: WebOsGlobal;
+  PalmSystem?: WebOsGlobal;
+}
 interface HostBridges {
   /** WebView do React Native (Android TV, Fire TV, Vega): o app que hospeda a página fecha. */
   ReactNativeWebView?: { postMessage: (message: string) => void };
@@ -29,7 +34,7 @@ export const EXIT_MESSAGE = JSON.stringify(widgetAction('back', {}, { id: 'smart
  * no navegador não faz nada.
  */
 export function exitTvApp(
-  win: Window & { tizen?: TizenGlobal; webOS?: WebOsGlobal } & HostBridges = window,
+  win: Window & { tizen?: TizenGlobal; webOS?: WebOsGlobal } & WebOsNative & HostBridges = window,
 ): void {
   try {
     const tizenApp = win.tizen?.application?.getCurrentApplication?.();
@@ -37,8 +42,12 @@ export function exitTvApp(
       tizenApp.exit();
       return;
     }
-    if (win.webOS?.platformBack) {
-      win.webOS.platformBack();
+    // LG: a webOSTV.js não é carregada pela página hospedada; os objetos nativos fazem o mesmo (conferido no simulador)
+    const webOs = [win.webOS, win.webOSSystem, win.PalmSystem].find(
+      (o) => typeof o?.platformBack === 'function',
+    );
+    if (webOs?.platformBack) {
+      webOs.platformBack();
       return;
     }
     // WebView: cada ponte que existir (Android, iOS, React Native), a mesma entrega das ações dos widgets
