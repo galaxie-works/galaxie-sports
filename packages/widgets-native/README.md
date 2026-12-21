@@ -26,6 +26,24 @@ import { GalaxieNativeProvider } from '@galaxie/widgets-native';
 cadastrada na lista da chave (ex.: `https://app.clube.com`). O app não tem página, então o widget manda essa origem no
 header `Origin`; sem ela, a API recusa a chave (403 `ORIGIN_NOT_ALLOWED`).
 
+### Screen do Builder
+
+`GalaxieScreen` desenha uma Screen publicada no Builder (vários widgets, com colunas e abas), lida em
+`GET /v1/screens/{id}`. Passe o jogo, o campeonato ou o time, conforme o contexto da Screen:
+
+```tsx
+<GalaxieScreen
+  screenId="<id da Screen>"
+  eventId="<id do jogo>"
+  onEventPress={(event, eventScreenId) => abrirJogo(event.id, eventScreenId)}
+  renderFallback={({ kind }) => null}
+/>
+```
+
+Colunas ficam lado a lado na TV e uma embaixo da outra no celular; abas viram botões focáveis. Bloco sem versão
+nativa (chat ao vivo, por exemplo) vai para `renderFallback`; sem ela, o bloco não aparece e a Screen segue com os
+outros. O tema da marca da Screen vem em `theme` na resposta (null = o padrão): o app escolhe se passa ao provider.
+
 ## Instalação
 
 ```bash

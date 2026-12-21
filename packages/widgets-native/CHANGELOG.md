@@ -10,6 +10,8 @@ First public release.
 
 ### Added
 
+- `GalaxieScreen`: draws a Screen published in the Builder (`GET /v1/screens/{id}`) with the native widgets: columns side by
+  side on TV and stacked on phones, tabs as focusable buttons, and `renderFallback` for blocks with no native version.
 - `GalaxieNativeProvider`: Galaxie Sports API connection (your server's `baseUrl`, or the publishable key with
   `origin`), locale (`pt-BR`, `es`, `en`), theme and the `tv` preset (larger type, spacing and crests, and a focus ring
   for the remote control).
