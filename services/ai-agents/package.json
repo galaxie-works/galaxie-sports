@@ -47,7 +47,7 @@
     "ai:status": "node --env-file-if-exists=../../.env dist/cli/ai-status.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.22.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@galaxie/ai-ledger": "workspace:*",
     "@galaxie/contracts": "workspace:*",
     "@galaxie/db": "workspace:*",
@@ -62,9 +62,9 @@
     "@galaxie/scheduler": "workspace:*",
     "@galaxie/where-to-watch": "workspace:*",
     "ajv": "^8.20.0",
-    "croner": "^11.1.0",
+    "croner": "^11.2.1",
     "drizzle-orm": "^0.45.4",
-    "openai": "^7.76.0",
+    "openai": "^7.82.1",
     "playwright-core": "1.65.2",
     "yaml": "^2.9.1"
   },

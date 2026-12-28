@@ -21,10 +21,10 @@
     "test": "vitest run --dir src --passWithNoTests"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.22.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@galaxie/ai-ledger": "workspace:*",
     "@galaxie/runtime-config": "workspace:*",
     "ajv": "^8.20.0",
-    "openai": "^7.76.0"
+    "openai": "^7.82.1"
   }
 }
